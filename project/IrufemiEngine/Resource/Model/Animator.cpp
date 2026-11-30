@@ -238,7 +238,7 @@ void Animator::Debug([[maybe_unused]] const char* objName) {
 }
 
 void Animator::PlayLayer(LayerIndex layerIndex, const std::string& filename, bool loop, float fadeDuration,
-                        float startTime, float playbackSpeed) {
+                         float startTime, float playbackSpeed) {
     if (layerIndex == 0) {
         Play(filename, loop, fadeDuration);
         return;

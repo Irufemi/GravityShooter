@@ -14,8 +14,7 @@ void ShadowPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext
         }
         for (const auto& p : rc.drawManager->GetStandard3DQueue()) {
             if (p.castShadows && p.vertexBufferResourceOverride) {
-                builder.RequireState(p.vertexBufferResourceOverride,
-                                     D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+                builder.RequireState(p.vertexBufferResourceOverride, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
             }
         }
     }

@@ -283,7 +283,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
             continue;
         }
         auto it = resourceStates_.find(resource);
-        D3D12_RESOURCE_STATES currentState = (it != resourceStates_.end()) ? it->second.state : D3D12_RESOURCE_STATE_COMMON;
+        D3D12_RESOURCE_STATES currentState =
+            (it != resourceStates_.end()) ? it->second.state : D3D12_RESOURCE_STATE_COMMON;
 
         if (currentState != finalState) {
             D3D12_RESOURCE_BARRIER b{};

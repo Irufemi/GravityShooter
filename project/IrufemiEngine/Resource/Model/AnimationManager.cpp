@@ -76,7 +76,8 @@ std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string
 
     std::error_code ecExists;
     if (filePath.empty() || !std::filesystem::exists(filePath, ecExists)) {
-        Log::OutPutLog(std::cerr, "[AnimationManager] Error: Animation file not found: " + filename + " (resolved to: " + filePath + ")\n");
+        Log::OutPutLog(std::cerr, "[AnimationManager] Error: Animation file not found: " + filename +
+                                      " (resolved to: " + filePath + ")\n");
         return nullptr;
     }
 
@@ -441,7 +442,7 @@ void AnimationManager::BlendAnimation(SkeletonPose& skeleton, const Animation& a
 }
 
 void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
-                                           const BoneMask& mask, float layerWeight, bool applyRootTranslation) {
+                                            const BoneMask& mask, float layerWeight, bool applyRootTranslation) {
     if (!skeleton.data || layerWeight <= 0.0f || !mask.IsValid()) {
         return;
     }
@@ -488,7 +489,8 @@ void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animat
     }
 }
 
-void AnimationManager::ApplyBoneRotationOffset(SkeletonPose& skeleton, int32_t jointIndex, const Quaternion& offsetRotation) {
+void AnimationManager::ApplyBoneRotationOffset(SkeletonPose& skeleton, int32_t jointIndex,
+                                               const Quaternion& offsetRotation) {
     if (!skeleton.data || jointIndex < 0 || static_cast<size_t>(jointIndex) >= skeleton.jointPoses.size()) {
         return;
     }
@@ -504,12 +506,14 @@ std::string AnimationManager::NormalizeAndResolve(const std::string& filename) c
 
     // 1. そのまま、または ./ 付与で実在する場合は即座に採用（二重連結を防止）
     if (std::filesystem::exists(f, ec)) {
-        std::transform(f.begin(), f.end(), f.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::transform(f.begin(), f.end(), f.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return f;
     }
     if (std::filesystem::exists("./" + f, ec)) {
         std::string res = "./" + f;
-        std::transform(res.begin(), res.end(), res.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::transform(res.begin(), res.end(), res.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return res;
     }
 

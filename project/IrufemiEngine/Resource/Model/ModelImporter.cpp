@@ -136,12 +136,8 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         out.uvTransform = Irufemi::Math::MakeAffineMatrix({1.0f, 1.0f, 1.0f}, Irufemi::Vector3{0, 0, 0}, {0, 0, 0});
 
         // 1. BaseColor / Diffuse テクスチャの探索 (あらゆるTextureTypeを網羅)
-        std::vector<aiTextureType> colorTypes = {
-            aiTextureType_BASE_COLOR,
-            aiTextureType_DIFFUSE,
-            aiTextureType_UNKNOWN,
-            aiTextureType_EMISSIVE
-        };
+        std::vector<aiTextureType> colorTypes = {aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_UNKNOWN,
+                                                 aiTextureType_EMISSIVE};
         for (auto tt : colorTypes) {
             if (m->GetTextureCount(tt) > 0) {
                 aiString texPath;
@@ -161,11 +157,8 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         }
 
         // 2. Normal Map の探索
-        std::vector<aiTextureType> normalTypes = {
-            aiTextureType_NORMALS,
-            aiTextureType_HEIGHT,
-            aiTextureType_NORMAL_CAMERA
-        };
+        std::vector<aiTextureType> normalTypes = {aiTextureType_NORMALS, aiTextureType_HEIGHT,
+                                                  aiTextureType_NORMAL_CAMERA};
         for (auto nt : normalTypes) {
             if (m->GetTextureCount(nt) > 0) {
                 aiString texPath;
@@ -184,7 +177,8 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
             }
         }
 
-        // 3. ディレクトリ内の同名/PBRテクスチャの自動フォールバック検出 (Tripo / Mixamo等でマテリアルリンクが外れていた場合の安全網)
+        // 3. ディレクトリ内の同名/PBRテクスチャの自動フォールバック検出 (Tripo /
+        // Mixamo等でマテリアルリンクが外れていた場合の安全網)
         std::filesystem::path modelDir = std::filesystem::path(filePath).parent_path();
         if (out.textureFilePath.empty() && std::filesystem::exists(modelDir)) {
             for (const auto& entry : std::filesystem::directory_iterator(modelDir)) {
@@ -209,8 +203,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
                     std::string fname = entry.path().filename().string();
                     std::string lowerName = fname;
                     std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-                    if (lowerName.find("normal") != std::string::npos ||
-                        lowerName.find("norm") != std::string::npos) {
+                    if (lowerName.find("normal") != std::string::npos || lowerName.find("norm") != std::string::npos) {
                         out.normalMapFilePath = entry.path().string();
                         std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
                         break;

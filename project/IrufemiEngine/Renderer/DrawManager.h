@@ -867,8 +867,7 @@ private:
     bool vSyncEnabled_ = true;
 
     // スワップチェーンバックバッファのステート追跡（リサイズ時のCOMMON初期化・遷移整合性保持）
-    std::array<D3D12_RESOURCE_STATES, 2> backBufferStates_ = {D3D12_RESOURCE_STATE_COMMON,
-                                                              D3D12_RESOURCE_STATE_COMMON};
+    std::array<D3D12_RESOURCE_STATES, 2> backBufferStates_ = {D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON};
 };
 
 } // namespace Irufemi

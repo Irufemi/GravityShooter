@@ -10,7 +10,8 @@ struct SkeletonData;
 /**
  * @struct BoneMask
  * @brief 特定のボーン階層に対するブレンドウェイトマスク（UE5 Layered blend per bone 準拠）
- * @details スケルトンの全ジョイントに対して0.0（ベースレイヤー100%）〜1.0（アッパーレイヤー100%）のウェイトを保持します。
+ * @details
+ * スケルトンの全ジョイントに対して0.0（ベースレイヤー100%）〜1.0（アッパーレイヤー100%）のウェイトを保持します。
  */
 struct BoneMask {
     std::vector<float> boneWeights; ///< ジョイントインデックスに対応するウェイト配列
@@ -25,8 +26,7 @@ struct BoneMask {
      * @param[in] jointCount スケルトンの総ジョイント数
      * @param[in] initialWeight 初期ウェイト値（デフォルト0.0f）
      */
-    explicit BoneMask(size_t jointCount, float initialWeight = 0.0f)
-        : boneWeights(jointCount, initialWeight) {}
+    explicit BoneMask(size_t jointCount, float initialWeight = 0.0f) : boneWeights(jointCount, initialWeight) {}
 
     /**
      * @brief マスクが有効（いずれかのボーンが0より大きいウェイトを持つ）かどうかを判定する
@@ -66,7 +66,8 @@ struct BoneMask {
      * @param[in] weight 適用するウェイト（デフォルト1.0f）
      * @return 生成された BoneMask
      */
-    static BoneMask CreateBranchMask(const SkeletonData& skeleton, const std::string& branchRootBoneName, float weight = 1.0f);
+    static BoneMask CreateBranchMask(const SkeletonData& skeleton, const std::string& branchRootBoneName,
+                                     float weight = 1.0f);
 };
 
 } // namespace Irufemi

@@ -160,14 +160,26 @@ public:
      */
     void SetCustomEffectParam(float param);
 
-    const Irufemi::Vector3& GetLocalOffsetPosition() const { return localOffsetPosition_; }
-    void SetLocalOffsetPosition(const Irufemi::Vector3& pos) { localOffsetPosition_ = pos; }
+    const Irufemi::Vector3& GetLocalOffsetPosition() const {
+        return localOffsetPosition_;
+    }
+    void SetLocalOffsetPosition(const Irufemi::Vector3& pos) {
+        localOffsetPosition_ = pos;
+    }
 
-    const Irufemi::Vector3& GetLocalOffsetRotation() const { return localOffsetRotation_; }
-    void SetLocalOffsetRotation(const Irufemi::Vector3& rot) { localOffsetRotation_ = rot; }
+    const Irufemi::Vector3& GetLocalOffsetRotation() const {
+        return localOffsetRotation_;
+    }
+    void SetLocalOffsetRotation(const Irufemi::Vector3& rot) {
+        localOffsetRotation_ = rot;
+    }
 
-    const Irufemi::Vector3& GetLocalOffsetScale() const { return localOffsetScale_; }
-    void SetLocalOffsetScale(const Irufemi::Vector3& scale) { localOffsetScale_ = scale; }
+    const Irufemi::Vector3& GetLocalOffsetScale() const {
+        return localOffsetScale_;
+    }
+    void SetLocalOffsetScale(const Irufemi::Vector3& scale) {
+        localOffsetScale_ = scale;
+    }
 
 private:
     std::unique_ptr<Irufemi::AnimatedMeshObject> animatedMesh_;

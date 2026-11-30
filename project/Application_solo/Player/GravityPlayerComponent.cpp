@@ -134,8 +134,7 @@ void GravityPlayerComponent::Update() {
         if (auto skinnedRenderer = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
             if (auto rawObj = skinnedRenderer->GetRawObject()) {
                 if (const auto* skeletonData = rawObj->GetSkeletonData()) {
-                    auto upperBodyMask =
-                        Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
+                    auto upperBodyMask = Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
                     auto leftArmMask =
                         Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:LeftShoulder", 1.0f);
                     for (size_t i = 0; i < upperBodyMask.boneWeights.size(); ++i) {
@@ -145,7 +144,8 @@ void GravityPlayerComponent::Update() {
                     }
                     animatorComp_->SetLayerMask(1, upperBodyMask);
                     isHumanoidMaskInitialized_ = true;
-                    Irufemi::Log::OutPutLog(std::cout, "[GravityPlayer] Layer 1 upperBodyMask (Spine1) initialized successfully.\n");
+                    Irufemi::Log::OutPutLog(
+                        std::cout, "[GravityPlayer] Layer 1 upperBodyMask (Spine1) initialized successfully.\n");
                 }
             }
         }
@@ -377,7 +377,8 @@ void GravityPlayerComponent::ExecuteThrowAction() {
 
         // ガレキ未保持の空撃ち時でも、入力リアクションとして右腕を素早く払うジェスチャーを再生
         if (animatorComp_ && !animatorComp_->IsLayerPlaying(1)) {
-            animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f, 0.60f, 1.4f);
+            animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                                     0.05f, 0.60f, 1.4f);
         }
         return;
     }
@@ -398,7 +399,8 @@ void GravityPlayerComponent::ExecuteThrowAction() {
     // 人型アニメーション連動: 胸と右腕を前方に力強く突き出す投擲キメポーズをレイヤー1でオーバーレイ再生
     // 振り出し（0.60秒）から適正速度（1.2倍速）で再生し、突き出しインパクトポーズをプレイヤーに確実に視認させる
     if (animatorComp_) {
-        animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f, 0.60f, 1.2f);
+        animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f,
+                                 0.60f, 1.2f);
     }
 }
 

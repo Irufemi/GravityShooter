@@ -35,8 +35,7 @@ void SelectionOutlinePass::Setup(RenderGraphBuilder& builder, const Irufemi::Ren
 
     for (const auto& p : drawManager->GetSelectionMaskQueue()) {
         if (p.vertexBufferResourceOverride) {
-            builder.RequireState(p.vertexBufferResourceOverride,
-                                 D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+            builder.RequireState(p.vertexBufferResourceOverride, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
         }
     }
 }

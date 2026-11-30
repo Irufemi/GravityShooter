@@ -7,7 +7,7 @@
 namespace Irufemi {
 class GameObject;
 class AnimatorComponent;
-}
+} // namespace Irufemi
 class PlayerTargetingComponent;
 class PlayerHealthComponent;
 class IPlayerCommand;
@@ -157,7 +157,7 @@ private:
 
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json"; ///< ステータス設定ファイルパス
 
-    PlayerHealthComponent* healthComp_ = nullptr; ///< プレイヤー体力コンポーネントの参照
+    PlayerHealthComponent* healthComp_ = nullptr;        ///< プレイヤー体力コンポーネントの参照
     Irufemi::AnimatorComponent* animatorComp_ = nullptr; ///< アニメーション制御コンポーネント（人型自機用）
     bool isHumanoidInitialized_ = false;                 ///< 人型レイヤードアニメーションの初期設定完了フラグ
     bool isHumanoidMaskInitialized_ = false;             ///< レイヤー1（右腕）ボーンマスクの確立フラグ

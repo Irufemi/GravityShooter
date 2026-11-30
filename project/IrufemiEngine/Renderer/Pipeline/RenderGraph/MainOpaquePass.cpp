@@ -22,8 +22,7 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
         }
         for (const auto& p : drawManager->GetStandard3DQueue()) {
             if (p.vertexBufferResourceOverride) {
-                builder.RequireState(p.vertexBufferResourceOverride,
-                                     D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+                builder.RequireState(p.vertexBufferResourceOverride, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
             }
         }
     }

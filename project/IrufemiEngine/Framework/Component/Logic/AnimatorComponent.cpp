@@ -85,8 +85,8 @@ void AnimatorComponent::Update() {
     }
 }
 
-void AnimatorComponent::PlayLayer(uint32_t layerIndex, const std::string& animationName, bool loop,
-                                  float fadeDuration, float startTime, float playbackSpeed) {
+void AnimatorComponent::PlayLayer(uint32_t layerIndex, const std::string& animationName, bool loop, float fadeDuration,
+                                  float startTime, float playbackSpeed) {
     if (animator_) {
         if (layerIndex == 0) {
             ApplyClipOffsetForAnimation(animationName);

@@ -62,7 +62,8 @@ void PSOManager::Initialize(ID3D12Device* device, ID3D12RootSignature* rootSig,
 
 namespace {
 /**
- * @brief 頂点シェーダーの入力シグネチャをリフレクションし、通常の頂点バッファ入力（POSITION, TEXCOORD等）が必要かを判定する
+ * @brief 頂点シェーダーの入力シグネチャをリフレクションし、通常の頂点バッファ入力（POSITION,
+ * TEXCOORD等）が必要かを判定する
  * @return 通常の頂点属性を要求する場合は true。SV_VertexID のみ等で頂点バッファ不要な全画面シェーダーの場合は false
  */
 bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {

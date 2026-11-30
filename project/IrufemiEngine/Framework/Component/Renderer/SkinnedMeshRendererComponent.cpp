@@ -223,8 +223,7 @@ void SkinnedMeshRendererComponent::OnRegisterProperties() {
         .SetTooltip("Visual offset position relative to GameObject");
     RegisterProperty("Local Offset Rotation", &localOffsetRotation_)
         .SetTooltip("Visual offset rotation (radians: Roll, Pitch, Yaw) relative to GameObject");
-    RegisterProperty("Local Offset Scale", &localOffsetScale_)
-        .SetTooltip("Visual offset scale relative to GameObject");
+    RegisterProperty("Local Offset Scale", &localOffsetScale_).SetTooltip("Visual offset scale relative to GameObject");
 }
 
 void SkinnedMeshRendererComponent::Deserialize(const nlohmann::json& j) {

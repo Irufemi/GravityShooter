@@ -24,7 +24,8 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
     const aiScene* scene = importer.ReadFile(fullPath.c_str(), aiProcess_MakeLeftHanded);
     if (!scene || scene->mNumAnimations == 0) {
         std::string err = importer.GetErrorString();
-        Log::OutPutLog(std::cerr, "[AnimationImporter] Error: Failed to import animation from '" + fullPath + "'. Assimp: " + (err.empty() ? "No animations found in scene" : err) + "\n");
+        Log::OutPutLog(std::cerr, "[AnimationImporter] Error: Failed to import animation from '" + fullPath +
+                                      "'. Assimp: " + (err.empty() ? "No animations found in scene" : err) + "\n");
         return {};
     }
     aiAnimation* animationAssimp = scene->mAnimations[0];

@@ -17,9 +17,15 @@ public:
         for (size_t i = 0; i < in.size(); ++i) {
             if (in[i] == '%' && i + 2 < in.size()) {
                 auto hexVal = [](char c) -> int {
-                    if (c >= '0' && c <= '9') return c - '0';
-                    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-                    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                    if (c >= '0' && c <= '9') {
+                        return c - '0';
+                    }
+                    if (c >= 'a' && c <= 'f') {
+                        return c - 'a' + 10;
+                    }
+                    if (c >= 'A' && c <= 'F') {
+                        return c - 'A' + 10;
+                    }
                     return -1;
                 };
                 int high = hexVal(in[i + 1]);
