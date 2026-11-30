@@ -138,6 +138,7 @@ private:
 
     float pitchAngle_ = 0.0f;     ///< 現在のピッチ角（X軸: 上下の傾き）
     float maxPitchAngle_ = 0.40f; ///< 最大ピッチ角度（約23度: 上昇時にノーズアップ）
+    float baseFlightPitch_ = 0.0f; ///< 巡航飛行時の基本前傾角（モデル側オフセット優先のため0基準）
 
     float yawAngle_ = 0.0f;     ///< 現在のヨー角（Y軸: 旋回方向への首振り）
     float maxYawAngle_ = 0.20f; ///< 最大ヨー角度（約11度: 旋回スリップ）

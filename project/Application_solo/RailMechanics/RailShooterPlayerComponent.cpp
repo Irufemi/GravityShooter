@@ -16,6 +16,7 @@ void RailShooterPlayerComponent::OnRegisterProperties() {
     RegisterProperty("MaxSpeed", &maxSpeed_);
     RegisterProperty("MaxRollAngle", &maxRollAngle_);
     RegisterProperty("MaxPitchAngle", &maxPitchAngle_);
+    RegisterProperty("BaseFlightPitch", &baseFlightPitch_);
     RegisterProperty("MaxYawAngle", &maxYawAngle_);
     RegisterProperty("HoverAmplitude", &hoverAmplitude_);
     RegisterProperty("HoverFrequency", &hoverFrequency_);
@@ -207,16 +208,11 @@ void RailShooterPlayerComponent::Update() {
     // --- 3軸姿勢制御（Pitch / Yaw / Roll）の計算 ---
     // 1. ロール（左右移動時の動的バンク）
     float targetRoll = -(currentVelocity_.x / maxSpeed_) * maxRollAngle_;
-    // 2. ピッチ（上下移動時のノーズアップ/ノーズダウン: 上昇時にノーズが上を向く）
-    float targetPitch = -(currentVelocity_.y / maxSpeed_) * maxPitchAngle_;
+    // 2. ピッチ（上下移動入力によるノーズアップ/ノーズダウン: 上昇時に体を起こす）
+    float targetPitch = baseFlightPitch_ - (currentVelocity_.y / maxSpeed_) * maxPitchAngle_;
+
     // 3. ヨー（左右移動時のスリップ角・首振り）
     float targetYaw = (currentVelocity_.x / maxSpeed_) * maxYawAngle_;
-
-    // ブースト時は前傾姿勢を少し強調
-    constexpr float kBoostPitchForwardLean = 0.05f;
-    if (currentState_ == PlayerFlightState::Boost) {
-        targetPitch += kBoostPitchForwardLean;
-    }
 
     // フレームレート非依存のLerp補間
     constexpr float kBoostRollPitchLerpSpeed = 14.0f;

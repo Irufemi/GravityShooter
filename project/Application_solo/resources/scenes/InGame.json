@@ -245,16 +245,16 @@
             },
             {
               "data": {
-                "Model File": "resources/model/PlayerCharacter/Flying.gltf",
+                "Model File": "resources/model/PlayerCharacter/T-Pose.gltf",
                 "isCullingEnabled": false,
                 "isVisible": true,
                 "localOffsetPosition": [
                   0.0,
-                  0.0,
+                  -0.6000000238418579,
                   0.0
                 ],
                 "localOffsetRotation": [
-                  0.610865,
+                  0.0,
                   3.1415927410125732,
                   0.0
                 ],
@@ -268,15 +268,23 @@
             },
             {
               "data": {
+                "Apply Root Motion": false,
                 "Default Animation": "resources/model/PlayerCharacter/Flying.gltf",
+                "Default Animation Offset Rotation": [
+                  0.44999998807907104,
+                  0.0,
+                  0.0
+                ],
                 "Fade Duration": 0.20000000298023224,
-                "Playback Speed": 1.0
+                "Playback Speed": 1.0,
+                "Root Bone Name": "mixamorig:Hips"
               },
               "type": "AnimatorComponent"
             },
             {
               "data": {
                 "Acceleration": 55.0,
+                "BaseFlightPitch": 0.0,
                 "Friction": 10.0,
                 "HoverAmplitude": 0.30000001192092896,
                 "HoverFrequency": 2.0,
@@ -2603,6 +2611,7 @@
         {
           "data": {
             "Boss Explosion Effect Path": "resources/prefabs/boss_explosion_effect.json",
+            "Debris Trail Effect Path": "resources/prefabs/debris_trail_effect.json",
             "Dust Effect Path": "resources/prefabs/debris_dust_effect.json",
             "Enemy Explosion Effect Path": "resources/prefabs/enemy_explosion_effect.json",
             "Hit Effect Path": "resources/prefabs/normal_attack_hit_effect.json",

@@ -104,6 +104,39 @@ public:
     void ClearAllBoneRotationOffsets();
 
     /**
+     * @brief デフォルトアニメーション再生時のルートボーン回転オフセット（オイラー角）を設定する
+     * @param[in] rotOffset 回転オフセット
+     */
+    void SetDefaultAnimationOffsetRotation(const Vector3& rotOffset) {
+        defaultAnimationOffsetRotation_ = rotOffset;
+    }
+    const Vector3& GetDefaultAnimationOffsetRotation() const {
+        return defaultAnimationOffsetRotation_;
+    }
+
+    /**
+     * @brief 特定アニメーション再生時のルートボーン回転オフセット（オイラー角）を設定する
+     * @param[in] animName アニメーション名
+     * @param[in] rotOffset 回転オフセット
+     */
+    void SetAnimationRotationOffset(const std::string& animName, const Vector3& rotOffset);
+    Vector3 GetAnimationRotationOffset(const std::string& animName) const;
+
+    /**
+     * @brief ルートボーン名を設定する（デフォルト: "mixamorig:Hips"）
+     * @param[in] boneName ルートボーン名
+     */
+    void SetRootBoneName(const std::string& boneName) {
+        rootBoneName_ = boneName;
+    }
+    const std::string& GetRootBoneName() const {
+        return rootBoneName_;
+    }
+
+    nlohmann::json Serialize() override;
+    void Deserialize(const nlohmann::json& j) override;
+
+    /**
      * @brief ComponentName を取得する。
      * @return 取得された ComponentName
      */
@@ -135,12 +168,18 @@ public:
     }
 
 private:
+    void ApplyClipOffsetForAnimation(const std::string& animationName);
+
     std::unique_ptr<Irufemi::Animator> animator_;
     std::string defaultAnimation_ = "";
     std::string currentLoadedAnimation_ = "";
     float playbackSpeed_ = 1.0f;
     bool applyRootMotion_ = false;
     float defaultFadeDuration_ = 0.2f;
+
+    Vector3 defaultAnimationOffsetRotation_ = {0.0f, 0.0f, 0.0f};
+    std::unordered_map<std::string, Vector3> animationRotationOffsets_;
+    std::string rootBoneName_ = "mixamorig:Hips";
 
     class SkinnedMeshRendererComponent* cachedRenderer_ = nullptr;
 };

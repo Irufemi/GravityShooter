@@ -5,6 +5,7 @@
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Core/Math/MathFunction.h"
+#include "Core/Utility/JsonUtility.h"
 
 namespace Irufemi {
 
@@ -38,6 +39,7 @@ void AnimatorComponent::Play(const std::string& animationName, bool loop, float 
     defaultAnimation_ = animationName;
     currentLoadedAnimation_ = animationName;
     float actualFade = (fadeDuration >= 0.0f) ? fadeDuration : defaultFadeDuration_;
+    ApplyClipOffsetForAnimation(animationName);
     animator_->Play(animationName, loop, actualFade);
 }
 
@@ -86,6 +88,9 @@ void AnimatorComponent::Update() {
 void AnimatorComponent::PlayLayer(uint32_t layerIndex, const std::string& animationName, bool loop,
                                   float fadeDuration, float startTime, float playbackSpeed) {
     if (animator_) {
+        if (layerIndex == 0) {
+            ApplyClipOffsetForAnimation(animationName);
+        }
         float fade = (fadeDuration >= 0.0f) ? fadeDuration : defaultFadeDuration_;
         animator_->PlayLayer(layerIndex, animationName, loop, fade, startTime, playbackSpeed);
     }
@@ -134,6 +139,68 @@ void AnimatorComponent::ClearAllBoneRotationOffsets() {
     }
 }
 
+void AnimatorComponent::ApplyClipOffsetForAnimation(const std::string& animationName) {
+    if (!animator_ || rootBoneName_.empty()) {
+        return;
+    }
+
+    // 1. 個別登録されたオフセットがあれば適用
+    auto it = animationRotationOffsets_.find(animationName);
+    if (it != animationRotationOffsets_.end()) {
+        Quaternion q = Math::ToQuaternionFromEuler(it->second);
+        animator_->SetBoneRotationOffset(rootBoneName_, q);
+        return;
+    }
+
+    // 2. デフォルトアニメーションオフセットが非ゼロなら適用
+    if (defaultAnimationOffsetRotation_.x != 0.0f || defaultAnimationOffsetRotation_.y != 0.0f ||
+        defaultAnimationOffsetRotation_.z != 0.0f) {
+        Quaternion q = Math::ToQuaternionFromEuler(defaultAnimationOffsetRotation_);
+        animator_->SetBoneRotationOffset(rootBoneName_, q);
+        return;
+    }
+
+    // 3. なければクリア
+    animator_->ClearBoneRotationOffset(rootBoneName_);
+}
+
+void AnimatorComponent::SetAnimationRotationOffset(const std::string& animName, const Vector3& rotOffset) {
+    animationRotationOffsets_[animName] = rotOffset;
+    if (currentLoadedAnimation_ == animName || defaultAnimation_ == animName) {
+        ApplyClipOffsetForAnimation(animName);
+    }
+}
+
+Vector3 AnimatorComponent::GetAnimationRotationOffset(const std::string& animName) const {
+    auto it = animationRotationOffsets_.find(animName);
+    if (it != animationRotationOffsets_.end()) {
+        return it->second;
+    }
+    return {0.0f, 0.0f, 0.0f};
+}
+
+nlohmann::json AnimatorComponent::Serialize() {
+    nlohmann::json j = Component::Serialize();
+    if (!animationRotationOffsets_.empty()) {
+        nlohmann::json offsetsObj = nlohmann::json::object();
+        for (const auto& [name, rot] : animationRotationOffsets_) {
+            offsetsObj[name] = JsonUtility::ToJson(rot);
+        }
+        j["Animation Offsets"] = offsetsObj;
+    }
+    return j;
+}
+
+void AnimatorComponent::Deserialize(const nlohmann::json& j) {
+    Component::Deserialize(j);
+    if (j.contains("Animation Offsets") && j["Animation Offsets"].is_object()) {
+        animationRotationOffsets_.clear();
+        for (auto it = j["Animation Offsets"].begin(); it != j["Animation Offsets"].end(); ++it) {
+            animationRotationOffsets_[it.key()] = JsonUtility::ToVector3(it.value());
+        }
+    }
+}
+
 void AnimatorComponent::OnRegisterProperties() {
     RegisterProperty("Default Animation", &defaultAnimation_).SetTooltip("The name of the initial animation to play");
 
@@ -143,6 +210,12 @@ void AnimatorComponent::OnRegisterProperties() {
         .SetTooltip("Apply animation root motion to GameObject transform");
 
     RegisterProperty("Fade Duration", &defaultFadeDuration_).SetTooltip("Crossfade transition duration in seconds");
+
+    RegisterProperty("Default Animation Offset Rotation", &defaultAnimationOffsetRotation_)
+        .SetTooltip("Root bone rotation offset (Euler: Pitch, Yaw, Roll) applied during default animation playback");
+
+    RegisterProperty("Root Bone Name", &rootBoneName_)
+        .SetTooltip("Bone name to which procedural rotation offsets are applied (default: mixamorig:Hips)");
 }
 
 } // namespace Irufemi
