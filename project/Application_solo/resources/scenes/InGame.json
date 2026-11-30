@@ -245,9 +245,34 @@
             },
             {
               "data": {
-                "modelName": "resources/model/PlayerCraft/PlayerCraft.obj"
+                "Model File": "resources/model/PlayerCharacter/Flying.gltf",
+                "isCullingEnabled": false,
+                "isVisible": true,
+                "localOffsetPosition": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "localOffsetRotation": [
+                  0.610865,
+                  3.1415927410125732,
+                  0.0
+                ],
+                "localOffsetScale": [
+                  1.0,
+                  1.0,
+                  1.0
+                ]
               },
-              "type": "MeshRendererComponent"
+              "type": "SkinnedMeshRendererComponent"
+            },
+            {
+              "data": {
+                "Default Animation": "resources/model/PlayerCharacter/Flying.gltf",
+                "Fade Duration": 0.20000000298023224,
+                "Playback Speed": 1.0
+              },
+              "type": "AnimatorComponent"
             },
             {
               "data": {

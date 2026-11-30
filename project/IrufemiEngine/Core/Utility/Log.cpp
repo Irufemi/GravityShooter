@@ -57,6 +57,7 @@ void Log::OutPutLog(std::ostream& os, const std::string& message) {
 
     if (logStream_.is_open()) {
         logStream_ << message << "\n";
+        logStream_.flush();
     }
     logHistory_.WithWrite([&](LogContainer& history) {
         history.push_back({message, isError});

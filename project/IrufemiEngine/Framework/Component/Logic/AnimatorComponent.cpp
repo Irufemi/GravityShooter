@@ -83,6 +83,57 @@ void AnimatorComponent::Update() {
     }
 }
 
+void AnimatorComponent::PlayLayer(uint32_t layerIndex, const std::string& animationName, bool loop,
+                                  float fadeDuration, float startTime, float playbackSpeed) {
+    if (animator_) {
+        float fade = (fadeDuration >= 0.0f) ? fadeDuration : defaultFadeDuration_;
+        animator_->PlayLayer(layerIndex, animationName, loop, fade, startTime, playbackSpeed);
+    }
+}
+
+void AnimatorComponent::StopLayer(uint32_t layerIndex, float fadeDuration) {
+    if (animator_) {
+        animator_->StopLayer(layerIndex, fadeDuration);
+    }
+}
+
+void AnimatorComponent::SetLayerMask(uint32_t layerIndex, const BoneMask& mask) {
+    if (animator_) {
+        animator_->SetLayerMask(layerIndex, mask);
+    }
+}
+
+void AnimatorComponent::SetLayerWeight(uint32_t layerIndex, float weight) {
+    if (animator_) {
+        animator_->SetLayerWeight(layerIndex, weight);
+    }
+}
+
+bool AnimatorComponent::IsLayerPlaying(uint32_t layerIndex) const {
+    if (animator_) {
+        return animator_->IsLayerPlaying(layerIndex);
+    }
+    return false;
+}
+
+void AnimatorComponent::SetBoneRotationOffset(const std::string& boneName, const Quaternion& offsetRotation) {
+    if (animator_) {
+        animator_->SetBoneRotationOffset(boneName, offsetRotation);
+    }
+}
+
+void AnimatorComponent::ClearBoneRotationOffset(const std::string& boneName) {
+    if (animator_) {
+        animator_->ClearBoneRotationOffset(boneName);
+    }
+}
+
+void AnimatorComponent::ClearAllBoneRotationOffsets() {
+    if (animator_) {
+        animator_->ClearAllBoneRotationOffsets();
+    }
+}
+
 void AnimatorComponent::OnRegisterProperties() {
     RegisterProperty("Default Animation", &defaultAnimation_).SetTooltip("The name of the initial animation to play");
 

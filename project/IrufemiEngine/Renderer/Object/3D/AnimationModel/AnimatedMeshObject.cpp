@@ -11,6 +11,7 @@
 #include "Resource/Model/ModelManager.h"
 #include "Resource/Model/AnimationManager.h"
 #include "Resource/Model/Data/ObjModel.h"
+#include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Object/Batch/PrimitiveBatch.h"
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/Camera/CameraManager.h"
@@ -24,6 +25,9 @@ AnimatedMeshObject::~AnimatedMeshObject() {}
 
 void AnimatedMeshObject::Initialize(const std::string& filename) {
     filename_ = filename;
+    isResourceInitialized_ = false;
+    localMatrix_ = Irufemi::Math::MakeIdentity4x4();
+    worldMatrix_ = Irufemi::Math::MakeIdentity4x4();
 
     IRUFEMI_ASSERT(engine_ && "AnimatedMeshObject::Initialize: ModelManager is not set.");
     modelHandle_ = engine_->GetObjModelManager()->LoadModel(filename);
@@ -39,6 +43,7 @@ void AnimatedMeshObject::Initialize(const std::string& filename) {
 }
 
 void AnimatedMeshObject::InitializeResources() {
+    isResourceInitialized_ = true;
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
     if (!m || !m->cpuModel) {
         return;
@@ -76,8 +81,6 @@ void AnimatedMeshObject::InitializeResources() {
             skinCluster_ = engine_->GetAnimationManager()->CreateSkinCluster(skeletonData_, *m->cpuModel);
         }
     }
-
-    Update();
 }
 
 void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
@@ -95,7 +98,7 @@ void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
         return;
     }
 
-    if (meshResources_.empty()) {
+    if (!isResourceInitialized_) {
         InitializeResources();
     }
     if (meshResources_.empty()) {
@@ -153,6 +156,18 @@ void AnimatedMeshObject::SyncBeforeDraw() {
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
     if (m && m->cpuModel && !m->cpuModel->skinClusterData.empty() && currentPose_) {
         AnimationManager::SkinClusterUpdate(skinCluster_, *currentPose_, frameIndex);
+    }
+}
+
+void AnimatedMeshObject::Setup(RenderGraphBuilder& builder) {
+    auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
+    if (!m || !m->cpuModel || m->cpuModel->skinClusterData.empty() || !engine_) {
+        return;
+    }
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    if (skinCluster_.skinnedVertexResource[frameIndex]) {
+        builder.RequireState(skinCluster_.skinnedVertexResource[frameIndex].Get(),
+                             D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     }
 }
 

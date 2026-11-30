@@ -29,6 +29,10 @@ public:
      */
     void DispatchCompute() override;
     /**
+     * @brief RenderGraph構築時にリソース依存状態を宣言する。
+     */
+    void Setup(RenderGraphBuilder& builder) override;
+    /**
      * @brief Initialize を実行する。
      */
     void Initialize(const std::string& filename);
@@ -79,12 +83,13 @@ private:
     std::vector<D3D12_VERTEX_BUFFER_VIEW> drawVbvs_;
     std::vector<D3D12_VERTEX_BUFFER_VIEW> outlineVbvs_;
 
-    Irufemi::Matrix4x4 localMatrix_;
-    Irufemi::Matrix4x4 worldMatrix_;
+    Irufemi::Matrix4x4 localMatrix_ = Irufemi::Math::MakeIdentity4x4();
+    Irufemi::Matrix4x4 worldMatrix_ = Irufemi::Math::MakeIdentity4x4();
 
     uint32_t lastSkinnedFrameIndex_ = 0;
     std::string filename_;
     bool isCulled_ = false;
+    bool isResourceInitialized_ = false;
 };
 
 } // namespace Irufemi

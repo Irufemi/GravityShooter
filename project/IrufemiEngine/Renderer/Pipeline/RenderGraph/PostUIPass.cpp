@@ -51,22 +51,12 @@ void PostUIPass::Execute(const Irufemi::RenderContext& rc) {
                 continue;
             }
 
-            // 定数バッファが未作成なら確保
-            if (!fadeConstantBuffer_) {
-                const uint32_t bufferSize = (sizeof(FadeConstantBuffer) + 255) & ~255;
-                fadeConstantBuffer_ = dxCommon->CreateBufferResource(bufferSize);
-                if (fadeConstantBuffer_) {
-                    fadeConstantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedFadeBuffer_));
-                }
-            }
-
-            if (!mappedFadeBuffer_) {
+            // DrawManagerの中央フレームリソースからフェード用定数バッファアドレスを更新・取得
+            D3D12_GPU_VIRTUAL_ADDRESS cbAddress =
+                drawManager->UpdateAndGetFadeConstantBuffer(fade.color, fade.intensity);
+            if (cbAddress == 0) {
                 continue;
             }
-
-            // フェードパラメータの転送
-            mappedFadeBuffer_->color = fade.color;
-            mappedFadeBuffer_->intensity = fade.intensity;
 
             // ターゲットおよびビューポートの設定
             cmdList->OMSetRenderTargets(1, &rc.outputRTV, false, nullptr);
@@ -80,8 +70,7 @@ void PostUIPass::Execute(const Irufemi::RenderContext& rc) {
             engine->ApplyPSO("FadeOverlay");
 
             cmdList->SetGraphicsRootSignature(dxCommon->GetRootSignature());
-            cmdList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Material),
-                                                       fadeConstantBuffer_->GetGPUVirtualAddress());
+            cmdList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Material), cbAddress);
 
             cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             cmdList->IASetVertexBuffers(0, 0, nullptr);

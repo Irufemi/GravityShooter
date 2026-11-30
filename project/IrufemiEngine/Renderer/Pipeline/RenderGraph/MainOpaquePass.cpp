@@ -20,6 +20,12 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
         if (auto dx = drawManager->GetDxCommon()) {
             builder.RequireState(dx->GetDepthStencilResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
         }
+        for (const auto& p : drawManager->GetStandard3DQueue()) {
+            if (p.vertexBufferResourceOverride) {
+                builder.RequireState(p.vertexBufferResourceOverride,
+                                     D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+            }
+        }
     }
 
     if (engine) {

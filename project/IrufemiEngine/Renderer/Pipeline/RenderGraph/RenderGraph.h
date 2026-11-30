@@ -148,12 +148,21 @@ public:
     void SetFinalResourceState(ID3D12Resource* resource, D3D12_RESOURCE_STATES state);
 
     /**
+     * @struct TrackedResource
+     * @brief RenderGraph が自動バリア解決のために内部追跡するリソース情報
+     */
+    struct TrackedResource {
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
+        bool isBuffer = false;
+    };
+
+    /**
      * @brief リソースの現在の追跡ステートを取得する
      */
     D3D12_RESOURCE_STATES GetResourceState(ID3D12Resource* resource) const {
         auto it = resourceStates_.find(resource);
         if (it != resourceStates_.end()) {
-            return it->second;
+            return it->second.state;
         }
         return D3D12_RESOURCE_STATE_COMMON; // 未追跡の場合はデフォルトを返す
     }
@@ -161,7 +170,7 @@ public:
 private:
     RenderGraphBuilder builder_;
     std::vector<std::unique_ptr<IRenderPass>> passes_;
-    std::unordered_map<ID3D12Resource*, D3D12_RESOURCE_STATES> resourceStates_;
+    std::unordered_map<ID3D12Resource*, TrackedResource> resourceStates_;
     std::unordered_map<ID3D12Resource*, D3D12_RESOURCE_STATES> finalResourceStates_;
 
     std::unique_ptr<TransientResourceManager> transientResourceManager_;

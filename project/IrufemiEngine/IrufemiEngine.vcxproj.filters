@@ -750,6 +750,9 @@
     <ClCompile Include="Resource\Model\AnimationManager.cpp">
       <Filter>Resource\Model</Filter>
     </ClCompile>
+    <ClCompile Include="Resource\Model\Data\BoneMask.cpp">
+      <Filter>Resource\Model\Data</Filter>
+    </ClCompile>
     <ClCompile Include="Resource\Model\ModelManager.cpp">
       <Filter>Resource\Model</Filter>
     </ClCompile>
@@ -1482,6 +1485,9 @@
       <Filter>Resource\Model\Data</Filter>
     </ClInclude>
     <ClInclude Include="Resource\Model\Data\ObjModel.h">
+      <Filter>Resource\Model\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Resource\Model\Data\BoneMask.h">
       <Filter>Resource\Model\Data</Filter>
     </ClInclude>
     <ClInclude Include="Resource\Model\Data\SkeletonData.h">

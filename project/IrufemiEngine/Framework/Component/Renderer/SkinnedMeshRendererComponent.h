@@ -127,6 +127,24 @@ public:
     }
 
     /**
+     * @brief フラストゥムカリングの有効/無効を設定する
+     * @param[in] enabled 設定する CullingEnabled の値
+     */
+    void SetCullingEnabled(bool enabled) {
+        isCullingEnabled_ = enabled;
+        if (animatedMesh_) {
+            animatedMesh_->SetCullingEnabled(enabled);
+        }
+    }
+    /**
+     * @brief CullingEnabled かどうかを判定する。
+     * @return 判定結果 (true/false)
+     */
+    bool IsCullingEnabled() const {
+        return isCullingEnabled_;
+    }
+
+    /**
      * @brief EnableEffectMask を設定する。
      * @param[in] enable 設定する EnableEffectMask の値
      */
@@ -142,13 +160,27 @@ public:
      */
     void SetCustomEffectParam(float param);
 
+    const Irufemi::Vector3& GetLocalOffsetPosition() const { return localOffsetPosition_; }
+    void SetLocalOffsetPosition(const Irufemi::Vector3& pos) { localOffsetPosition_ = pos; }
+
+    const Irufemi::Vector3& GetLocalOffsetRotation() const { return localOffsetRotation_; }
+    void SetLocalOffsetRotation(const Irufemi::Vector3& rot) { localOffsetRotation_ = rot; }
+
+    const Irufemi::Vector3& GetLocalOffsetScale() const { return localOffsetScale_; }
+    void SetLocalOffsetScale(const Irufemi::Vector3& scale) { localOffsetScale_ = scale; }
+
 private:
     std::unique_ptr<Irufemi::AnimatedMeshObject> animatedMesh_;
     std::string modelFilename_ = "";
     std::string currentLoadedFilename_ = "";
 
+    Irufemi::Vector3 localOffsetPosition_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 localOffsetRotation_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 localOffsetScale_ = {1.0f, 1.0f, 1.0f};
+
     const Irufemi::SkeletonPose* poseOverride_ = nullptr;
     bool isVisible_ = true;
+    bool isCullingEnabled_ = false;
 
     std::unordered_map<size_t, Irufemi::ObjMaterial> materialOverrides_;
     bool materialOverridesDirty_ = false;

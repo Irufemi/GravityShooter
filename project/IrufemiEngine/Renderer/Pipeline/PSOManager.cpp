@@ -1,5 +1,7 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "Renderer/Pipeline/PSOManager.h"
+#include <d3d12shader.h>
+#include <dxcapi.h>
 #include <cstring>
 #include <cassert>
 #include <filesystem>
@@ -58,6 +60,51 @@ void PSOManager::Initialize(ID3D12Device* device, ID3D12RootSignature* rootSig,
     cacheKeysByName_.clear();
 }
 
+namespace {
+/**
+ * @brief 頂点シェーダーの入力シグネチャをリフレクションし、通常の頂点バッファ入力（POSITION, TEXCOORD等）が必要かを判定する
+ * @return 通常の頂点属性を要求する場合は true。SV_VertexID のみ等で頂点バッファ不要な全画面シェーダーの場合は false
+ */
+bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {
+    if (!vsBlob) {
+        return false;
+    }
+
+    Microsoft::WRL::ComPtr<IDxcUtils> utils;
+    if (FAILED(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)))) {
+        return true;
+    }
+
+    DxcBuffer buffer{};
+    buffer.Ptr = vsBlob->GetBufferPointer();
+    buffer.Size = vsBlob->GetBufferSize();
+    buffer.Encoding = DXC_CP_ACP;
+
+    Microsoft::WRL::ComPtr<ID3D12ShaderReflection> reflection;
+    if (FAILED(utils->CreateReflection(&buffer, IID_PPV_ARGS(&reflection)))) {
+        return true;
+    }
+
+    D3D12_SHADER_DESC shaderDesc{};
+    if (FAILED(reflection->GetDesc(&shaderDesc))) {
+        return true;
+    }
+
+    // 頂点入力パラメータを走査
+    for (UINT i = 0; i < shaderDesc.InputParameters; ++i) {
+        D3D12_SIGNATURE_PARAMETER_DESC paramDesc{};
+        if (SUCCEEDED(reflection->GetInputParameterDesc(i, &paramDesc))) {
+            // SV_VertexID や SV_InstanceID 以外の通常の頂点入力（POSITION 等）が存在する場合
+            if (paramDesc.SystemValueType == D3D_NAME_UNDEFINED) {
+                return true;
+            }
+        }
+    }
+
+    return false; // 頂点バッファ入力レイアウト不要（全画面三角形やプロシージャル頂点生成など）
+}
+} // namespace
+
 void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc& desc) {
     std::unique_lock<std::shared_mutex> lock(psoMutex_);
 
@@ -70,7 +117,16 @@ void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc
         cacheKeysByName_.erase(it);
     }
 
-    shaderRegistry_[name] = desc;
+    PipelineStateDesc resolvedDesc = desc;
+    // 一線級エンジン標準: シェーダーリフレクションによるInputLayout自動判定
+    // 頂点シェーダーが通常の頂点属性を要求しない場合（全画面パス等）、自動で useNullInputLayout を有効化
+    if (resolvedDesc.shaders.vsBlob && !resolvedDesc.useNullInputLayout) {
+        if (!CheckShaderNeedsInputLayout(resolvedDesc.shaders.vsBlob.Get())) {
+            resolvedDesc.useNullInputLayout = true;
+        }
+    }
+
+    shaderRegistry_[name] = resolvedDesc;
 }
 
 ID3D12PipelineState* PSOManager::GetPSO(const std::string& name, Irufemi::BlendMode blend, DepthWrite depth,

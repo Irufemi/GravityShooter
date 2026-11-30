@@ -2,8 +2,11 @@
 
 #include <string>
 #include <memory>
+#include <vector>
+#include <unordered_map>
 #include "Resource/Model/Data/Animation.h"
 #include "Resource/Model/Data/SkeletonPose.h"
+#include "Resource/Model/Data/BoneMask.h"
 
 class IrufemiEngine;
 
@@ -28,6 +31,66 @@ public:
 
     /// @brief アニメーションをロードして再生する
     void Play(const std::string& filename, bool loop = true, float fadeDuration = 0.0f);
+
+    using LayerIndex = uint32_t;
+
+    /**
+     * @brief 特定レイヤーでアニメーションを再生する（Layer 0はベースレイヤー）
+     * @param[in] layerIndex レイヤー番号（1以上はオーバーレイレイヤー）
+     * @param[in] filename アニメーションファイル名
+     * @param[in] loop ループ再生するか
+     * @param[in] fadeDuration フェード時間
+     * @param[in] startTime 再生開始時刻（秒）
+     * @param[in] playbackSpeed 再生速度倍率
+     */
+    void PlayLayer(LayerIndex layerIndex, const std::string& filename, bool loop = true, float fadeDuration = 0.2f,
+                   float startTime = 0.0f, float playbackSpeed = 1.0f);
+
+    /**
+     * @brief 特定レイヤーのアニメーションを停止する
+     * @param[in] layerIndex レイヤー番号
+     * @param[in] fadeDuration フェードアウト時間（0.0fで即時停止）
+     */
+    void StopLayer(LayerIndex layerIndex, float fadeDuration = 0.0f);
+
+    /**
+     * @brief 特定レイヤーのボーンマスクを設定する
+     * @param[in] layerIndex レイヤー番号
+     * @param[in] mask 適用するボーンマスク
+     */
+    void SetLayerMask(LayerIndex layerIndex, const BoneMask& mask);
+
+    /**
+     * @brief 特定レイヤーのブレンド重みを設定する
+     * @param[in] layerIndex レイヤー番号
+     * @param[in] weight レイヤー全体の重み (0.0f ~ 1.0f)
+     */
+    void SetLayerWeight(LayerIndex layerIndex, float weight);
+
+    /**
+     * @brief 特定レイヤーが再生中かどうかを取得する
+     * @param[in] layerIndex レイヤー番号
+     * @return 再生中なら true
+     */
+    [[nodiscard]] bool IsLayerPlaying(LayerIndex layerIndex) const;
+
+    /**
+     * @brief 特定のボーンに動的なプロシージャル回転オフセットを加算する（Aim Offset / 前傾チルト用）
+     * @param[in] boneName 対象ボーン名（例: "mixamorig:Hips"）
+     * @param[in] offsetRotation 加算する回転クォータニオン
+     */
+    void SetBoneRotationOffset(const std::string& boneName, const Quaternion& offsetRotation);
+
+    /**
+     * @brief 特定ボーンの回転オフセットを解除する
+     * @param[in] boneName 解除するボーン名
+     */
+    void ClearBoneRotationOffset(const std::string& boneName);
+
+    /**
+     * @brief 全ボーンの回転オフセットを解除する
+     */
+    void ClearAllBoneRotationOffsets();
 
     /// @brief 時間を進めて指定されたポーズを更新する
     void Update(SkeletonPose& targetPose);
@@ -92,6 +155,30 @@ private:
     // ルートモーション用
     Vector3 deltaRootTranslation_ = {0.0f, 0.0f, 0.0f};
     Quaternion deltaRootRotation_ = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    // --- レイヤードブレンド管理 ---
+    struct LayerState {
+        std::shared_ptr<Animation> animation;
+        std::string animationName;
+        float time = 0.0f;
+        float weight = 1.0f;
+        float playbackSpeed = 1.0f;
+        bool isLooping = true;
+        bool isPlaying = false;
+        BoneMask mask;
+
+        // レイヤー内クロスフェード用
+        std::shared_ptr<Animation> previousAnimation;
+        float previousTime = 0.0f;
+        float fadeTimer = 0.0f;
+        float fadeDuration = 0.0f;
+        bool isBlending = false;
+        bool previousIsLooping = false;
+    };
+    std::vector<LayerState> layers_;
+
+    // --- プロシージャル・ボーンオフセット管理 ---
+    std::unordered_map<std::string, Quaternion> boneRotationOffsets_;
 
     // ヘルパ
     /**

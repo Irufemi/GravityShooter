@@ -778,6 +778,7 @@ public:
     const FogParams& GetFogParams() const {
         return fogParams_;
     }
+    D3D12_GPU_VIRTUAL_ADDRESS UpdateAndGetFadeConstantBuffer(const Irufemi::Vector4& color, float intensity);
     /**
      * @brief RenderGraph を取得する。
      * @return 取得された RenderGraph
@@ -842,6 +843,15 @@ private:
             D3D12_GPU_VIRTUAL_ADDRESS lightCommon; // register b1
             D3D12_GPU_VIRTUAL_ADDRESS fog;         // register b0 (FogPass)
         } frameData{};
+
+        // 画面遷移フェード（暗転）用オーバーレイ定数バッファ（フレームリング管理）
+        struct FadeBufferData {
+            Irufemi::Vector4 color{0.0f, 0.0f, 0.0f, 1.0f};
+            float intensity = 0.0f;
+            float padding[3]{};
+        };
+        Microsoft::WRL::ComPtr<ID3D12Resource> fadeConstantResource;
+        FadeBufferData* mappedFadeData = nullptr;
     };
     std::array<FrameResource, Irufemi::kMaxFramesInFlight> frameResources_;
 
@@ -855,6 +865,10 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D12CommandSignature> commandSignature_;
     bool vSyncEnabled_ = true;
+
+    // スワップチェーンバックバッファのステート追跡（リサイズ時のCOMMON初期化・遷移整合性保持）
+    std::array<D3D12_RESOURCE_STATES, 2> backBufferStates_ = {D3D12_RESOURCE_STATE_COMMON,
+                                                              D3D12_RESOURCE_STATE_COMMON};
 };
 
 } // namespace Irufemi

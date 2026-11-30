@@ -5,19 +5,26 @@
 #include "Core/Utility/ErrorUtility.h"
 #include <filesystem>
 #include "Resource/Model/AssimpMutex.h"
+#include "Resource/Model/AssimpIOSystem.h"
+#include "Core/Utility/Log.h"
+#include <iostream>
 
 using namespace Irufemi;
 
 Animation AnimationImporter::Import(const std::string& fullPath) {
     Animation animation;
     if (!std::filesystem::exists(fullPath)) {
+        Log::OutPutLog(std::cerr, "[AnimationImporter] Error: File does not exist: " + fullPath + "\n");
         return {};
     }
 
     std::lock_guard<std::mutex> lock(Irufemi::AssimpMutex::Get());
     Assimp::Importer importer;
+    importer.SetIOHandler(new AssimpIOSystem());
     const aiScene* scene = importer.ReadFile(fullPath.c_str(), aiProcess_MakeLeftHanded);
     if (!scene || scene->mNumAnimations == 0) {
+        std::string err = importer.GetErrorString();
+        Log::OutPutLog(std::cerr, "[AnimationImporter] Error: Failed to import animation from '" + fullPath + "'. Assimp: " + (err.empty() ? "No animations found in scene" : err) + "\n");
         return {};
     }
     aiAnimation* animationAssimp = scene->mAnimations[0];

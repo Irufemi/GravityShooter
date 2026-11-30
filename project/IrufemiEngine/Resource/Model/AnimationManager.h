@@ -7,6 +7,7 @@
 #include "Resource/Model/Data/SkeletonData.h"
 #include "Resource/Model/Data/SkeletonPose.h"
 #include "Resource/Model/Data/SkinCluster.h"
+#include "Resource/Model/Data/BoneMask.h"
 #include <optional>
 #include <unordered_map>
 #include <memory>
@@ -165,6 +166,26 @@ public: // 静的ヘルパ
      */
     static void BlendAnimation(SkeletonPose& skeleton, const Animation& animA, float timeA, const Animation& animB,
                                float timeB, float weight, bool applyRootTranslation = true);
+
+    /**
+     * @brief マスク付きレイヤードアニメーションをSkeletonPoseにオーバーレイ適用する（UE5 Layered blend per bone準拠）
+     * @param[in,out] skeleton 対象のSkeletonPose（すでにベースアニメーションが適用された状態）
+     * @param[in] layerAnim オーバーレイするレイヤーアニメーション
+     * @param[in] layerTime レイヤーアニメーションの再生時刻
+     * @param[in] mask 対象ボーンマスク（各ジョイントの重み 0.0〜1.0）
+     * @param[in] layerWeight レイヤー全体の全体重み（0.0〜1.0）
+     * @param[in] applyRootTranslation ルート移動を適用するか
+     */
+    static void ApplyMaskedAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
+                                     const BoneMask& mask, float layerWeight = 1.0f, bool applyRootTranslation = false);
+
+    /**
+     * @brief 特定のボーンに対して動的なプロシージャル回転オフセットを適用する（Aim Offset / 前傾チルト用）
+     * @param[in,out] skeleton 対象のSkeletonPose
+     * @param[in] jointIndex 対象ジョイントのインデックス
+     * @param[in] offsetRotation 乗算する追加回転クォータニオン
+     */
+    static void ApplyBoneRotationOffset(SkeletonPose& skeleton, int32_t jointIndex, const Quaternion& offsetRotation);
 
     /**
      * @brief SkinCluster（行列パレット）を更新してGPUバッファに書き込む

@@ -33,6 +33,9 @@
 #include "Core/Utility/JsonUtility.h"
 #include "Combat/ScoreManagerComponent.h"
 #include "Audio/SoundHelper.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Resource/Model/Data/BoneMask.h"
+#include "Resource/Model/AnimationManager.h"
 
 void GravityPlayerComponent::LoadStatusFromJson() {
     if (statusDataPath_.empty()) {
@@ -103,11 +106,49 @@ void GravityPlayerComponent::Start() {
     if (scene) {
         debrisManagerObj_ = scene->FindGameObject("DebrisManager");
     }
+
+    // --- 人型自機のレイヤードアニメーション＆姿勢補正セットアップ ---
+    animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    if (animatorComp_) {
+        // 1. レイヤー0（ベース飛行姿勢）を再生
+        animatorComp_->PlayLayer(0, "resources/model/PlayerCharacter/Flying.gltf", true, 0.0f);
+        isHumanoidInitialized_ = true;
+
+        // 2. 投擲モーション（Standing 1H Magic Attack 01.gltf）を事前にプリロードして初回入力スパイクを解消
+        if (auto engine = GetEngine()) {
+            if (auto animMgr = engine->GetAnimationManager()) {
+                animMgr->LoadAnimationFile("resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf");
+            }
+        }
+    }
 }
 
 void GravityPlayerComponent::Update() {
     if (healthComp_ && healthComp_->IsDead()) {
         return;
+    }
+
+    // 人型レイヤードアニメーションのマスク遅延初期化（非同期モデルロード完了待ち）
+    // UE5 Upper Body Blend 準拠: Spine1（上半身全体）からマスクを生成し、左腕は飛行姿勢維持のため除外
+    if (!isHumanoidMaskInitialized_ && animatorComp_) {
+        if (auto skinnedRenderer = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+            if (auto rawObj = skinnedRenderer->GetRawObject()) {
+                if (const auto* skeletonData = rawObj->GetSkeletonData()) {
+                    auto upperBodyMask =
+                        Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
+                    auto leftArmMask =
+                        Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:LeftShoulder", 1.0f);
+                    for (size_t i = 0; i < upperBodyMask.boneWeights.size(); ++i) {
+                        if (leftArmMask.GetWeight(i) > 0.0f) {
+                            upperBodyMask.SetWeight(i, 0.0f); // 左腕はLayer 0（飛行滑空姿勢）を100%維持
+                        }
+                    }
+                    animatorComp_->SetLayerMask(1, upperBodyMask);
+                    isHumanoidMaskInitialized_ = true;
+                    Irufemi::Log::OutPutLog(std::cout, "[GravityPlayer] Layer 1 upperBodyMask (Spine1) initialized successfully.\n");
+                }
+            }
+        }
     }
 
     auto engine = GetEngine();
@@ -333,6 +374,11 @@ void GravityPlayerComponent::ExecuteThrowAction() {
             scoreMgr->TriggerPopup(CombatPopupType::NoDebris, 0, 0.55f);
         }
         SoundHelper::Play(GameSE::HudSnap);
+
+        // ガレキ未保持の空撃ち時でも、入力リアクションとして右腕を素早く払うジェスチャーを再生
+        if (animatorComp_ && !animatorComp_->IsLayerPlaying(1)) {
+            animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f, 0.60f, 1.4f);
+        }
         return;
     }
 
@@ -348,6 +394,12 @@ void GravityPlayerComponent::ExecuteThrowAction() {
 
     isThrowing_ = true;
     throwTimer_ = throwInterval_; // 即座に1発目を撃つため
+
+    // 人型アニメーション連動: 胸と右腕を前方に力強く突き出す投擲キメポーズをレイヤー1でオーバーレイ再生
+    // 振り出し（0.60秒）から適正速度（1.2倍速）で再生し、突き出しインパクトポーズをプレイヤーに確実に視認させる
+    if (animatorComp_) {
+        animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f, 0.60f, 1.2f);
+    }
 }
 
 void GravityPlayerComponent::UpdateThrowing() {

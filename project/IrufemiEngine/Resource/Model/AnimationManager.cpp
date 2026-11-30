@@ -20,6 +20,22 @@
 
 using namespace Irufemi;
 
+namespace {
+bool IsRootMotionJoint(const JointData& joint) {
+    if (!joint.parent) {
+        return true;
+    }
+    // MixamoのHipsやPelvis、Rootノード等の実質的なルート移動を担うボーンを検出
+    const std::string& name = joint.name;
+    if (name.find("Hips") != std::string::npos || name.find("hips") != std::string::npos ||
+        name.find("Pelvis") != std::string::npos || name.find("pelvis") != std::string::npos ||
+        name.find("Root") != std::string::npos || name.find("root") != std::string::npos) {
+        return true;
+    }
+    return false;
+}
+} // namespace
+
 void AnimationManager::Initialize(DirectXCommon* dxCommon) {
     dxCommon_ = dxCommon;
     if (rootDir_.empty()) {
@@ -45,11 +61,22 @@ std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string
     std::string filePath;
     if (filename.find('/') != std::string::npos || filename.find('\\') != std::string::npos) {
         filePath = NormalizeAndResolve(filename);
+        std::error_code ec;
+        if (!std::filesystem::exists(filePath, ec)) {
+            // パス解決で見つからなかった場合、ファイル名単体での再帰検索にフォールバック！
+            auto [dir, baseName] = SplitDirectoryAndFile(filename);
+            std::string fallbackPath = FindFileRecursive(baseName);
+            if (!fallbackPath.empty() && std::filesystem::exists(fallbackPath, ec)) {
+                filePath = fallbackPath;
+            }
+        }
     } else {
         filePath = FindFileRecursive(filename);
     }
 
-    if (filePath.empty()) {
+    std::error_code ecExists;
+    if (filePath.empty() || !std::filesystem::exists(filePath, ecExists)) {
+        Log::OutPutLog(std::cerr, "[AnimationManager] Error: Animation file not found: " + filename + " (resolved to: " + filePath + ")\n");
         return nullptr;
     }
 
@@ -315,15 +342,17 @@ void AnimationManager::ApplyAnimation(SkeletonPose& skeleton, const Animation& a
     for (const auto& binding : skeleton.activeAnimationBindings) {
         JointPose& jointPose = skeleton.jointPoses[binding.first];
         const NodeAnimation& rootNodeAnimation = *binding.second;
+        const JointData& jointData = skeleton.data->joints[binding.first];
 
-        bool isRoot = !skeleton.data->joints[binding.first].parent;
+        bool isRoot = IsRootMotionJoint(jointData);
         if (!applyRootTranslation && isRoot) {
-            // Rootモーションは適用対象外（外部で処理するため、ボーンには適用せず維持）
+            // Rootモーションの平行移動は抑制し、バインドポーズの初期位置を維持（In-Place化）
+            jointPose.transform.translate = jointData.bindTransform.translate;
         } else {
             jointPose.transform.translate = CalculateValue(rootNodeAnimation.translate, animationTime);
-            jointPose.transform.rotate = CalculateValue(rootNodeAnimation.rotate, animationTime);
-            jointPose.transform.scale = CalculateValue(rootNodeAnimation.scale, animationTime);
         }
+        jointPose.transform.rotate = CalculateValue(rootNodeAnimation.rotate, animationTime);
+        jointPose.transform.scale = CalculateValue(rootNodeAnimation.scale, animationTime);
     }
 }
 
@@ -399,26 +428,114 @@ void AnimationManager::BlendAnimation(SkeletonPose& skeleton, const Animation& a
         }
 
         // ブレンド計算
-        bool isRoot = !jointData.parent;
+        bool isRoot = IsRootMotionJoint(jointData);
         if (!applyRootTranslation && isRoot) {
-            // ルートの移動・回転・スケールは適用対象外（外部で抽出するか、そのまま維持）
+            // ルートの平行移動は抑制し、バインドポーズの初期位置を維持（In-Place化）
+            jointPose.transform.translate = jointData.bindTransform.translate;
         } else {
             jointPose.transform.translate = Lerp(transA, transB, weight);
-            jointPose.transform.rotate = Irufemi::Math::Slerp(rotA, rotB, weight);
-            jointPose.transform.scale = Lerp(scaleA, scaleB, weight);
+        }
+        jointPose.transform.rotate = Irufemi::Math::Slerp(rotA, rotB, weight);
+        jointPose.transform.scale = Lerp(scaleA, scaleB, weight);
+    }
+}
+
+void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
+                                           const BoneMask& mask, float layerWeight, bool applyRootTranslation) {
+    if (!skeleton.data || layerWeight <= 0.0f || !mask.IsValid()) {
+        return;
+    }
+
+    float clampedLayerWeight = std::clamp(layerWeight, 0.0f, 1.0f);
+
+    for (const auto& [nodeName, nodeAnim] : layerAnim.nodeAnimations) {
+        auto it = skeleton.data->jointMap.find(nodeName);
+        if (it == skeleton.data->jointMap.end()) {
+            continue;
+        }
+
+        size_t jointIndex = static_cast<size_t>(it->second);
+        float boneWeight = mask.GetWeight(jointIndex) * clampedLayerWeight;
+        if (boneWeight <= 0.0f) {
+            continue;
+        }
+
+        JointPose& jointPose = skeleton.jointPoses[jointIndex];
+        const JointData& jointData = skeleton.data->joints[jointIndex];
+        bool isRoot = IsRootMotionJoint(jointData);
+
+        Irufemi::Vector3 targetTrans = CalculateValue(nodeAnim.translate, layerTime);
+        Irufemi::Quaternion targetRot = CalculateValue(nodeAnim.rotate, layerTime);
+        Irufemi::Vector3 targetScale = CalculateValue(nodeAnim.scale, layerTime);
+
+        if (!applyRootTranslation && isRoot) {
+            // ルート平行移動はスキップ
+        } else {
+            if (boneWeight >= 1.0f) {
+                jointPose.transform.translate = targetTrans;
+            } else {
+                jointPose.transform.translate = Lerp(jointPose.transform.translate, targetTrans, boneWeight);
+            }
+        }
+
+        if (boneWeight >= 1.0f) {
+            jointPose.transform.rotate = targetRot;
+            jointPose.transform.scale = targetScale;
+        } else {
+            jointPose.transform.rotate = Irufemi::Math::Slerp(jointPose.transform.rotate, targetRot, boneWeight);
+            jointPose.transform.scale = Lerp(jointPose.transform.scale, targetScale, boneWeight);
         }
     }
+}
+
+void AnimationManager::ApplyBoneRotationOffset(SkeletonPose& skeleton, int32_t jointIndex, const Quaternion& offsetRotation) {
+    if (!skeleton.data || jointIndex < 0 || static_cast<size_t>(jointIndex) >= skeleton.jointPoses.size()) {
+        return;
+    }
+
+    JointPose& jointPose = skeleton.jointPoses[jointIndex];
+    jointPose.transform.rotate = Irufemi::Math::Multiply(offsetRotation, jointPose.transform.rotate);
 }
 
 std::string AnimationManager::NormalizeAndResolve(const std::string& filename) const {
     std::string f = filename;
     std::replace(f.begin(), f.end(), '\\', '/');
-    if (StartsWith(f, rootDir_ + "/")) {
-        // OK
-    } else if (StartsWith(f, rootDir_)) {
-        f = rootDir_ + "/" + f.substr(rootDir_.size());
+    std::error_code ec;
+
+    // 1. そのまま、または ./ 付与で実在する場合は即座に採用（二重連結を防止）
+    if (std::filesystem::exists(f, ec)) {
+        std::transform(f.begin(), f.end(), f.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return f;
+    }
+    if (std::filesystem::exists("./" + f, ec)) {
+        std::string res = "./" + f;
+        std::transform(res.begin(), res.end(), res.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return res;
+    }
+
+    std::string f_clean = f;
+    if (f_clean.find("./") == 0) {
+        f_clean = f_clean.substr(2);
+    } else if (f_clean.find("/") == 0) {
+        f_clean = f_clean.substr(1);
+    }
+
+    std::string root_clean = rootDir_;
+    if (root_clean.find("./") == 0) {
+        root_clean = root_clean.substr(2);
+    } else if (root_clean.find("/") == 0) {
+        root_clean = root_clean.substr(1);
+    }
+
+    // 2. resources/model 等の重複を除去して正しく結合
+    if (f_clean.find("resources/model/") == 0) {
+        f = "./" + f_clean;
+    } else if (StartsWith(f_clean, root_clean + "/")) {
+        f = "./" + f_clean;
+    } else if (StartsWith(f_clean, root_clean)) {
+        f = "./" + root_clean + "/" + f_clean.substr(root_clean.size());
     } else {
-        f = rootDir_ + "/" + f;
+        f = "./" + root_clean + "/" + f_clean;
     }
     std::transform(f.begin(), f.end(), f.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return f;
