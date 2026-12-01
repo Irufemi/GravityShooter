@@ -29,6 +29,11 @@ namespace Irufemi {
 ::IrufemiEngine* VoxelParticleSystem::engine_ = nullptr;
 
 VoxelParticleSystem::~VoxelParticleSystem() {
+    // 実行中の非同期ボクセル化タスクが ModelManager 等へアクセスし続けるのを防ぐため確実に完了待機
+    if (initializeFuture_.valid()) {
+        initializeFuture_.wait();
+    }
+
     if (engine_) {
         if (auto* dxCommon = engine_->GetDirectXCommon()) {
             uint64_t fv = dxCommon->GetCurrentFrameFenceValue();
@@ -62,21 +67,40 @@ void VoxelParticleSystem::Initialize(const std::string& modelName, const Irufemi
     asyncData->modelName = modelName;
     asyncData_ = asyncData;
 
+    // 1. モデルの非同期ロードを ModelManager の専用プールへ先行投入
     ResourceHandle modelHandle = modelManager->LoadModel(modelName);
-    initializeFuture_ = modelManager->EnqueueTask([asyncData, modelName, resolution, modelManager, modelHandle]() {
-        auto vModel = modelManager->GetVoxelizedModel(modelName, resolution);
-        if (!vModel || vModel->voxels.empty()) {
+
+    // 2. ボクセル化タスクは ModelManager::threadPool_ (4スレッド) ではなくエンジン汎用 ThreadPool へ分離投入し、
+    //    モデルロードワーカーの枯渇による Thread Pool Starvation Deadlock を構造的に根絶する
+    auto voxelTask = [asyncData, modelName, resolution, modelManager, modelHandle]() {
+        try {
+            auto vModel = modelManager->GetVoxelizedModel(modelName, resolution);
+            if (!vModel || vModel->voxels.empty()) {
+                asyncData->status.store(LoadingStatus::Failed);
+                /**
+                 * @brief エディタのコンソールパネルにも出力するため、Log::OutPutLog を使用
+                 */
+                Log::OutPutLog(std::cerr, "[Voxel] ERROR: Voxel count is ZERO or failed to load: " + modelName + "\n");
+                return;
+            }
+            asyncData->voxelCount = static_cast<uint32_t>(vModel->voxels.size());
+            asyncData->voxelModel = vModel;
+            asyncData->status.store(LoadingStatus::ReadyToCreateResources);
+        } catch (const std::exception& e) {
             asyncData->status.store(LoadingStatus::Failed);
-            /**
-             * @brief エディタのコンソールパネルにも出力するため、Log::OutPutLog を使用
-             */
-            Log::OutPutLog(std::cerr, "[Voxel] ERROR: Voxel count is ZERO or failed to load.");
-            return;
+            Log::OutPutLog(std::cerr,
+                           "[Voxel] ERROR: Exception during voxelization of '" + modelName + "': " + e.what() + "\n");
+        } catch (...) {
+            asyncData->status.store(LoadingStatus::Failed);
+            Log::OutPutLog(std::cerr, "[Voxel] ERROR: Unknown exception during voxelization of '" + modelName + "'\n");
         }
-        asyncData->voxelCount = static_cast<uint32_t>(vModel->voxels.size());
-        asyncData->voxelModel = vModel;
-        asyncData->status.store(LoadingStatus::ReadyToCreateResources);
-    });
+    };
+
+    if (auto* enginePool = engine_->GetThreadPool()) {
+        initializeFuture_ = enginePool->Enqueue(std::move(voxelTask));
+    } else {
+        initializeFuture_ = modelManager->EnqueueTask(std::move(voxelTask));
+    }
 }
 
 void VoxelParticleSystem::FinishInitialization() {

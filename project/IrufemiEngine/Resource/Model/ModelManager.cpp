@@ -137,7 +137,7 @@ ResourceHandle ModelManager::LoadModel(const std::string& filename) {
 
     if (fullPath.empty() || !std::filesystem::exists(fullPath)) {
         Log::OutPutLog(std::cerr, "[ModelManager] File not found: " + filename);
-        managedModel->status.store(ManagedModel::LoadingStatus::Failed);
+        managedModel->SetStatusAndNotify(ManagedModel::LoadingStatus::Failed);
         return handle;
     }
 
@@ -320,11 +320,11 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
             }
         }
 
-        managedModel->status.store(ManagedModel::LoadingStatus::Loaded);
+        managedModel->SetStatusAndNotify(ManagedModel::LoadingStatus::Loaded);
         Log::OutPutLog(std::cout,
                        std::format("[ModelManager] [Thread:{}] Worker FINISH: {}", GetCurrentThreadId(), key));
     } catch (...) {
-        managedModel->status.store(ManagedModel::LoadingStatus::Failed);
+        managedModel->SetStatusAndNotify(ManagedModel::LoadingStatus::Failed);
         Log::OutPutLog(std::cerr,
                        std::format("[ModelManager] [Thread:{}] Worker FAILED: {}", GetCurrentThreadId(), key));
     }
@@ -1045,21 +1045,34 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::string& filename,
                                                                 const Irufemi::Vector3Int& resolution) {
     ResourceHandle handle = LoadModel(filename);
-    ManagedModel* managedModel = Resolve(handle);
+    if (!modelPool_.IsValid(handle)) {
+        return nullptr;
+    }
+    modelPool_.TouchSlot(handle);
+
+    std::shared_ptr<ManagedModel> managedModel;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        if (handle.index < managedModels_.size()) {
+            managedModel = managedModels_[handle.index];
+        }
+    }
 
     if (!managedModel) {
         return nullptr;
     }
 
-    while (true) {
-        auto status = managedModel->status.load();
-        if (status == ManagedModel::LoadingStatus::Loaded || status == ManagedModel::LoadingStatus::Failed) {
-            break;
-        }
-        std::this_thread::yield();
+    // イベント待機（condition_variable）により CPU 占有ビジーウェイトを排除
+    {
+        std::unique_lock<std::mutex> cvLock(managedModel->loadCvMutex);
+        managedModel->loadCv.wait(cvLock, [&managedModel]() {
+            auto s = managedModel->status.load(std::memory_order_acquire);
+            return s == ManagedModel::LoadingStatus::Loaded || s == ManagedModel::LoadingStatus::Failed;
+        });
     }
 
-    if (managedModel->status.load() == ManagedModel::LoadingStatus::Failed || !managedModel->cpuModel) {
+    if (managedModel->status.load(std::memory_order_acquire) == ManagedModel::LoadingStatus::Failed ||
+        !managedModel->cpuModel) {
         return nullptr;
     }
 

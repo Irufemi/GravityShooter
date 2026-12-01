@@ -1,7 +1,11 @@
 #include "Core/Utility/ErrorUtility.h"
+#include "Core/Utility/Log.h"
 #include "RHI/DirectX12/DXCommandManager.h"
 #include "RHI/DirectX12/DirectXCommon.h" // kMaxFramesInFlight を使用するため
 #include <cassert>
+#include <format>
+#include <iostream>
+#include <limits>
 
 namespace Irufemi {
 
@@ -91,22 +95,50 @@ void DXCommandManager::WaitForGPU() {
     }
 }
 
-void DXCommandManager::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
+bool DXCommandManager::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
     if (!fence_ || fenceValue == 0) {
-        return;
+        return true;
     }
+
+    const uint64_t completed = fence_->GetCompletedValue();
+    // D3D12 仕様: Device Removed 発生時は全フェンスが UINT64_MAX を返す
+    if (completed == (std::numeric_limits<uint64_t>::max)()) {
+        Log::OutPutLog(std::cerr, "[DXCommandManager] WaitForFenceValue detected GPU Device Removed (UINT64_MAX).\n");
+        return false;
+    }
+
     // すでにGPU上で目標フェンス値以上の処理が完了していれば待機不要（即時復帰）
-    if (fence_->GetCompletedValue() >= fenceValue) {
-        return;
+    if (completed >= fenceValue) {
+        return true;
     }
+
     // ワーカースレッド独自の一時Eventを作成して待機（他スレッドとのイベント競合を完全防止）
     HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    if (event) {
-        if (SUCCEEDED(fence_->SetEventOnCompletion(fenceValue, event))) {
-            WaitForSingleObject(event, timeoutMs);
-        }
-        CloseHandle(event);
+    if (!event) {
+        return false;
     }
+
+    bool reached = false;
+    HRESULT hr = fence_->SetEventOnCompletion(fenceValue, event);
+    if (SUCCEEDED(hr)) {
+        DWORD waitResult = WaitForSingleObject(event, timeoutMs);
+        const uint64_t afterCompleted = fence_->GetCompletedValue();
+        if (afterCompleted == (std::numeric_limits<uint64_t>::max)()) {
+            Log::OutPutLog(std::cerr,
+                           "[DXCommandManager] WaitForFenceValue aborted: GPU Device Removed (UINT64_MAX).\n");
+            reached = false;
+        } else if (afterCompleted >= fenceValue) {
+            reached = true;
+        } else if (waitResult == WAIT_TIMEOUT) {
+            Log::OutPutLog(
+                std::cerr,
+                std::format("[DXCommandManager] Warning: WaitForFenceValue timed out after {}ms (target: {}, completed: {}).\n",
+                            timeoutMs, fenceValue, afterCompleted));
+            reached = false;
+        }
+    }
+    CloseHandle(event);
+    return reached;
 }
 
 void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands) {

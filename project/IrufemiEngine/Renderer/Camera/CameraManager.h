@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include "Renderer/Camera/Camera.h"
@@ -76,9 +78,10 @@ public:
     void Clear();
 
 private:
+    mutable std::recursive_mutex mutex_;
     std::unordered_map<std::string, std::shared_ptr<Camera>> cameras_;
     std::string activeCameraName_;
-    Camera* activeCameraCache_ = nullptr; ///< 現在アクティブなカメラへのキャッシュ（ホットパス最適化）
+    std::atomic<Camera*> activeCameraCache_{nullptr}; ///< 現在アクティブなカメラへのキャッシュ（ホットパス最適化）
 };
 
 } // namespace Irufemi

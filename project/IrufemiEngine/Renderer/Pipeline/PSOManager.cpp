@@ -1,6 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "Renderer/Pipeline/PSOManager.h"
-#include <d3d12shader.h>
 #include <dxcapi.h>
 #include <cstring>
 #include <cassert>
@@ -61,48 +60,95 @@ void PSOManager::Initialize(ID3D12Device* device, ID3D12RootSignature* rootSig,
 }
 
 namespace {
+constexpr uint32_t MakeFourCC(char a, char b, char c, char d) {
+    return static_cast<uint32_t>(static_cast<uint8_t>(a)) | (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
+}
+
 /**
- * @brief 頂点シェーダーの入力シグネチャをリフレクションし、通常の頂点バッファ入力（POSITION,
- * TEXCOORD等）が必要かを判定する
- * @return 通常の頂点属性を要求する場合は true。SV_VertexID のみ等で頂点バッファ不要な全画面シェーダーの場合は false
+ * @brief DXIL / DXBC バイナリコンテナの Input Signature チャンク (ISG1 / ISGN) を直接解析し、
+ *        通常の頂点バッファ入力（POSITION, TEXCOORD 等）が必要かを判定する。
+ * @details dxcompiler.dll へ一切依存しない純粋 C++ パーサーのため、Debug / Release 共通で動作し、
+ *          Release ビルドへ dxcompiler.dll 依存を持ち込まない。
+ * @return 通常の頂点属性を要求する場合は true。SV_VertexID のみ等で頂点バッファ不要な場合は false
  */
 bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {
     if (!vsBlob) {
         return false;
     }
 
-    Microsoft::WRL::ComPtr<IDxcUtils> utils;
-    if (FAILED(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)))) {
+    const auto* bytes = static_cast<const uint8_t*>(vsBlob->GetBufferPointer());
+    const size_t size = vsBlob->GetBufferSize();
+
+    // DxilContainerHeader (32 bytes): FourCC(4) + Hash(16) + Version(4) + TotalSize(4) + PartCount(4)
+    constexpr size_t kContainerHeaderSize = 32;
+    if (!bytes || size < kContainerHeaderSize) {
         return true;
     }
 
-    DxcBuffer buffer{};
-    buffer.Ptr = vsBlob->GetBufferPointer();
-    buffer.Size = vsBlob->GetBufferSize();
-    buffer.Encoding = DXC_CP_ACP;
+    auto readU32 = [bytes](size_t offset) -> uint32_t {
+        uint32_t val = 0;
+        std::memcpy(&val, bytes + offset, sizeof(uint32_t));
+        return val;
+    };
 
-    Microsoft::WRL::ComPtr<ID3D12ShaderReflection> reflection;
-    if (FAILED(utils->CreateReflection(&buffer, IID_PPV_ARGS(&reflection)))) {
+    if (readU32(0) != MakeFourCC('D', 'X', 'B', 'C')) {
         return true;
     }
 
-    D3D12_SHADER_DESC shaderDesc{};
-    if (FAILED(reflection->GetDesc(&shaderDesc))) {
+    const uint32_t partCount = readU32(28);
+    const size_t partOffsetTableEnd = kContainerHeaderSize + static_cast<size_t>(partCount) * sizeof(uint32_t);
+    if (partOffsetTableEnd > size) {
         return true;
     }
 
-    // 頂点入力パラメータを走査
-    for (UINT i = 0; i < shaderDesc.InputParameters; ++i) {
-        D3D12_SIGNATURE_PARAMETER_DESC paramDesc{};
-        if (SUCCEEDED(reflection->GetInputParameterDesc(i, &paramDesc))) {
-            // SV_VertexID や SV_InstanceID 以外の通常の頂点入力（POSITION 等）が存在する場合
-            if (paramDesc.SystemValueType == D3D_NAME_UNDEFINED) {
+    constexpr uint32_t kFourCC_ISG1 = MakeFourCC('I', 'S', 'G', '1');
+    constexpr uint32_t kFourCC_ISGN = MakeFourCC('I', 'S', 'G', 'N');
+
+    for (uint32_t p = 0; p < partCount; ++p) {
+        const size_t partOffset = readU32(kContainerHeaderSize + static_cast<size_t>(p) * sizeof(uint32_t));
+        if (partOffset + 8 > size) {
+            continue;
+        }
+
+        const uint32_t partFourCC = readU32(partOffset);
+        const uint32_t partSize = readU32(partOffset + 4);
+        if (partFourCC != kFourCC_ISG1 && partFourCC != kFourCC_ISGN) {
+            continue;
+        }
+
+        const size_t payloadStart = partOffset + 8;
+        if (payloadStart + partSize > size || partSize < 8) {
+            return true;
+        }
+
+        // DxilProgramSignature: ParamCount(4) + ParamOffset(4)
+        const uint32_t paramCount = readU32(payloadStart);
+        const uint32_t paramOffset = readU32(payloadStart + 4);
+
+        // ISG1: DxilProgramSignatureElement (32 bytes, SystemValue @ +12)
+        // ISGN: D3D11/DXBC SignatureElement (24 bytes, SystemValue @ +8)
+        const size_t elemSize = (partFourCC == kFourCC_ISG1) ? 32 : 24;
+        const size_t sysValFieldOffset = (partFourCC == kFourCC_ISG1) ? 12 : 8;
+        const size_t elemArrayStart = payloadStart + paramOffset;
+
+        if (elemArrayStart + static_cast<size_t>(paramCount) * elemSize > payloadStart + partSize) {
+            return true;
+        }
+
+        for (uint32_t i = 0; i < paramCount; ++i) {
+            const uint32_t systemValueType = readU32(elemArrayStart + static_cast<size_t>(i) * elemSize + sysValFieldOffset);
+            // SystemValue == 0 (D3D_NAME_UNDEFINED) は POSITION / TEXCOORD 等の通常頂点入力
+            if (systemValueType == 0) {
                 return true;
             }
         }
+
+        return false; // 頂点バッファ入力レイアウト不要（SV_VertexID のみ等）
     }
 
-    return false; // 頂点バッファ入力レイアウト不要（全画面三角形やプロシージャル頂点生成など）
+    return true;
 }
 } // namespace
 

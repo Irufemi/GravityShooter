@@ -25,9 +25,13 @@ constexpr float kCellSize = (kGridHalfExtent * 2.0f) / static_cast<float>(kGridR
 } // namespace
 
 NebulaSeaFloorComponent::~NebulaSeaFloorComponent() {
-    if (constantBuffer_ && mappedParams_) {
-        constantBuffer_->Unmap(0, nullptr);
-        mappedParams_ = nullptr;
+    if (dxCommon_) {
+        if (vertexBuffer_) {
+            dxCommon_->ReleaseAfterFence(std::move(vertexBuffer_));
+        }
+        if (indexBuffer_) {
+            dxCommon_->ReleaseAfterFence(std::move(indexBuffer_));
+        }
     }
 }
 
@@ -58,16 +62,9 @@ void NebulaSeaFloorComponent::CreateConstantBuffer() {
         return;
     }
 
-    constantBuffer_ = dx->CreateBufferResource(sizeof(NebulaSeaParams));
-    if (constantBuffer_) {
-        HRESULT hr = constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
-        if (!IRUFEMI_CHECK_HR(hr, "Failed to map NebulaSea constant buffer.")) {
-            return;
-        }
-        if (mappedParams_) {
-            *mappedParams_ = params_;
-        }
-    }
+    dxCommon_ = dx;
+    constantBuffer_.Initialize(dx);
+    constantBuffer_.UpdateAll(params_);
 }
 
 void NebulaSeaFloorComponent::CreateMeshGrid() {
@@ -180,12 +177,8 @@ void NebulaSeaFloorComponent::Update() {
     float snapZ = std::floor(lastCameraPos_.z / kCellSize) * kCellSize;
     params_.cameraSnapXZ = {snapX, snapZ, 0.0f, 0.0f};
 
-    // 時間更新
+    // 時間更新（GPU定数バッファへの書き込みは描画パス内の現フレームスロットへ安全反映）
     params_.time = totalTime_;
-
-    if (mappedParams_) {
-        *mappedParams_ = params_;
-    }
 }
 
 void NebulaSeaFloorComponent::Draw() {
@@ -195,7 +188,7 @@ void NebulaSeaFloorComponent::Draw() {
     }
 
     auto drawManager = engine->GetDrawManager();
-    if (!drawManager || !constantBuffer_ || !vertexBuffer_ || !indexBuffer_) {
+    if (!drawManager || !constantBuffer_.IsInitialized() || !vertexBuffer_ || !indexBuffer_) {
         return;
     }
 
@@ -212,6 +205,9 @@ void NebulaSeaFloorComponent::Draw() {
             return;
         }
 
+        const uint32_t frameIndex = dx->GetFrameIndex();
+        constantBuffer_.Update(params_, frameIndex);
+
         // NebulaSeaFloor PSO (NebulaSeaFloor.VS.hlsl + NebulaSeaFloor.PS.hlsl)
         // 深度テスト有効・書き込み有効、カリングなし
         auto pso = psoManager->GetPSO("NebulaSeaFloor", Irufemi::BlendMode::kBlendModeNormal,
@@ -222,7 +218,7 @@ void NebulaSeaFloorComponent::Draw() {
 
             // register(b6) / RootSlot::Special に定数バッファをバインド
             cmdList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Special),
-                                                       constantBuffer_->GetGPUVirtualAddress());
+                                                       constantBuffer_.GetGPUVirtualAddress(frameIndex));
 
             // 頂点・インデックスバッファのセット
             cmdList->IASetVertexBuffers(0, 1, &vertexBufferView_);

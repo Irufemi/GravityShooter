@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include <memory>
 #include <mutex>
+#include <condition_variable>
 #include <vector>
 #include <algorithm>
 #include <map>
@@ -85,9 +86,21 @@ struct ManagedModel {
     /** @brief ボクセルキャッシュアクセス用の排他制御ミューテックス */
     std::mutex voxelMutex;
 
+    /** @brief ロード完了待機用の条件変数とミューテックス（スピンウェイト排除用） */
+    std::mutex loadCvMutex;
+    std::condition_variable loadCv;
+
     std::atomic<LoadingStatus> status = LoadingStatus::Pending;
     uint64_t lastLoadTime = 0;  // ホットリロード用のタイムスタンプ
     std::string sourceFilePath; // ロード元のファイルパス
+
+    void SetStatusAndNotify(LoadingStatus newStatus) {
+        {
+            std::lock_guard<std::mutex> lock(loadCvMutex);
+            status.store(newStatus, std::memory_order_release);
+        }
+        loadCv.notify_all();
+    }
 };
 
 /**

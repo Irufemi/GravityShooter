@@ -6,11 +6,20 @@
 namespace Irufemi {
 
 void VoxelParticleManager::Initialize(::IrufemiEngine* engine) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     engine_ = engine;
+}
+
+void VoxelParticleManager::Finalize() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    oneShots_.clear();
+    idLookup_.clear();
+    systems_.clear();
 }
 
 VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const std::string& modelName,
                                                                           const Irufemi::Vector3Int& resolution) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     SystemKey key{modelName, resolution};
     auto& context = systems_[key];
 
@@ -50,6 +59,7 @@ void VoxelParticleManager::UnregisterEmitter(const EmitterHandle& handle) {
         return;
     }
 
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = idLookup_.find(handle.systemId);
     if (it != idLookup_.end()) {
         auto* context = it->second;
@@ -69,6 +79,7 @@ void VoxelParticleManager::UnregisterEmitter(const EmitterHandle& handle) {
 }
 
 void VoxelParticleManager::Clear() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     // 実行中のワンショットエミッターをすべて即座に解放
     for (auto& shot : oneShots_) {
         UnregisterEmitter(shot.handle);
@@ -101,6 +112,7 @@ void VoxelParticleManager::UpdateEmitterData(const EmitterHandle& handle, const 
         return;
     }
 
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = idLookup_.find(handle.systemId);
     if (it != idLookup_.end()) {
         auto* context = it->second;
@@ -117,6 +129,7 @@ const VoxelEmitter& VoxelParticleManager::GetEmitterData(const EmitterHandle& ha
         return dummy;
     }
 
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto it = idLookup_.find(handle.systemId);
     if (it != idLookup_.end()) {
         const auto* context = it->second;
@@ -129,6 +142,7 @@ const VoxelEmitter& VoxelParticleManager::GetEmitterData(const EmitterHandle& ha
 }
 
 void VoxelParticleManager::Update(float deltaTime) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
         if (pair.second.system) {
             pair.second.system->Update(deltaTime);
@@ -155,6 +169,7 @@ void VoxelParticleManager::Update(float deltaTime) {
 }
 
 void VoxelParticleManager::Draw() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
         if (pair.second.system) {
             engine_->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
@@ -167,11 +182,13 @@ void VoxelParticleManager::Draw() {
 
 void VoxelParticleManager::ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
                                        int preAllocateCount) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto handle = RegisterEmitter(modelName, resolution);
     UnregisterEmitter(handle);
 }
 
 bool VoxelParticleManager::IsAllReady() const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (const auto& pair : systems_) {
         if (pair.second.system && !pair.second.system->IsReady()) {
             return false;
@@ -181,6 +198,7 @@ bool VoxelParticleManager::IsAllReady() const {
 }
 
 void VoxelParticleManager::EnsureAllInitialized() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
         if (pair.second.system) {
             pair.second.system->EnsureInitialized();
@@ -189,6 +207,7 @@ void VoxelParticleManager::EnsureAllInitialized() {
 }
 
 void VoxelParticleManager::WarmUp() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     // ※ EnsureAllInitialized() による同期 wait() はメインスレッドをブロックしてロード画面を固まらせるため廃止。
     // ボクセルタスクの完了は IsAllReady() -> Engine::IsAssetLoading() によりローディング画面を描画しながら待機します。
 
@@ -208,6 +227,7 @@ void VoxelParticleManager::PlayExplosion(const std::string& modelName, const Iru
                                          const Irufemi::Vector3& velocity, const Irufemi::Vector3& rotate,
                                          const Irufemi::Vector3& scale, const VoxelEmitter& params,
                                          const Irufemi::Vector3Int& resolution) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto handle = RegisterEmitter(modelName, resolution);
     if (!handle.IsValid()) {
         return; // 制限オーバーで取得できなかった場合は処理しない

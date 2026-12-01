@@ -24,7 +24,9 @@
 #pragma comment(lib, "Dbghelp.lib")
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
+#if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 #pragma comment(lib, "dxcompiler.lib")
+#endif
 #pragma comment(lib, "winmm.lib")
 
 // プラットフォーム & RHI
@@ -603,6 +605,12 @@ void IrufemiEngine::Finalize() {
         fluidSimulation_.reset();
     }
 
+    // ボクセル化非同期タスクは ModelManager を参照するため、ModelManager 破棄前に確実に完了・解放する
+    if (voxelParticleManager_) {
+        voxelParticleManager_->Finalize();
+        voxelParticleManager_.reset();
+    }
+
     // 3. アニメーション・モデル・テクスチャ (リソースの実体を保持)
     if (animationManager_) {
         animationManager_.reset();
@@ -889,7 +897,9 @@ void IrufemiEngine::Execute() {
         }
 
         // 5) 2D GPU流体シミュレーションの更新 & コンピュートタスク登録
-        if (fluidSimulation_ && !isSimPaused) {
+        // シーンロード中は流体更新・コンピュート登録を一時停止し、遷移時のリセット競合や不要計算を遮断
+        bool isSceneLoading = sceneManager_ && sceneManager_->IsLoading();
+        if (fluidSimulation_ && !isSimPaused && !isSceneLoading) {
             fluidSimulation_->Update(gameDeltaTime_);
             if (drawManager_) {
                 drawManager_->RegisterComputeTask(fluidSimulation_.get());

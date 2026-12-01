@@ -71,10 +71,11 @@ void DirectXCommon::WaitForGPU() {
     }
 }
 
-void DirectXCommon::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
+bool DirectXCommon::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
     if (commandManager_) {
-        commandManager_->WaitForFenceValue(fenceValue, timeoutMs);
+        return commandManager_->WaitForFenceValue(fenceValue, timeoutMs);
     }
+    return false;
 }
 
 void DirectXCommon::Finalize() {

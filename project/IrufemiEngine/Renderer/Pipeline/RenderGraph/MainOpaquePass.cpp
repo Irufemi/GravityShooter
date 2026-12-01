@@ -46,12 +46,15 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
         }
 
         // タイトル星雲等の描画で参照される流体テクスチャをピクセルシェーダー読み取り状態として自動要求
+        // Ping-Pong 実行後の面切替に依らず常に SRV 状態を保証するため両面を要求する
         if (auto fluid = engine->GetFluidSimulation()) {
-            if (auto* vel = fluid->GetVelocityResource()) {
-                builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-            }
-            if (auto* den = fluid->GetDensityResource()) {
-                builder.RequireState(den, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            for (int i = 0; i < 2; ++i) {
+                if (auto* vel = fluid->GetVelocityResource(i)) {
+                    builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                }
+                if (auto* den = fluid->GetDensityResource(i)) {
+                    builder.RequireState(den, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                }
             }
         }
     }
