@@ -3890,7 +3890,7 @@ public:
 #### 9.8.1 汎用階層 CPU プロファイラ (`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE`)
 - **ヘッダー**: `#include "Core/Profiler/CpuProfiler.h"`
 - **設計特徴**:
-  - **非計測時ゼロ負荷**: セッション非アクティブ時は `std::atomic<bool>` 1回の参照のみで即リターンするため、Release ビルドのコード中に残してもパフォーマンスに影響しません。
+  - **非計測時の低オーバーヘッド**: セッション非アクティブ時は `std::atomic<bool>` 1回の参照のみで即リターンするため、Release ビルドのコード中に残してもパフォーマンスへの影響を最小限に抑えられます。
   - **マルチスレッド完全対応**: 各スレッドの `thread_local` バッファへ記録し、セッション終了時に `Synchronized<std::vector<ProfileEvent>, std::mutex>` へ一括ドレインするため、`ThreadPool` ワーカースレッド上の非同期ロード解析にもそのまま使用できます。
   - **Perfetto 互換出力**: セッション終了時に `FileSystem::GetLogPath()`（`Logs/`）配下へ **Chrome Tracing / Perfetto 互換 JSON（`trace_<name>.json`）** と **ボトルネック降順 Markdown サマリー（`profile_summary_<name>.md`）** を自動生成します。JSON を [https://ui.perfetto.dev/](https://ui.perfetto.dev/) へドロップすることで全スレッド並列タイムラインを可視化できます。
 
