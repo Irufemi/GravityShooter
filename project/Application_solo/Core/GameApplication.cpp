@@ -62,7 +62,9 @@
 #include "Scenes/TL1/TL1Scene.h"
 #include "Scenes/Options/OptionsScene.h"
 #include "Scenes/HowToPlay/HowToPlayScene.h"
+#include "Scenes/Benchmark/BenchmarkScene.h"
 #include "Core/AttractDemoManager.h"
+#include "Framework/Utility/ConsoleCommandSystem.h"
 
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 #include "Framework/Scene/DebugScene.h"
@@ -120,6 +122,7 @@ void RegisterScenes(Irufemi::SceneManager& sm) {
 #endif
     sm.Register(GameScenes::Options, [] { return std::make_unique<OptionsScene>(); });
     sm.Register(GameScenes::HowToPlay, [] { return std::make_unique<HowToPlayScene>(); });
+    sm.Register(GameScenes::Benchmark, [] { return std::make_unique<BenchmarkScene>(); });
 }
 
 // --- シェーダー登録処理 ---
@@ -329,16 +332,31 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo または --kiosk）が指定されている場合はデモ起動へ上書き
+    // コマンドライン引数（-demo / --kiosk / --benchmark）による起動モード上書き
+    bool isBenchmarkLaunch = false;
     if (const wchar_t* cmdLine = GetCommandLineW()) {
         if (wcsstr(cmdLine, L"-demo") || wcsstr(cmdLine, L"--demo") || wcsstr(cmdLine, L"-kiosk") ||
             wcsstr(cmdLine, L"--kiosk")) {
             demoConfig.enabledOnStart = true;
         }
+        if (wcsstr(cmdLine, L"--benchmark") || wcsstr(cmdLine, L"-benchmark")) {
+            Irufemi::BenchmarkConfig benchConfig{};
+            benchConfig.uncapped = (wcsstr(cmdLine, L"--benchmark-capped") == nullptr);
+            benchConfig.autoExitOnComplete = (wcsstr(cmdLine, L"--benchmark-exit") != nullptr);
+            benchConfig.captureTracePerCase = (wcsstr(cmdLine, L"--benchmark-trace") != nullptr);
+            BenchmarkScene::ConfigureNextRun(benchConfig);
+            initialScene = std::string(GameScenes::Benchmark);
+            demoConfig.enabledOnStart = false;
+            demoConfig.enableDevHotkeys = false;
+            isBenchmarkLaunch = true;
+        }
     }
 
     // アトラクトデモ＆キオスク固定展示マネージャを拡張として事前登録
-    engine->AddExtension(std::make_shared<AttractDemoManager>(demoConfig));
+    // （ベンチマーク起動時やデモ設定全OFF時は登録自体を省略し、放置遷移・計測ノイズを完全に排除）
+    if (!isBenchmarkLaunch && (demoConfig.enabledOnStart || demoConfig.enableDevHotkeys)) {
+        engine->AddExtension(std::make_shared<AttractDemoManager>(demoConfig));
+    }
 
     // エンジンの初期化
     engine->Initialize(title, clientWidth, clientHeight, clearColor);
@@ -385,9 +403,31 @@ void GameApplication::Run() {
     // シーンの登録
     engine->SetSceneRegistrar(RegisterScenes);
 
+    // 対話起動用ベンチマークコマンドの登録（F1コンソール・TelemetryMonitor双方から実行可能）
+    IrufemiEngine* rawEngine = engine.get();
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "run_benchmark",
+        "隔離ベンチマークシーンへ遷移してA/B自動計測を実行します。使用法: run_benchmark [uncapped|capped]",
+        [rawEngine](const std::vector<std::string>& args) {
+            Irufemi::BenchmarkConfig benchConfig{};
+            benchConfig.uncapped = true;
+            benchConfig.autoExitOnComplete = false;
+            if (!args.empty() && args[0] == "capped") {
+                benchConfig.uncapped = false;
+            }
+            BenchmarkScene::ConfigureNextRun(benchConfig);
+            if (rawEngine) {
+                if (auto* sm = rawEngine->GetSceneManager()) {
+                    sm->ChangeTo(GameScenes::Benchmark);
+                }
+            }
+        });
+
     // 初期シーンの設定
     engine->SetInitialSceneName(initialScene);
 
     // ゲームループの実行
     engine->Execute();
+
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("run_benchmark");
 }

@@ -232,6 +232,11 @@ exit 0</Command>
     <ClCompile Include="Core\AttractDemoManager.cpp" />
 
     <ClCompile Include="Scenes\TL1\TL1Scene.cpp" />
+    <ClCompile Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\BenchmarkScene.cpp" />
     <ClCompile Include="Scenes\TL1\TL1LevelLoader.cpp" />
     <ClCompile Include="Scenes\TL1\MagicBrushClient.cpp" />
     <ClCompile Include="Core\main.cpp">
@@ -327,6 +332,12 @@ exit 0</Command>
     <ClInclude Include="Core\AttractDemoManager.h" />
 
     <ClInclude Include="Scenes\TL1\TL1Scene.h" />
+    <ClInclude Include="Scenes\Benchmark\BenchmarkDebrisLayout.h" />
+    <ClInclude Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\BenchmarkScene.h" />
     <ClInclude Include="Scenes\TL1\TL1LevelLoader.h" />
     <ClInclude Include="Scenes\TL1\MagicBrushClient.h" />
     <ClInclude Include="scene\GameOver\GameOverScene.h" />

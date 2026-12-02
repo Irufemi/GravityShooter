@@ -70,6 +70,7 @@
   - [9.5 ビルド・提出パッケージングパイプライン](#95-ビルド提出パッケージングパイプライン)
   - [9.6 統合テスト環境 (DebugScene) の利用ルール](#96-統合テスト環境-debugscene-の利用ルール)
   - [9.7 トラブルシューティングと既知の不具合対応履歴](#97-トラブルシューティングと既知の不具合対応履歴)
+  - [9.8 体系化 CPU プロファイラ (CpuProfiler) と隔離ベンチマーク基盤 (BenchmarkRunner)](#98-体系化-cpu-プロファイラ-cpuprofiler-と隔離ベンチマーク基盤-benchmarkrunner)
 
 ---
 
@@ -3882,6 +3883,62 @@ public:
 
 ---
 
+### 9.8 体系化 CPU プロファイラ (CpuProfiler) と隔離ベンチマーク基盤 (BenchmarkRunner)
+
+本エンジンでは、読み込み遅延やフレーム内ボトルネックの原因特定と、本番ゲームコードを汚染しない Release 実稼働 A/B 比較を体系的に行うため、共通プロファイリング基盤（`Core/Profiler/`）を提供しています。
+
+#### 9.8.1 汎用階層 CPU プロファイラ (`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE`)
+- **ヘッダー**: `#include "Core/Profiler/CpuProfiler.h"`
+- **設計特徴**:
+  - **非計測時ゼロ負荷**: セッション非アクティブ時は `std::atomic<bool>` 1回の参照のみで即リターンするため、Release ビルドのコード中に残してもパフォーマンスに影響しません。
+  - **マルチスレッド完全対応**: 各スレッドの `thread_local` バッファへ記録し、セッション終了時に `Synchronized<std::vector<ProfileEvent>, std::mutex>` へ一括ドレインするため、`ThreadPool` ワーカースレッド上の非同期ロード解析にもそのまま使用できます。
+  - **Perfetto 互換出力**: セッション終了時に `FileSystem::GetLogPath()`（`Logs/`）配下へ **Chrome Tracing / Perfetto 互換 JSON（`trace_<name>.json`）** と **ボトルネック降順 Markdown サマリー（`profile_summary_<name>.md`）** を自動生成します。JSON を [https://ui.perfetto.dev/](https://ui.perfetto.dev/) へドロップすることで全スレッド並列タイムラインを可視化できます。
+
+```cpp
+#include "Core/Profiler/CpuProfiler.h"
+
+void LoadHeavyAssets(const std::string& modelPath) {
+    // RAII スコープ計測（静的文字列または動的文字列に対応）
+    IRUFEMI_PROFILE_CATEGORY("Load", "LoadHeavyAssets");
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", std::string("Model::Load ") + modelPath);
+        // ... 重いロード処理 ...
+    }
+}
+
+// プログラムからセッションを明示制御する場合
+Irufemi::CpuProfiler::GetInstance().BeginSession("SceneLoad");
+LoadHeavyAssets("resources/model/enemy.obj");
+Irufemi::CpuProfiler::GetInstance().EndSession();
+```
+
+- **インゲームコンソール（`F1`） / `TelemetryMonitor` からの操作**:
+  - `profile_start [sessionName]` : CPU プロファイルセッションを開始します。
+  - `profile_stop` : セッションを終了し、`Logs/trace_<name>.json` と `Logs/profile_summary_<name>.md` を書き出します。
+
+#### 9.8.2 本番無汚染 A/B 自動ベンチマーク基盤 (`BenchmarkRunner` / `IBenchmarkCase`)
+- **ヘッダー**: `#include "Core/Profiler/BenchmarkRunner.h"` / `#include "Core/Profiler/IBenchmarkCase.h"`
+- **設計原則**: 本番のゲームシーンやコンポーネントに比較計測用の `if` 分岐を混入させず、旧実装（Baseline）と現行実装（Optimized）を `IBenchmarkCase` の派生クラスとして隔離シーン（例：`Application_solo/Scenes/Benchmark/BenchmarkScene`）へ分離します。
+- **主な機能**:
+  - **決定論的・無人自動計測**: ウォームアップ除外（既定 60f）→ 本計測（既定 300f / 最大 10s タイムバジェット）を自動進行し、ケース切替時に必ず `DirectXCommon::WaitForGPU()` と `ClearPendingResources()` で GPU 同期を完了します。
+  - **Uncapped 切替と CVar 非汚染**: `config.uncapped = true` の場合、ユーザー設定 CVar（`r.VSync`）を書き換えず、`engine->SetVSync(false)` と `FrameRateController::SetEnabled(false)` を一時適用し、終了時に `DrawManager::IsVSyncEnabled()` 等から退避した元の設定へ確実に復元します。
+  - **統計・ハードウェア環境自動刻印**: Avg / Median / P95 / P99（1% Low FPS 相当）/ Max、CPU/GPU/VRAM メタデータ（`__cpuid` + `DirectXCommon::GetGpuAdapterName()` / `GetDedicatedVideoMemoryMB()`）、および `RenderGraph::GetLastFrameStats()`（実行パス数・バリア数・`TransientResourceManager::GetCurrentFrameStats()` エイリアシング削減率）を `Logs/benchmark_report.md` と `Logs/benchmark_result.csv` へ自動出力します。
+
+```powershell
+# Release ビルド後、デバッガなしの実稼働環境で無人自動計測する例（Application_solo）
+cd project\Application_solo
+..\..\generated\outputs\Release\Application_solo.exe --benchmark --benchmark-uncapped --benchmark-exit
+```
+
+- **主な起動オプション・コマンド（Application_solo）**:
+  - `--benchmark` : 隔離ベンチマークシーンへ直行（`AttractDemoManager` は自動無効化）
+  - `--benchmark-uncapped` / `--benchmark-capped` : 上限性能計測（既定）または 60FPS 実運用計測を選択
+  - `--benchmark-exit` : 全ケース完了・レポート書き出し後に `RequestQuit()` で自動終了
+  - `--benchmark-trace` : 各ケース計測中の Perfetto JSON トレースも同時出力
+  - `run_benchmark [uncapped|capped]` : 起動中ゲームの `F1` コンソールまたは `TelemetryMonitor` から対話実行
+
+---
+
 > **ドキュメント更新履歴**
 > - 2026/05: RenderGraph / パケット分離対応を反映、Phase 1~3 および 便利機能（カメラ、ディレクトリ構造、UISelectionGroup）を追記
 > - 2026/05: エディタ機能（Project Browserの2ペイン化、FontAwesome対応、ドラッグ＆ドロップ機能）の解説を追記
@@ -3914,5 +3971,6 @@ public:
 > - 2026/11: 深層アーキテクチャ監査に基づくレンダリング・メモリ・カメラ基盤の完全網羅。第5章に `OrbitCameraController::Frame` の水平視野角（FOV X）考慮フレーミング、および `Camera::GetAspectRatio()` を追記。第6章に `BaseBatch` のマルチフレーム同期カウントダウン（`dirtyFramesLeft_`）とワールド行列指定インスタンスのCPU視錐台カリング、`ModelBatch` の単一メッシュ制約と警告通知、および `DynamicConstantBuffer`（GPUフェンス遅延回収、80%高負荷警告、上限超過フォールバック、診断API）の仕様を完全追記。第8章に `InputManager` / `Keyboard` の修飾キー判定API（`IsShiftDown` / `IsCtrlDown` / `IsAltDown`）を反映。
 > - 2026/11: 深層アーキテクチャ監査に基づくアニメーションおよびモデルリソース管理の拡充。第3.3節に `AnimatorComponent` のクロスフェード時間プロパティ（`SetDefaultFadeDuration` / `GetDefaultFadeDuration`）および Inspector からの編集対応、`Play` メソッドのデフォルト引数連動を追記。第3.4節および第6章に `ModelManager` のメモリ予算動的制御API（`SetMemoryBudget` / `GetMemoryBudget` / `GetCurrentMemoryUsage`）とスレッドセーフな運用仕様を反映。
 > - 2026/11: 統合入力基盤の業界標準Enhanced Input化。第8.1節に優先度付き入力コンテキストスタック（`InputManager::AddMappingContext` / `RemoveMappingContext` / `FindContext`）および `input_actions.json` の階層的SSOT仕様、コンテキスト別の動的切り替え・マスク評価コード例を追記。
+> - 2026/12: 第9.8節に体系化 CPU プロファイラ（`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE` / Perfetto 互換トレース・`profile_start`/`profile_stop` コマンド）および本番無汚染 A/B 自動ベンチマーク基盤（`BenchmarkRunner` / `IBenchmarkCase` / `RenderGraph::GetLastFrameStats` / `FrameRateController::SetEnabled`）の仕様・利用手順を追記。
 
 

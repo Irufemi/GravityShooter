@@ -233,7 +233,9 @@ void DirectXCommon::CreateDevice() {
             // std::format
             // が環境によって不安定な可能性があるため、wstringstream等で代用するか、ワイド文字版が正しく動作することを確認
             std::wstring adapterName = adapterDesc.Description;
-            Log::OutPutLog(log_->GetLogStream(), "use Adapter:" + ConvertString(adapterName) + "\n");
+            gpuAdapterName_ = ConvertString(adapterName);
+            dedicatedVideoMemoryMB_ = static_cast<uint64_t>(adapterDesc.DedicatedVideoMemory / (1024ULL * 1024ULL));
+            Log::OutPutLog(log_->GetLogStream(), "use Adapter:" + gpuAdapterName_ + "\n");
             break;
         }
         useAdapter = nullptr;

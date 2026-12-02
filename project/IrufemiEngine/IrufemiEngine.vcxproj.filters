@@ -477,6 +477,12 @@
     <ClCompile Include="Core\Profiler\GpuProfiler.cpp">
       <Filter>Core\Profiler</Filter>
     </ClCompile>
+    <ClCompile Include="Core\Profiler\CpuProfiler.cpp">
+      <Filter>Core\Profiler</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\Profiler\BenchmarkRunner.cpp">
+      <Filter>Core\Profiler</Filter>
+    </ClCompile>
     <ClCompile Include="Physics\CollisionManager.cpp">
       <Filter>Physics</Filter>
     </ClCompile>
@@ -816,6 +822,18 @@
       <Filter>Core\Profiler</Filter>
     </ClInclude>
     <ClInclude Include="Core\Profiler\GpuProfiler.h">
+      <Filter>Core\Profiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Profiler\CpuProfiler.h">
+      <Filter>Core\Profiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Profiler\BenchmarkTypes.h">
+      <Filter>Core\Profiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Profiler\IBenchmarkCase.h">
+      <Filter>Core\Profiler</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Profiler\BenchmarkRunner.h">
       <Filter>Core\Profiler</Filter>
     </ClInclude>
     <ClInclude Include="Core\Math\Math.h">

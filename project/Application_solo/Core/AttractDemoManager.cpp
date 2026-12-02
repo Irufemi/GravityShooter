@@ -123,6 +123,17 @@ void AttractDemoManager::OnUpdate(float deltaTime) {
     }
 
     const std::string& currentScene = sm->GetCurrent();
+
+    // ベンチマークシーン滞在中はデモ・放置タイマーを一切稼働させない
+    if (currentScene == GameScenes::Benchmark) {
+        if (isKioskLoopMode_ || isDemoPlaying_ || isDemoInGame_) {
+            StopAllDemo(false);
+        }
+        idleTimer_ = 0.0f;
+        previousScene_ = currentScene;
+        return;
+    }
+
     bool sceneChanged = (currentScene != previousScene_);
 
     // 2. シーン遷移（Enter）時の初期化処理

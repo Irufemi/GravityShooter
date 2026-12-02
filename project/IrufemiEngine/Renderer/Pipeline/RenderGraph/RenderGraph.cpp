@@ -193,6 +193,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
     }
 
     // 3. Execution Phase (バリアの発行と描画コマンドの積み込み)
+    uint32_t frameTransitionBarriers = 0;
+    uint32_t frameAliasingBarriers = 0;
     for (size_t passIdx = 0; passIdx < passes_.size(); ++passIdx) {
         auto& pass = passes_[passIdx];
         std::vector<D3D12_RESOURCE_BARRIER> barriers;
@@ -209,6 +211,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Aliasing.pResourceBefore = nullptr;
                 b.Aliasing.pResourceAfter = lifetimes[i].physicalResource;
                 barriers.push_back(b);
+                ++frameAliasingBarriers;
             }
         }
 
@@ -231,6 +234,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Transition.StateBefore = currentState;
                 b.Transition.StateAfter = usage.state;
                 barriers.push_back(b);
+                ++frameTransitionBarriers;
 
                 bool isBuffer = (it != resourceStates_.end())
                                     ? it->second.isBuffer
@@ -262,6 +266,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Transition.StateBefore = currentState;
                 b.Transition.StateAfter = usage.state;
                 barriers.push_back(b);
+                ++frameTransitionBarriers;
 
                 bool isBuffer = (it != resourceStates_.end()) ? it->second.isBuffer : false;
                 resourceStates_[res] = {usage.state, isBuffer};
@@ -305,7 +310,15 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
     if (!finalBarriers.empty()) {
         cmdList->ResourceBarrier(static_cast<UINT>(finalBarriers.size()), finalBarriers.data());
+        frameTransitionBarriers += static_cast<uint32_t>(finalBarriers.size());
     }
+
+    // 読み取り専用フレーム統計スナップショットを更新
+    lastFrameStats_.executedPassCount = static_cast<uint32_t>(passes_.size());
+    lastFrameStats_.transitionBarrierCount = frameTransitionBarriers;
+    lastFrameStats_.aliasingBarrierCount = frameAliasingBarriers;
+    lastFrameStats_.memoryStats =
+        transientResourceManager_ ? transientResourceManager_->GetCurrentFrameStats() : TransientMemoryStats{};
 
     // 一時リソースの最終ステートを TransientResourceManager に同期
     if (transientResourceManager_) {

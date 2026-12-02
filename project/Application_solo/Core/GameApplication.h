@@ -20,6 +20,7 @@ inline constexpr std::string_view Debug = "Debug";
 #endif
 inline constexpr std::string_view Options = "OptionsScene";
 inline constexpr std::string_view HowToPlay = "HowToPlayScene";
+inline constexpr std::string_view Benchmark = "Benchmark";
 } // namespace GameScenes
 
 /**

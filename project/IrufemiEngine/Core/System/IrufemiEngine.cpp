@@ -8,7 +8,9 @@
 #include "Core/Math/Random/Random.h"
 #include "Core/Profiler/TelemetrySender.h"
 #include "Core/Profiler/GpuProfiler.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "Framework/Utility/CVar.h"
+#include "Framework/Utility/ConsoleCommandSystem.h"
 
 // 標準 / OS ライブラリ
 #include <algorithm>
@@ -498,6 +500,23 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
 
     // In-game Developer Console の初期化
     debugConsole_ = std::make_unique<Irufemi::DebugConsole>();
+
+    // 汎用CPUプロファイラ操作コマンドの登録（将来のロード遅延・ボトルネック調査用）
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "profile_start", "CPUプロファイルセッションを開始します。使用法: profile_start [sessionName]",
+        [](const std::vector<std::string>& args) {
+            const std::string name = args.empty() ? "manual" : args[0];
+            Irufemi::CpuProfiler::GetInstance().BeginSession(name);
+        });
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "profile_stop", "CPUプロファイルセッションを終了し、Perfetto JSONとサマリーMDを出力します。",
+        [](const std::vector<std::string>& /*args*/) {
+            if (Irufemi::CpuProfiler::GetInstance().IsSessionActive()) {
+                Irufemi::CpuProfiler::GetInstance().EndSession();
+            } else {
+                Irufemi::Log::OutPutLog(std::cout, "[CpuProfiler] Active session not found.\n");
+            }
+        });
 }
 
 // クリアカラーをfloat配列で持つ初期化
@@ -527,6 +546,13 @@ void IrufemiEngine::Finalize() {
     if (isFinalized_) {
         return;
     }
+
+    // 未終了のCPUプロファイルセッションがあれば安全にフラッシュ・書き出しを行う
+    if (Irufemi::CpuProfiler::GetInstance().IsSessionActive()) {
+        Irufemi::CpuProfiler::GetInstance().EndSession();
+    }
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("profile_start");
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("profile_stop");
 
     // 終了シグナル受信時、全オーディオ再生を即時フラッシュ・停止（XAudio2ハードウェアスレッドの待機ブロック根絶）
     if (audioManager_) {

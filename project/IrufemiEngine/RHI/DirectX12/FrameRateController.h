@@ -21,11 +21,32 @@ public:
      */
     void Update();
 
+    /**
+     * @brief フレームレート固定（60FPSスリープ制御）の有効・無効を設定する
+     * @param[in] enable 有効にする場合は true（デフォルト: true）
+     * @details ベンチマーク時のアンキャップ計測では一時的に false を指定し、終了時に復元します。
+     */
+    void SetEnabled(bool enable) {
+        enabled_ = enable;
+        if (enabled_) {
+            reference_ = std::chrono::steady_clock::now();
+        }
+    }
+
+    /**
+     * @brief フレームレート固定が有効かを取得する
+     * @return 有効であれば true
+     */
+    bool IsEnabled() const {
+        return enabled_;
+    }
+
 private:
     /**
      * @brief 記録時間
      */
     std::chrono::steady_clock::time_point reference_;
+    bool enabled_ = true; ///< フレームレート制限の有効フラグ
 };
 
 } // namespace Irufemi

@@ -297,6 +297,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Core\Profiler\TelemetrySender.cpp" />
     <ClCompile Include="Core\Profiler\TelemetryGatherer.cpp" />
     <ClCompile Include="Core\Profiler\GpuProfiler.cpp" />
+    <ClCompile Include="Core\Profiler\CpuProfiler.cpp" />
+    <ClCompile Include="Core\Profiler\BenchmarkRunner.cpp" />
     <ClCompile Include="Physics\CollisionManager.cpp" />
     <ClCompile Include="Framework\UI\DebugUI.cpp" />
     <ClCompile Include="Renderer\DrawManager.cpp" />
@@ -413,6 +415,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Core\Profiler\TelemetryReceiver.h" />
     <ClInclude Include="Core\Profiler\TelemetryGatherer.h" />
     <ClInclude Include="Core\Profiler\GpuProfiler.h" />
+    <ClInclude Include="Core\Profiler\CpuProfiler.h" />
+    <ClInclude Include="Core\Profiler\BenchmarkTypes.h" />
+    <ClInclude Include="Core\Profiler\IBenchmarkCase.h" />
+    <ClInclude Include="Core\Profiler\BenchmarkRunner.h" />
     <ClInclude Include="Core\Math\Math.h" />
     <ClInclude Include="Core\Math\MathFunction.h" />
     <ClInclude Include="Core\Math\Matrix3x3.h" />
