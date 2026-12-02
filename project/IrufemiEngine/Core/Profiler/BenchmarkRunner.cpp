@@ -461,7 +461,8 @@ bool BenchmarkRunner::WriteMarkdownReport(const std::string& filepath) const {
         << " frames (max " << config_.maxMeasureSeconds << "s)\n\n";
 
     ofs << "## パフォーマンス比較結果 (CPU / GPU / FPS)\n\n";
-    ofs << "| Case | Category | Objects | Frames | Avg FPS | 1% Low FPS | Frame Avg (ms) | Frame P99 (ms) | CPU Avg (ms) | CPU P99 (ms) | GPU Avg (ms) | GPU P99 (ms) |\n";
+    ofs << "| Case | Category | Objects | Frames | Avg FPS | 1% Low FPS | Frame Avg (ms) | Frame P99 (ms) | CPU Avg "
+           "(ms) | CPU P99 (ms) | GPU Avg (ms) | GPU P99 (ms) |\n";
     ofs << "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
 
     ofs << std::fixed << std::setprecision(2);
@@ -473,7 +474,8 @@ bool BenchmarkRunner::WriteMarkdownReport(const std::string& filepath) const {
     }
 
     ofs << "\n## RenderGraph パス ＆ メモリエイリアシング統計\n\n";
-    ofs << "| Case | Passes | Transition Barriers | Aliasing Barriers | Transient Res | Unaliased VRAM (MB) | Aliased Peak (MB) | Saved (%) |\n";
+    ofs << "| Case | Passes | Transition Barriers | Aliasing Barriers | Transient Res | Unaliased VRAM (MB) | Aliased "
+           "Peak (MB) | Saved (%) |\n";
     ofs << "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
 
     for (const auto& r : results_) {

@@ -8,7 +8,8 @@
 
 /**
  * @class RenderGraphAliasingBenchmarkCase
- * @brief RenderGraph の多重重力ポストプロセス実行時の VRAM エイリアシング削減率および動的パスカリング効果を計測するケース
+ * @brief RenderGraph の多重重力ポストプロセス実行時の VRAM
+ * エイリアシング削減率および動的パスカリング効果を計測するケース
  * @details 既存の PostProcessManager::ActivateScoped（RAII）を用いて重力歪み・Bloom・DoF・ToneMapping を
  *          安全に有効化・復元し、OFF vs ON でのパス数・バリア数・一時リソースVRAM削減率を計測します。
  */
@@ -16,7 +17,8 @@ class RenderGraphAliasingBenchmarkCase : public Irufemi::IBenchmarkCase {
 public:
     /**
      * @brief コンストラクタ
-     * @param[in] enableHeavyPostProcess true で多重重力ポストプロセス群を有効化、false で完全OFF（動的パスカリング確認）
+     * @param[in] enableHeavyPostProcess true で多重重力ポストプロセス群を有効化、false
+     * で完全OFF（動的パスカリング確認）
      * @param[in] objectCount 背景として描画するガレキ数（既定: 1000）
      */
     explicit RenderGraphAliasingBenchmarkCase(bool enableHeavyPostProcess, uint32_t objectCount = 1000);

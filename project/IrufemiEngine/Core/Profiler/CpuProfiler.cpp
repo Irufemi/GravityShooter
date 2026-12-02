@@ -183,8 +183,8 @@ std::vector<ProfileScopeSummary> CpuProfiler::EndSession() {
         lastSummaryFilePath_ = summaryPath;
     }
 
-    Log::OutPutLog(std::cout, "[CpuProfiler] Session ended: " + sessionName + " (" +
-                                  std::to_string(snapshot.size()) + " events)\n");
+    Log::OutPutLog(std::cout, "[CpuProfiler] Session ended: " + sessionName + " (" + std::to_string(snapshot.size()) +
+                                  " events)\n");
     Log::OutPutLog(std::cout, "  Trace JSON : " + tracePath + "\n");
     Log::OutPutLog(std::cout, "  Summary MD : " + summaryPath + "\n");
 
@@ -320,9 +320,7 @@ bool CpuProfiler::WriteChromeTraceJson(const std::string& filepath, const std::v
         ofs << "    {\"name\":\"" << EscapeJsonString(name) << "\""
             << ",\"cat\":\"" << EscapeJsonString(cat) << "\""
             << ",\"ph\":\"X\""
-            << ",\"ts\":" << ev.startUs
-            << ",\"dur\":" << ev.durationUs
-            << ",\"pid\":" << pid
+            << ",\"ts\":" << ev.startUs << ",\"dur\":" << ev.durationUs << ",\"pid\":" << pid
             << ",\"tid\":" << ev.threadId << "}";
         if (i + 1 < events.size()) {
             ofs << ",";
@@ -354,8 +352,8 @@ bool CpuProfiler::WriteSummaryMarkdown(const std::string& filepath, const std::s
     ofs << std::fixed << std::setprecision(3);
     for (size_t i = 0; i < summaries.size(); ++i) {
         const auto& s = summaries[i];
-        ofs << "| " << (i + 1) << " | `" << s.name << "` | " << s.category << " | " << s.callCount << " | "
-            << s.totalMs << " | " << s.avgMs << " | " << s.maxMs << " | " << s.minMs << " |\n";
+        ofs << "| " << (i + 1) << " | `" << s.name << "` | " << s.category << " | " << s.callCount << " | " << s.totalMs
+            << " | " << s.avgMs << " | " << s.maxMs << " | " << s.minMs << " |\n";
     }
 
     ofs.close();
@@ -367,36 +365,36 @@ std::string CpuProfiler::EscapeJsonString(const std::string& src) {
     out.reserve(src.size() + 8);
     for (unsigned char c : src) {
         switch (c) {
-            case '\"':
-                out += "\\\"";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '\b':
-                out += "\\b";
-                break;
-            case '\f':
-                out += "\\f";
-                break;
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            default:
-                if (c < 0x20) {
-                    std::ostringstream oss;
-                    oss << "\\u" << std::hex << std::setw(4) << std::setfill('0') << static_cast<int>(c);
-                    out += oss.str();
-                } else {
-                    out.push_back(static_cast<char>(c));
-                }
-                break;
+        case '\"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\b':
+            out += "\\b";
+            break;
+        case '\f':
+            out += "\\f";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (c < 0x20) {
+                std::ostringstream oss;
+                oss << "\\u" << std::hex << std::setw(4) << std::setfill('0') << static_cast<int>(c);
+                out += oss.str();
+            } else {
+                out.push_back(static_cast<char>(c));
+            }
+            break;
         }
     }
     return out;

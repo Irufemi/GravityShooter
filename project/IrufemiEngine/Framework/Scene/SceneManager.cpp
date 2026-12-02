@@ -556,8 +556,9 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
             std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tTeardown0).count();
         Log::OutPutLog(
             std::cout,
-            std::format("[SceneManager-Perf] [MainThread] Scene teardown finished in: {:.2f}ms (Deferred GPU release)\n",
-                        msTeardown));
+            std::format(
+                "[SceneManager-Perf] [MainThread] Scene teardown finished in: {:.2f}ms (Deferred GPU release)\n",
+                msTeardown));
     }
 
     // 次のシーンへ行く前にパーティクルの状態をクリア
@@ -598,9 +599,8 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tMainStart).count();
     Log::OutPutLog(
         std::cout,
-        std::format(
-            "[SceneManager-Perf] StartAsyncInitialize MainThread handoff took: {:.2f}ms (Zero GPU blocking)\n",
-            msMainTearDown));
+        std::format("[SceneManager-Perf] StartAsyncInitialize MainThread handoff took: {:.2f}ms (Zero GPU blocking)\n",
+                    msMainTearDown));
 
     initFuture_ = std::async(std::launch::async, [this, factory, next]() {
         auto tWorker0 = std::chrono::steady_clock::now();

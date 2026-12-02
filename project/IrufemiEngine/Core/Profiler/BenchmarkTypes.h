@@ -12,14 +12,14 @@ namespace Irufemi {
  * @brief ベンチマーク自動実行の制御パラメータ
  */
 struct BenchmarkConfig {
-    uint32_t warmupFrames = 60;         ///< 計測から除外するウォームアップフレーム数
-    uint32_t measureFrames = 300;       ///< 目標の本計測フレーム数
-    uint32_t minMeasureFrames = 30;     ///< 極低FPS時でも最低限確保する計測フレーム数
-    double maxMeasureSeconds = 10.0;    ///< 1ケースあたりの最大計測時間（秒）
-    bool uncapped = true;               ///< true の場合 VSync / 60FPS制限を一時解除して上限性能を計測
-    bool autoExitOnComplete = false;    ///< 完了時にエンジンへ終了要求（RequestQuit）を送るか
-    bool captureTracePerCase = false;   ///< true の場合ケースごとに CpuProfiler の Perfetto JSON も出力
-    std::string outputDir;              ///< 出力先ディレクトリ（空文字時は FileSystem::GetLogPath()）
+    uint32_t warmupFrames = 60;                 ///< 計測から除外するウォームアップフレーム数
+    uint32_t measureFrames = 300;               ///< 目標の本計測フレーム数
+    uint32_t minMeasureFrames = 30;             ///< 極低FPS時でも最低限確保する計測フレーム数
+    double maxMeasureSeconds = 10.0;            ///< 1ケースあたりの最大計測時間（秒）
+    bool uncapped = true;                       ///< true の場合 VSync / 60FPS制限を一時解除して上限性能を計測
+    bool autoExitOnComplete = false;            ///< 完了時にエンジンへ終了要求（RequestQuit）を送るか
+    bool captureTracePerCase = false;           ///< true の場合ケースごとに CpuProfiler の Perfetto JSON も出力
+    std::string outputDir;                      ///< 出力先ディレクトリ（空文字時は FileSystem::GetLogPath()）
     std::string reportFilePrefix = "benchmark"; ///< 出力ファイル名の接頭辞
 };
 

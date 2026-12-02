@@ -27,10 +27,10 @@ public:
      * @brief ベンチマーク実行ステート
      */
     enum class State {
-        Idle,         ///< 待機中（未開始）
-        Warmup,       ///< ウォームアップフレーム消化中
-        Measuring,    ///< 本計測フレーム収集中
-        AllCompleted  ///< 全ケース完了・レポート書き出し済み
+        Idle,        ///< 待機中（未開始）
+        Warmup,      ///< ウォームアップフレーム消化中
+        Measuring,   ///< 本計測フレーム収集中
+        AllCompleted ///< 全ケース完了・レポート書き出し済み
     };
 
     BenchmarkRunner() = default;

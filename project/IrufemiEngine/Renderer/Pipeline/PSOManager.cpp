@@ -138,7 +138,8 @@ bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {
         }
 
         for (uint32_t i = 0; i < paramCount; ++i) {
-            const uint32_t systemValueType = readU32(elemArrayStart + static_cast<size_t>(i) * elemSize + sysValFieldOffset);
+            const uint32_t systemValueType =
+                readU32(elemArrayStart + static_cast<size_t>(i) * elemSize + sysValFieldOffset);
             // SystemValue == 0 (D3D_NAME_UNDEFINED) は POSITION / TEXCOORD 等の通常頂点入力
             if (systemValueType == 0) {
                 return true;

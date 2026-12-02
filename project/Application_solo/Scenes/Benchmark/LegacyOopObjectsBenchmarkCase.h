@@ -11,7 +11,8 @@ class GameObject;
 
 /**
  * @class LegacyOopObjectsBenchmarkCase
- * @brief 【旧実装A：Baseline OOP】全オブジェクトを個別の GameObject + MeshRendererComponent として常時実体化・個別描画する比較ケース
+ * @brief 【旧実装A：Baseline OOP】全オブジェクトを個別の GameObject + MeshRendererComponent
+ * として常時実体化・個別描画する比較ケース
  * @details Sparse Set・バッチ描画・GPUカリングを一切使わない素朴なOOP設計の負荷を計測します。
  *          本番の GameScene / DebrisManagerComponent からは完全に隔離されています。
  */

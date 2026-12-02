@@ -132,8 +132,9 @@ bool DXCommandManager::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
         } else if (waitResult == WAIT_TIMEOUT) {
             Log::OutPutLog(
                 std::cerr,
-                std::format("[DXCommandManager] Warning: WaitForFenceValue timed out after {}ms (target: {}, completed: {}).\n",
-                            timeoutMs, fenceValue, afterCompleted));
+                std::format(
+                    "[DXCommandManager] Warning: WaitForFenceValue timed out after {}ms (target: {}, completed: {}).\n",
+                    timeoutMs, fenceValue, afterCompleted));
             reached = false;
         }
     }

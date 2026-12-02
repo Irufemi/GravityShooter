@@ -15,13 +15,13 @@ namespace Irufemi {
  * @brief 1回のスコープ計測で記録されるイベントデータ（Chrome Tracing / Perfetto 準拠）
  */
 struct ProfileEvent {
-    const char* name = nullptr;      ///< イベント名（静的リテラル用）
-    const char* category = nullptr;  ///< カテゴリ名（例: "Load", "Update", "Render", "Benchmark"）
-    std::string ownedName;           ///< 動的生成された名前（name が nullptr の場合に使用）
-    uint64_t startUs = 0;            ///< セッション開始からの相対開始時刻（マイクロ秒）
-    uint64_t durationUs = 0;         ///< 経過時間（マイクロ秒）
-    uint32_t threadId = 0;           ///< 実行スレッドID（並列タイムライン表示用）
-    uint32_t depth = 0;              ///< 同スレッド内のネスト深度
+    const char* name = nullptr;     ///< イベント名（静的リテラル用）
+    const char* category = nullptr; ///< カテゴリ名（例: "Load", "Update", "Render", "Benchmark"）
+    std::string ownedName;          ///< 動的生成された名前（name が nullptr の場合に使用）
+    uint64_t startUs = 0;           ///< セッション開始からの相対開始時刻（マイクロ秒）
+    uint64_t durationUs = 0;        ///< 経過時間（マイクロ秒）
+    uint32_t threadId = 0;          ///< 実行スレッドID（並列タイムライン表示用）
+    uint32_t depth = 0;             ///< 同スレッド内のネスト深度
 };
 
 /**
@@ -29,8 +29,8 @@ struct ProfileEvent {
  * @brief 同一スコープ名ごとの集計統計（ボトルネック降順レポート用）
  */
 struct ProfileScopeSummary {
-    std::string name;     ///< スコープ名
-    std::string category; ///< カテゴリ名
+    std::string name;       ///< スコープ名
+    std::string category;   ///< カテゴリ名
     uint32_t callCount = 0; ///< 呼び出し回数
     double totalMs = 0.0;   ///< 合計時間（ms）
     double avgMs = 0.0;     ///< 平均時間（ms）
@@ -213,7 +213,7 @@ private:
 #define IRUFEMI_PROFILE_CONCAT(a, b) IRUFEMI_PROFILE_CONCAT_IMPL(a, b)
 
 /** @brief 任意カテゴリ・任意名称のRAIIスコープ計測 */
-#define IRUFEMI_PROFILE_CATEGORY(category, name) \
+#define IRUFEMI_PROFILE_CATEGORY(category, name)                                                                       \
     ::Irufemi::ScopedProfileTimer IRUFEMI_PROFILE_CONCAT(irufemiProfileTimer_, __LINE__)(category, name)
 
 /** @brief 一般スコープ計測 */

@@ -147,8 +147,7 @@ TransientMemoryStats TransientResourceManager::GetCurrentFrameStats() const {
 void TransientResourceManager::DebugUI() {
     if (ImGui::CollapsingHeader("Transient Resource Aliasing Map", ImGuiTreeNodeFlags_DefaultOpen)) {
         const auto stats = GetCurrentFrameStats();
-        ImGui::Text("Heap Size: %llu MB | Active: %u resources", heapSize_ / (1024 * 1024),
-                    stats.activeResourceCount);
+        ImGui::Text("Heap Size: %llu MB | Active: %u resources", heapSize_ / (1024 * 1024), stats.activeResourceCount);
         ImGui::Text("Unaliased Total: %.2f MB | Aliased Peak: %.2f MB | Saved: %.1f%%",
                     static_cast<double>(stats.totalUnaliasedBytes) / (1024.0 * 1024.0),
                     static_cast<double>(stats.aliasedPeakBytes) / (1024.0 * 1024.0), stats.GetSavingsPercent());
