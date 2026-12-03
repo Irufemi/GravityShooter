@@ -358,6 +358,12 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
         }
     }
 
+    if (state_ == DebrisState::Pulled) {
+        pullTimer_ = 0.0f;
+        hasPullStartOffset_ = false;
+        hasLastTargetPos_ = false;
+    }
+
     if (state_ == DebrisState::BossOrbiting) {
         bossOrbitAngleX_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
         bossOrbitAngleY_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
@@ -403,49 +409,88 @@ std::shared_ptr<Irufemi::Component> DebrisComponent::Clone() {
 
 bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targetTransform, float pullSpeed,
                                          float catchDistSq, float deltaTime) {
+    (void)pullSpeed;
+    (void)catchDistSq;
     auto transform = GetTransform();
     if (!transform || !targetTransform) {
         return false;
     }
 
+    const Irufemi::Vector3 targetPos = targetTransform->GetWorldPosition();
+    const float pullYOffset = GetPullYOffset();
+    const Irufemi::Vector3 targetWithOffset = {targetPos.x, targetPos.y + pullYOffset, targetPos.z};
+
+    // 初回フレームで自機基準の相対開始位置とカーブ方向を確定（自機の前進移動量に完全追従）
+    if (!hasPullStartOffset_) {
+        pullStartOffset_ = transform->GetWorldPosition() - targetWithOffset;
+        pullTimer_ = 0.0f;
+        pullArcSign_ = (Irufemi::Random::GeneratorFloat(-1.0f, 1.0f) >= 0.0f) ? 1.0f : -1.0f;
+        hasPullStartOffset_ = true;
+    }
+
     pullTimer_ += deltaTime;
 
-    Irufemi::Vector3 targetPos = targetTransform->GetWorldPosition();
-    Irufemi::Vector3 pos = transform->GetWorldPosition();
+    constexpr float kChargeDuration = 0.06f; // ① 初動「ため・重力捕捉」
+    constexpr float kTravelDuration = 0.24f; // ② 急加速カーブ吸引
+    constexpr float kTotalDuration = kChargeDuration + kTravelDuration;
 
-    // 1. ターゲット移動量の結合（Target Motion Coupling - 業界標準設計）
-    // 自機（PlayerCart）の前フレームからのワールド移動量をガレキの位置にも同期加算し、
-    // 自機が超高速でレール前進・加速しても取り残される定常偏差を物理的に完全根絶
-    if (hasLastTargetPos_) {
-        Irufemi::Vector3 targetMove = targetPos - lastTargetPos_;
-        pos += targetMove;
+    const float startDist = Irufemi::Math::Length(pullStartOffset_);
+    Irufemi::Vector3 currentOffset = pullStartOffset_;
+
+    if (pullTimer_ < kChargeDuration) {
+        // ① 初動の「ため」: 重い質量が慣性に逆らって一瞬グッと浮き上がる
+        float u = pullTimer_ / kChargeDuration;
+        float liftY = std::sin(u * Irufemi::Math::PI * 0.5f) * 0.65f;
+        float pushOut = 1.0f + 0.035f * std::sin(u * Irufemi::Math::PI);
+        currentOffset = {
+            pullStartOffset_.x * pushOut,
+            pullStartOffset_.y * pushOut + liftY,
+            pullStartOffset_.z * pushOut,
+        };
+    } else {
+        // ② 重力井戸への急加速カーブ吸引（公転半径の端へシームレスに収束）
+        float t = std::clamp((pullTimer_ - kChargeDuration) / kTravelDuration, 0.0f, 1.0f);
+        float accel = t * t * (0.4f + 0.6f * t); // EaseInQuad と EaseInCubic の中間カーブ
+
+        // 到達目標点（開始水平方向の公転半径上）
+        Irufemi::Vector3 endOffset = {0.0f, 0.0f, orbitRadius_};
+        float horizLen = std::hypot(pullStartOffset_.x, pullStartOffset_.z);
+        if (horizLen > 0.001f) {
+            endOffset = {(pullStartOffset_.x / horizLen) * orbitRadius_, 0.0f,
+                         (pullStartOffset_.z / horizLen) * orbitRadius_};
+        }
+
+        Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + 0.65f, pullStartOffset_.z};
+        currentOffset = {
+            std::lerp(startWithLift.x, endOffset.x, accel),
+            std::lerp(startWithLift.y, endOffset.y, accel),
+            std::lerp(startWithLift.z, endOffset.z, accel),
+        };
+
+        // 重力流に沿う緩やかな横・上アーク膨らみ
+        float arc = std::sin(t * Irufemi::Math::PI);
+        if (horizLen > 0.001f) {
+            float perpX = -pullStartOffset_.z / horizLen;
+            float perpZ = pullStartOffset_.x / horizLen;
+            float sideArc = (std::min)(startDist * 0.14f, 3.2f) * arc * pullArcSign_;
+            currentOffset.x += perpX * sideArc;
+            currentOffset.z += perpZ * sideArc;
+        }
+        currentOffset.y += (std::min)(startDist * 0.08f, 1.8f) * arc;
     }
-    lastTargetPos_ = targetPos;
-    hasLastTargetPos_ = true;
 
-    // 2. 目標地点（自機頭上オフセット位置）への吸い寄せ移動
-    float pullYOffset = GetPullYOffset();
-    Irufemi::Vector3 targetWithOffset = {targetPos.x, targetPos.y + pullYOffset, targetPos.z};
-    Irufemi::Vector3 diff = targetWithOffset - pos;
+    transform->SetWorldPosition(targetWithOffset + currentOffset);
 
-    float currentPullSpeed = (std::max)(pullSpeed, 18.0f);
-    pos.x += diff.x * currentPullSpeed * deltaTime;
-    pos.y += diff.y * currentPullSpeed * deltaTime;
-    pos.z += diff.z * currentPullSpeed * deltaTime;
-    transform->SetWorldPosition(pos);
+    // 捕縛中の重量感ある回転加速
+    Irufemi::Vector3 rot = transform->GetRotation();
+    rot.x += deltaTime * 3.2f;
+    rot.y += deltaTime * 4.5f;
+    transform->SetRotation(rot);
 
-    // 3. キャッチ完了判定
-    // A. 公転軌道面連動判定（Radius-Aware Catch Condition）：
-    //    ガレキの公転半径 orbitRadius_（通常 2.0〜4.0m）の近傍（マージンを加味した安全圏）
-    float effectiveCatchRadius = (std::max)(std::sqrt(catchDistSq), orbitRadius_ + 1.5f);
-    float effectiveCatchDistSq = effectiveCatchRadius * effectiveCatchRadius;
-    float distSq = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
-
-    // B. タイムバウンド・フェイルセーフ（大手ゲーム標準のタイムアウト保証）：
-    //    0.6秒を超過した場合は問答無用でキャッチ成立とし、公転ステートへ昇格させてスタックをゼロ化
-    constexpr float kMaxPullDuration = 0.6f;
-    if (distSq < effectiveCatchDistSq || pullTimer_ >= kMaxPullDuration) {
+    // ③ 捕縛完了
+    if (pullTimer_ >= kTotalDuration) {
         pullTimer_ = 0.0f;
+        hasPullStartOffset_ = false;
         hasLastTargetPos_ = false;
         return true;
     }

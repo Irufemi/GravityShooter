@@ -10,6 +10,7 @@
 
 void SplineFollowerComponent::OnRegisterProperties() {
     RegisterProperty("Speed", &speed_);
+    RegisterProperty("Is Looping", &isLooping_);
     RegisterGameObjectRef("Target Path", &targetPathID_);
 }
 
@@ -47,7 +48,12 @@ void SplineFollowerComponent::SnapToDistance(float dist) {
     currentDistance_ = dist;
     if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
         float totalLength = cachedPath_->GetTotalLength();
-        if (currentDistance_ > totalLength) {
+        if (isLooping_ && totalLength > 0.0f) {
+            currentDistance_ = std::fmod(currentDistance_, totalLength);
+            if (currentDistance_ < 0.0f) {
+                currentDistance_ += totalLength;
+            }
+        } else if (currentDistance_ > totalLength) {
             currentDistance_ = totalLength;
         }
 

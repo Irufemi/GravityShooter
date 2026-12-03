@@ -61,12 +61,27 @@ public:
      */
     void SnapToDistance(float dist);
 
+    /**
+     * @brief レール終端到達時のループ周回を有効/無効にする（チュートリアル練習用）
+     */
+    void SetLooping(bool looping) {
+        isLooping_ = looping;
+    }
+
+    /**
+     * @brief ループ周回が有効かどうかを取得する
+     */
+    bool IsLooping() const {
+        return isLooping_;
+    }
+
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
 private:
     float currentDistance_ = 0.0f;                   ///< ルート（軌道）上の進み具合 (m)
     float speed_ = 10.0f;                            ///< 自動前進するスピード (m/s)
     float speedMultiplier_ = 1.0f;                   ///< 演出用の一時的スピード倍率（標準: 1.0）
+    bool isLooping_ = false;                         ///< 終端到達時に始点へループするか
     uint64_t targetPathID_ = 0;                      ///< 追従対象のオブジェクトID
     Irufemi::SplineComponent* cachedPath_ = nullptr; ///< キャッシュされた対象のパス
 };

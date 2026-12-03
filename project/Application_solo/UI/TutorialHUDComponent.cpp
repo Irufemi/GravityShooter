@@ -1,0 +1,300 @@
+#include "UI/TutorialHUDComponent.h"
+#include "Framework/Scene/BaseScene.h"
+#include "Framework/GameObject/GameObject.h"
+#include "Framework/Component/TransformComponent.h"
+#include "Framework/Component/Renderer/SpriteRendererComponent.h"
+#include "Framework/Component/Renderer/TextRendererComponent.h"
+#include "Core/System/IrufemiEngine.h"
+#include "Renderer/Font/FontManager.h"
+#include <algorithm>
+#include <cmath>
+
+TutorialHUDComponent* TutorialHUDComponent::GetOrCreate(Irufemi::BaseScene* scene) {
+    if (!scene) {
+        return nullptr;
+    }
+    if (auto existing = scene->FindGameObject("HUD_TutorialContainer")) {
+        if (auto comp = existing->GetComponent<TutorialHUDComponent>()) {
+            return comp;
+        }
+    }
+
+    auto obj = std::make_shared<Irufemi::GameObject>("HUD_TutorialContainer");
+    scene->AddGameObject(obj);
+    auto comp = obj->AddComponent<TutorialHUDComponent>();
+    obj->Initialize();
+    return comp.get();
+}
+
+void TutorialHUDComponent::Initialize() {
+    PrecacheTutorialFonts();
+    EnsureUIElements();
+}
+
+void TutorialHUDComponent::Start() {
+    EnsureUIElements();
+}
+
+void TutorialHUDComponent::PrecacheTutorialFonts() {
+    auto engine = GetEngine();
+    auto fm = engine ? engine->GetFontManager() : nullptr;
+    if (!fm) {
+        return;
+    }
+
+    // チュートリアル中に切り替わる全文字列を事前キャッシュし、初回文字生成ヒッチを根絶
+    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 01 / 03 : 重力捕捉");
+    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 02 / 03 : 質量投擲");
+    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射");
+    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION COMPLETE");
+    fm->PrecacheTextSync(fontId_, L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ");
+    fm->PrecacheTextSync(fontId_, L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ");
+    fm->PrecacheTextSync(fontId_, L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲");
+    fm->PrecacheTextSync(fontId_, L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲");
+    fm->PrecacheTextSync(fontId_, L"火器管制システム較正完了 — STAGE 1 へ出撃");
+    fm->PrecacheTextSync(fontId_, L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
+    fm->PrecacheTextSync(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
+    fm->PrecacheTextSync(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
+    fm->PrecacheTextSync(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
+    fm->PrecacheTextSync(fontId_, L"[TAB / BACK 長押し] スキップ");
+}
+
+void TutorialHUDComponent::EnsureUIElements() {
+    if (isElementsCreated_) {
+        return;
+    }
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+    auto engine = GetEngine();
+    if (!scene || !engine) {
+        return;
+    }
+
+    containerObj_ = gameObject_->shared_from_this();
+    const Irufemi::Vector2 res = engine->GetGameResolution();
+    if (auto t = containerObj_->GetTransform()) {
+        t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
+    }
+
+    const float halfW = kPanelWidth_ * 0.5f;
+    const float halfH = kPanelHeight_ * 0.5f;
+
+    // 1. 半透明ダークネイビー・バックプレート (TopMost sortingOrder = 10)
+    plateObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_Backplate");
+    scene->AddGameObject(plateObj_);
+    containerObj_->AddChild(plateObj_);
+    if (auto t = plateObj_->GetTransform()) {
+        t->SetPosition({0.0f, 0.0f, 0.0f});
+    }
+    plateSprite_ = plateObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
+    plateSprite_->SetBaseSize({kPanelWidth_, kPanelHeight_});
+    plateSprite_->SetAnchor({0.5f, 0.5f});
+    plateSprite_->SetColor({0.02f, 0.04f, 0.08f, 0.80f});
+    plateSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    plateSprite_->SetSortingOrder(10);
+    plateObj_->Initialize();
+
+    // 2. 上部ボーダーライン (TopMost sortingOrder = 11)
+    topBorderObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_TopBorder");
+    scene->AddGameObject(topBorderObj_);
+    containerObj_->AddChild(topBorderObj_);
+    if (auto t = topBorderObj_->GetTransform()) {
+        t->SetPosition({0.0f, -halfH, 0.0f});
+    }
+    topBorderSprite_ = topBorderObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
+    topBorderSprite_->SetBaseSize({kPanelWidth_, 2.5f});
+    topBorderSprite_->SetAnchor({0.5f, 0.5f});
+    topBorderSprite_->SetColor({0.25f, 0.90f, 1.00f, 0.95f});
+    topBorderSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    topBorderSprite_->SetSortingOrder(11);
+    topBorderObj_->Initialize();
+
+    // 3. 左端アクセントバー (TopMost sortingOrder = 11)
+    leftBarObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_LeftBar");
+    scene->AddGameObject(leftBarObj_);
+    containerObj_->AddChild(leftBarObj_);
+    if (auto t = leftBarObj_->GetTransform()) {
+        t->SetPosition({-halfW, 0.0f, 0.0f});
+    }
+    leftBarSprite_ = leftBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
+    leftBarSprite_->SetBaseSize({4.0f, kPanelHeight_});
+    leftBarSprite_->SetAnchor({0.5f, 0.5f});
+    leftBarSprite_->SetColor({0.25f, 0.90f, 1.00f, 0.95f});
+    leftBarSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    leftBarSprite_->SetSortingOrder(11);
+    leftBarObj_->Initialize();
+
+    // 4. スキップ長押し進捗バー（下部）
+    skipFillObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_SkipFill");
+    scene->AddGameObject(skipFillObj_);
+    containerObj_->AddChild(skipFillObj_);
+    if (auto t = skipFillObj_->GetTransform()) {
+        t->SetPosition({-halfW, halfH - 2.0f, 0.0f});
+    }
+    skipFillSprite_ = skipFillObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
+    skipFillSprite_->SetBaseSize({0.0f, 4.0f});
+    skipFillSprite_->SetAnchor({0.0f, 0.5f});
+    skipFillSprite_->SetColor({1.0f, 0.85f, 0.25f, 0.95f});
+    skipFillSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    skipFillSprite_->SetSortingOrder(12);
+    skipFillObj_->Initialize();
+
+    // 5. ヘッダーテキスト（ステップ名）
+    headerTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_HeaderText");
+    scene->AddGameObject(headerTextObj_);
+    containerObj_->AddChild(headerTextObj_);
+    if (auto t = headerTextObj_->GetTransform()) {
+        t->SetPosition({-halfW + 22.0f, -36.0f, 0.0f});
+    }
+    headerText_ = headerTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
+    headerText_->SetFontId(fontId_);
+    headerText_->SetText(L"// TUTORIAL");
+    headerText_->SetBaseScale(13.0f);
+    headerText_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    headerText_->SetSortingOrder(15);
+    headerText_->SetAlignment(Irufemi::TextAlignment::Left);
+    headerText_->SetColor({0.35f, 0.90f, 1.00f, 0.95f});
+    headerTextObj_->Initialize();
+
+    // 6. メイン操作指示テキスト
+    instructionTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_InstructionText");
+    scene->AddGameObject(instructionTextObj_);
+    containerObj_->AddChild(instructionTextObj_);
+    if (auto t = instructionTextObj_->GetTransform()) {
+        t->SetPosition({-halfW + 22.0f, -6.0f, 0.0f});
+    }
+    instructionText_ = instructionTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
+    instructionText_->SetFontId(fontId_);
+    instructionText_->SetText(L"");
+    instructionText_->SetBaseScale(20.0f);
+    instructionText_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    instructionText_->SetSortingOrder(15);
+    instructionText_->SetAlignment(Irufemi::TextAlignment::Left);
+    instructionText_->SetColor({0.96f, 0.98f, 1.00f, 1.00f});
+    instructionTextObj_->Initialize();
+
+    // 7. 進捗インジケータテキスト
+    progressTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_ProgressText");
+    scene->AddGameObject(progressTextObj_);
+    containerObj_->AddChild(progressTextObj_);
+    if (auto t = progressTextObj_->GetTransform()) {
+        t->SetPosition({-halfW + 22.0f, 26.0f, 0.0f});
+    }
+    progressText_ = progressTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
+    progressText_->SetFontId(fontId_);
+    progressText_->SetText(L"");
+    progressText_->SetBaseScale(15.0f);
+    progressText_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    progressText_->SetSortingOrder(15);
+    progressText_->SetAlignment(Irufemi::TextAlignment::Left);
+    progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+    progressTextObj_->Initialize();
+
+    // 8. スキップ案内（パネル右下）
+    skipHintTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_SkipHintText");
+    scene->AddGameObject(skipHintTextObj_);
+    containerObj_->AddChild(skipHintTextObj_);
+    if (auto t = skipHintTextObj_->GetTransform()) {
+        t->SetPosition({halfW - 18.0f, 30.0f, 0.0f});
+    }
+    skipHintText_ = skipHintTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
+    skipHintText_->SetFontId(fontId_);
+    skipHintText_->SetText(L"[TAB / BACK 長押し] スキップ");
+    skipHintText_->SetBaseScale(11.0f);
+    skipHintText_->SetLayer(Irufemi::UILayer::SystemOverlay);
+    skipHintText_->SetSortingOrder(15);
+    skipHintText_->SetAlignment(Irufemi::TextAlignment::Right);
+    skipHintText_->SetColor({0.68f, 0.78f, 0.88f, 0.80f});
+    skipHintTextObj_->Initialize();
+
+    isElementsCreated_ = true;
+    SetVisible(isVisible_);
+}
+
+void TutorialHUDComponent::SetStepInfo(const std::wstring& header, const std::wstring& instruction,
+                                       const std::wstring& progress) {
+    EnsureUIElements();
+    if (headerText_) {
+        headerText_->SetText(header);
+    }
+    if (instructionText_) {
+        instructionText_->SetText(instruction);
+    }
+    if (progressText_) {
+        progressText_->SetText(progress);
+        progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+    }
+}
+
+void TutorialHUDComponent::TriggerStepClearFlash(const std::wstring& clearMessage) {
+    EnsureUIElements();
+    clearFlashTimer_ = kClearFlashDuration_;
+    if (progressText_) {
+        progressText_->SetText(clearMessage);
+        progressText_->SetColor({0.30f, 1.00f, 0.65f, 1.00f});
+    }
+}
+
+void TutorialHUDComponent::SetSkipProgress(float progress) {
+    skipProgress_ = std::clamp(progress, 0.0f, 1.0f);
+    if (skipFillSprite_) {
+        skipFillSprite_->SetBaseSize({kPanelWidth_ * skipProgress_, 4.0f});
+    }
+}
+
+void TutorialHUDComponent::SetVisible(bool visible) {
+    isVisible_ = visible;
+    if (containerObj_) {
+        containerObj_->SetActive(visible);
+    }
+}
+
+void TutorialHUDComponent::Update() {
+    if (!isElementsCreated_) {
+        EnsureUIElements();
+        if (!isElementsCreated_) {
+            return;
+        }
+    }
+
+    auto engine = GetEngine();
+    if (!engine) {
+        return;
+    }
+
+    // 画面解像度への動的追従
+    const Irufemi::Vector2 res = engine->GetGameResolution();
+    if (containerObj_) {
+        if (auto t = containerObj_->GetTransform()) {
+            t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
+        }
+    }
+
+    // ステップ達成時のネオングリーン閃光＋微小スケールパンチ演出
+    float dt = engine->GetDeltaTime();
+    if (clearFlashTimer_ > 0.0f) {
+        clearFlashTimer_ = (std::max)(0.0f, clearFlashTimer_ - dt);
+        float rate = clearFlashTimer_ / kClearFlashDuration_;
+        Irufemi::Vector4 borderCol = {
+            std::lerp(0.25f, 0.30f, rate),
+            std::lerp(0.90f, 1.00f, rate),
+            std::lerp(1.00f, 0.65f, rate),
+            0.95f,
+        };
+        if (topBorderSprite_) {
+            topBorderSprite_->SetColor(borderCol);
+        }
+        if (leftBarSprite_) {
+            leftBarSprite_->SetColor(borderCol);
+        }
+        if (containerObj_) {
+            float punch = 1.0f + 0.06f * std::sin(rate * 3.14159265f);
+            if (auto t = containerObj_->GetTransform()) {
+                t->SetScale({punch, punch, 1.0f});
+            }
+        }
+    } else if (containerObj_) {
+        if (auto t = containerObj_->GetTransform()) {
+            t->SetScale({1.0f, 1.0f, 1.0f});
+        }
+    }
+}

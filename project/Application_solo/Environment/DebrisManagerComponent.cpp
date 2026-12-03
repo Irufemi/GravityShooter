@@ -31,6 +31,9 @@
 #include "Effects/EffectManagerComponent.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
 #include "Framework/Component/Camera/CameraShakeComponent.h"
+#include "Framework/Component/Utility/SplineComponent.h"
+#include "RailMechanics/SplineFollowerComponent.h"
+#include "Core/Math/MathFunction.h"
 #include "Audio/SoundHelper.h"
 
 DebrisManagerComponent::~DebrisManagerComponent() {
@@ -196,6 +199,8 @@ void DebrisManagerComponent::Start() {
 }
 
 void DebrisManagerComponent::ClearAllDebris() {
+    hasInitialClusterSpawned_ = false;
+    nextClusterSpawnDist_ = 0.0f;
     for (auto& var : variations_) {
         if (!var.virtualManager) {
             continue;
@@ -299,73 +304,91 @@ void DebrisManagerComponent::TrimExcessVirtualInstances(DebrisVariation& var) {
     }
 }
 
-void DebrisManagerComponent::SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int count, float spreadRadius,
-                                                const std::string& specificVariationId) {
-    if (count <= 0 || variations_.empty()) {
+void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, float scaleMultiplier,
+                                           const std::string& specificVariationId) {
+    if (variations_.empty()) {
         return;
     }
 
-    int forcedIndex = -1;
+    int selectedIndex = -1;
     if (!specificVariationId.empty()) {
         for (size_t v = 0; v < variations_.size(); ++v) {
             if (variations_[v].id == specificVariationId) {
-                forcedIndex = static_cast<int>(v);
+                selectedIndex = static_cast<int>(v);
                 break;
             }
         }
     }
 
-    int totalWeight = 0;
-    if (forcedIndex < 0) {
+    if (selectedIndex < 0) {
+        int totalWeight = 0;
         for (const auto& var : variations_) {
             totalWeight += var.spawnWeight;
         }
         if (totalWeight <= 0) {
             return;
         }
+        int randW = static_cast<int>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
+        int currentW = 0;
+        selectedIndex = 0;
+        for (size_t v = 0; v < variations_.size(); ++v) {
+            currentW += variations_[v].spawnWeight;
+            if (randW <= currentW) {
+                selectedIndex = static_cast<int>(v);
+                break;
+            }
+        }
+    }
+
+    if (selectedIndex < 0 || selectedIndex >= static_cast<int>(variations_.size())) {
+        return;
+    }
+
+    auto& var = variations_[selectedIndex];
+    if (!var.virtualManager) {
+        return;
+    }
+
+    // 有機的な破片らしさを出すため3軸ランダム初期姿勢＋個体スケールを適用
+    Irufemi::Vector3 randomRot = {
+        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
+        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
+        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
+    };
+    Irufemi::Vector3 finalScale = {
+        debrisBaseScale_.x * scaleMultiplier,
+        debrisBaseScale_.y * scaleMultiplier,
+        debrisBaseScale_.z * scaleMultiplier,
+    };
+
+    int vid = var.virtualManager->AddVirtualInstance(worldPos, randomRot, finalScale);
+    if (vid >= 0) {
+        DebrisAnimData anim;
+        anim.baseIdleY = worldPos.y;
+        anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, 100.0f);
+        var.animDataList[vid] = anim;
+        var.activeIds.push(vid);
+        TrimExcessVirtualInstances(var);
+    }
+}
+
+void DebrisManagerComponent::SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int count, float spreadRadius,
+                                                const std::string& specificVariationId) {
+    if (count <= 0 || variations_.empty()) {
+        return;
     }
 
     for (int i = 0; i < count; ++i) {
-        float offsetX = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius);
-        float offsetY = Irufemi::Random::GeneratorFloat(-spreadRadius * 0.5f, spreadRadius * 0.5f);
-        float offsetZ = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius);
+        // 1個目は母岩として中心付近・やや大きめ、2個目以降は周囲を漂う大小の破片として非対称配置
+        float radiusFactor = (i == 0 && count > 1) ? 0.25f : 1.0f;
+        float offsetX = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius) * radiusFactor;
+        float offsetY = Irufemi::Random::GeneratorFloat(-spreadRadius * 0.45f, spreadRadius * 0.45f) * radiusFactor;
+        float offsetZ = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius) * radiusFactor;
 
         Irufemi::Vector3 pos = {centerPos.x + offsetX, centerPos.y + offsetY, centerPos.z + offsetZ};
-
-        int selectedIndex = forcedIndex;
-        if (selectedIndex < 0) {
-            int randW = static_cast<int>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
-            int currentW = 0;
-            for (size_t v = 0; v < variations_.size(); ++v) {
-                currentW += variations_[v].spawnWeight;
-                if (randW <= currentW) {
-                    selectedIndex = static_cast<int>(v);
-                    break;
-                }
-            }
-        }
-
-        if (selectedIndex < 0 || selectedIndex >= static_cast<int>(variations_.size())) {
-            continue;
-        }
-
-        auto& var = variations_[selectedIndex];
-        if (!var.virtualManager) {
-            continue;
-        }
-
-        int vid = var.virtualManager->AddVirtualInstance(pos, {0, 0, 0}, debrisBaseScale_);
-        if (vid >= 0) {
-            DebrisAnimData anim;
-            anim.baseIdleY = pos.y;
-            anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, 100.0f);
-            var.animDataList[vid] = anim;
-            var.activeIds.push(vid);
-        }
-    }
-
-    for (auto& var : variations_) {
-        TrimExcessVirtualInstances(var);
+        float scaleMult = (i == 0 && count > 1) ? Irufemi::Random::GeneratorFloat(1.05f, 1.22f)
+                                                : Irufemi::Random::GeneratorFloat(0.80f, 1.05f);
+        SpawnDebrisAt(pos, scaleMult, specificVariationId);
     }
 }
 
@@ -398,7 +421,7 @@ void DebrisManagerComponent::Update() {
     auto input = GetEngine() ? GetEngine()->GetInputManager() : nullptr;
     float deltaTime = GetEngine() ? GetEngine()->GetGameDeltaTime() : 0.0f;
 
-    // --- ピラー1: 前方自動補充と後方リサイクル ---
+    // --- ピラー1: スプライン基準の補給クラスター配置と進行方向ベース後方リサイクル ---
     auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     if (autoSupplyEnabled_ && scene && deltaTime > 0.0f) {
         supplyTimer_ += deltaTime;
@@ -406,11 +429,22 @@ void DebrisManagerComponent::Update() {
             supplyTimer_ = 0.0f;
 
             auto playerObj = scene->FindGameObject("Player");
+            auto cartObj = scene->FindGameObject("PlayerCart");
+            auto pathObj = scene->FindGameObject("PathManager");
+            auto* follower = cartObj ? cartObj->GetComponent<SplineFollowerComponent>() : nullptr;
+            auto* spline = pathObj ? pathObj->GetComponent<Irufemi::SplineComponent>() : nullptr;
+
             if (playerObj) {
                 if (auto pt = playerObj->GetComponent<Irufemi::TransformComponent>()) {
                     Irufemi::Vector3 playerPos = pt->GetWorldPosition();
+                    Irufemi::Vector3 forward = {0.0f, 0.0f, 1.0f};
+                    if (spline && follower && !spline->GetWaypoints().empty()) {
+                        forward = Irufemi::Math::Normalize(spline->GetTangentAtDistance(follower->GetCurrentDistance()));
+                    } else {
+                        forward = pt->GetWorldForward();
+                    }
 
-                    // 1. 自機後方に外れたガレキをリサイクル
+                    // 1. 進行方向内積に基づき、自機後方へ流れ去った未回収ガレキのみリサイクル（カーブ対応）
                     for (auto& var : variations_) {
                         if (!var.virtualManager) {
                             continue;
@@ -418,13 +452,14 @@ void DebrisManagerComponent::Update() {
                         while (!var.activeIds.empty()) {
                             int oldestId = var.activeIds.front();
                             if (const auto* inst = var.virtualManager->GetInstance(oldestId)) {
-                                // 実体化（Promote中＝プレイヤー所持中やボスシールド）のガレキは空間キューからデタッチして実体を保護
                                 if (inst->isPromoted) {
                                     var.activeIds.pop();
                                     continue;
                                 }
 
-                                if (inst->position.z < playerPos.z - recycleBehindDistance_) {
+                                Irufemi::Vector3 rel = inst->position - playerPos;
+                                float alongFwd = rel.x * forward.x + rel.y * forward.y + rel.z * forward.z;
+                                if (alongFwd < -recycleBehindDistance_) {
                                     var.activeIds.pop();
                                     var.virtualManager->RemoveVirtualInstance(oldestId);
                                     continue;
@@ -437,15 +472,51 @@ void DebrisManagerComponent::Update() {
                         }
                     }
 
-                    // 2. 有効ガレキ数をカウントして不足分を補充
-                    int activeCount = 0;
-                    for (const auto& var : variations_) {
-                        activeCount += static_cast<int>(var.activeIds.size());
-                    }
+                    // 2. スプライン沿いの有機的な補給クラスター配置（無造作な空中30個散布を廃止）
+                    auto spawnClusterAlongSpline = [&](float targetSplineDist, float lateralRange) {
+                        if (!spline || spline->GetWaypoints().empty()) {
+                            return;
+                        }
+                        float totalLen = spline->GetTotalLength();
+                        if (totalLen <= 1.0f) {
+                            return;
+                        }
+                        float clampedDist = std::clamp(targetSplineDist, 0.0f, totalLen);
+                        Irufemi::Vector3 railPos = spline->GetPointAtDistance(clampedDist);
+                        Irufemi::Vector3 tangent = Irufemi::Math::Normalize(spline->GetTangentAtDistance(clampedDist));
+                        Irufemi::Vector3 rightVec =
+                            Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
 
-                    if (activeCount < targetFieldCount_) {
-                        int needed = targetFieldCount_ - activeCount;
-                        SpawnDebrisInFrontOfPlayer((std::min)(needed, 6)); // スムーズに分散補充
+                        float lateral = Irufemi::Random::GeneratorFloat(-lateralRange, lateralRange);
+                        float height = Irufemi::Random::GeneratorFloat(0.6f, 2.4f);
+                        Irufemi::Vector3 clusterCenter = {
+                            railPos.x + rightVec.x * lateral,
+                            railPos.y + height,
+                            railPos.z + rightVec.z * lateral,
+                        };
+                        int clusterCount = static_cast<int>(Irufemi::Random::GeneratorUint64(3, 4));
+                        SpawnDebrisCluster(clusterCenter, clusterCount, 2.2f);
+                    };
+
+                    if (spline && follower && !spline->GetWaypoints().empty()) {
+                        float currentDist = follower->GetCurrentDistance();
+                        if (!hasInitialClusterSpawned_) {
+                            hasInitialClusterSpawned_ = true;
+                            // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
+                            spawnClusterAlongSpline(currentDist + 34.0f, 3.5f);
+                            spawnClusterAlongSpline(currentDist + 82.0f, 5.0f);
+                            nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+                        } else if (currentDist >= nextClusterSpawnDist_) {
+                            nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+                            int activeCount = 0;
+                            for (const auto& var : variations_) {
+                                activeCount += static_cast<int>(var.activeIds.size());
+                            }
+                            if (activeCount < targetFieldCount_) {
+                                // フォグの奥（前方95m）に事前配置し、視界内ポップインなしで自然に流れてくる演出
+                                spawnClusterAlongSpline(currentDist + 95.0f, 6.0f);
+                            }
+                        }
                     }
                 }
             }
@@ -575,65 +646,152 @@ void DebrisManagerComponent::MarkForRelease(std::shared_ptr<Irufemi::GameObject>
 
 std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractNearestIdleDebris(const Irufemi::Vector3& pos,
                                                                                       float radius) {
-    float bestDistSq = radius * radius;
-    std::shared_ptr<Irufemi::GameObject> bestObj = nullptr;
+    PullCandidateInfo candidate = SelectBestPullCandidate(pos, radius);
+    if (!candidate.isValid) {
+        return nullptr;
+    }
+    return ExtractCandidate(candidate, pos);
+}
 
-    // 1. 実体化されている Idle がれき（環境物破壊等で発生したもの）を最優先で探索
-    // 無効になった要素を std::erase_if で一括クリーンアップ (O(N))
-    std::erase_if(activeIdleDebris_, [](DebrisComponent* comp) {
-        return !comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive();
-    });
+PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi::Vector3& playerPos,
+                                                                  float maxRadius) const {
+    PullCandidateInfo bestInScreen{};
+    float bestInScreenScore = (std::numeric_limits<float>::max)();
 
-    for (auto* comp : activeIdleDebris_) {
-        if (comp->GetState() == DebrisState::Idle) {
-            if (auto t = comp->GetGameObject()->GetTransform()) {
-                Irufemi::Vector3 d = t->GetWorldPosition() - pos;
-                float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                if (distSq <= bestDistSq) {
-                    bestDistSq = distSq;
-                    bestObj = comp->GetGameObject()->shared_from_this();
+    PullCandidateInfo bestForwardFallback{};
+    float bestFallbackDistSq = maxRadius * maxRadius;
+
+    auto engine = GetEngine();
+    auto camMgr = engine ? engine->GetCameraManager() : nullptr;
+    auto camera = camMgr ? camMgr->GetActiveCamera() : nullptr;
+
+    const float maxRadiusSq = maxRadius * maxRadius;
+    Irufemi::Matrix4x4 viewProj{};
+    Irufemi::Vector3 camPos = playerPos;
+    Irufemi::Vector3 camForward{0.0f, 0.0f, 1.0f};
+    float viewW = 1280.0f;
+    float viewH = 720.0f;
+
+    if (camera) {
+        viewProj = camera->GetViewProjectionMatrix3D();
+        camPos = camera->GetTranslate();
+        viewW = camera->GetViewportWidth();
+        viewH = camera->GetViewportHeight();
+        // カメラ前方ベクトル（ビュー行列のZ行に相当、カメラ回転から安全算出）
+        Irufemi::Vector3 camRot = camera->GetRotate();
+        float cosP = std::cos(camRot.x);
+        camForward = Irufemi::Math::Normalize(
+            Irufemi::Vector3{std::sin(camRot.y) * cosP, -std::sin(camRot.x), std::cos(camRot.y) * cosP});
+    }
+
+    auto evaluatePosition = [&](const Irufemi::Vector3& p, const std::shared_ptr<Irufemi::GameObject>& activeObj,
+                                int virtualId, int varIndex) {
+        Irufemi::Vector3 d = p - playerPos;
+        float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+        if (distSq > maxRadiusSq) {
+            return;
+        }
+
+        if (camera) {
+            Irufemi::Vector3 clipPos = Irufemi::Math::Transform(p, viewProj);
+            if (clipPos.z > 0.0f && clipPos.z < 1.0f && std::abs(clipPos.x) <= 0.92f && std::abs(clipPos.y) <= 0.92f) {
+                float dist3D = std::sqrt(distSq);
+                float centerDistNorm = std::hypot(clipPos.x, clipPos.y);
+                // 画面中央寄り＋手前を最優先するスコアリング
+                float score = dist3D + centerDistNorm * 35.0f;
+                if (score < bestInScreenScore) {
+                    bestInScreenScore = score;
+                    bestInScreen.isValid = true;
+                    bestInScreen.activeObj = activeObj;
+                    bestInScreen.virtualId = virtualId;
+                    bestInScreen.variationIndex = varIndex;
+                    bestInScreen.worldPos = p;
+                    float sx = (clipPos.x + 1.0f) * 0.5f * viewW;
+                    float sy = (1.0f - clipPos.y) * 0.5f * viewH;
+                    bestInScreen.uiPos = camera->ScreenToUIPosition({sx, sy});
+                    bestInScreen.isInScreen = true;
                 }
+                return;
             }
+        }
+
+        // カメラ視野外だが前方にある場合のみフォールバック候補（背後ガレキは絶対除外）
+        Irufemi::Vector3 toFromCam = p - camPos;
+        float forwardDot = toFromCam.x * camForward.x + toFromCam.y * camForward.y + toFromCam.z * camForward.z;
+        if (forwardDot > 2.0f && distSq < bestFallbackDistSq) {
+            bestFallbackDistSq = distSq;
+            bestForwardFallback.isValid = true;
+            bestForwardFallback.activeObj = activeObj;
+            bestForwardFallback.virtualId = virtualId;
+            bestForwardFallback.variationIndex = varIndex;
+            bestForwardFallback.worldPos = p;
+            bestForwardFallback.isInScreen = false;
+        }
+    };
+
+    // 1. 実体化済み Idle ガレキを評価
+    for (const auto* comp : activeIdleDebris_) {
+        if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
+            continue;
+        }
+        if (comp->GetState() != DebrisState::Idle) {
+            continue;
+        }
+        if (auto t = comp->GetGameObject()->GetTransform()) {
+            evaluatePosition(t->GetWorldPosition(), comp->GetGameObject()->shared_from_this(), -1, -1);
         }
     }
 
-    if (bestObj) {
-        return bestObj;
-    }
-
-    // 2. 実体が範囲内になければ、未実体化（!isPromoted_）の仮想インスタンスから最も近いものを探索
-    int bestId = -1;
-    int bestVarIndex = -1;
-
+    // 2. 未実体化の仮想インスタンスを評価
     for (size_t v = 0; v < variations_.size(); ++v) {
-        auto& virtualInstances = variations_[v].virtualManager->GetDenseInstances();
+        if (!variations_[v].virtualManager) {
+            continue;
+        }
+        const auto& virtualInstances = variations_[v].virtualManager->GetDenseInstances();
         for (const auto& vi : virtualInstances) {
             if (!vi.isDestroyed && !vi.isPromoted) {
-                float dx = vi.position.x - pos.x;
-                float dy = vi.position.y - pos.y;
-                float dz = vi.position.z - pos.z;
-                float distSq = dx * dx + dy * dy + dz * dz;
-                if (distSq <= bestDistSq) {
-                    bestDistSq = distSq;
-                    bestId = vi.id;
-                    bestVarIndex = static_cast<int>(v);
+                evaluatePosition(vi.position, nullptr, vi.id, static_cast<int>(v));
+            }
+        }
+    }
+
+    return bestInScreen.isValid ? bestInScreen : bestForwardFallback;
+}
+
+std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractCandidate(const PullCandidateInfo& candidate,
+                                                                              const Irufemi::Vector3& fromPos) {
+    if (!candidate.isValid) {
+        return nullptr;
+    }
+
+    // 1. 実体化済み Idle ガレキならそのまま返す
+    if (auto obj = candidate.activeObj.lock()) {
+        if (obj->GetIsActive() && !obj->IsDestroyed()) {
+            if (auto comp = obj->GetComponent<DebrisComponent>()) {
+                if (comp->GetState() == DebrisState::Idle) {
+                    return obj;
                 }
             }
         }
     }
 
-    if (bestId >= 0 && bestVarIndex >= 0) {
-        auto obj = variations_[bestVarIndex].virtualManager->Promote(bestId);
+    // 2. 仮想インスタンスならピンポイントで Promote して返す
+    if (candidate.virtualId >= 0 && candidate.variationIndex >= 0 &&
+        candidate.variationIndex < static_cast<int>(variations_.size())) {
+        auto& var = variations_[candidate.variationIndex];
+        if (!var.virtualManager) {
+            return nullptr;
+        }
+        auto obj = var.virtualManager->Promote(candidate.virtualId);
         if (!obj) {
-            if (DemoteFarthestIdleDebris(pos)) {
-                obj = variations_[bestVarIndex].virtualManager->Promote(bestId);
+            if (DemoteFarthestIdleDebris(fromPos)) {
+                obj = var.virtualManager->Promote(candidate.virtualId);
             }
         }
         if (obj) {
-            auto comp = obj->GetComponent<DebrisComponent>();
-            if (comp) {
-                comp->SetVirtualId(bestId);
-                comp->SetVariationIndex(bestVarIndex);
+            if (auto comp = obj->GetComponent<DebrisComponent>()) {
+                comp->SetVirtualId(candidate.virtualId);
+                comp->SetVariationIndex(candidate.variationIndex);
                 comp->SetManager(this);
                 comp->ResetForPool();
                 comp->SetState(DebrisState::Idle, true);
@@ -641,7 +799,73 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractNearestIdleD
             return obj;
         }
     }
+
     return nullptr;
+}
+
+bool DebrisManagerComponent::FindNearestIdleDebrisPosition(const Irufemi::Vector3& pos, float radius,
+                                                           Irufemi::Vector3& outPos,
+                                                           const Irufemi::Vector3* forwardFilter) const {
+    float bestDistSq = radius * radius;
+    bool found = false;
+
+    auto isPreferredForward = [&](const Irufemi::Vector3& targetPos) {
+        if (!forwardFilter) {
+            return true;
+        }
+        Irufemi::Vector3 d = targetPos - pos;
+        float dot = d.x * forwardFilter->x + d.y * forwardFilter->y + d.z * forwardFilter->z;
+        return dot > 3.0f;
+    };
+
+    // 1. 実体化 Idle ガレキを検索
+    for (const auto* comp : activeIdleDebris_) {
+        if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
+            continue;
+        }
+        if (comp->GetState() != DebrisState::Idle) {
+            continue;
+        }
+        if (auto t = comp->GetGameObject()->GetTransform()) {
+            Irufemi::Vector3 p = t->GetWorldPosition();
+            if (!isPreferredForward(p)) {
+                continue;
+            }
+            Irufemi::Vector3 d = p - pos;
+            float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+            if (distSq <= bestDistSq) {
+                bestDistSq = distSq;
+                outPos = p;
+                found = true;
+            }
+        }
+    }
+
+    // 2. 未実体化の仮想インスタンスを検索
+    for (size_t v = 0; v < variations_.size(); ++v) {
+        if (!variations_[v].virtualManager) {
+            continue;
+        }
+        const auto& virtualInstances = variations_[v].virtualManager->GetDenseInstances();
+        for (const auto& vi : virtualInstances) {
+            if (!vi.isDestroyed && !vi.isPromoted) {
+                if (!isPreferredForward(vi.position)) {
+                    continue;
+                }
+                float dx = vi.position.x - pos.x;
+                float dy = vi.position.y - pos.y;
+                float dz = vi.position.z - pos.z;
+                float distSq = dx * dx + dy * dy + dz * dz;
+                if (distSq <= bestDistSq) {
+                    bestDistSq = distSq;
+                    outPos = vi.position;
+                    found = true;
+                }
+            }
+        }
+    }
+
+    return found;
 }
 
 void DebrisManagerComponent::NotifyDestroyed(int virtualId, int variationIndex) {

@@ -111,6 +111,43 @@ public:
         return maxOrbitCount_;
     }
 
+    /**
+     * @brief 引き寄せ入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetPullEnabled(bool enabled) {
+        isPullEnabled_ = enabled;
+    }
+
+    /**
+     * @brief ロックオンマーキング入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetMarkEnabled(bool enabled) {
+        isMarkEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 投擲入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetThrowEnabled(bool enabled) {
+        isThrowEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 引き寄せ成功時のコールバックを設定する
+     * @param callback (現在の保持ガレキ数, シールド強奪かどうか)
+     */
+    void SetOnPullSucceededCallback(std::function<void(int, bool)> callback) {
+        onPullSucceededCallback_ = std::move(callback);
+    }
+
+    /**
+     * @brief 投擲シーケンス開始時のコールバックを設定する
+     * @param callback (確定ロック数, 今回の射出予定数)
+     */
+    void SetOnThrowStartedCallback(std::function<void(int, int)> callback) {
+        onThrowStartedCallback_ = std::move(callback);
+    }
+
 private:
     /**
      * @brief ガレキの引き寄せ入力（Eキー / LT・LB等）の処理
@@ -163,4 +200,13 @@ private:
     Irufemi::AnimatorComponent* animatorComp_ = nullptr; ///< アニメーション制御コンポーネント（人型自機用）
     bool isHumanoidInitialized_ = false;                 ///< 人型レイヤードアニメーションの初期設定完了フラグ
     bool isHumanoidMaskInitialized_ = false;             ///< レイヤー1（右腕）ボーンマスクの確立フラグ
+
+    // チュートリアル・イベント向け段階制御フラグおよびコールバック
+    bool isPullEnabled_ = true;
+    bool isMarkEnabled_ = true;
+    bool isThrowEnabled_ = true;
+    float pullHoldTimer_ = 0.0f;                      ///< 長押し連続捕縛用タイマー
+    static constexpr float kPullHoldInterval_ = 0.22f; ///< 長押し時の重厚捕縛リズム間隔 (sec)
+    std::function<void(int, bool)> onPullSucceededCallback_;
+    std::function<void(int, int)> onThrowStartedCallback_;
 };

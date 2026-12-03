@@ -42,8 +42,9 @@ void TitleMenuControllerComponent::Initialize() {
 
     virtualCursorObj_.reset();
 
-    currentScales_ = {1.15f, 1.0f, 1.0f, 1.0f};
-    targetScales_ = {1.15f, 0.95f, 0.95f, 0.95f};
+    currentScales_ = {1.15f, 1.0f, 1.0f, 1.0f, 1.0f};
+    targetScales_ = {1.15f, 0.95f, 0.95f, 0.95f, 0.95f};
+    pendingLaunchSceneName_ = std::string(GameScenes::InGame);
 
     nav_.SetItemCount(static_cast<int>(buttonNames_.size()));
     nav_.SetSelectedIndex(0, false);
@@ -207,9 +208,13 @@ void TitleMenuControllerComponent::HideVirtualCursor() {
 }
 
 void TitleMenuControllerComponent::TriggerLaunchSequence() {
+    const std::string targetScene =
+        pendingLaunchSceneName_.empty() ? std::string(GameScenes::InGame) : pendingLaunchSceneName_;
+
     if (auto scene = GetScene()) {
         if (auto menuMgr = scene->FindGameObject("MenuManager")) {
             if (auto director = menuMgr->GetComponent<TitleSceneDirectorComponent>()) {
+                director->SetNextSceneName(targetScene);
                 director->StartLaunchSequence();
                 return;
             }
@@ -217,7 +222,7 @@ void TitleMenuControllerComponent::TriggerLaunchSequence() {
     }
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
-            sm->TransitionTo(GameScenes::InGame, Irufemi::SceneTransition::Type::Fade, 0.9f);
+            sm->TransitionTo(targetScene, Irufemi::SceneTransition::Type::Fade, 0.9f);
         }
     }
 }
@@ -402,8 +407,15 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
 
 void TitleMenuControllerComponent::ExecuteSelection() {
     using MenuAction = void (*)(TitleMenuControllerComponent*);
-    static const std::array<MenuAction, 4> kMenuActions = {
-        [](TitleMenuControllerComponent* self) { self->ChangeState(MenuState::Launching); },
+    static const std::array<MenuAction, 5> kMenuActions = {
+        [](TitleMenuControllerComponent* self) {
+            self->pendingLaunchSceneName_ = std::string(GameScenes::InGame);
+            self->ChangeState(MenuState::Launching);
+        },
+        [](TitleMenuControllerComponent* self) {
+            self->pendingLaunchSceneName_ = std::string(GameScenes::Tutorial);
+            self->ChangeState(MenuState::Launching);
+        },
         [](TitleMenuControllerComponent* self) {
             self->pendingModalSceneName_ = GameScenes::HowToPlay;
             self->ChangeState(MenuState::OpeningModal);

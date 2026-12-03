@@ -1,6 +1,8 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
+#include "Core/Math/Vector4.h"
 #include <memory>
 #include <vector>
 #include <queue>
@@ -19,6 +21,20 @@ enum class DebrisState;
 struct DebrisAnimData {
     float baseIdleY = 0.0f;
     float idleTimeY = 0.0f;
+};
+
+/**
+ * @struct PullCandidateInfo
+ * @brief 引き寄せ対象（SSOT）の選定結果。実引き寄せ・ARガイド・スポットライトで共有する
+ */
+struct PullCandidateInfo {
+    bool isValid = false;
+    std::weak_ptr<Irufemi::GameObject> activeObj; ///< 実体化済み Idle ガレキ
+    int virtualId = -1;                           ///< 未実体化の仮想インスタンスID
+    int variationIndex = -1;                      ///< バリエーション番号
+    Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};  ///< ワールド座標
+    Irufemi::Vector2 uiPos{0.0f, 0.0f};           ///< 投影済みUI論理座標
+    bool isInScreen = false;                      ///< カメラ視野内か
 };
 
 /**
@@ -81,6 +97,32 @@ public:
      * @return 降格に成功した場合は true
      */
     bool DemoteFarthestIdleDebris(const Irufemi::Vector3& fromPos);
+
+    /**
+     * @brief カメラ視界内・中央寄り・手前優先で最良の引き寄せ候補1個を選出する（SSOT）
+     * @param playerPos プレイヤーのワールド座標
+     * @param maxRadius 最大引き寄せ半径
+     * @return 選出結果（見つからない場合は isValid = false）
+     */
+    PullCandidateInfo SelectBestPullCandidate(const Irufemi::Vector3& playerPos, float maxRadius) const;
+
+    /**
+     * @brief SelectBestPullCandidate で選出したまさにその1個を抽出（必要時Promote）して返す
+     * @param candidate 選出済み候補
+     * @param fromPos プレイヤー位置（プール満杯時の最遠Demote基準）
+     * @return 抽出された GameObject（失敗時は nullptr）
+     */
+    std::shared_ptr<Irufemi::GameObject> ExtractCandidate(const PullCandidateInfo& candidate,
+                                                          const Irufemi::Vector3& fromPos);
+
+    /**
+     * @brief 指定ワールド座標へ有機的姿勢・指定スケール倍率でガレキを1個配置する
+     * @param worldPos 配置するワールド座標
+     * @param scaleMultiplier 基本スケールに対する倍率（大小揺らぎ演出用）
+     * @param specificVariationId 特定バリエーションID（空なら重み付きランダム）
+     */
+    void SpawnDebrisAt(const Irufemi::Vector3& worldPos, float scaleMultiplier = 1.0f,
+                       const std::string& specificVariationId = "");
 
     /**
      * @brief 指定座標の周辺にガレキ（破片）をまとめてスポーンする（敵撃破時・ボス被弾時用）
@@ -173,6 +215,31 @@ public:
         return maxThrowDistance_ * maxThrowDistance_;
     }
 
+    /**
+     * @brief 前方ガレキ自動補充の有効/無効を設定する
+     */
+    void SetAutoSupplyEnabled(bool enabled) {
+        autoSupplyEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 前方ガレキ自動補充が有効かどうかを取得する
+     */
+    bool IsAutoSupplyEnabled() const {
+        return autoSupplyEnabled_;
+    }
+
+    /**
+     * @brief 指定位置から最寄りの未回収（Idle）ガレキのワールド座標を検索する（スポットライト誘導用）
+     * @param pos 検索基準座標
+     * @param radius 最大検索半径
+     * @param outPos 見つかったガレキのワールド座標出力先
+     * @param forwardFilter 非nullの場合、この前方ベクトルに対して正の方向にあるガレキを優先検索
+     * @return 見つかった場合 true
+     */
+    bool FindNearestIdleDebrisPosition(const Irufemi::Vector3& pos, float radius, Irufemi::Vector3& outPos,
+                                       const Irufemi::Vector3* forwardFilter = nullptr) const;
+
 private:
     // --- Data-Driven Variations ---
     struct DebrisVariation {
@@ -204,17 +271,20 @@ private:
     float catchDistanceSq_ = 25.0f; ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
     float bossShieldRadius_ = 8.0f;
 
-    Irufemi::Vector3 debrisBaseScale_ = {0.5f, 0.5f, 0.5f};
-    float colliderRadius_ = 0.5f;
+    Irufemi::Vector3 debrisBaseScale_ = {0.85f, 0.85f, 0.85f};
+    float colliderRadius_ = 0.65f;
     Irufemi::Vector3 auraScale_ = {2.2f, 2.2f, 2.2f};
     float maxThrowDistance_ = 1500.0f;
 
-    // --- Auto Supply Settings ---
-    bool autoSupplyEnabled_ = true;       ///< 前方ガレキの自動補充を有効にするか
-    int targetFieldCount_ = 30;           ///< 自機前方に維持する目標ガレキ数
-    float supplyCheckInterval_ = 0.5f;    ///< 補充チェック間隔（秒）
-    float supplyTimer_ = 0.0f;            ///< 補充タイマー
-    float recycleBehindDistance_ = 25.0f; ///< 自機後方何メートルで回収するか
+    // --- Auto Supply Settings (スプライン基準・補給クラスター方式) ---
+    bool autoSupplyEnabled_ = true;         ///< 前方ガレキの補給クラスター配置を有効にするか
+    int targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
+    float supplyCheckInterval_ = 0.5f;      ///< 補充・リサイクルチェック間隔（秒）
+    float supplyTimer_ = 0.0f;              ///< チェックタイマー
+    float recycleBehindDistance_ = 25.0f;   ///< 自機後方何メートルで回収するか
+    float clusterSpawnInterval_ = 150.0f;   ///< 補給クラスターを配置するレール進行距離間隔 (m)
+    float nextClusterSpawnDist_ = 0.0f;     ///< 次回クラスター配置トリガー距離 (m)
+    bool hasInitialClusterSpawned_ = false; ///< 開幕初期クラスター配置済みフラグ
 
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
     std::vector<std::pair<int, int>> pendingDestroys_;

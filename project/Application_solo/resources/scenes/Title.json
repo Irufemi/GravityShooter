@@ -256,7 +256,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              410.0,
+              390.0,
               0.0
             ],
             "rotation": [
@@ -301,7 +301,52 @@
             "inheritScale": true,
             "position": [
               640.0,
-              475.0,
+              446.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              -0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "TransformComponent"
+        },
+        {
+          "data": {
+            "alignment": 1,
+            "baseScale": 38.0,
+            "color": [
+              0.699999988079071,
+              0.75,
+              0.800000011920929,
+              0.6499999761581421
+            ],
+            "fontId": "NotoSansJP-Bold",
+            "isTopMost": true,
+            "text": "TUTORIAL",
+            "verticalAlignment": 0
+          },
+          "type": "TextRendererComponent"
+        }
+      ],
+      "instanceId": 2000000000000000005,
+      "name": "Btn_Tutorial",
+      "tag": "Untagged"
+    },
+    {
+      "components": [
+        {
+          "data": {
+            "inheritScale": true,
+            "position": [
+              640.0,
+              502.0,
               0.0
             ],
             "rotation": [
@@ -346,7 +391,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              540.0,
+              558.0,
               0.0
             ],
             "rotation": [
@@ -391,7 +436,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              605.0,
+              614.0,
               0.0
             ],
             "rotation": [

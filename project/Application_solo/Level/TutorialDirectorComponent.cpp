@@ -1,0 +1,598 @@
+#include "Level/TutorialDirectorComponent.h"
+
+#include "Core/GameApplication.h"
+#include "Core/System/IrufemiEngine.h"
+#include "Framework/Scene/BaseScene.h"
+#include "Framework/Scene/SceneManager.h"
+#include "Framework/Scene/SceneTransition.h"
+#include "Framework/GameObject/GameObject.h"
+#include "Framework/Component/TransformComponent.h"
+#include "Framework/Component/Utility/SplineComponent.h"
+#include "Platform/Input/InputManager.h"
+#include "Audio/SoundHelper.h"
+#include "Combat/Boss/BossComponent.h"
+#include "Combat/EnemySpawnerComponent.h"
+#include "Combat/ScoreManagerComponent.h"
+#include "Environment/DebrisManagerComponent.h"
+#include "Level/EnemyBuilder.h"
+#include "Level/StageIntroDirectorComponent.h"
+#include "Player/GravityPlayerComponent.h"
+#include "Player/PlayerHealthComponent.h"
+#include "Player/PlayerTargetingComponent.h"
+#include "RailMechanics/RailShooterEnemyComponent.h"
+#include "RailMechanics/SplineFollowerComponent.h"
+#include "UI/SpotlightFocusUIComponent.h"
+#include "UI/TutorialHUDComponent.h"
+#include "Core/Math/MathFunction.h"
+#include <algorithm>
+#include <windows.h>
+
+void TutorialDirectorComponent::Initialize() {
+    step_ = TutorialStep::WaitingIntro;
+    stepTimer_ = 0.0f;
+    debrisRefillTimer_ = 0.0f;
+    skipHoldTimer_ = 0.0f;
+    isTransitioning_ = false;
+    hasClearedFirstDebrisFocus_ = false;
+    isSpotlightFocusedOnDebris_ = false;
+    achievedMultiLockThrow_ = false;
+    maxLockObservedInStep3_ = 0;
+    stepEnemies_.clear();
+}
+
+void TutorialDirectorComponent::CacheReferences() {
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+    if (!scene) {
+        return;
+    }
+
+    if (auto player = scene->FindGameObject("Player")) {
+        playerObj_ = player;
+        gravityPlayer_ = player->GetComponent<GravityPlayerComponent>();
+        targetingComp_ = player->GetComponent<PlayerTargetingComponent>();
+        healthComp_ = player->GetComponent<PlayerHealthComponent>();
+    }
+    if (auto pathMgr = scene->FindGameObject("PathManager")) {
+        splineComp_ = pathMgr->GetComponent<Irufemi::SplineComponent>();
+    }
+    if (auto cart = scene->FindGameObject("PlayerCart")) {
+        playerFollower_ = cart->GetComponent<SplineFollowerComponent>();
+    }
+    if (auto dm = scene->FindGameObject("DebrisManager")) {
+        debrisMgr_ = dm->GetComponent<DebrisManagerComponent>();
+    }
+    if (auto spawner = scene->FindGameObject("EnemySpawner")) {
+        enemySpawner_ = spawner->GetComponent<EnemySpawnerComponent>();
+    }
+    if (auto boss = scene->FindGameObject("Boss")) {
+        bossObj_ = boss;
+        bossComp_ = boss->GetComponent<BossComponent>();
+    }
+
+    // シーン上の StageIntroDirectorComponent を探索
+    introDirector_ = nullptr;
+    for (const auto& obj : scene->GetGameObjects()) {
+        if (!obj) {
+            continue;
+        }
+        if (auto intro = obj->GetComponent<StageIntroDirectorComponent>()) {
+            introDirector_ = intro;
+            break;
+        }
+    }
+
+    spotlight_ = SpotlightFocusUIComponent::GetOrCreate(scene);
+    tutorialHud_ = TutorialHUDComponent::GetOrCreate(scene);
+}
+
+void TutorialDirectorComponent::Start() {
+    CacheReferences();
+
+    // 1. ボスはチュートリアルでは完全に休眠・非表示
+    if (auto boss = bossObj_.lock()) {
+        if (bossComp_) {
+            bossComp_->CleanupSubEntities();
+        }
+        boss->SetActive(false);
+    }
+
+    // 2. プレイヤーは無敵＆レールはループ周回（練習中に終端で詰まない設計）
+    if (healthComp_) {
+        healthComp_->SetGodMode(true);
+    }
+    if (playerFollower_) {
+        playerFollower_->SetLooping(true);
+    }
+    if (debrisMgr_) {
+        debrisMgr_->SetAutoSupplyEnabled(false);
+        debrisMgr_->ClearAllDebris();
+    }
+
+    // 3. HUDはイントロ完了まで非表示
+    if (tutorialHud_) {
+        tutorialHud_->SetVisible(false);
+    }
+
+    // 4. 行動検知コールバックの登録
+    if (gravityPlayer_) {
+        gravityPlayer_->SetOnPullSucceededCallback([this](int currentOrbitCount, bool /*wasShieldSteal*/) {
+            if (step_ == TutorialStep::Step1_Pull && !hasClearedFirstDebrisFocus_ && currentOrbitCount >= 1) {
+                hasClearedFirstDebrisFocus_ = true;
+                isSpotlightFocusedOnDebris_ = false;
+                if (spotlight_) {
+                    spotlight_->ClearFocus(0.25f);
+                }
+            }
+        });
+
+        gravityPlayer_->SetOnThrowStartedCallback([this](int lockCount, int /*throwCount*/) {
+            if (step_ == TutorialStep::Step3_MultiLock && lockCount >= 2) {
+                achievedMultiLockThrow_ = true;
+            }
+        });
+    }
+
+    if (targetingComp_) {
+        targetingComp_->SetOnTargetMarkedCallback([this](size_t currentLockCount) {
+            if (step_ == TutorialStep::Step3_MultiLock) {
+                maxLockObservedInStep3_ = (std::max)(maxLockObservedInStep3_, static_cast<int>(currentLockCount));
+            }
+        });
+    }
+
+    // イントロ演出が無い構成なら即座に Step 1 へ
+    if (!introDirector_ || introDirector_->IsActive()) {
+        EnterStep(TutorialStep::Step1_Pull);
+    }
+}
+
+void TutorialDirectorComponent::OnDestroy() {
+    if (spotlight_) {
+        spotlight_->ClearFocus(0.01f);
+    }
+    if (gravityPlayer_) {
+        gravityPlayer_->SetPullEnabled(true);
+        gravityPlayer_->SetMarkEnabled(true);
+        gravityPlayer_->SetThrowEnabled(true);
+        gravityPlayer_->SetOnPullSucceededCallback(nullptr);
+        gravityPlayer_->SetOnThrowStartedCallback(nullptr);
+    }
+    if (targetingComp_) {
+        targetingComp_->SetOnTargetMarkedCallback(nullptr);
+    }
+    if (healthComp_) {
+        healthComp_->SetGodMode(false);
+    }
+}
+
+void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
+    step_ = nextStep;
+    stepTimer_ = 0.0f;
+    debrisRefillTimer_ = 0.0f;
+
+    switch (step_) {
+    case TutorialStep::Step1_Pull: {
+        hasClearedFirstDebrisFocus_ = false;
+        isSpotlightFocusedOnDebris_ = false;
+        if (playerFollower_) {
+            playerFollower_->SetSpeedMultiplier(kCruiseSpeedMultiplier_);
+        }
+        if (gravityPlayer_) {
+            gravityPlayer_->SetPullEnabled(true);
+            gravityPlayer_->SetMarkEnabled(false);
+            gravityPlayer_->SetThrowEnabled(false);
+        }
+        // レール真正面の視認しやすい距離へ、大小揺らぎのある有機的アノマリー破片群を配置
+        SpawnTutorialAnomalyCluster(23.0f);
+        if (tutorialHud_) {
+            tutorialHud_->SetVisible(true);
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                      L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
+                                      L"PROGRESS  [ □ □ □ ]  0 / 3");
+        }
+        SoundHelper::Play(GameSE::FcsOnline, 0.7f, 1.0f);
+        break;
+    }
+
+    case TutorialStep::Step1_GaugeTip: {
+        if (tutorialHud_) {
+            tutorialHud_->TriggerStepClearFlash(L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
+        }
+        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
+
+        // 左上 DEBRIS ゲージ領域を角丸四角で0.95秒だけハイライト（解像度比率ベース）
+        if (spotlight_) {
+            if (auto engine = GetEngine()) {
+                const Irufemi::Vector2 res = engine->GetGameResolution();
+                const float scaleX = res.x / 1280.0f;
+                const float scaleY = res.y / 720.0f;
+                spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.45f});
+                spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
+                spotlight_->FocusRoundedRectScreen({170.0f * scaleX, 92.0f * scaleY},
+                                                   {135.0f * scaleX, 24.0f * scaleY}, 10.0f * scaleX, 0.16f);
+            }
+        }
+        break;
+    }
+
+    case TutorialStep::Step2_Single: {
+        if (spotlight_) {
+            spotlight_->ClearFocus(0.22f);
+        }
+        if (gravityPlayer_) {
+            gravityPlayer_->SetPullEnabled(true);
+            gravityPlayer_->SetMarkEnabled(true);
+            gravityPlayer_->SetThrowEnabled(true);
+        }
+        stepEnemies_.clear();
+        SpawnTutorialEnemy({0.0f, 0.5f}, 55.0f);
+
+        if (tutorialHud_) {
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+                                      L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ",
+                                      L"TARGET STATUS : 標的を撃破（0 / 1）");
+        }
+        break;
+    }
+
+    case TutorialStep::Step2_ClearWait: {
+        if (tutorialHud_) {
+            tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
+        }
+        SoundHelper::Play(GameSE::HudSnap, 0.85f, 1.15f);
+        break;
+    }
+
+    case TutorialStep::Step3_MultiLock: {
+        achievedMultiLockThrow_ = false;
+        maxLockObservedInStep3_ = 0;
+        if (gravityPlayer_) {
+            gravityPlayer_->SetPullEnabled(true);
+            gravityPlayer_->SetMarkEnabled(true);
+            gravityPlayer_->SetThrowEnabled(true);
+        }
+        EnsureDebrisAvailable(3);
+
+        // V字3機編隊を前方60mに配置（攻撃なし）
+        stepEnemies_.clear();
+        SpawnTutorialEnemy({0.0f, 2.5f}, 60.0f);
+        SpawnTutorialEnemy({-6.5f, -0.5f}, 62.0f);
+        SpawnTutorialEnemy({6.5f, -0.5f}, 62.0f);
+
+        if (tutorialHud_) {
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+                                      L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲",
+                                      L"TARGET STATUS : V字編隊を撃破（残り 3 機）");
+        }
+        break;
+    }
+
+    case TutorialStep::Completed: {
+        if (spotlight_) {
+            spotlight_->ClearFocus(0.20f);
+        }
+        if (tutorialHud_) {
+            std::wstring msg = achievedMultiLockThrow_ ? L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃"
+                                                       : L"CALIBRATION OK // STAGE 1 へ出撃";
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION COMPLETE", L"火器管制システム較正完了 — STAGE 1 へ出撃",
+                                      msg);
+            tutorialHud_->TriggerStepClearFlash(msg);
+        }
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"FCS CALIBRATION COMPLETE", L"LAUNCHING TO STAGE 1...",
+                                          {0.30f, 1.00f, 0.70f, 1.00f}, 1.6f);
+        }
+        SoundHelper::Play(GameSE::RankStamp, 0.9f, 1.0f);
+        break;
+    }
+
+    default:
+        break;
+    }
+}
+
+void TutorialDirectorComponent::SpawnTutorialEnemy(const Irufemi::Vector2& formationOffset, float targetDist) {
+    if (!enemySpawner_) {
+        return;
+    }
+    EnemyBuilder builder(enemySpawner_);
+    builder.WithPrefab("resources/prefabs/Enemy_GravityGolem.json")
+        .WithTargetDistance(targetDist)
+        .WithCombatDuration(999.0f)
+        .WithShootInterval(999.0f)
+        .WithBulletSpeed(25.0f)
+        .WithSpeed(18.0f)
+        .WithBehaviorType(EnemyBehaviorType::StandardGunner);
+
+    if (splineComp_ && playerFollower_) {
+        builder.WithRailTrackingParams(splineComp_, playerFollower_, targetDist + 22.0f, targetDist, formationOffset);
+    }
+
+    if (Irufemi::GameObject* enemyObj = builder.Build({0.0f, 0.0f, 0.0f}, {0.0f, 3.14159265f, 0.0f}, 1.0f)) {
+        stepEnemies_.push_back(enemyObj->shared_from_this());
+    }
+}
+
+int TutorialDirectorComponent::CountAliveTutorialEnemies() const {
+    int alive = 0;
+    for (const auto& enemy : stepEnemies_) {
+        if (!enemy || !enemy->GetIsActive() || enemy->IsDestroyed()) {
+            continue;
+        }
+        if (auto comp = enemy->GetComponent<RailShooterEnemyComponent>()) {
+            if (comp->IsAlive()) {
+                alive++;
+            }
+        }
+    }
+    return alive;
+}
+
+bool TutorialDirectorComponent::AreAllTutorialEnemiesDefeated() const {
+    return CountAliveTutorialEnemies() == 0;
+}
+
+void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetDist) {
+    if (!debrisMgr_) {
+        return;
+    }
+
+    // レール進行方向・右ベクトルを基準に、手前母岩＋周囲の大小破片の有機的な重力異常クラスターを配置
+    struct OffsetSpec {
+        float distOffset;
+        float rightOffset;
+        float upOffset;
+        float scaleMult;
+    };
+    static constexpr OffsetSpec kClusterLayout[] = {
+        {0.0f, -0.6f, 1.1f, 1.18f}, // 手前・中央寄りの母岩（スポットライト最優先候補）
+        {3.2f, -3.4f, 2.3f, 0.88f}, // 左上の衛星破片
+        {4.5f, 3.1f, 0.3f, 0.96f},  // 右下の衛星破片
+        {6.8f, 1.2f, 2.0f, 0.82f},  // 奥の衛星破片
+    };
+
+    if (splineComp_ && playerFollower_ && !splineComp_->GetWaypoints().empty()) {
+        const float totalLen = splineComp_->GetTotalLength();
+        const float baseDist = playerFollower_->GetCurrentDistance();
+        for (const auto& spec : kClusterLayout) {
+            float d = baseDist + forwardOffsetDist + spec.distOffset;
+            if (totalLen > 1.0f) {
+                d = std::fmod(d, totalLen);
+                if (d < 0.0f) {
+                    d += totalLen;
+                }
+            }
+            Irufemi::Vector3 railPos = splineComp_->GetPointAtDistance(d);
+            Irufemi::Vector3 tangent = Irufemi::Math::Normalize(splineComp_->GetTangentAtDistance(d));
+            Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
+            Irufemi::Vector3 worldPos = {
+                railPos.x + rightVec.x * spec.rightOffset,
+                railPos.y + spec.upOffset,
+                railPos.z + rightVec.z * spec.rightOffset,
+            };
+            debrisMgr_->SpawnDebrisAt(worldPos, spec.scaleMult);
+        }
+        return;
+    }
+
+    // フォールバック: スプライン未取得時は自機前方へ配置
+    if (auto player = playerObj_.lock()) {
+        if (auto pt = player->GetTransform()) {
+            Irufemi::Vector3 basePos = pt->GetWorldPosition();
+            Irufemi::Vector3 fwd = pt->GetWorldForward();
+            Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{fwd.z, 0.0f, -fwd.x});
+            for (const auto& spec : kClusterLayout) {
+                float d = forwardOffsetDist + spec.distOffset;
+                Irufemi::Vector3 worldPos = {
+                    basePos.x + fwd.x * d + rightVec.x * spec.rightOffset,
+                    basePos.y + spec.upOffset,
+                    basePos.z + fwd.z * d + rightVec.z * spec.rightOffset,
+                };
+                debrisMgr_->SpawnDebrisAt(worldPos, spec.scaleMult);
+            }
+        }
+    }
+}
+
+void TutorialDirectorComponent::EnsureDebrisAvailable(int minStockPlusField) {
+    if (!debrisMgr_ || !gravityPlayer_) {
+        return;
+    }
+    if (gravityPlayer_->GetOrbitingDebrisCount() < minStockPlusField) {
+        if (auto player = playerObj_.lock()) {
+            if (auto pt = player->GetTransform()) {
+                PullCandidateInfo existing = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+                if (!existing.isValid || !existing.isInScreen) {
+                    SpawnTutorialAnomalyCluster(28.0f);
+                }
+            }
+        }
+    }
+}
+
+void TutorialDirectorComponent::UpdateSkipInput(float dt) {
+    auto engine = GetEngine();
+    auto input = engine ? engine->GetInputManager() : nullptr;
+    if (!input || isTransitioning_) {
+        return;
+    }
+
+    bool holdingSkip = input->IsKeyDown(VK_TAB) || input->IsButtonDown(XINPUT_GAMEPAD_BACK);
+    if (holdingSkip) {
+        skipHoldTimer_ += dt;
+        if (tutorialHud_) {
+            tutorialHud_->SetSkipProgress(skipHoldTimer_ / kSkipHoldDuration_);
+        }
+        if (skipHoldTimer_ >= kSkipHoldDuration_) {
+            SoundHelper::Play(GameSE::MenuDecide, 0.8f, 1.0f);
+            TransitionToInGame();
+        }
+    } else if (skipHoldTimer_ > 0.0f) {
+        skipHoldTimer_ = (std::max)(0.0f, skipHoldTimer_ - dt * 3.0f);
+        if (tutorialHud_) {
+            tutorialHud_->SetSkipProgress(skipHoldTimer_ / kSkipHoldDuration_);
+        }
+    }
+}
+
+void TutorialDirectorComponent::TransitionToInGame() {
+    if (isTransitioning_) {
+        return;
+    }
+    isTransitioning_ = true;
+
+    if (spotlight_) {
+        spotlight_->ClearFocus(0.15f);
+    }
+    if (auto engine = GetEngine()) {
+        if (auto sm = engine->GetSceneManager()) {
+            sm->TransitionTo(std::string(GameScenes::InGame), Irufemi::SceneTransition::Type::Fade, 0.5f);
+        }
+    }
+}
+
+void TutorialDirectorComponent::Update() {
+    auto engine = GetEngine();
+    if (!engine || isTransitioning_) {
+        return;
+    }
+
+    float realDt = engine->GetDeltaTime();
+    stepTimer_ += realDt;
+
+    // イントロ完了後であればいつでも長押しスキップ可能
+    if (step_ != TutorialStep::WaitingIntro) {
+        UpdateSkipInput(realDt);
+    }
+
+    switch (step_) {
+    case TutorialStep::WaitingIntro: {
+        if (!introDirector_ || introDirector_->IsActive()) {
+            EnterStep(TutorialStep::Step1_Pull);
+        }
+        break;
+    }
+
+    case TutorialStep::Step1_Pull: {
+        int currentCount = gravityPlayer_ ? gravityPlayer_->GetOrbitingDebrisCount() : 0;
+
+        // 実際の引き寄せ処理と100%同一のSSOT選定関数を参照し、強調対象と吸われる瓦礫のズレを根絶
+        if (debrisMgr_) {
+            if (auto player = playerObj_.lock()) {
+                if (auto pt = player->GetTransform()) {
+                    PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+
+                    // 通り過ぎて視界内に瓦礫が無くなった場合のみ、前方に新しい破片群を配置
+                    if (!candidate.isValid || !candidate.isInScreen) {
+                        debrisRefillTimer_ += realDt;
+                        if (debrisRefillTimer_ >= 0.45f) {
+                            debrisRefillTimer_ = 0.0f;
+                            SpawnTutorialAnomalyCluster(25.0f);
+                            candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+                        }
+                    } else {
+                        debrisRefillTimer_ = 0.0f;
+                    }
+
+                    // 初回1個目を引き寄せるまで、まさに次に吸われる1個をSDFスポットライトで丸くクリ抜き
+                    if (!hasClearedFirstDebrisFocus_ && spotlight_ && candidate.isValid && candidate.isInScreen) {
+                        if (!isSpotlightFocusedOnDebris_) {
+                            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
+                            spotlight_->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
+                            spotlight_->FocusWorldPosition(candidate.worldPos, 72.0f, 0.22f);
+                            isSpotlightFocusedOnDebris_ = true;
+                        } else {
+                            spotlight_->UpdateWorldPosition(candidate.worldPos);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 進捗表示更新
+        if (tutorialHud_) {
+            int clamped = (std::min)(currentCount, kStep1TargetDebrisCount_);
+            std::wstring bars;
+            for (int i = 0; i < kStep1TargetDebrisCount_; ++i) {
+                bars += (i < clamped) ? L"■ " : L"□ ";
+            }
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                      L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
+                                      L"PROGRESS  [ " + bars + L"]  " + std::to_wstring(clamped) + L" / " +
+                                          std::to_wstring(kStep1TargetDebrisCount_));
+        }
+
+        if (currentCount >= kStep1TargetDebrisCount_) {
+            EnterStep(TutorialStep::Step1_GaugeTip);
+        }
+        break;
+    }
+
+    case TutorialStep::Step1_GaugeTip: {
+        if (stepTimer_ >= 0.95f) {
+            EnterStep(TutorialStep::Step2_Single);
+        }
+        break;
+    }
+
+    case TutorialStep::Step2_Single: {
+        // 弾切れで詰まないように適宜前方へ瓦礫を供給
+        debrisRefillTimer_ += realDt;
+        if (debrisRefillTimer_ >= 2.0f) {
+            debrisRefillTimer_ = 0.0f;
+            EnsureDebrisAvailable(1);
+        }
+
+        if (AreAllTutorialEnemiesDefeated()) {
+            EnterStep(TutorialStep::Step2_ClearWait);
+        }
+        break;
+    }
+
+    case TutorialStep::Step2_ClearWait: {
+        if (stepTimer_ >= 1.15f) {
+            EnterStep(TutorialStep::Step3_MultiLock);
+        }
+        break;
+    }
+
+    case TutorialStep::Step3_MultiLock: {
+        debrisRefillTimer_ += realDt;
+        if (debrisRefillTimer_ >= 2.0f) {
+            debrisRefillTimer_ = 0.0f;
+            EnsureDebrisAvailable(3);
+        }
+
+        int alive = CountAliveTutorialEnemies();
+        size_t lockCount = targetingComp_ ? targetingComp_->GetQueuedTargets().size() : 0;
+
+        if (tutorialHud_) {
+            if (lockCount >= 2) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+                                          L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲",
+                                          L"LOCKED: " + std::to_wstring(lockCount) + L"  /  残り " +
+                                              std::to_wstring(alive) + L" 機");
+            } else {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+                                          L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲",
+                                          L"TARGET STATUS : V字編隊を撃破（残り " + std::to_wstring(alive) + L" 機）");
+            }
+        }
+
+        if (alive == 0) {
+            EnterStep(TutorialStep::Completed);
+        }
+        break;
+    }
+
+    case TutorialStep::Completed: {
+        if (stepTimer_ >= 1.85f) {
+            TransitionToInGame();
+        }
+        break;
+    }
+
+    default:
+        break;
+    }
+}

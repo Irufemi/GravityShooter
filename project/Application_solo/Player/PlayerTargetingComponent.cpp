@@ -297,6 +297,9 @@ void PlayerTargetingComponent::MarkTarget(size_t maxLockOn) {
         // 【Juice】ロックオン数に応じた音階上昇SE（Rez風マルチロック感）
         float pitch = 1.0f + (std::min)(static_cast<float>(queuedTargets_.size() - 1), 5.0f) * 0.08f;
         SoundHelper::Play(GameSE::HudSnap, 0.75f, pitch);
+        if (onTargetMarkedCallback_) {
+            onTargetMarkedCallback_(queuedTargets_.size());
+        }
     }
 }
 

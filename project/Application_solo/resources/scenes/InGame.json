@@ -552,11 +552,11 @@
               2.200000047683716
             ],
             "Debris Base Scale": [
-              0.5,
-              0.5,
-              0.5
+              0.85,
+              0.85,
+              0.85
             ],
-            "Debris Collider Radius": 0.5,
+            "Debris Collider Radius": 0.65,
             "Debris Damage (Boss)": 10.0,
             "Debris Damage (Enemy)": 100.0,
             "Debris Orbit Radius": 2.0,
@@ -579,7 +579,7 @@
             ],
             "Recycle Behind Distance": 25.0,
             "Supply Check Interval": 0.5,
-            "Target Field Count": 30
+            "Target Field Count": 12
           },
           "type": "DebrisManagerComponent"
         }

@@ -11,6 +11,7 @@
 #include "Combat/EnemyBulletManagerComponent.h"
 #include "UI/ScoreHUDComponent.h"
 #include "UI/ControlGuideHUDComponent.h"
+#include "UI/DebrisPullHintUIComponent.h"
 #include "Renderer/Font/FontManager.h"
 #include "Core/System/IrufemiEngine.h"
 
@@ -25,6 +26,7 @@ void GameScene::Initialize(IrufemiEngine* engine) {
     EnemyBulletManagerComponent::GetOrCreate(this);
     ScoreHUDComponent::GetOrCreate(this);
     ControlGuideHUDComponent::GetOrCreate(this);
+    DebrisPullHintUIComponent::GetOrCreate(this);
 
     // インゲーム・HUD・リザルトで使われる全フォントグリフをロード画面中に同期先行ウォームアップ
     // （初出現文字によるMSDF生成＆GPUアトラス転送のヒッチを完全根絶）
@@ -96,7 +98,8 @@ void GameScene::SetHUDActive(bool active) {
         lockon->SetActive(active);
     }
     const char* kScoreHudObjects[] = {"HUD_ScoreHeader", "HUD_ScoreText",   "HUD_KillsText",
-                                      "HUD_HitPopText",  "HUD_HitPopScore", "HUD_ControlGuideContainer"};
+                                      "HUD_HitPopText",  "HUD_HitPopScore", "HUD_ControlGuideContainer",
+                                      "HUD_DebrisPullHint"};
     for (const char* name : kScoreHudObjects) {
         if (auto obj = FindGameObject(name)) {
             obj->SetActive(active);

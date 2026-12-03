@@ -321,6 +321,10 @@ exit 0</Command>
     <ClCompile Include="Level\WaveEventHandlers.cpp" />
     <ClCompile Include="Level\WaveManagerComponent.cpp" />
     <ClCompile Include="Level\StageIntroDirectorComponent.cpp" />
+    <ClCompile Include="Level\TutorialDirectorComponent.cpp" />
+    <ClCompile Include="UI\SpotlightFocusUIComponent.cpp" />
+    <ClCompile Include="UI\TutorialHUDComponent.cpp" />
+    <ClCompile Include="UI\DebrisPullHintUIComponent.cpp" />
     <ClCompile Include="Editor\WaveManagerComponentEditor.cpp" />
     <ClCompile Include="Editor\GravityPlayerComponentEditor.cpp" />
     <ClCompile Include="Editor\BossComponentEditor.cpp" />
@@ -420,12 +424,16 @@ exit 0</Command>
     <ClInclude Include="UI\ScoreHUDComponent.h" />
     <ClInclude Include="UI\PlayerStatusHUDComponent.h" />
     <ClInclude Include="UI\ControlGuideHUDComponent.h" />
+    <ClInclude Include="UI\SpotlightFocusUIComponent.h" />
+    <ClInclude Include="UI\TutorialHUDComponent.h" />
+    <ClInclude Include="UI\DebrisPullHintUIComponent.h" />
     <ClInclude Include="Player\PlayerTargetingComponent.h" />
     <ClInclude Include="Level\WaveEvent.h" />
     <ClInclude Include="Level\EnemyBuilder.h" />
     <ClInclude Include="Level\WaveEventHandlers.h" />
     <ClInclude Include="Level\WaveManagerComponent.h" />
     <ClInclude Include="Level\StageIntroDirectorComponent.h" />
+    <ClInclude Include="Level\TutorialDirectorComponent.h" />
     <ClInclude Include="Editor\WaveManagerComponentEditor.h" />
     <ClInclude Include="Editor\GravityPlayerComponentEditor.h" />
     <ClInclude Include="Editor\BossComponentEditor.h" />

@@ -15,6 +15,7 @@
 #include "Environment/DebrisManagerComponent.h"
 #include "Level/WaveManagerComponent.h"
 #include "Level/StageIntroDirectorComponent.h"
+#include "Level/TutorialDirectorComponent.h"
 #include "Player/GravityPlayerComponent.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Player/PlayerDamageVisualizerComponent.h"
@@ -30,6 +31,9 @@
 #include "UI/LockonMarkerUIComponent.h"
 #include "UI/ScoreHUDComponent.h"
 #include "UI/PlayerStatusHUDComponent.h"
+#include "UI/SpotlightFocusUIComponent.h"
+#include "UI/TutorialHUDComponent.h"
+#include "UI/DebrisPullHintUIComponent.h"
 #include "Combat/DroneManagerComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
 #include "Core/GameLoopManagerComponent.h"
@@ -112,6 +116,7 @@ void RegisterScenes(Irufemi::SceneManager& sm) {
     sm.Register(GameScenes::Title, [] { return std::make_unique<TitleScene>(); });
     sm.Register(GameScenes::Select, [] { return std::make_unique<SelectScene>(); });
     sm.Register(GameScenes::InGame, [] { return std::make_unique<GameScene>(); });
+    sm.Register(GameScenes::Tutorial, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::ParticleShowcase, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::Pause, [] { return std::make_unique<PauseScene>(); });
     sm.Register(GameScenes::TL1, [] { return std::make_unique<TL1Scene>(); });
@@ -156,6 +161,10 @@ void RegisterShaders(IrufemiEngine& engine) {
     auto psLuminanceAlpha = shaderManager->GetOrCompile(L"LuminanceAlpha2D.PS.hlsl", options);
     psoManager->RegisterShaderWithPSOverride("LuminanceAlpha2D", "SpriteBatch", psLuminanceAlpha);
 
+    // SDF スポットライトフォーカス用シェーダー ("SpriteForBackBuffer": TopMostPass 用 2D UI設定を継承)
+    auto psSpotlightMask = shaderManager->GetOrCompile(L"SpotlightMask.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("SpotlightMask", "SpriteForBackBuffer", psSpotlightMask);
+
     // CosmicNebula シェーダー (専用VSを持つため通常登録)
     auto vsCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.VS.hlsl", options);
     auto psCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.PS.hlsl", options);
@@ -187,6 +196,8 @@ void RegisterComponents() {
                                         []() { return std::make_shared<WaveManagerComponent>(); });
     Irufemi::ComponentFactory::Register("StageIntroDirectorComponent", "Game",
                                         []() { return std::make_shared<StageIntroDirectorComponent>(); });
+    Irufemi::ComponentFactory::Register("TutorialDirectorComponent", "Game",
+                                        []() { return std::make_shared<TutorialDirectorComponent>(); });
     Irufemi::ComponentFactory::Register("EnvironmentManagerComponent", "Game",
                                         []() { return std::make_shared<EnvironmentManagerComponent>(); });
     Irufemi::ComponentFactory::Register("GravityPlayerComponent", "Game",
@@ -216,6 +227,12 @@ void RegisterComponents() {
                                         []() { return std::make_shared<ScoreHUDComponent>(); });
     Irufemi::ComponentFactory::Register("PlayerStatusHUDComponent", "UI",
                                         []() { return std::make_shared<PlayerStatusHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("SpotlightFocusUIComponent", "UI",
+                                        []() { return std::make_shared<SpotlightFocusUIComponent>(); });
+    Irufemi::ComponentFactory::Register("TutorialHUDComponent", "UI",
+                                        []() { return std::make_shared<TutorialHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("DebrisPullHintUIComponent", "UI",
+                                        []() { return std::make_shared<DebrisPullHintUIComponent>(); });
     Irufemi::ComponentFactory::Register("DroneManagerComponent", "Game",
                                         []() { return std::make_shared<DroneManagerComponent>(); });
     Irufemi::ComponentFactory::Register("BossBulletManagerComponent", "Game",

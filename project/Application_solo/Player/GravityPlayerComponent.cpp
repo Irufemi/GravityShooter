@@ -194,16 +194,30 @@ void GravityPlayerComponent::ExecuteCommand(IPlayerCommand& command) {
 }
 
 void GravityPlayerComponent::HandlePullInput() {
+    if (!isPullEnabled_) {
+        pullHoldTimer_ = 0.0f;
+        return;
+    }
     auto engine = GetEngine();
     auto input = engine ? engine->GetInputManager() : nullptr;
     if (!input) {
         return;
     }
 
-    // ガレキ引き寄せ入力検知 ➔ Command オブジェクトをディスパッチ
+    // 単押しで即時1個捕捉、長押し中は 0.22秒 の重厚なリズムで連続捕縛
     if (InputHelper::IsActionPressed(input, GameAction::Pull)) {
+        pullHoldTimer_ = 0.0f;
         PullDebrisCommand command;
         ExecuteCommand(command);
+    } else if (InputHelper::IsActionDown(input, GameAction::Pull)) {
+        pullHoldTimer_ += engine->GetGameDeltaTime();
+        if (pullHoldTimer_ >= kPullHoldInterval_) {
+            pullHoldTimer_ -= kPullHoldInterval_;
+            PullDebrisCommand command;
+            ExecuteCommand(command);
+        }
+    } else {
+        pullHoldTimer_ = 0.0f;
     }
 }
 
@@ -277,6 +291,9 @@ void GravityPlayerComponent::ExecutePullAction() {
 
         // 【Juice】シールド強奪成功のSE・重力波ディストーション・満タン通知
         SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.25f);
+        if (onPullSucceededCallback_) {
+            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), true);
+        }
         if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
             if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
                 constexpr float kMaxStockPopupDuration = 0.65f;
@@ -294,20 +311,27 @@ void GravityPlayerComponent::ExecutePullAction() {
     bool pulledDebris = false;
     if (auto debrisManagerObj = debrisManagerObj_.lock()) {
         if (auto debrisManager = debrisManagerObj->GetComponent<DebrisManagerComponent>()) {
-            auto debrisObj = debrisManager->ExtractNearestIdleDebris(transform->GetWorldPosition(), pullRadius_);
+            // SSOT選定関数（視界内・中央寄り・手前優先）により、ガイド表示と100%同一のガレキを抽出
+            PullCandidateInfo candidate =
+                debrisManager->SelectBestPullCandidate(transform->GetWorldPosition(), pullRadius_);
+            auto debrisObj = candidate.isValid
+                                 ? debrisManager->ExtractCandidate(candidate, transform->GetWorldPosition())
+                                 : nullptr;
 
             // 【ゼロ弾薬フェイルセーフ (Failsafe Fallback)】
             // 周囲に浮遊ガレキが無く、自機の所持弾数もゼロの場合、自機前方に緊急ガレキを生成して即座に引き寄せる
             if (!debrisObj && orbitingDebris_.empty()) {
-                constexpr float kEmergencyForwardDistance = 15.0f;
-                constexpr float kEmergencyClusterRadius = 1.5f;
+                constexpr float kEmergencyForwardDistance = 18.0f;
                 constexpr float kEmergencySearchRadiusBonus = 20.0f;
 
                 Irufemi::Vector3 forward = transform->GetWorldForward();
                 Irufemi::Vector3 emergencyPos = transform->GetWorldPosition() + forward * kEmergencyForwardDistance;
-                debrisManager->SpawnDebrisCluster(emergencyPos, 1, kEmergencyClusterRadius);
-                debrisObj = debrisManager->ExtractNearestIdleDebris(transform->GetWorldPosition(),
-                                                                    pullRadius_ + kEmergencySearchRadiusBonus);
+                debrisManager->SpawnDebrisAt(emergencyPos, 1.0f);
+                PullCandidateInfo emergencyCandidate = debrisManager->SelectBestPullCandidate(
+                    transform->GetWorldPosition(), pullRadius_ + kEmergencySearchRadiusBonus);
+                debrisObj = emergencyCandidate.isValid
+                                ? debrisManager->ExtractCandidate(emergencyCandidate, transform->GetWorldPosition())
+                                : nullptr;
             }
 
             if (debrisObj) {
@@ -334,6 +358,9 @@ void GravityPlayerComponent::ExecutePullAction() {
     // 引き寄せ成功時のみ SE ＆ 重力波ディストーションを発火
     if (pulledDebris) {
         SoundHelper::Play(GameSE::GravityWarp, 0.65f);
+        if (onPullSucceededCallback_) {
+            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
+        }
         if (auto engine = GetEngine()) {
             if (auto ppManager = engine->GetPostProcessManager()) {
                 ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.10f, 0.45f, 1.1f, 0.025f);
@@ -343,7 +370,7 @@ void GravityPlayerComponent::ExecutePullAction() {
 }
 
 void GravityPlayerComponent::HandleMarkInput() {
-    if (!targetingComp_) {
+    if (!isMarkEnabled_ || !targetingComp_) {
         return;
     }
     auto engine = GetEngine();
@@ -376,6 +403,9 @@ void GravityPlayerComponent::ExecuteMarkAction() {
 }
 
 void GravityPlayerComponent::HandleThrowInput() {
+    if (!isThrowEnabled_) {
+        return;
+    }
     auto engine = GetEngine();
     auto input = engine ? engine->GetInputManager() : nullptr;
     if (!input) {
@@ -417,6 +447,9 @@ void GravityPlayerComponent::ExecuteThrowAction() {
 
     isThrowing_ = true;
     throwTimer_ = throwInterval_; // 即座に1発目を撃つため
+    if (onThrowStartedCallback_) {
+        onThrowStartedCallback_(static_cast<int>(lockonCount), throwRemainingCount_);
+    }
 
     // 人型アニメーション連動: 胸と右腕を前方に力強く突き出す投擲キメポーズをレイヤー1でオーバーレイ再生
     // 振り出し（0.60秒）から適正速度（1.2倍速）で再生し、突き出しインパクトポーズをプレイヤーに確実に視認させる

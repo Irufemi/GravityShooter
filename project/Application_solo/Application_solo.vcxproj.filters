@@ -309,6 +309,18 @@
     <ClCompile Include="UI\ControlGuideHUDComponent.cpp">
       <Filter>UI</Filter>
     </ClCompile>
+    <ClCompile Include="UI\SpotlightFocusUIComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\TutorialHUDComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\DebrisPullHintUIComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Level\TutorialDirectorComponent.cpp">
+      <Filter>Level</Filter>
+    </ClCompile>
     <ClCompile Include="Combat\EnemyBeamComponent.cpp">
       <Filter>Combat</Filter>
     </ClCompile>
@@ -449,6 +461,18 @@
     </ClInclude>
     <ClInclude Include="UI\ReticleUIComponent.h">
       <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\SpotlightFocusUIComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\TutorialHUDComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\DebrisPullHintUIComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Level\TutorialDirectorComponent.h">
+      <Filter>Level</Filter>
     </ClInclude>
     <ClInclude Include="RailMechanics\RailShooterPlayerComponent.h">
       <Filter>RailMechanics</Filter>
