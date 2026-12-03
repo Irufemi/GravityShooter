@@ -414,6 +414,7 @@ exit 0</Command>
     <ClInclude Include="Core\GameLoopManagerComponent.h" />
     <ClInclude Include="Core\ResultManagerComponent.h" />
     <ClInclude Include="Combat\EnemySpawnerComponent.h" />
+    <ClInclude Include="Combat\IShieldHolder.h" />
     <ClInclude Include="Combat\ScoreManagerComponent.h" />
     <ClInclude Include="Core\SceneTransitionButtonComponent.h" />
     <ClInclude Include="Effects\EffectManagerComponent.h" />

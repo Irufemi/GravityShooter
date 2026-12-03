@@ -22,4 +22,7 @@ public: // メンバ関数(システム)
 
 private:
     void SetHUDActive(bool active);
+
+    bool wasTutorialHudActiveBeforeSuspend_ = false;
+    bool wasSpotlightActiveBeforeSuspend_ = false;
 };

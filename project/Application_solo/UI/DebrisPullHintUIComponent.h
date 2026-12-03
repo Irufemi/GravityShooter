@@ -13,6 +13,7 @@ class TextRendererComponent;
 
 class DebrisManagerComponent;
 class GravityPlayerComponent;
+class PlayerTargetingComponent;
 class RailShooterPlayerComponent;
 class PlayerHealthComponent;
 class SpotlightFocusUIComponent;
@@ -55,6 +56,7 @@ private:
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     DebrisManagerComponent* debrisMgr_ = nullptr;
     GravityPlayerComponent* gravityPlayer_ = nullptr;
+    PlayerTargetingComponent* targetingComp_ = nullptr;
     RailShooterPlayerComponent* railPlayer_ = nullptr;
     PlayerHealthComponent* healthComp_ = nullptr;
     SpotlightFocusUIComponent* spotlight_ = nullptr;
@@ -64,4 +66,5 @@ private:
     float pulseTime_ = 0.0f;
     bool isElementsCreated_ = false;
     bool isVisualActive_ = false;
+    bool isShowingStealHint_ = false;
 };

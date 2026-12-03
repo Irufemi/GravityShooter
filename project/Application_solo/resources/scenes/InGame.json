@@ -2276,6 +2276,7 @@
         },
         {
           "data": {
+            "Auto Activate On Start": false,
             "Beam Offset Y": 0.0,
             "Beam Offset Z": 4.0,
             "Initial Drone Count": 10,

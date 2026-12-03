@@ -72,11 +72,36 @@ void GameScene::Draw() {
 void GameScene::OnSuspend() {
     Irufemi::BaseScene::OnSuspend();
     SetHUDActive(false); // ポーズ中・オーバーレイ表示中は自機レティクル等のHUDを確実に非表示化
+
+    // SystemOverlay 最前面のチュートリアルHUD・スポットライト暗転がポーズ画面に被らないよう退避・非表示化
+    if (auto tutHud = FindGameObject("HUD_TutorialContainer")) {
+        wasTutorialHudActiveBeforeSuspend_ = tutHud->GetIsActive();
+        tutHud->SetActive(false);
+    } else {
+        wasTutorialHudActiveBeforeSuspend_ = false;
+    }
+    if (auto spotlight = FindGameObject("UI_SpotlightFocusOverlay")) {
+        wasSpotlightActiveBeforeSuspend_ = spotlight->GetIsActive();
+        spotlight->SetActive(false);
+    } else {
+        wasSpotlightActiveBeforeSuspend_ = false;
+    }
 }
 
 void GameScene::OnResume() {
     Irufemi::BaseScene::OnResume();
     SetHUDActive(true); // ゲーム復帰時にHUDを再表示
+
+    if (wasTutorialHudActiveBeforeSuspend_) {
+        if (auto tutHud = FindGameObject("HUD_TutorialContainer")) {
+            tutHud->SetActive(true);
+        }
+    }
+    if (wasSpotlightActiveBeforeSuspend_) {
+        if (auto spotlight = FindGameObject("UI_SpotlightFocusOverlay")) {
+            spotlight->SetActive(true);
+        }
+    }
 }
 
 void GameScene::SetHUDActive(bool active) {

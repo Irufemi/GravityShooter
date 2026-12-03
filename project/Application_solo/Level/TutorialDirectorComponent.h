@@ -102,11 +102,13 @@ private:
     bool hasShownContinuePrompt_ = false;
 
     bool hasClearedFirstDebrisFocus_ = false;
+    bool hasSpawnedInitialCluster_ = false;
     bool isSpotlightFocusedOnDebris_ = false;
     bool achievedMultiLockThrow_ = false;
     int maxLockObservedInStep3_ = 0;
 
     static constexpr int kStep1TargetDebrisCount_ = 3;
+    static constexpr float kStep1FocusDelaySec_ = 0.55f;
     static constexpr float kMinPromptDisplaySec_ = 0.6f;
     static constexpr float kCompletedMinDisplaySec_ = 0.8f;
     static constexpr float kCompletedAutoAdvanceSec_ = 3.0f;

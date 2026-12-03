@@ -4,7 +4,7 @@
 #include "Core/System/IrufemiEngine.h"
 #include "Platform/Input/InputManager.h"
 #include "Combat/IDamageable.h"
-#include "Combat/Boss/BossComponent.h"
+#include "Combat/IShieldHolder.h"
 #include "Player/TargetableComponent.h"
 #include "Environment/DebrisManagerComponent.h"
 #include "Effects/EffectManagerComponent.h"
@@ -105,11 +105,11 @@ void DebrisComponent::DestroyAsShield() {
         return;
     }
 
-    // Bossからシールドを解除する
-    if (auto bossTarget = targetObject_.lock()) {
-        if (auto bossTargetComp = bossTarget->GetComponent<BossComponent>()) {
+    // シールド保持アクター（ボス／シールド持ち敵）からシールドを解除する
+    if (auto holderTarget = targetObject_.lock()) {
+        if (auto shieldHolder = holderTarget->GetComponentByInterface<IShieldHolder>()) {
             if (gameObject_) {
-                bossTargetComp->RemoveShield(gameObject_->shared_from_this());
+                shieldHolder->RemoveShield(gameObject_->shared_from_this());
             }
         }
     }

@@ -62,6 +62,11 @@ public:
     EnemyBuilder& WithBehaviorType(EnemyBehaviorType type);
 
     /**
+     * @brief 敵周囲に展開する瓦礫シールド枚数・公転半径を設定
+     */
+    EnemyBuilder& WithShield(int count, float radius = 3.5f);
+
+    /**
      * @brief レール追従パラメータを一括設定
      */
     EnemyBuilder& WithRailTrackingParams(Irufemi::SplineComponent* spline, SplineFollowerComponent* playerFollower,
@@ -87,6 +92,8 @@ private:
     float bulletSpeed_ = 32.0f;
     float speed_ = 15.0f;
     std::optional<EnemyBehaviorType> behaviorType_;
+    int shieldCount_ = 0;
+    float shieldRadius_ = 3.5f;
 
     // レール追従パラメータ
     Irufemi::SplineComponent* spline_ = nullptr;

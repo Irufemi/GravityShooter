@@ -23,6 +23,7 @@
 #include "Physics/CollisionManager.h"
 #include "Framework/Component/Camera/CameraShakeComponent.h"
 #include "Combat/Boss/BossComponent.h"
+#include "Combat/IShieldHolder.h"
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
 #include "Core/AttractDemoManager.h"
@@ -269,12 +270,12 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 2. ターゲットが見つかった場合、ボスのシールドを奪う実行処理
+    // 2. ターゲットが見つかった場合、シールド保持アクター（ボス／シールド敵）からシールドを強奪する
     if (targetToSteal) {
         auto debrisComp = targetToSteal->GetComponent<DebrisComponent>();
-        if (auto bossTarget = debrisComp->GetTarget().lock()) {
-            if (auto bossComp = bossTarget->GetComponent<BossComponent>()) {
-                bossComp->RemoveShield(targetToSteal);
+        if (auto holderTarget = debrisComp->GetTarget().lock()) {
+            if (auto shieldHolder = holderTarget->GetComponentByInterface<IShieldHolder>()) {
+                shieldHolder->RemoveShield(targetToSteal);
             }
         }
 

@@ -56,9 +56,14 @@ void TutorialHUDComponent::PrecacheTutorialFonts() {
     fm->PrecacheTextSync(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
     fm->PrecacheTextSync(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
     fm->PrecacheTextSync(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
+    fm->PrecacheTextSync(fontId_, L"浮遊質量を捕捉して回収せよ CALIBRATION COMPLETE TARGET DESTROYED");
     fm->PrecacheTextSync(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
     fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
     fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] STAGE 1 へ出撃 <<");
+    fm->PrecacheTextSync(fontId_, L"// FCS TACTICAL ALERT : SHIELDED TARGET");
+    fm->PrecacheTextSync(fontId_, L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ");
+    fm->PrecacheTextSync(fontId_, L"SHIELD DETECTED // 強奪すれば自機の弾として即座に撃ち返せる");
+    fm->PrecacheTextSync(fontId_, L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
     fm->PrecacheTextSync(fontId_, L"[TAB / BACK 長押し] スキップ");
 }
 

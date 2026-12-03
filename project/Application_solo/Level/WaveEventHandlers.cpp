@@ -1,6 +1,7 @@
 #include "Level/WaveEventHandlers.h"
 #include "Level/EnemyBuilder.h"
 #include "Combat/EnemySpawnerComponent.h"
+#include "Combat/Boss/BossComponent.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Core/System/IrufemiEngine.h"
@@ -189,6 +190,12 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
                 builder.WithBehaviorType(static_cast<EnemyBehaviorType>(bt));
             }
 
+            int shieldCount = data.parameters.value("ShieldCount", 0);
+            float shieldRadius = data.parameters.value("ShieldRadius", 3.5f);
+            if (shieldCount > 0) {
+                builder.WithShield(shieldCount, shieldRadius);
+            }
+
             Irufemi::GameObject* enemyObj = builder.Build(pos, spawnRot, scaleMultiplier);
             (void)enemyObj;
         }
@@ -322,5 +329,28 @@ void PlayBGMHandler::Execute(WaveManagerComponent* manager, const WaveEventData&
                 Log::OutPutLog(std::cout, "[WaveManager] BGM file not found: " + resolvedPath + "\n");
             }
         }
+    }
+}
+
+void SpawnBossHandler::Execute(WaveManagerComponent* manager, const WaveEventData& data,
+                               const Irufemi::Vector3& /*railPos*/, const Irufemi::Vector3& /*railForward*/,
+                               const Irufemi::Vector3& /*railRight*/) {
+    if (!manager || !manager->GetGameObject()) {
+        return;
+    }
+    auto scene = manager->GetGameObject()->GetScene();
+    if (!scene) {
+        return;
+    }
+
+    std::string bossName = data.parameters.value("TargetBossName", "Boss");
+    if (auto bossObj = scene->FindGameObject(bossName)) {
+        if (auto bossComp = bossObj->GetComponent<BossComponent>()) {
+            bossComp->ActivateBossCombat();
+            Log::OutPutLog(std::cout, "[WaveManager] Activated Boss '" + bossName +
+                                          "' at distance: " + std::to_string(data.triggerDistance) + "\n");
+        }
+    } else {
+        Log::OutPutLog(std::cout, "[WaveManager] Warning: Target Boss '" + bossName + "' not found.\n");
     }
 }

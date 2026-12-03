@@ -32,3 +32,10 @@ public:
     void Execute(WaveManagerComponent* manager, const WaveEventData& data, const Irufemi::Vector3& railPos,
                  const Irufemi::Vector3& railForward, const Irufemi::Vector3& railRight) override;
 };
+
+/// @brief ウェーブイベントによるボス遅延起動ハンドラ
+class SpawnBossHandler : public IWaveEventHandler {
+public:
+    void Execute(WaveManagerComponent* manager, const WaveEventData& data, const Irufemi::Vector3& railPos,
+                 const Irufemi::Vector3& railForward, const Irufemi::Vector3& railRight) override;
+};

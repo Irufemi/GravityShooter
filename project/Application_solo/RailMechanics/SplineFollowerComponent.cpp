@@ -49,9 +49,10 @@ void SplineFollowerComponent::SnapToDistance(float dist) {
     if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
         float totalLength = cachedPath_->GetTotalLength();
         if (isLooping_ && totalLength > 0.0f) {
-            currentDistance_ = std::fmod(currentDistance_, totalLength);
-            if (currentDistance_ < 0.0f) {
-                currentDistance_ += totalLength;
+            // イントロ助走用の負の距離（-55.0m 等）は終端へラップさせず、
+            // 終端（totalLength）を超過したときのみ始点（0.0m）へループさせる
+            if (currentDistance_ >= totalLength) {
+                currentDistance_ = std::fmod(currentDistance_, totalLength);
             }
         } else if (currentDistance_ > totalLength) {
             currentDistance_ = totalLength;

@@ -591,6 +591,9 @@
     <ClInclude Include="Combat\EnemySpawnerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="Combat\IShieldHolder.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
     <ClInclude Include="Combat\ScoreManagerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>

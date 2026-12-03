@@ -52,6 +52,12 @@ public:
     }
 
     /**
+     * @brief 本編初回のシールド持ち敵遭遇時にインタラクティブ・ポーズ＋スポットライト強奪案内を発火する（1回限定）
+     * @param[in] shieldObj フォーカス対象のシールド瓦礫オブジェクト
+     */
+    void TryTriggerFirstShieldEncounter(const std::shared_ptr<Irufemi::GameObject>& shieldObj);
+
+    /**
      * @brief インスペクター用プロパティの登録
      */
     void OnRegisterProperties() override;
@@ -98,4 +104,11 @@ private:
 
     float bindRetryTimer_ = 0.0f;
     static constexpr float kBindRetryInterval_ = 0.5f; ///< ターゲット未解決時の再検索インターバル (秒)
+
+    // 本編初回シールド敵遭遇・戦術スポットライト演出（1回限定）
+    bool hasTriggeredShieldHint_ = false;
+    bool isShieldHintPaused_ = false;
+    bool hasShownShieldHintPrompt_ = false;
+    float shieldHintPauseTimer_ = 0.0f;
+    static constexpr float kShieldHintMinDisplaySec_ = 0.6f;
 };

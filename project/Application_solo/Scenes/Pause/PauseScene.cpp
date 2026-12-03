@@ -178,8 +178,15 @@ void PauseScene::CreateUIElements() {
         {L"RETRY", MenuItem::Retry,
          [this]() {
              UISound::PlayDecide();
+             if (engine_) {
+                 engine_->SetTimeScale(1.0f);
+             }
              if (auto sm = engine_ ? engine_->GetSceneManager() : nullptr) {
-                 sm->LoadScene(std::string(GameScenes::InGame), Irufemi::SceneTransition::Type::RadialBlur, 0.45f,
+                 std::string retryTarget = sm->GetPreviousSceneName();
+                 if (retryTarget.empty()) {
+                     retryTarget = std::string(GameScenes::InGame);
+                 }
+                 sm->LoadScene(retryTarget, Irufemi::SceneTransition::Type::RadialBlur, 0.45f,
                                Irufemi::EaseType::EaseInOutQuad, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
              }
          }},
@@ -193,6 +200,9 @@ void PauseScene::CreateUIElements() {
         {L"TITLE", MenuItem::Title,
          [this]() {
              UISound::PlayDecide();
+             if (engine_) {
+                 engine_->SetTimeScale(1.0f);
+             }
              if (auto sm = engine_ ? engine_->GetSceneManager() : nullptr) {
                  sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, 0.6f,
                                   Irufemi::EaseType::EaseInCubic, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
@@ -304,7 +314,6 @@ void PauseScene::UpdateInput(float deltaTime) {
 
     // 仮想カーソルの更新
     input->UpdateVirtualCursor(deltaTime);
-    const auto& cursorPos = input->GetVirtualCursorPosition();
 
     // 2. ナビゲーションコントローラーによるキーボード/パッド入力更新（長押しリピート・即時トリガー対応）
     bool navMoved = nav_.Update(input, deltaTime);
@@ -320,23 +329,39 @@ void PauseScene::UpdateInput(float deltaTime) {
         }
     }
 
-    // 3. マウス/仮想カーソルによるホバー判定（静止中はパッド操作の引き戻しをブロック）
+    // 3. マウス/仮想カーソルによるホバー判定（navMoved直後は上書きせず、複数ヒット時はY距離最小を採用）
+    const auto& cursorPos = input->GetVirtualCursorPosition();
     int mouseHoveredIndex = -1;
+    float bestDistY = 1e9f;
     for (size_t i = 0; i < menuItems_.size(); ++i) {
         if (IsCursorOverItem(static_cast<int>(i), cursorPos)) {
-            mouseHoveredIndex = static_cast<int>(i);
-            break;
+            float distY = std::abs(cursorPos.y - menuItems_[i].yPos);
+            if (distY < bestDistY) {
+                bestDistY = distY;
+                mouseHoveredIndex = static_cast<int>(i);
+            }
         }
     }
 
-    if (mouseHoveredIndex >= 0) {
+    if (!navMoved && mouseHoveredIndex >= 0) {
         if (nav_.TrySetHoveredIndex(mouseHoveredIndex, input)) {
             selectedIndex_ = nav_.GetSelectedIndex();
         }
     }
 
-    // 4. 決定判定（論理アクション UI_Submit または カーソルクリック）
-    bool isDecide = InputHelper::IsActionPressed(input, GameAction::UI_Submit);
+    // 4. 決定判定（キーボード/パッドのフォーカス決定を最優先し、カーソル位置での誤上書きを防止）
+    bool isMouseClick =
+        input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) || input->IsKeyPressed(VK_LBUTTON);
+    bool isDecide = false;
+    if (!isMouseClick) {
+        isDecide = InputHelper::IsActionPressed(input, GameAction::UI_Submit);
+    }
+    if (isDecide) {
+        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int>(menuItems_.size())) {
+            ExecuteAction(selectedIndex_);
+        }
+        return;
+    }
 
     // カーソル押下開始の追跡
     if (input->IsCursorActionPressed()) {

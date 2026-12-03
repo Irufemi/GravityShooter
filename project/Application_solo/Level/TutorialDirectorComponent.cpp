@@ -24,6 +24,8 @@
 #include "RailMechanics/SplineFollowerComponent.h"
 #include "UI/SpotlightFocusUIComponent.h"
 #include "UI/TutorialHUDComponent.h"
+#include "Renderer/Camera/CameraManager.h"
+#include "Renderer/Camera/Camera.h"
 #include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <windows.h>
@@ -38,6 +40,7 @@ void TutorialDirectorComponent::Initialize() {
     isTimePausedByTutorial_ = false;
     hasShownContinuePrompt_ = false;
     hasClearedFirstDebrisFocus_ = false;
+    hasSpawnedInitialCluster_ = false;
     isSpotlightFocusedOnDebris_ = false;
     achievedMultiLockThrow_ = false;
     maxLockObservedInStep3_ = 0;
@@ -222,6 +225,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     case TutorialStep::Step1_Pull: {
         SetTutorialTimePaused(false);
         hasClearedFirstDebrisFocus_ = false;
+        hasSpawnedInitialCluster_ = false;
         isSpotlightFocusedOnDebris_ = false;
         if (playerFollower_) {
             playerFollower_->SetSpeedMultiplier(kStep1SpeedMultiplier_);
@@ -231,37 +235,39 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
             gravityPlayer_->SetMarkEnabled(false);
             gravityPlayer_->SetThrowEnabled(false);
         }
-        // レール真正面の視認しやすい距離へ、大小揺らぎのある有機的アノマリー破片群を配置
-        SpawnTutorialAnomalyCluster(23.0f);
+        // 突入直後のカメラ追従・FOV安定を待ってから初回クラスター＆HUDを表示（一瞬の文面チラつき防止）
         if (tutorialHud_) {
-            tutorialHud_->SetVisible(true);
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
-                                      L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
-                                      L"PROGRESS  [ □ □ □ ]  0 / 3");
+            tutorialHud_->SetVisible(false);
         }
-        SoundHelper::Play(GameSE::FcsOnline, 0.7f, 1.0f);
         break;
     }
 
     case TutorialStep::Step1_GaugeTip: {
-        // 解説を確実に読めるよう完全停止（最小表示時間＋決定キー押しで次ステップへ）
+        // 解説を確実に読めるよう完全停止（最初からメイン行に解説本文を固定表示し、下段のみ点滅案内へ切替）
         SetTutorialTimePaused(true);
         if (tutorialHud_) {
-            tutorialHud_->TriggerStepClearFlash(L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
+            tutorialHud_->SetVisible(true);
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                      L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了",
+                                      L"CALIBRATION COMPLETE");
+            tutorialHud_->TriggerStepClearFlash(L"CALIBRATION COMPLETE");
         }
         SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
 
-        // 左上 DEBRIS ゲージ領域を角丸四角でハイライト（解像度比率ベース）
+        // 左上 DEBRIS ゲージ領域を HUD_PlayerStatusRoot の実座標から動的算出して角丸ハイライト
         if (spotlight_) {
-            if (auto engine = GetEngine()) {
-                const Irufemi::Vector2 res = engine->GetGameResolution();
-                const float scaleX = res.x / 1280.0f;
-                const float scaleY = res.y / 720.0f;
-                spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
-                spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
-                spotlight_->FocusRoundedRectScreen({170.0f * scaleX, 92.0f * scaleY},
-                                                   {135.0f * scaleX, 24.0f * scaleY}, 10.0f * scaleX, 0.18f);
+            Irufemi::Vector2 rootPos = {45.0f, 32.0f};
+            if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                if (auto statusRoot = scene->FindGameObject("HUD_PlayerStatusRoot")) {
+                    if (auto t = statusRoot->GetTransform()) {
+                        const auto& p = t->GetPosition();
+                        rootPos = {p.x, p.y};
+                    }
+                }
             }
+            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
+            spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
+            spotlight_->FocusRoundedRectScreen({rootPos.x + 115.0f, rootPos.y + 38.0f}, {124.0f, 16.0f}, 8.0f, 0.18f);
         }
         break;
     }
@@ -291,10 +297,14 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     }
 
     case TutorialStep::Step2_ClearWait: {
-        // 残骸質量ドロップの説明を確実に読めるよう完全停止（最小表示時間＋決定キー押しで次へ）
+        // 残骸質量ドロップの説明を確実に読めるよう完全停止（最初からメイン行に解説本文を固定表示）
         SetTutorialTimePaused(true);
         if (tutorialHud_) {
-            tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
+            tutorialHud_->SetVisible(true);
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+                                      L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能",
+                                      L"TARGET DESTROYED");
+            tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED");
         }
         SoundHelper::Play(GameSE::HudSnap, 0.85f, 1.15f);
         break;
@@ -402,7 +412,7 @@ void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetD
         return;
     }
 
-    // レール進行方向・右ベクトルを基準に、手前母岩＋周囲の大小破片の有機的な重力異常クラスターを配置
+    // カメラ視線軸を基準に、手前母岩（画面中央やや上）＋周囲の大小破片3個の有機的な重力異常クラスターを配置
     struct OffsetSpec {
         float distOffset;
         float rightOffset;
@@ -410,37 +420,37 @@ void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetD
         float scaleMult;
     };
     static constexpr OffsetSpec kClusterLayout[] = {
-        {0.0f, -0.6f, 1.1f, 1.18f}, // 手前・中央寄りの母岩（スポットライト最優先候補）
-        {3.2f, -3.4f, 2.3f, 0.88f}, // 左上の衛星破片
-        {4.5f, 3.1f, 0.3f, 0.96f},  // 右下の衛星破片
-        {6.8f, 1.2f, 2.0f, 0.82f},  // 奥の衛星破片
+        {0.0f, 0.0f, 0.6f, 1.18f},  // 手前・カメラ正面中央の母岩（スポットライト最優先候補）
+        {3.2f, -3.6f, 1.9f, 0.88f}, // 左上の衛星破片
+        {4.5f, 3.4f, -0.4f, 0.96f}, // 右下の衛星破片
+        {6.8f, 1.4f, 1.8f, 0.82f},  // 奥の衛星破片
     };
 
-    if (splineComp_ && playerFollower_ && !splineComp_->GetWaypoints().empty()) {
-        const float totalLen = splineComp_->GetTotalLength();
-        const float baseDist = playerFollower_->GetCurrentDistance();
-        for (const auto& spec : kClusterLayout) {
-            float d = baseDist + forwardOffsetDist + spec.distOffset;
-            if (totalLen > 1.0f) {
-                d = std::fmod(d, totalLen);
-                if (d < 0.0f) {
-                    d += totalLen;
+    // 最優先: 現在のアクティブカメラのワールド行列（視線軸）基準で配置し、カーブ中でも美しい正面画角を保証
+    if (auto engine = GetEngine()) {
+        if (auto camMgr = engine->GetCameraManager()) {
+            if (auto cam = camMgr->GetActiveCamera()) {
+                const auto& wm = cam->GetWorldMatrix();
+                Irufemi::Vector3 camPos = {wm.m[3][0], wm.m[3][1], wm.m[3][2]};
+                Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[0][0], wm.m[0][1], wm.m[0][2]});
+                Irufemi::Vector3 upVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[1][0], wm.m[1][1], wm.m[1][2]});
+                Irufemi::Vector3 fwdVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[2][0], wm.m[2][1], wm.m[2][2]});
+
+                for (const auto& spec : kClusterLayout) {
+                    float d = forwardOffsetDist + spec.distOffset;
+                    Irufemi::Vector3 worldPos = {
+                        camPos.x + fwdVec.x * d + rightVec.x * spec.rightOffset + upVec.x * spec.upOffset,
+                        camPos.y + fwdVec.y * d + rightVec.y * spec.rightOffset + upVec.y * spec.upOffset,
+                        camPos.z + fwdVec.z * d + rightVec.z * spec.rightOffset + upVec.z * spec.upOffset,
+                    };
+                    debrisMgr_->SpawnDebrisAt(worldPos, spec.scaleMult);
                 }
+                return;
             }
-            Irufemi::Vector3 railPos = splineComp_->GetPointAtDistance(d);
-            Irufemi::Vector3 tangent = Irufemi::Math::Normalize(splineComp_->GetTangentAtDistance(d));
-            Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
-            Irufemi::Vector3 worldPos = {
-                railPos.x + rightVec.x * spec.rightOffset,
-                railPos.y + spec.upOffset,
-                railPos.z + rightVec.z * spec.rightOffset,
-            };
-            debrisMgr_->SpawnDebrisAt(worldPos, spec.scaleMult);
         }
-        return;
     }
 
-    // フォールバック: スプライン未取得時は自機前方へ配置
+    // フォールバック: カメラ未取得時は自機前方へ配置
     if (auto player = playerObj_.lock()) {
         if (auto pt = player->GetTransform()) {
             Irufemi::Vector3 basePos = pt->GetWorldPosition();
@@ -584,6 +594,16 @@ void TutorialDirectorComponent::Update() {
             break;
         }
 
+        // 突入演出直後のカメラ追従・FOVが完全に水平安定するまで待機してから初回クラスターを配置
+        if (!hasSpawnedInitialCluster_) {
+            if (stepTimer_ < kStep1FocusDelaySec_) {
+                break;
+            }
+            hasSpawnedInitialCluster_ = true;
+            SpawnTutorialAnomalyCluster(26.0f);
+            break; // 次フレームの描画位置確定後にスポットライト停止へ移行
+        }
+
         // 実際の引き寄せ処理と100%同一のSSOT選定関数を参照し、強調対象と吸われる瓦礫のズレを根絶
         if (debrisMgr_) {
             if (auto player = playerObj_.lock()) {
@@ -602,12 +622,19 @@ void TutorialDirectorComponent::Update() {
                         debrisRefillTimer_ = 0.0f;
                     }
 
-                    // 初回1個目が視界に入った瞬間、時間を完全停止してSDFスポットライトで注目誘導
+                    // 初回1個目が視界に入った瞬間、時間を完全停止してSDFスポットライト＆HUDで注目誘導
                     if (!hasClearedFirstDebrisFocus_ && spotlight_ && candidate.isValid && candidate.isInScreen) {
                         spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
                         spotlight_->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
                         spotlight_->FocusWorldPosition(candidate.worldPos, 72.0f, 0.22f);
                         isSpotlightFocusedOnDebris_ = true;
+                        if (tutorialHud_) {
+                            tutorialHud_->SetVisible(true);
+                            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                                      L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
+                                                      L"浮遊質量を捕捉して回収せよ");
+                        }
+                        SoundHelper::Play(GameSE::FcsOnline, 0.7f, 1.0f);
                         SetTutorialTimePaused(true);
                         break;
                     }

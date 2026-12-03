@@ -6,10 +6,16 @@
 #include "Framework/Component/Renderer/TextRendererComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Environment/DebrisManagerComponent.h"
+#include "Environment/DebrisComponent.h"
 #include "Player/GravityPlayerComponent.h"
+#include "Player/PlayerTargetingComponent.h"
 #include "Player/PlayerHealthComponent.h"
 #include "RailMechanics/RailShooterPlayerComponent.h"
 #include "UI/SpotlightFocusUIComponent.h"
+#include "Renderer/Camera/CameraManager.h"
+#include "Renderer/Camera/Camera.h"
+#include "Renderer/Font/FontManager.h"
+#include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <cmath>
 
@@ -49,6 +55,12 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     }
 
     containerObj_ = gameObject_->shared_from_this();
+
+    if (auto engine = GetEngine()) {
+        if (auto fm = engine->GetFontManager()) {
+            fm->PrecacheTextSync("NotoSansJP-Bold", L"[E] STEAL [E]");
+        }
+    }
 
     // 1. 極細ひし形FCS質量スキャン枠 (Subdivision = 4 の Ring で45度傾いたダイヤ形状を描画)
     diamondObj_ = std::make_shared<Irufemi::GameObject>("PullHint_Diamond");
@@ -98,6 +110,7 @@ void DebrisPullHintUIComponent::CacheSceneRefs() {
         if (auto player = scene->FindGameObject("Player")) {
             playerObj_ = player;
             gravityPlayer_ = player->GetComponent<GravityPlayerComponent>();
+            targetingComp_ = player->GetComponent<PlayerTargetingComponent>();
             railPlayer_ = player->GetComponent<RailShooterPlayerComponent>();
             healthComp_ = player->GetComponent<PlayerHealthComponent>();
         }
@@ -162,12 +175,57 @@ void DebrisPullHintUIComponent::Update() {
         return;
     }
 
-    // 実際の引き寄せ処理と100%同一のSSOT選定結果を参照
-    PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 100.0f);
-    if (!candidate.isValid || !candidate.isInScreen) {
+    // 1. 最優先：敵・ボスのシールド（DebrisState::BossOrbiting）にホバー中の場合、強奪ヒントを表示
+    Irufemi::Vector2 targetUiPos{};
+    bool hasTarget = false;
+    bool isStealMode = false;
+
+    if (targetingComp_) {
+        if (auto hover = targetingComp_->GetHoverTarget()) {
+            if (auto dc = hover->GetComponent<DebrisComponent>()) {
+                if (dc->GetState() == DebrisState::BossOrbiting) {
+                    if (auto ht = hover->GetTransform()) {
+                        auto camMgr = engine->GetCameraManager();
+                        auto cam = camMgr ? camMgr->GetActiveCamera() : nullptr;
+                        if (cam) {
+                            Irufemi::Vector3 clip =
+                                Irufemi::Math::Transform(ht->GetWorldPosition(), cam->GetViewProjectionMatrix3D());
+                            if (clip.z > 0.0f && clip.z < 1.0f) {
+                                float sx = (clip.x + 1.0f) * 0.5f * cam->GetViewportWidth();
+                                float sy = (1.0f - clip.y) * 0.5f * cam->GetViewportHeight();
+                                targetUiPos = cam->ScreenToUIPosition({sx, sy});
+                                hasTarget = true;
+                                isStealMode = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. 通常時：実際の引き寄せ処理と100%同一のSSOT選定結果を参照
+    if (!hasTarget) {
+        PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 100.0f);
+        if (candidate.isValid && candidate.isInScreen) {
+            targetUiPos = candidate.uiPos;
+            hasTarget = true;
+        }
+    }
+
+    if (!hasTarget) {
         hasSmoothedPos_ = false;
         SetVisualActive(false);
         return;
+    }
+
+    if (isShowingStealHint_ != isStealMode) {
+        isShowingStealHint_ = isStealMode;
+        if (keyLabelText_) {
+            keyLabelText_->SetText(isStealMode ? L"STEAL [E]" : L"[E]");
+            keyLabelText_->SetColor(isStealMode ? Irufemi::Vector4{0.25f, 1.00f, 0.95f, 0.95f}
+                                                : Irufemi::Vector4{0.68f, 0.94f, 1.00f, 0.72f});
+        }
     }
 
     SetVisualActive(true);
@@ -177,27 +235,28 @@ void DebrisPullHintUIComponent::Update() {
 
     // ターゲット切替時にガタつかない滑らかな追従補間
     if (!hasSmoothedPos_) {
-        smoothedUiPos_ = candidate.uiPos;
+        smoothedUiPos_ = targetUiPos;
         hasSmoothedPos_ = true;
     } else {
         float lerpFactor = 1.0f - std::exp(-22.0f * dt);
-        smoothedUiPos_.x = std::lerp(smoothedUiPos_.x, candidate.uiPos.x, lerpFactor);
-        smoothedUiPos_.y = std::lerp(smoothedUiPos_.y, candidate.uiPos.y, lerpFactor);
+        smoothedUiPos_.x = std::lerp(smoothedUiPos_.x, targetUiPos.x, lerpFactor);
+        smoothedUiPos_.y = std::lerp(smoothedUiPos_.y, targetUiPos.y, lerpFactor);
     }
 
     if (auto t = containerObj_->GetTransform()) {
         t->SetPosition({smoothedUiPos_.x, smoothedUiPos_.y, 0.0f});
     }
 
-    // 控えめなFCS呼吸パルス（過度に目立たせず、世界観に馴染むセンサー感）
-    float pulse = 1.0f + 0.07f * std::sin(pulseTime_ * 4.2f);
-    float alpha = 0.44f + 0.12f * std::sin(pulseTime_ * 4.2f);
+    // 控えめなFCS呼吸パルス（シールド強奪ホバー時のみやや鮮明に強調）
+    float pulse = 1.0f + (isStealMode ? 0.11f : 0.07f) * std::sin(pulseTime_ * (isStealMode ? 6.5f : 4.2f));
+    float alpha = (isStealMode ? 0.78f : 0.44f) + 0.14f * std::sin(pulseTime_ * 4.2f);
     if (diamondObj_) {
         if (auto t = diamondObj_->GetTransform()) {
             t->SetScale({pulse, pulse, 1.0f});
         }
     }
     if (diamondRenderer_) {
-        diamondRenderer_->SetColor({0.55f, 0.92f, 1.00f, alpha});
+        diamondRenderer_->SetColor(isStealMode ? Irufemi::Vector4{0.20f, 1.00f, 0.92f, alpha}
+                                               : Irufemi::Vector4{0.55f, 0.92f, 1.00f, alpha});
     }
 }
