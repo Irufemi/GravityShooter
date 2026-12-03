@@ -425,6 +425,11 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // WinAppに自身(Engine)のポインタを設定
     winApp_->SetEngine(this);
 
+    // アプリケーション固有シェーダーの登録（PSOプリウォーム前に実行してマニフェスト駆動に統合）
+    if (shaderRegistrar_) {
+        shaderRegistrar_(*this);
+    }
+
     // PSO（パイプラインステート）の事前コンパイルを実行し、実行中のヒッチ（カクつき）を防止（ThreadPoolによる並列コンパイル）
     if (GetPSOManager()) {
         GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
@@ -1026,8 +1031,11 @@ void IrufemiEngine::StartFrame() {
             dxCommon_->GetPSOManager()->ClearCache();
             dxCommon_->GetShaderManager()->ClearCache();
 
-            // 再コンパイル
+            // 再コンパイル（エンジン標準 ＋ アプリ固有シェーダー）
             dxCommon_->RegisterAllShaders();
+            if (shaderRegistrar_) {
+                shaderRegistrar_(*this);
+            }
             dxCommon_->GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
 
             if (log_) {

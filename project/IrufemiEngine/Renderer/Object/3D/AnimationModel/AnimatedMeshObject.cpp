@@ -72,6 +72,9 @@ void AnimatedMeshObject::InitializeResources() {
         meshResources_.push_back(std::move(res));
     }
 
+    // 非同期ロード完了前に指定されていたカスタム PSO / CBV 設定を適用
+    ApplyCustomRenderStateToMeshes();
+
     if (m && m->cpuModel) {
         skeletonData_ = AnimationManager::CreateSkeletonData(m->cpuModel->rootNode);
         internalPose_ = AnimationManager::CreateSkeletonPose(&skeletonData_);

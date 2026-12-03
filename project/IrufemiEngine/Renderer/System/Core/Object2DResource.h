@@ -168,11 +168,12 @@ public:
      */
     void SetCustomPSO(ID3D12PipelineState* pso) {
         customPSOName_.clear();
+        cachedPSORevision_.store(0, std::memory_order_release);
         customPSO_.store(pso, std::memory_order_release);
     }
     /**
      * @brief CustomPSO を設定する（名前指定・推奨）。
-     * @param[in] psoName 設定する PSO 名
+     * @param[in] psoName 設定する PSO 名（空文字の場合は解除）
      * @param[in] blend ブレンドモード
      * @param[in] depth 深度設定
      * @param[in] cull カリングモード
@@ -185,27 +186,50 @@ public:
         customDepth_ = depth;
         customCull_ = cull;
 
-        // 設定時に即座に解決してキャッシュ
+        // 設定時に即座に解決してキャッシュ（空文字時は明示クリア）
         ResolveCustomPSO();
     }
     /**
-     * @brief CustomPSO を解決・キャッシュする（設定時またはリソース生成時に呼出）。
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す。
      */
-    void ResolveCustomPSO() {
-        if (!customPSOName_.empty()) {
-            if (auto* dxCommon = GetDxCommon()) {
-                if (auto* pm = dxCommon->GetPSOManager()) {
-                    ID3D12PipelineState* resolved = pm->GetPSO(customPSOName_, customBlend_, customDepth_, customCull_);
-                    customPSO_.store(resolved, std::memory_order_release);
-                }
+    void ClearCustomPSO() {
+        customPSOName_.clear();
+        cachedPSORevision_.store(0, std::memory_order_release);
+        customPSO_.store(nullptr, std::memory_order_release);
+    }
+    /**
+     * @brief CustomPSO を解決・キャッシュする（設定時・リソース生成時・世代更新時に呼出）。
+     */
+    void ResolveCustomPSO() const {
+        if (customPSOName_.empty()) {
+            cachedPSORevision_.store(0, std::memory_order_release);
+            customPSO_.store(nullptr, std::memory_order_release);
+            return;
+        }
+        if (auto* dxCommon = GetDxCommon()) {
+            if (auto* pm = dxCommon->GetPSOManager()) {
+                const uint64_t rev = pm->GetCacheRevision();
+                ID3D12PipelineState* resolved = pm->GetPSO(customPSOName_, customBlend_, customDepth_, customCull_);
+                customPSO_.store(resolved, std::memory_order_release);
+                cachedPSORevision_.store(rev, std::memory_order_release);
             }
         }
     }
     /**
-     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1) で返却）。
+     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1) で返却。ホットリロード時は自動再解決）。
      * @return 取得された CustomPSO
      */
     ID3D12PipelineState* GetCustomPSO() const {
+        if (!customPSOName_.empty()) {
+            if (auto* dxCommon = GetDxCommon()) {
+                if (auto* pm = dxCommon->GetPSOManager()) {
+                    const uint64_t rev = pm->GetCacheRevision();
+                    if (cachedPSORevision_.load(std::memory_order_acquire) != rev) {
+                        ResolveCustomPSO();
+                    }
+                }
+            }
+        }
         return customPSO_.load(std::memory_order_acquire);
     }
     /**
@@ -258,6 +282,7 @@ protected:
 
     // --- カスタム描画設定 ---
     mutable std::atomic<ID3D12PipelineState*> customPSO_{nullptr};
+    mutable std::atomic<uint64_t> cachedPSORevision_{0};
     std::string customPSOName_ = "";
     Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
     PSOManager::DepthWrite customDepth_ = PSOManager::DepthWrite::Off;

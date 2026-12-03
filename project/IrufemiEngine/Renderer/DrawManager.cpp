@@ -664,6 +664,8 @@ void DrawManager::SubmitSprite(const Object2DResource* resource, int sortingOrde
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.layer = layer;
     p.sortingOrder = sortingOrder;
+    p.customPSO = resource->GetCustomPSO();
+    p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
         GetLocalQueues().topMostSpriteQueue.push_back(p);
@@ -738,6 +740,8 @@ void DrawManager::SubmitText(const Object2DResource* resource, int sortingOrder,
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.layer = layer;
     p.sortingOrder = sortingOrder;
+    p.customPSO = resource->GetCustomPSO();
+    p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
         GetLocalQueues().topMostTextQueue.push_back(p);
@@ -759,10 +763,6 @@ void DrawManager::DrawText(const RenderPackets::SpritePacket& packet) {
     const Object2DResource* resource = packet.resource;
     if (!resource || !commandList_) {
         return;
-    }
-
-    if (packet.customPSO) {
-        commandList_->SetPipelineState(packet.customPSO);
     }
 
     commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

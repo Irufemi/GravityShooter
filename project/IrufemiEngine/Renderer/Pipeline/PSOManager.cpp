@@ -156,13 +156,24 @@ bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {
 void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc& desc) {
     std::unique_lock<std::shared_mutex> lock(psoMutex_);
 
-    // 同じ名前のシェーダーが上書き登録された場合、関連するキャッシュを削除する（ホットリロード対応）
+    // 同じ名前のシェーダーが上書き登録された場合、関連するキャッシュを安全退避して削除する（ホットリロード対応）
+    bool invalidated = false;
     auto it = cacheKeysByName_.find(name);
     if (it != cacheKeysByName_.end()) {
         for (const auto& key : it->second) {
-            cache_.erase(key);
+            auto cit = cache_.find(key);
+            if (cit != cache_.end()) {
+                if (cit->second) {
+                    retiredPSOs_.push_back(std::move(cit->second));
+                }
+                cache_.erase(cit);
+                invalidated = true;
+            }
         }
         cacheKeysByName_.erase(it);
+        if (retiredPSOs_.size() > 256) {
+            retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
+        }
     }
 
     PipelineStateDesc resolvedDesc = desc;
@@ -174,7 +185,37 @@ void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc
         }
     }
 
+    const bool replacedExisting = (shaderRegistry_.find(name) != shaderRegistry_.end());
     shaderRegistry_[name] = resolvedDesc;
+
+    if (invalidated || replacedExisting) {
+        cacheRevision_.fetch_add(1, std::memory_order_release);
+    }
+}
+
+bool PSOManager::RegisterShaderWithPSOverride(const std::string& name, const std::string& baseShaderName,
+                                              const Microsoft::WRL::ComPtr<IDxcBlob>& psBlob) {
+    if (!psBlob) {
+        Log::OutPutLog(std::cerr,
+                       "[PSOManager] RegisterShaderWithPSOverride failed: psBlob is null for '" + name + "'\n");
+        return false;
+    }
+
+    PipelineStateDesc derivedDesc{};
+    {
+        std::shared_lock<std::shared_mutex> readLock(psoMutex_);
+        auto it = shaderRegistry_.find(baseShaderName);
+        if (it == shaderRegistry_.end()) {
+            Log::OutPutLog(std::cerr, "[PSOManager] RegisterShaderWithPSOverride failed: base shader '" +
+                                          baseShaderName + "' is not registered (target: '" + name + "')\n");
+            return false;
+        }
+        derivedDesc = it->second;
+    }
+
+    derivedDesc.shaders.psBlob = psBlob;
+    RegisterShader(name, derivedDesc);
+    return true;
 }
 
 ID3D12PipelineState* PSOManager::GetPSO(const std::string& name, Irufemi::BlendMode blend, DepthWrite depth,
@@ -473,6 +514,7 @@ void PSOManager::ClearCache() {
     cache_.clear();
     cacheKeysByName_.clear();
     computeCache_.clear();
+    cacheRevision_.fetch_add(1, std::memory_order_release);
 
     // 退避リストが肥大化しないよう、前々回以前の古い退避分（上限256件）を適宜間引く
     if (retiredPSOs_.size() > 256) {
@@ -914,6 +956,8 @@ void PSOManager::SaveCachedBlob(const std::string& cacheFileName, ID3D12Pipeline
 }
 
 void PSOManager::ClearCacheByName(const std::string& name) {
+    std::unique_lock<std::shared_mutex> lock(psoMutex_);
+    bool invalidated = false;
     auto it = cacheKeysByName_.find(name);
     if (it != cacheKeysByName_.end()) {
         for (const auto& key : it->second) {
@@ -923,9 +967,16 @@ void PSOManager::ClearCacheByName(const std::string& name) {
                     retiredPSOs_.push_back(std::move(cit->second));
                 }
                 cache_.erase(cit);
+                invalidated = true;
             }
         }
         it->second.clear(); // ベクターをクリア
+    }
+    if (retiredPSOs_.size() > 256) {
+        retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
+    }
+    if (invalidated) {
+        cacheRevision_.fetch_add(1, std::memory_order_release);
     }
 }
 

@@ -81,6 +81,11 @@ public:
                       PSOManager::CullMode cull = PSOManager::CullMode::Back);
 
     /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す
+     */
+    void ClearCustomPSO();
+
+    /**
      * @brief 汎用カスタム定数バッファ（RootSlot::Special = b6）のGPU仮想アドレスを設定する
      * @param addr GPU仮想アドレス
      */

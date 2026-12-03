@@ -87,6 +87,12 @@ void MeshRendererComponent::SetCustomPSO(const std::string& psoName, Irufemi::Bl
     }
 }
 
+void MeshRendererComponent::ClearCustomPSO() {
+    if (obj_) {
+        obj_->ClearCustomPSO();
+    }
+}
+
 void MeshRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
     if (obj_) {
         obj_->SetCustomCBVAddress(addr);
@@ -111,7 +117,7 @@ void MeshRendererComponent::SetIsSkydome(bool isSkydome) {
             obj_->SetCullingEnabled(false);
             obj_->SetEnableLightingToAllMeshes(false); // 自己発光Unlit
         } else {
-            obj_->SetCustomPSO("");
+            obj_->ClearCustomPSO();
             obj_->SetCastShadows(castShadows_);
             obj_->SetCullingEnabled(true);
             obj_->SetEnableLightingToAllMeshes(enableLighting_);

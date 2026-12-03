@@ -343,4 +343,23 @@ void SkinnedMeshRendererComponent::SetCustomEffectParam(float param) {
     }
 }
 
+void SkinnedMeshRendererComponent::SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend,
+                                                PSOManager::DepthWrite depth, PSOManager::CullMode cull) {
+    if (animatedMesh_) {
+        animatedMesh_->SetCustomPSO(psoName, blend, depth, cull);
+    }
+}
+
+void SkinnedMeshRendererComponent::ClearCustomPSO() {
+    if (animatedMesh_) {
+        animatedMesh_->ClearCustomPSO();
+    }
+}
+
+void SkinnedMeshRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
+    if (animatedMesh_) {
+        animatedMesh_->SetCustomCBVAddress(addr);
+    }
+}
+
 } // namespace Irufemi

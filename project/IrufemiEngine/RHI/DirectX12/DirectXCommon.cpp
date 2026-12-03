@@ -444,7 +444,7 @@ void DirectXCommon::RegisterAllShaders() {
     PSOManager::PipelineStateDesc voxelParticleDesc = mrtDesc;
     voxelParticleDesc.shaders = {vsVoxel, psVoxel};
     psoManager_->RegisterShader("VoxelParticle", voxelParticleDesc);
-    psoManager_->RegisterShader("AOEWarning", {{vs3d, psAOEWarning}});
+    psoManager_->RegisterShaderWithPSOverride("AOEWarning", "Object3D", psAOEWarning);
 
     // シャドウマップ(通常) - 深度のみ
     PSOManager::PipelineStateDesc shadowDesc{};

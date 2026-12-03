@@ -81,6 +81,9 @@ void StaticModelObject::InitializeResources() {
         meshResources_.push_back(std::move(res));
     }
 
+    // 非同期ロード完了前に指定されていたカスタム PSO / CBV 設定を適用
+    ApplyCustomRenderStateToMeshes();
+
     // Skeleton と SkinCluster の初期化 (スキンがある場合)
     if (m && m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
         skeletonData_ = AnimationManager::CreateSkeletonData(m->cpuModel->rootNode);

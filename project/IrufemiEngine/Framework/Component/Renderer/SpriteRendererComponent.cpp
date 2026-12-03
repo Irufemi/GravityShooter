@@ -30,6 +30,7 @@ void SpriteRendererComponent::OnAwake() {
         sprite_->SetLayer(layer_);
         sprite_->SetSortingOrder(sortingOrder_);
         sprite_->SetColor(color_);
+        ApplyCustomRenderState();
     }
 
     // テクスチャサイズを取得して初期サイズに設定（Deserializeで既にサイズが設定されていない場合のみ）
@@ -122,6 +123,39 @@ void SpriteRendererComponent::SetFlipY(bool isFlipY) {
 
 void SpriteRendererComponent::SetBaseSize(const Irufemi::Vector2& size) {
     size_ = size;
+}
+
+void SpriteRendererComponent::SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend,
+                                           PSOManager::DepthWrite depth, PSOManager::CullMode cull) {
+    customPSOName_ = psoName;
+    customBlend_ = blend;
+    customDepth_ = depth;
+    customCull_ = cull;
+    ApplyCustomRenderState();
+}
+
+void SpriteRendererComponent::ClearCustomPSO() {
+    customPSOName_.clear();
+    ApplyCustomRenderState();
+}
+
+void SpriteRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
+    customCBVAddress_ = addr;
+    if (sprite_) {
+        sprite_->SetCustomCBVAddress(addr);
+    }
+}
+
+void SpriteRendererComponent::ApplyCustomRenderState() {
+    if (!sprite_) {
+        return;
+    }
+    if (!customPSOName_.empty()) {
+        sprite_->SetCustomPSO(customPSOName_, customBlend_, customDepth_, customCull_);
+    } else {
+        sprite_->ClearCustomPSO();
+    }
+    sprite_->SetCustomCBVAddress(customCBVAddress_);
 }
 
 nlohmann::json SpriteRendererComponent::Serialize() {

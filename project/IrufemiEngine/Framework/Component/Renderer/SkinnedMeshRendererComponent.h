@@ -160,6 +160,28 @@ public:
      */
     void SetCustomEffectParam(float param);
 
+    /**
+     * @brief CustomPSO を設定する（名前指定）
+     * @param[in] psoName PSO名（空文字の場合は解除）
+     * @param[in] blend ブレンドモード
+     * @param[in] depth 深度設定
+     * @param[in] cull カリングモード
+     */
+    void SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend = Irufemi::BlendMode::kBlendModeNormal,
+                      PSOManager::DepthWrite depth = PSOManager::DepthWrite::Enable,
+                      PSOManager::CullMode cull = PSOManager::CullMode::Back);
+
+    /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す
+     */
+    void ClearCustomPSO();
+
+    /**
+     * @brief 汎用カスタム定数バッファ（RootSlot::Special = b6）のGPU仮想アドレスを設定する
+     * @param[in] addr GPU仮想アドレス
+     */
+    void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr);
+
     const Irufemi::Vector3& GetLocalOffsetPosition() const {
         return localOffsetPosition_;
     }

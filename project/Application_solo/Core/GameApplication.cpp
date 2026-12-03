@@ -134,46 +134,34 @@ void RegisterShaders(IrufemiEngine& engine) {
     auto shaderManager = engine.GetDirectXCommon()->GetShaderManager();
     auto psoManager = engine.GetPSOManager();
 
-    auto vs3d = shaderManager->GetOrCompile(L"Object3d.VS.hlsl", options);
+    // 既存 3D パイプライン ("Object3D": Object3d.VS.hlsl + 5面MRT) を継承し、PS のみ差し替え登録
     auto psEnergyCore = shaderManager->GetOrCompile(L"EnergyCore.PS.hlsl", options);
-    psoManager->RegisterShader("EnergyCore", {{vs3d, psEnergyCore}});
+    psoManager->RegisterShaderWithPSOverride("EnergyCore", "Object3D", psEnergyCore);
 
-    // EnergyBeam と LightningCrawl シェーダーの登録
     auto psEnergyBeam = shaderManager->GetOrCompile(L"EnergyBeam.PS.hlsl", options);
-    psoManager->RegisterShader("EnergyBeam", {{vs3d, psEnergyBeam}});
+    psoManager->RegisterShaderWithPSOverride("EnergyBeam", "Object3D", psEnergyBeam);
 
     auto psLightningCrawl = shaderManager->GetOrCompile(L"LightningCrawl.PS.hlsl", options);
-    psoManager->RegisterShader("LightningCrawl", {{vs3d, psLightningCrawl}});
+    psoManager->RegisterShaderWithPSOverride("LightningCrawl", "Object3D", psLightningCrawl);
 
-    // 3D不透明パス用の MRT 共通設定 (Object3D と同一の 5面 G-Buffer レイアウト)
-    Irufemi::PSOManager::PipelineStateDesc mrtDesc{};
-    mrtDesc.numRenderTargets = 5;
-    mrtDesc.rtvFormat1 = DXGI_FORMAT_R8G8B8A8_UNORM;     // Mask
-    mrtDesc.rtvFormat2 = DXGI_FORMAT_R16G16B16A16_FLOAT; // Normal & Depth
-    mrtDesc.rtvFormat3 = DXGI_FORMAT_R8G8B8A8_UNORM;     // Material
-    mrtDesc.rtvFormat4 = DXGI_FORMAT_R16G16_FLOAT;       // Velocity
-
-    // ボス撃破演出用: 3D空間ノイズ電流オーバーレイピクセルシェーダー (MRT 5面対応)
+    // ボス撃破演出用: 3D空間ノイズ電流オーバーレイピクセルシェーダー (Object3D 5面MRT継承)
     auto psBossLightning = shaderManager->GetOrCompile(L"BossLightning.PS.hlsl", options);
-    auto bossLightningDesc = mrtDesc;
-    bossLightningDesc.shaders = {vs3d, psBossLightning};
-    psoManager->RegisterShader("BossLightning", bossLightningDesc);
+    psoManager->RegisterShaderWithPSOverride("BossLightning", "Object3D", psBossLightning);
 
     // 3D空間量子化アーク放電シェーダー
     auto psElectricArc = shaderManager->GetOrCompile(L"ElectricArc.PS.hlsl", options);
-    psoManager->RegisterShader("ElectricArc", {{vs3d, psElectricArc}});
+    psoManager->RegisterShaderWithPSOverride("ElectricArc", "Object3D", psElectricArc);
 
-    // LockonMarker用シェーダー (SpriteBatch.VS.hlsl を使う)
-    auto vsSpriteBatch = shaderManager->GetOrCompile(L"SpriteBatch.VS.hlsl", options);
+    // LockonMarker用シェーダー ("SpriteBatch": SpriteBatch.VS.hlsl + 2D UI設定を継承)
     auto psLuminanceAlpha = shaderManager->GetOrCompile(L"LuminanceAlpha2D.PS.hlsl", options);
-    psoManager->RegisterShader("LuminanceAlpha2D", {{vsSpriteBatch, psLuminanceAlpha}});
+    psoManager->RegisterShaderWithPSOverride("LuminanceAlpha2D", "SpriteBatch", psLuminanceAlpha);
 
-    // CosmicNebula シェーダー (タイトル画面用 神秘的な深宇宙星雲背景)
+    // CosmicNebula シェーダー (専用VSを持つため通常登録)
     auto vsCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.VS.hlsl", options);
     auto psCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.PS.hlsl", options);
     psoManager->RegisterShader("CosmicNebula", {{vsCosmicNebula, psCosmicNebula}});
 
-    // NebulaSeaFloor シェーダー (ゲームシーン用 3D星雲ガス海)
+    // NebulaSeaFloor シェーダー (専用VSを持つため通常登録)
     auto vsNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.VS.hlsl", options);
     auto psNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.PS.hlsl", options);
     psoManager->RegisterShader("NebulaSeaFloor", {{vsNebulaSea, psNebulaSea}});
@@ -358,6 +346,9 @@ void GameApplication::Run() {
         engine->AddExtension(std::make_shared<AttractDemoManager>(demoConfig));
     }
 
+    // アプリ固有シェーダー登録コールバックを事前注入（Initialize内のマニフェストプリウォーム＆ホットリロードへ統合）
+    engine->SetShaderRegistrar(RegisterShaders);
+
     // エンジンの初期化
     engine->Initialize(title, clientWidth, clientHeight, clearColor);
 
@@ -375,14 +366,6 @@ void GameApplication::Run() {
         if (!inputManager->LoadBindingsFromJson("resources/config/input_actions.json")) {
             inputManager->LoadBindingsFromJson("project/Application_solo/resources/config/input_actions.json");
         }
-    }
-
-    // アプリ固有のシェーダー登録
-    RegisterShaders(*engine);
-
-    // アプリ固有シェーダーの代表的ステートバリエーションを非同期プリウォーム (PSO Precaching)
-    if (auto psoManager = engine->GetPSOManager()) {
-        psoManager->PreWarmRegisteredShaders(engine->GetThreadPool());
     }
 
     // 独自コンポーネントの登録

@@ -206,6 +206,28 @@ public:
     }
 
     /**
+     * @brief CustomPSO を設定します（名前指定）
+     * @param[in] psoName PSO名（空文字の場合は解除）
+     * @param[in] blend ブレンドモード
+     * @param[in] depth 深度設定
+     * @param[in] cull カリングモード
+     */
+    void SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend = Irufemi::BlendMode::kBlendModeNormal,
+                      PSOManager::DepthWrite depth = PSOManager::DepthWrite::Off,
+                      PSOManager::CullMode cull = PSOManager::CullMode::None);
+
+    /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻します
+     */
+    void ClearCustomPSO();
+
+    /**
+     * @brief 汎用カスタム定数バッファ（RootSlot::Special = b6）のGPU仮想アドレスを設定します
+     * @param[in] addr GPU仮想アドレス
+     */
+    void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr);
+
+    /**
      * @brief コンポーネントの識別名を取得します
      * @return クラス名文字列
      */
@@ -236,6 +258,15 @@ private:
     Irufemi::Vector2 anchor_{0.5f, 0.5f};
     Irufemi::Vector2 size_{640.0f, 360.0f};
     Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
+
+    // --- カスタム描画設定（OnAwake前でも保持） ---
+    std::string customPSOName_;
+    Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
+    PSOManager::DepthWrite customDepth_ = PSOManager::DepthWrite::Off;
+    PSOManager::CullMode customCull_ = PSOManager::CullMode::None;
+    D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
+
+    void ApplyCustomRenderState();
 };
 
 } // namespace Irufemi

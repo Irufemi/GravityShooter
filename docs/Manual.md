@@ -2561,6 +2561,53 @@ float4 main(VertexShaderOutput input) : SV_TARGET {
 ```
 ※このように書くことで、C++ 側でマテリアルにテクスチャパスを指定するだけで、自動的に適切なインデックスがシェーダーに渡るようになります。
 
+#### 6.8.6 既存パイプラインへのカスタムピクセルシェーダー上書き登録と適用
+既存の頂点シェーダー（`Object3d.VS.hlsl` / `SpriteBatch.VS.hlsl` 等）や MRT（G-Buffer）・DSV 設定を維持したまま、ピクセルシェーダー（PS）のみを差し替えて描画したい場合は、以下の公式パターンを使用してください。
+
+1. **アプリケーション起動時のシェーダー登録（`SetShaderRegistrar` ＋ `RegisterShaderWithPSOverride`）**
+   - `engine->Initialize(...)` の前に `engine->SetShaderRegistrar(RegisterShaders)` を設定しておくことで、エンジン標準シェーダー登録直後かつ `PreWarmCommonPSOs()` の直前（および開発時の自動ホットリロード時）に一括登録されます。
+   - `PSOManager::RegisterShaderWithPSOverride(name, baseShaderName, psBlob)` を使うことで、ベース側（`"Object3D"`, `"SpriteBatch"`, `"Batch"` 等）の VS・MRT 5面フォーマット・DSV 設定を自動継承でき、設定漏れを防げます。
+
+```cpp
+void RegisterShaders(IrufemiEngine& engine) {
+    Irufemi::ShaderCompileOptions options;
+#if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
+    options.isDebug = true;
+#endif
+    auto* shaderManager = engine.GetDirectXCommon()->GetShaderManager();
+    auto* psoManager = engine.GetPSOManager();
+
+    // "Object3D" (Object3d.VS.hlsl + 5面MRT) を継承し、PS のみ差し替える
+    auto psCustom = shaderManager->GetOrCompile(L"MyEffect.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("MyEffect", "Object3D", psCustom);
+}
+
+// Application の Run() 内（Initialize より前に登録）
+engine->SetShaderRegistrar(RegisterShaders);
+engine->Initialize(title, clientWidth, clientHeight, clearColor);
+```
+
+2. **レンダラーコンポーネントからの適用・解除と固有パラメータ（`register(b6)`）**
+   - `MeshRendererComponent` / `SkinnedMeshRendererComponent` / `PrimitiveRendererComponent` / `SpriteRendererComponent` のいずれでも同一の API でカスタム PSO を適用・解除できます（非同期モデルロード完了前に設定した場合も自動適用されます）。
+   - カスタム PS 固有の定数バッファは `SetCustomCBVAddress(gpuAddr)` で渡すと、HLSL 側の `RootSlot::Special`（`register(b6)`）に自動バインドされます。
+   - ホットリロードや再登録時には `PSOManager` のキャッシュ世代番号（`GetCacheRevision()`）の変化を検知して、各リソースが自動で最新 PSO を再解決します。
+
+```cpp
+// 適用（名前指定 + Blend / Depth / Cull）
+meshRenderer->SetCustomPSO("MyEffect", Irufemi::BlendMode::kBlendModeNormal,
+                           Irufemi::PSOManager::DepthWrite::Enable,
+                           Irufemi::PSOManager::CullMode::Back);
+meshRenderer->SetCustomCBVAddress(myParamsBuffer.GetGPUVirtualAddress(frameIndex));
+
+// 解除（通常の標準パイプラインへ復帰）
+meshRenderer->ClearCustomPSO();
+```
+
+> [!NOTE]
+> **HLSL 側の出力契約（MRT）**:
+> - 不透明 3D パス（`MainOpaquePass`）で描画されるカスタム PS は、エンジン標準の `#include "BasePassPixelOutput.hlsli"`（5面 MRT: `color` / `mask` / `normal` / `material` / `velocity`）を出力してください。
+> - 専用 VS を必要とするシェーダー（星雲背景など）は従来通り `PSOManager::RegisterShader(name, desc)` を使用してください。
+
 ---
 
 ### 6.9 動的シャドウマップシステム (ShadowPass & ShadowMap)
@@ -3972,5 +4019,6 @@ cd project\Application_solo
 > - 2026/11: 深層アーキテクチャ監査に基づくアニメーションおよびモデルリソース管理の拡充。第3.3節に `AnimatorComponent` のクロスフェード時間プロパティ（`SetDefaultFadeDuration` / `GetDefaultFadeDuration`）および Inspector からの編集対応、`Play` メソッドのデフォルト引数連動を追記。第3.4節および第6章に `ModelManager` のメモリ予算動的制御API（`SetMemoryBudget` / `GetMemoryBudget` / `GetCurrentMemoryUsage`）とスレッドセーフな運用仕様を反映。
 > - 2026/11: 統合入力基盤の業界標準Enhanced Input化。第8.1節に優先度付き入力コンテキストスタック（`InputManager::AddMappingContext` / `RemoveMappingContext` / `FindContext`）および `input_actions.json` の階層的SSOT仕様、コンテキスト別の動的切り替え・マスク評価コード例を追記。
 > - 2026/12: 第9.8節に体系化 CPU プロファイラ（`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE` / Perfetto 互換トレース・`profile_start`/`profile_stop` コマンド）および本番無汚染 A/B 自動ベンチマーク基盤（`BenchmarkRunner` / `IBenchmarkCase` / `RenderGraph::GetLastFrameStats` / `FrameRateController::SetEnabled`）の仕様・利用手順を追記。
+> - 2026/12: 第6.8.6節に既存パイプラインへのカスタムピクセルシェーダー上書き登録（`IrufemiEngine::SetShaderRegistrar` / `PSOManager::RegisterShaderWithPSOverride` / キャッシュ世代管理）および全レンダラーコンポーネント統一API（`SetCustomPSO` / `ClearCustomPSO` / `SetCustomCBVAddress`）の仕様・コード例を追記。
 
 
