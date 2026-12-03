@@ -43,8 +43,9 @@ public:
 
     /**
      * @brief 手動キャンセル(Rキー)などで呼ばれる。キューを全クリア
+     * @param playCancelSE trueの場合、クリア対象が存在していた時にキャンセルSEを再生する
      */
-    void ClearTargets();
+    void ClearTargets(bool playCancelSE = false);
 
     /**
      * @brief 指定したターゲットをロックオンキューに明示的に追加する（デモ演出・イベント用）

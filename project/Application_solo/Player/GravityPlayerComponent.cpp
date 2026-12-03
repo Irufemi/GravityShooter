@@ -1,5 +1,6 @@
 #include "Player/GravityPlayerComponent.h"
 #include "Player/PlayerHealthComponent.h"
+#include "RailMechanics/RailShooterPlayerComponent.h"
 #include "Input/GameAction.h"
 #include "Input/PlayerCommands.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
@@ -101,6 +102,7 @@ void GravityPlayerComponent::Start() {
     }
     targetingComp_ = gameObject_->GetComponent<PlayerTargetingComponent>();
     healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
+    railPlayerComp_ = gameObject_->GetComponent<RailShooterPlayerComponent>();
 
     auto scene = gameObject_->GetScene();
     if (scene) {
@@ -172,7 +174,8 @@ void GravityPlayerComponent::Update() {
 
     if (isThrowing_) {
         UpdateThrowing();
-    } else if (!AttractDemoManager::IsAttractModeActive()) {
+    } else if (!AttractDemoManager::IsAttractModeActive() &&
+               (!railPlayerComp_ || railPlayerComp_->IsInputEnabled())) {
         if (targetingComp_) {
             size_t maxLockOn = orbitingDebris_.size();
             if (maxLockOn == 0) {
@@ -271,9 +274,24 @@ void GravityPlayerComponent::ExecutePullAction() {
         if (isQueuedTarget) {
             targetingComp_->ClearTargets();
         }
+
+        // 【Juice】シールド強奪成功のSE・重力波ディストーション・満タン通知
+        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.25f);
+        if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
+            if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+                constexpr float kMaxStockPopupDuration = 0.65f;
+                scoreMgr->TriggerPopup(CombatPopupType::MaxStock, 0, kMaxStockPopupDuration);
+            }
+        }
+        if (auto engine = GetEngine()) {
+            if (auto ppManager = engine->GetPostProcessManager()) {
+                ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.12f, 0.48f, 1.2f, 0.03f);
+            }
+        }
         return; // ボスから奪った場合はフリーガレキは吸わない
     }
 
+    bool pulledDebris = false;
     if (auto debrisManagerObj = debrisManagerObj_.lock()) {
         if (auto debrisManager = debrisManagerObj->GetComponent<DebrisManagerComponent>()) {
             auto debrisObj = debrisManager->ExtractNearestIdleDebris(transform->GetWorldPosition(), pullRadius_);
@@ -299,6 +317,7 @@ void GravityPlayerComponent::ExecutePullAction() {
                     debrisComp->SetOrbitParams(Irufemi::Random::GeneratorFloat(0.0f, orbitAngleRandomMax_),
                                                Irufemi::Random::GeneratorFloat(orbitRadiusMin_, orbitRadiusMax_));
                     orbitingDebris_.push_back(debrisObj);
+                    pulledDebris = true;
 
                     // 【Juice】最大保持数に達した瞬間に MAX STOCK! 通知
                     if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
@@ -312,10 +331,13 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 重力波ディストーション（空間波紋＋色収差）を発火！
-    if (auto engine = GetEngine()) {
-        if (auto ppManager = engine->GetPostProcessManager()) {
-            ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.10f, 0.45f, 1.1f, 0.025f);
+    // 引き寄せ成功時のみ SE ＆ 重力波ディストーションを発火
+    if (pulledDebris) {
+        SoundHelper::Play(GameSE::GravityWarp, 0.65f);
+        if (auto engine = GetEngine()) {
+            if (auto ppManager = engine->GetPostProcessManager()) {
+                ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.10f, 0.45f, 1.1f, 0.025f);
+            }
         }
     }
 }
@@ -330,9 +352,9 @@ void GravityPlayerComponent::HandleMarkInput() {
         return;
     }
 
-    // ロックオン解除アクション
+    // ロックオン解除アクション（手動解除時のみキャンセルSEを再生）
     if (InputHelper::IsActionDown(input, GameAction::ClearLock)) {
-        targetingComp_->ClearTargets();
+        targetingComp_->ClearTargets(true);
     }
 
     // ロックオンマーキング入力検知 ➔ Command オブジェクトをディスパッチ
@@ -435,6 +457,7 @@ void GravityPlayerComponent::UpdateThrowing() {
 
                 comp->SetOwnerObject(gameObject_->shared_from_this());
                 comp->SetState(DebrisState::Thrown);
+                // TODO: 瓦礫射出専用の短尺SEを用意できたら再生を追加する
                 Irufemi::Vector3 debrisPos = debris->GetComponent<Irufemi::TransformComponent>()->GetWorldPosition();
 
                 if (throwTarget && throwTarget->GetIsActive()) {

@@ -32,8 +32,13 @@ public:
     void Initialize() override;
     void Update() override;
 
-    // ターゲットのリストを同期する（GravityPlayerComponent等から呼ばれる）
-    void SyncTargets(const std::vector<std::shared_ptr<Irufemi::GameObject>>& targets);
+    /**
+     * @brief 確定ロックオン対象とホバー中ターゲットを分離して同期する
+     * @param confirmedTargets 手動マーキングで確定済みのターゲットリスト（重複可）
+     * @param hoverTarget 現在照準がホバーしている未確定ターゲット（任意）
+     */
+    void SyncTargets(const std::vector<std::shared_ptr<Irufemi::GameObject>>& confirmedTargets,
+                     const std::shared_ptr<Irufemi::GameObject>& hoverTarget = nullptr);
     void SetMaxLockonCount(size_t count) {
         maxLockonCount_ = count;
     }
@@ -45,6 +50,7 @@ public:
 private:
     size_t maxLockonCount_ = 1;
     std::vector<LockonMarkerState> activeMarkers_;
+    std::weak_ptr<Irufemi::GameObject> hoverTarget_; ///< 照準ホバー中（未確定）のターゲット
     std::unique_ptr<Irufemi::SpriteBatch> markerBatch_;
 
     // ゼロアロケーション用のキャッシュコンテナ

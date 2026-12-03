@@ -93,6 +93,7 @@ void PlayerDamageVisualizerComponent::Start() {
         // 被弾イベントリスナーを登録
         healthComp_->AddOnDamageTakenListener([this](int damage) {
             (void)damage;
+            SoundHelper::Play(GameSE::ResultImpact, 0.75f, 0.75f);
             TriggerDamageFlash();
             TriggerCameraShake();
             TriggerScreenEffect();

@@ -30,6 +30,8 @@
 #include <algorithm>
 #include "Effects/EffectManagerComponent.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
+#include "Framework/Component/Camera/CameraShakeComponent.h"
+#include "Audio/SoundHelper.h"
 
 DebrisManagerComponent::~DebrisManagerComponent() {
     Irufemi::ConsoleCommandSystem::UnregisterCommand("spawn_debris");
@@ -825,9 +827,29 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
                         pos = targetPos;
                         transform->SetWorldPosition(pos);
 
-                        // 直撃ヒットストップの発動
+                        // ターゲット種別に応じた直撃ヒットストップ＆カメラシェイク＆破砕SE
+                        float hitStopSec = 0.035f;
+                        float shakeIntensity = 0.35f;
+                        float shakeDurationSec = 0.14f;
+                        if (auto damageable = target->GetComponentByInterface<IDamageable>()) {
+                            if (damageable->GetDamageableType() == DamageableType::Boss) {
+                                hitStopSec = 0.055f;
+                                shakeIntensity = 0.55f;
+                                shakeDurationSec = 0.18f;
+                            }
+                        }
+
                         if (engine) {
-                            engine->TriggerHitStop(0.04f);
+                            engine->TriggerHitStop(hitStopSec);
+                        }
+                        SoundHelper::Play(GameSE::DebrisShatter, 0.85f, 1.0f);
+
+                        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                            if (auto mainCam = scene->FindGameObject("MainCamera")) {
+                                if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
+                                    shake->PlayShakeSeconds(shakeIntensity, shakeDurationSec, 18.0f);
+                                }
+                            }
                         }
 
                         // ターゲットへのダメージ適用（シールドまたは敵本体）

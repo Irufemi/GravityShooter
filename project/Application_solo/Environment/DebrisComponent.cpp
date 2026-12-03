@@ -23,6 +23,7 @@
 #include <iostream>
 #include "Core/Utility/Log.h"
 #include "Physics/CollisionManager.h"
+#include "Audio/SoundHelper.h"
 
 float DebrisComponent::GetPullSpeed() const {
     return manager_ ? manager_->GetDebrisPullSpeed() : 10.0f;
@@ -152,6 +153,7 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
     }
 
     bool hit = false;
+    bool isEnvironmentHit = false;
     if (auto debrisComp = otherObj->GetComponent<DebrisComponent>()) {
         if (debrisComp->GetState() == DebrisState::BossOrbiting) {
             // 有効な衝突対象であることが確定した瞬間のみ、原子的（Atomic）に権限を消費
@@ -188,20 +190,33 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
                     return;
                 }
                 hit = true;
+                isEnvironmentHit = true;
             }
         }
     }
 
     if (hit) {
-        // 直撃の重厚感を演出するヒットストップ（約2〜3フレーム）
-        if (auto engine = GetEngine()) {
-            engine->TriggerHitStop(0.04f);
-
-            // 【Juice】衝突のインパクトを演出するカメラシェイク
+        // 敵・シールド直撃時はヒットストップ＋強シェイク＋破砕SE、壁衝突時はヒットストップ無し＋微小シェイクに分離
+        if (isEnvironmentHit) {
+            SoundHelper::Play(GameSE::DebrisShatter, 0.45f, 0.85f);
             if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                 if (auto mainCam = scene->FindGameObject("MainCamera")) {
                     if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                        shake->PlayShake(GetCameraShakeIntensity(), GetCameraShakeDurationFrames());
+                        shake->PlayShakeSeconds(0.12f, 0.08f, 14.0f);
+                    }
+                }
+            }
+        } else {
+            SoundHelper::Play(GameSE::DebrisShatter, 0.85f, 1.0f);
+            if (auto engine = GetEngine()) {
+                engine->TriggerHitStop(0.04f);
+
+                // 【Juice】衝突のインパクトを演出するカメラシェイク
+                if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                    if (auto mainCam = scene->FindGameObject("MainCamera")) {
+                        if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
+                            shake->PlayShake(GetCameraShakeIntensity(), GetCameraShakeDurationFrames());
+                        }
                     }
                 }
             }

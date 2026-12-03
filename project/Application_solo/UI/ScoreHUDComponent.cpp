@@ -298,7 +298,7 @@ void ScoreHUDComponent::Update() {
                 popText_->SetColor({1.0f, 0.35f, 0.2f, alpha}); // オレンジレッド
             }
             if (popScoreText_) {
-                popScoreText_->SetText(L"PULL [R-CLICK]");
+                popScoreText_->SetText(L"PULL [E / LT]");
                 popScoreText_->SetBaseScale(14.0f);
                 popScoreText_->SetColor({1.0f, 0.9f, 0.5f, alpha});
             }

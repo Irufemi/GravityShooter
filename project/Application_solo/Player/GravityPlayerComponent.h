@@ -10,6 +10,7 @@ class AnimatorComponent;
 } // namespace Irufemi
 class PlayerTargetingComponent;
 class PlayerHealthComponent;
+class RailShooterPlayerComponent;
 class IPlayerCommand;
 
 /**
@@ -112,7 +113,7 @@ public:
 
 private:
     /**
-     * @brief ガレキの引き寄せ入力（右クリック長押し等）の処理
+     * @brief ガレキの引き寄せ入力（Eキー / LT・LB等）の処理
      */
     void HandlePullInput();
 
@@ -158,6 +159,7 @@ private:
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json"; ///< ステータス設定ファイルパス
 
     PlayerHealthComponent* healthComp_ = nullptr;        ///< プレイヤー体力コンポーネントの参照
+    RailShooterPlayerComponent* railPlayerComp_ = nullptr; ///< 入力有効状態の参照用コンポーネント
     Irufemi::AnimatorComponent* animatorComp_ = nullptr; ///< アニメーション制御コンポーネント（人型自機用）
     bool isHumanoidInitialized_ = false;                 ///< 人型レイヤードアニメーションの初期設定完了フラグ
     bool isHumanoidMaskInitialized_ = false;             ///< レイヤー1（右腕）ボーンマスクの確立フラグ
