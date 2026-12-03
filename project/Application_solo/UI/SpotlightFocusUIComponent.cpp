@@ -199,8 +199,8 @@ void SpotlightFocusUIComponent::Update() {
         return;
     }
 
-    // スローモーション中も滑らかに動くよう実時間 DeltaTime を使用
-    float dt = engine->GetDeltaTime();
+    // ポーズ・スローモーション中も滑らかに動くよう実時間 RealDeltaTime を使用
+    float dt = engine->GetRealDeltaTime();
     elapsedTime_ += dt;
 
     // 1. 全体フェード強度の更新

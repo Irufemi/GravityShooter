@@ -33,6 +33,14 @@ public:
     void Update() override;
 
     /**
+     * @brief ポーズ中（TimeScale == 0.0f）もUIボタン入力を処理する
+     * @return 常に true
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
+    /**
      * @brief ComponentName を取得する。
      * @return 取得された ComponentName
      */

@@ -47,6 +47,13 @@ public:
     void Start() override;
     void Update() override;
 
+    /**
+     * @brief ポーズ中（TimeScale == 0.0f）もスポットライト演出を実時間で更新する
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
     std::string GetComponentName() const override {
         return "SpotlightFocusUIComponent";
     }

@@ -125,7 +125,7 @@ void GameLoopManagerComponent::Update() {
     if (state_ == State::Playing) {
         if (playerObj_.expired() || bossObj_.expired()) {
             if (auto engine = GetEngine()) {
-                float dt = engine->GetDeltaTime();
+                float dt = engine->GetRealDeltaTime();
                 bindRetryTimer_ += dt;
                 if (bindRetryTimer_ >= kBindRetryInterval_) {
                     bindRetryTimer_ = 0.0f;

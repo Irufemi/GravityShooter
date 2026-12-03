@@ -56,6 +56,14 @@ public:
         return true;
     }
 
+    /**
+     * @brief ポーズ中（TimeScale == 0.0f）も描画ステート同期を行うかを判定します
+     * @return 常に true（時間進行ロジックを持たないUI描画同期のため）
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
     // エディタのRaycast用
     /**
      * @brief エディタピッキング用のレイキャスト判定を行います

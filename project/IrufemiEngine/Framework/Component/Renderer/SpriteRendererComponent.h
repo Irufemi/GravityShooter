@@ -59,6 +59,14 @@ public:
     }
 
     /**
+     * @brief ポーズ中（TimeScale == 0.0f）も描画ステート同期を行うかを判定します
+     * @return 常に true（時間進行ロジックを持たないUI描画同期のため）
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
+    /**
      * @brief 描画可能な内部オブジェクト（Sprite）へのポインタを取得します
      * @return IRenderable インターフェースポインタ
      */

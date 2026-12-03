@@ -26,6 +26,14 @@ public:
     void Update() override;
     void OnDisable() override;
 
+    /**
+     * @brief ポーズ中（TimeScale == 0.0f）もUIスライダー入力を処理する
+     * @return 常に true
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
     std::string GetComponentName() const override {
         return "SliderComponent";
     }

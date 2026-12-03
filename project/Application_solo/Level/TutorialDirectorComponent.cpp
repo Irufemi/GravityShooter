@@ -9,6 +9,7 @@
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Utility/SplineComponent.h"
 #include "Platform/Input/InputManager.h"
+#include "Input/GameAction.h"
 #include "Audio/SoundHelper.h"
 #include "Combat/Boss/BossComponent.h"
 #include "Combat/EnemySpawnerComponent.h"
@@ -30,9 +31,12 @@
 void TutorialDirectorComponent::Initialize() {
     step_ = TutorialStep::WaitingIntro;
     stepTimer_ = 0.0f;
+    pauseElapsedTimer_ = 0.0f;
     debrisRefillTimer_ = 0.0f;
     skipHoldTimer_ = 0.0f;
     isTransitioning_ = false;
+    isTimePausedByTutorial_ = false;
+    hasShownContinuePrompt_ = false;
     hasClearedFirstDebrisFocus_ = false;
     isSpotlightFocusedOnDebris_ = false;
     achievedMultiLockThrow_ = false;
@@ -147,8 +151,16 @@ void TutorialDirectorComponent::Start() {
 }
 
 void TutorialDirectorComponent::OnDestroy() {
+    // 時間停止が残留しないよう必ず TimeScale を復元（RAII/終了時フェイルセーフ）
+    SetTutorialTimePaused(false);
+    if (auto engine = GetEngine()) {
+        engine->SetTimeScale(1.0f);
+    }
     if (spotlight_) {
         spotlight_->ClearFocus(0.01f);
+    }
+    if (tutorialHud_) {
+        tutorialHud_->SetPromptBlink(false);
     }
     if (gravityPlayer_) {
         gravityPlayer_->SetPullEnabled(true);
@@ -165,17 +177,54 @@ void TutorialDirectorComponent::OnDestroy() {
     }
 }
 
+void TutorialDirectorComponent::SetTutorialTimePaused(bool paused) {
+    if (auto engine = GetEngine()) {
+        engine->SetTimeScale(paused ? 0.0f : 1.0f);
+    }
+    isTimePausedByTutorial_ = paused;
+    if (paused) {
+        pauseElapsedTimer_ = 0.0f;
+        hasShownContinuePrompt_ = false;
+    }
+}
+
+bool TutorialDirectorComponent::IsPullInputPressed() const {
+    auto engine = GetEngine();
+    auto input = engine ? engine->GetInputManager() : nullptr;
+    if (!input) {
+        return false;
+    }
+    return InputHelper::IsActionPressed(input, GameAction::Pull) || input->IsKeyPressed('E') ||
+           input->IsLeftTriggerPressed() || input->IsButtonPressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
+}
+
+bool TutorialDirectorComponent::IsContinueInputPressed() const {
+    auto engine = GetEngine();
+    auto input = engine ? engine->GetInputManager() : nullptr;
+    if (!input) {
+        return false;
+    }
+    return InputHelper::IsActionPressed(input, GameAction::UI_Submit) || input->IsKeyPressed(VK_SPACE) ||
+           input->IsKeyPressed(VK_RETURN) || input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) ||
+           input->IsButtonPressed(XINPUT_GAMEPAD_A);
+}
+
 void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     step_ = nextStep;
     stepTimer_ = 0.0f;
     debrisRefillTimer_ = 0.0f;
+    hasShownContinuePrompt_ = false;
+    if (tutorialHud_) {
+        tutorialHud_->SetPromptBlink(false);
+    }
 
     switch (step_) {
     case TutorialStep::Step1_Pull: {
+        SetTutorialTimePaused(false);
         hasClearedFirstDebrisFocus_ = false;
         isSpotlightFocusedOnDebris_ = false;
         if (playerFollower_) {
-            playerFollower_->SetSpeedMultiplier(kCruiseSpeedMultiplier_);
+            playerFollower_->SetSpeedMultiplier(kStep1SpeedMultiplier_);
         }
         if (gravityPlayer_) {
             gravityPlayer_->SetPullEnabled(true);
@@ -195,27 +244,33 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     }
 
     case TutorialStep::Step1_GaugeTip: {
+        // 解説を確実に読めるよう完全停止（最小表示時間＋決定キー押しで次ステップへ）
+        SetTutorialTimePaused(true);
         if (tutorialHud_) {
             tutorialHud_->TriggerStepClearFlash(L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
         }
         SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
 
-        // 左上 DEBRIS ゲージ領域を角丸四角で0.95秒だけハイライト（解像度比率ベース）
+        // 左上 DEBRIS ゲージ領域を角丸四角でハイライト（解像度比率ベース）
         if (spotlight_) {
             if (auto engine = GetEngine()) {
                 const Irufemi::Vector2 res = engine->GetGameResolution();
                 const float scaleX = res.x / 1280.0f;
                 const float scaleY = res.y / 720.0f;
-                spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.45f});
+                spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
                 spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
                 spotlight_->FocusRoundedRectScreen({170.0f * scaleX, 92.0f * scaleY},
-                                                   {135.0f * scaleX, 24.0f * scaleY}, 10.0f * scaleX, 0.16f);
+                                                   {135.0f * scaleX, 24.0f * scaleY}, 10.0f * scaleX, 0.18f);
             }
         }
         break;
     }
 
     case TutorialStep::Step2_Single: {
+        SetTutorialTimePaused(false);
+        if (playerFollower_) {
+            playerFollower_->SetSpeedMultiplier(kStep2SpeedMultiplier_);
+        }
         if (spotlight_) {
             spotlight_->ClearFocus(0.22f);
         }
@@ -236,6 +291,8 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     }
 
     case TutorialStep::Step2_ClearWait: {
+        // 残骸質量ドロップの説明を確実に読めるよう完全停止（最小表示時間＋決定キー押しで次へ）
+        SetTutorialTimePaused(true);
         if (tutorialHud_) {
             tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
         }
@@ -244,6 +301,10 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     }
 
     case TutorialStep::Step3_MultiLock: {
+        SetTutorialTimePaused(false);
+        if (playerFollower_) {
+            playerFollower_->SetSpeedMultiplier(kStep3SpeedMultiplier_);
+        }
         achievedMultiLockThrow_ = false;
         maxLockObservedInStep3_ = 0;
         if (gravityPlayer_) {
@@ -268,6 +329,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     }
 
     case TutorialStep::Completed: {
+        SetTutorialTimePaused(false);
         if (spotlight_) {
             spotlight_->ClearFocus(0.20f);
         }
@@ -329,6 +391,9 @@ int TutorialDirectorComponent::CountAliveTutorialEnemies() const {
 }
 
 bool TutorialDirectorComponent::AreAllTutorialEnemiesDefeated() const {
+    if (stepEnemies_.empty()) {
+        return false;
+    }
     return CountAliveTutorialEnemies() == 0;
 }
 
@@ -440,9 +505,13 @@ void TutorialDirectorComponent::TransitionToInGame() {
         return;
     }
     isTransitioning_ = true;
+    SetTutorialTimePaused(false);
 
     if (spotlight_) {
         spotlight_->ClearFocus(0.15f);
+    }
+    if (tutorialHud_) {
+        tutorialHud_->SetPromptBlink(false);
     }
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
@@ -457,8 +526,18 @@ void TutorialDirectorComponent::Update() {
         return;
     }
 
-    float realDt = engine->GetDeltaTime();
+    // PauseScene 等の別シーンが前面に重なっている間は入力検知・進行を一時停止（入力競合防止）
+    if (auto sm = engine->GetSceneManager()) {
+        if (gameObject_ && sm->GetCurrentScene() != gameObject_->GetScene()) {
+            return;
+        }
+    }
+
+    float realDt = engine->GetRealDeltaTime();
     stepTimer_ += realDt;
+    if (isTimePausedByTutorial_) {
+        pauseElapsedTimer_ += realDt;
+    }
 
     // イントロ完了後であればいつでも長押しスキップ可能
     if (step_ != TutorialStep::WaitingIntro) {
@@ -475,6 +554,35 @@ void TutorialDirectorComponent::Update() {
 
     case TutorialStep::Step1_Pull: {
         int currentCount = gravityPlayer_ ? gravityPlayer_->GetOrbitingDebrisCount() : 0;
+
+        // 初回フォーカスによるインタラクティブ・ポーズ中：最小表示時間後に [E / LT] 1押しで即再開＆引き寄せ発動
+        if (isTimePausedByTutorial_ && !hasClearedFirstDebrisFocus_) {
+            if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
+                if (!hasShownContinuePrompt_ && tutorialHud_) {
+                    tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                              L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
+                                              L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
+                    tutorialHud_->SetPromptBlink(true);
+                    hasShownContinuePrompt_ = true;
+                }
+                if (IsPullInputPressed()) {
+                    SetTutorialTimePaused(false);
+                    hasClearedFirstDebrisFocus_ = true;
+                    isSpotlightFocusedOnDebris_ = false;
+                    if (spotlight_) {
+                        spotlight_->ClearFocus(0.25f);
+                    }
+                    if (tutorialHud_) {
+                        tutorialHud_->SetPromptBlink(false);
+                    }
+                    // 2度押しを要求せず、この同じ1押しで即座に目の前のガレキを引き寄せる
+                    if (gravityPlayer_) {
+                        gravityPlayer_->ExecutePullAction();
+                    }
+                }
+            }
+            break;
+        }
 
         // 実際の引き寄せ処理と100%同一のSSOT選定関数を参照し、強調対象と吸われる瓦礫のズレを根絶
         if (debrisMgr_) {
@@ -494,16 +602,14 @@ void TutorialDirectorComponent::Update() {
                         debrisRefillTimer_ = 0.0f;
                     }
 
-                    // 初回1個目を引き寄せるまで、まさに次に吸われる1個をSDFスポットライトで丸くクリ抜き
+                    // 初回1個目が視界に入った瞬間、時間を完全停止してSDFスポットライトで注目誘導
                     if (!hasClearedFirstDebrisFocus_ && spotlight_ && candidate.isValid && candidate.isInScreen) {
-                        if (!isSpotlightFocusedOnDebris_) {
-                            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
-                            spotlight_->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
-                            spotlight_->FocusWorldPosition(candidate.worldPos, 72.0f, 0.22f);
-                            isSpotlightFocusedOnDebris_ = true;
-                        } else {
-                            spotlight_->UpdateWorldPosition(candidate.worldPos);
-                        }
+                        spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
+                        spotlight_->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
+                        spotlight_->FocusWorldPosition(candidate.worldPos, 72.0f, 0.22f);
+                        isSpotlightFocusedOnDebris_ = true;
+                        SetTutorialTimePaused(true);
+                        break;
                     }
                 }
             }
@@ -529,8 +635,19 @@ void TutorialDirectorComponent::Update() {
     }
 
     case TutorialStep::Step1_GaugeTip: {
-        if (stepTimer_ >= 0.95f) {
-            EnterStep(TutorialStep::Step2_Single);
+        // 最小表示時間経過後、決定キーまたは [E / LT] が押されるまで表示を維持
+        if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
+            if (!hasShownContinuePrompt_ && tutorialHud_) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                                          L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了",
+                                          L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
+                tutorialHud_->SetPromptBlink(true);
+                hasShownContinuePrompt_ = true;
+            }
+            if (IsContinueInputPressed() || IsPullInputPressed()) {
+                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                EnterStep(TutorialStep::Step2_Single);
+            }
         }
         break;
     }
@@ -550,8 +667,19 @@ void TutorialDirectorComponent::Update() {
     }
 
     case TutorialStep::Step2_ClearWait: {
-        if (stepTimer_ >= 1.15f) {
-            EnterStep(TutorialStep::Step3_MultiLock);
+        // 最小表示時間経過後、決定キーが押されるまで残骸ドロップ解説を維持
+        if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
+            if (!hasShownContinuePrompt_ && tutorialHud_) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+                                          L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能",
+                                          L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
+                tutorialHud_->SetPromptBlink(true);
+                hasShownContinuePrompt_ = true;
+            }
+            if (IsContinueInputPressed()) {
+                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                EnterStep(TutorialStep::Step3_MultiLock);
+            }
         }
         break;
     }
@@ -579,15 +707,23 @@ void TutorialDirectorComponent::Update() {
             }
         }
 
-        if (alive == 0) {
+        if (AreAllTutorialEnemiesDefeated()) {
             EnterStep(TutorialStep::Completed);
         }
         break;
     }
 
     case TutorialStep::Completed: {
-        if (stepTimer_ >= 1.85f) {
-            TransitionToInGame();
+        if (stepTimer_ >= kCompletedMinDisplaySec_) {
+            if (!hasShownContinuePrompt_ && tutorialHud_) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION COMPLETE", L"火器管制システム較正完了 — STAGE 1 へ出撃",
+                                          L">> PRESS [SPACE / ENTER / A] STAGE 1 へ出撃 <<");
+                tutorialHud_->SetPromptBlink(true);
+                hasShownContinuePrompt_ = true;
+            }
+            if (IsContinueInputPressed() || stepTimer_ >= kCompletedAutoAdvanceSec_) {
+                TransitionToInGame();
+            }
         }
         break;
     }

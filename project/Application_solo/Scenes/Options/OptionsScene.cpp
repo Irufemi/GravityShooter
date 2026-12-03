@@ -121,7 +121,7 @@ void OptionsScene::Update() {
         return;
     }
 
-    float dt = engine->GetDeltaTime();
+    float dt = engine->GetRealDeltaTime();
 
     if (!uiAnimator_.IsCached()) {
         CacheUIElements();
@@ -315,7 +315,7 @@ void OptionsScene::UpdateSliderDrag() {
         return;
     }
 
-    float dt = engine->GetDeltaTime();
+    float dt = engine->GetRealDeltaTime();
     const auto& cursorPos = input->GetVirtualCursorPosition();
 
     auto bindings = GetSliderBindings();

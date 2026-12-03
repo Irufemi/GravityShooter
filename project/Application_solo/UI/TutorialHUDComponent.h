@@ -26,6 +26,13 @@ public:
     void Start() override;
     void Update() override;
 
+    /**
+     * @brief ポーズ中（TimeScale == 0.0f）もHUD演出・入力案内を実時間で更新する
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
     std::string GetComponentName() const override {
         return "TutorialHUDComponent";
     }
@@ -46,6 +53,12 @@ public:
      * @param clearMessage 達成メッセージ（例: L"STEP CLEAR!"）
      */
     void TriggerStepClearFlash(const std::wstring& clearMessage);
+
+    /**
+     * @brief 進捗・プロンプト行の点滅演出を切り替える（キー入力待ちの視覚誘導用）
+     * @param enabled 点滅を有効にする場合 true
+     */
+    void SetPromptBlink(bool enabled);
 
     /**
      * @brief スキップ長押し進捗率 (0.0〜1.0) を更新する
@@ -84,6 +97,8 @@ private:
 
     std::string fontId_ = "NotoSansJP-Bold";
     float clearFlashTimer_ = 0.0f;
+    float promptBlinkTimer_ = 0.0f;
+    bool isPromptBlinking_ = false;
     static constexpr float kClearFlashDuration_ = 0.55f;
     static constexpr float kPanelWidth_ = 640.0f;
     static constexpr float kPanelHeight_ = 112.0f;

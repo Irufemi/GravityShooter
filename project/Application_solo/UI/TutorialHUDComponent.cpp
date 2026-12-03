@@ -56,6 +56,9 @@ void TutorialHUDComponent::PrecacheTutorialFonts() {
     fm->PrecacheTextSync(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
     fm->PrecacheTextSync(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
     fm->PrecacheTextSync(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
+    fm->PrecacheTextSync(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
+    fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
+    fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] STAGE 1 へ出撃 <<");
     fm->PrecacheTextSync(fontId_, L"[TAB / BACK 長押し] スキップ");
 }
 
@@ -228,9 +231,21 @@ void TutorialHUDComponent::SetStepInfo(const std::wstring& header, const std::ws
 void TutorialHUDComponent::TriggerStepClearFlash(const std::wstring& clearMessage) {
     EnsureUIElements();
     clearFlashTimer_ = kClearFlashDuration_;
+    isPromptBlinking_ = false;
     if (progressText_) {
         progressText_->SetText(clearMessage);
         progressText_->SetColor({0.30f, 1.00f, 0.65f, 1.00f});
+    }
+}
+
+void TutorialHUDComponent::SetPromptBlink(bool enabled) {
+    if (isPromptBlinking_ == enabled) {
+        return;
+    }
+    isPromptBlinking_ = enabled;
+    promptBlinkTimer_ = 0.0f;
+    if (!enabled && progressText_ && clearFlashTimer_ <= 0.0f) {
+        progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
     }
 }
 
@@ -269,8 +284,18 @@ void TutorialHUDComponent::Update() {
         }
     }
 
-    // ステップ達成時のネオングリーン閃光＋微小スケールパンチ演出
-    float dt = engine->GetDeltaTime();
+    // ステップ達成時のネオングリーン閃光＋微小スケールパンチ演出（実時間ベース）
+    float dt = engine->GetRealDeltaTime();
+    if (isPromptBlinking_ && clearFlashTimer_ <= 0.0f && progressText_) {
+        promptBlinkTimer_ += dt;
+        float pulse = 0.55f + 0.45f * std::sin(promptBlinkTimer_ * 6.0f);
+        progressText_->SetColor({
+            std::lerp(0.25f, 1.00f, pulse),
+            std::lerp(0.88f, 1.00f, pulse),
+            1.00f,
+            std::lerp(0.65f, 1.00f, pulse),
+        });
+    }
     if (clearFlashTimer_ > 0.0f) {
         clearFlashTimer_ = (std::max)(0.0f, clearFlashTimer_ - dt);
         float rate = clearFlashTimer_ / kClearFlashDuration_;

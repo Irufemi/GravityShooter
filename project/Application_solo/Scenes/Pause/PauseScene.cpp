@@ -259,7 +259,7 @@ void PauseScene::Update() {
         return;
     }
 
-    float dt = engine_->GetDeltaTime();
+    float dt = engine_->GetRealDeltaTime();
 
     // --- トランジション演出更新 (Opening: Fade&Scale In / Closing: Fade&Scale Out) ---
     if (transition_.Update(

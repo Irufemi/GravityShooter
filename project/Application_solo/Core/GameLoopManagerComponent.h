@@ -45,6 +45,13 @@ public:
     void Update() override;
 
     /**
+     * @brief 時間停止中（TimeScale == 0.0f）もポーズ画面呼び出し等を受け付ける
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
+    /**
      * @brief インスペクター用プロパティの登録
      */
     void OnRegisterProperties() override;

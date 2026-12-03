@@ -48,6 +48,13 @@ public:
     void Update() override;
     void OnDestroy() override;
 
+    /**
+     * @brief ポーズ中（TimeScale == 0.0f）もチュートリアル進行・入力待機を実時間で処理する
+     */
+    bool CanUpdateWhenPaused() const override {
+        return true;
+    }
+
     std::string GetComponentName() const override {
         return "TutorialDirectorComponent";
     }
@@ -55,6 +62,9 @@ public:
 private:
     void CacheReferences();
     void EnterStep(TutorialStep nextStep);
+    void SetTutorialTimePaused(bool paused);
+    bool IsPullInputPressed() const;
+    bool IsContinueInputPressed() const;
     void UpdateSkipInput(float dt);
     void TransitionToInGame();
 
@@ -84,9 +94,12 @@ private:
 
     TutorialStep step_ = TutorialStep::WaitingIntro;
     float stepTimer_ = 0.0f;
+    float pauseElapsedTimer_ = 0.0f;
     float debrisRefillTimer_ = 0.0f;
     float skipHoldTimer_ = 0.0f;
     bool isTransitioning_ = false;
+    bool isTimePausedByTutorial_ = false;
+    bool hasShownContinuePrompt_ = false;
 
     bool hasClearedFirstDebrisFocus_ = false;
     bool isSpotlightFocusedOnDebris_ = false;
@@ -94,6 +107,11 @@ private:
     int maxLockObservedInStep3_ = 0;
 
     static constexpr int kStep1TargetDebrisCount_ = 3;
+    static constexpr float kMinPromptDisplaySec_ = 0.6f;
+    static constexpr float kCompletedMinDisplaySec_ = 0.8f;
+    static constexpr float kCompletedAutoAdvanceSec_ = 3.0f;
     static constexpr float kSkipHoldDuration_ = 0.8f;
-    static constexpr float kCruiseSpeedMultiplier_ = 0.45f;
+    static constexpr float kStep1SpeedMultiplier_ = 0.35f;
+    static constexpr float kStep2SpeedMultiplier_ = 0.45f;
+    static constexpr float kStep3SpeedMultiplier_ = 0.50f;
 };
