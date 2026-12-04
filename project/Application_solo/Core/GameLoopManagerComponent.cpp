@@ -135,8 +135,11 @@ void GameLoopManagerComponent::OnRegisterProperties() {
     RegisterProperty("Target Boss Name", &targetBossName_);
 }
 
-void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(const std::shared_ptr<Irufemi::GameObject>& shieldObj) {
-    if (hasTriggeredShieldHint_ || !shieldObj || state_ != State::Playing || AttractDemoManager::IsAttractModeActive()) {
+void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
+    const std::shared_ptr<Irufemi::GameObject>& enemyObj,
+    const std::vector<std::shared_ptr<Irufemi::GameObject>>& shieldObjs) {
+    if (hasTriggeredShieldHint_ || shieldObjs.empty() || state_ != State::Playing ||
+        AttractDemoManager::IsAttractModeActive()) {
         return;
     }
     auto engine = GetEngine();
@@ -158,10 +161,13 @@ void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(const std::shared_
 
     engine->SetTimeScale(0.0f);
 
+    // Multi-Spot SDF 階層ハイライト:
+    // Primary（各シールド）を鮮明なマゼンタ脈動リングで個別強調、Secondary（敵本体）を控えめシアン枠で文脈表示
     if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
         spotlight->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
-        spotlight->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
-        spotlight->FocusWorldObject(shieldObj, 78.0f, 0.20f);
+        spotlight->SetRingColor({1.00f, 0.25f, 0.85f, 1.00f});
+        spotlight->SetSecondaryRingColor({0.25f, 0.85f, 1.00f, 0.45f});
+        spotlight->FocusMultipleWorldObjects(shieldObjs, 62.0f, enemyObj, 92.0f, 0.20f);
     }
     if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
         hud->SetVisible(true);

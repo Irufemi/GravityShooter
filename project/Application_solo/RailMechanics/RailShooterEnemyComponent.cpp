@@ -218,7 +218,7 @@ void RailShooterEnemyComponent::Update() {
                     continue;
                 }
                 if (auto loopMgr = obj->GetComponent<GameLoopManagerComponent>()) {
-                    loopMgr->TryTriggerFirstShieldEncounter(GetFirstActiveShield());
+                    loopMgr->TryTriggerFirstShieldEncounter(gameObject_->shared_from_this(), GetActiveShields());
                     break;
                 }
             }
@@ -395,6 +395,23 @@ std::shared_ptr<Irufemi::GameObject> RailShooterEnemyComponent::GetFirstActiveSh
         }
     }
     return nullptr;
+}
+
+std::vector<std::shared_ptr<Irufemi::GameObject>> RailShooterEnemyComponent::GetActiveShields() const {
+    std::vector<std::shared_ptr<Irufemi::GameObject>> activeList;
+    activeList.reserve(shields_.size());
+    for (const auto& w : shields_) {
+        if (auto s = w.lock()) {
+            if (s->GetIsActive() && !s->IsDestroyed()) {
+                if (auto dc = s->GetComponent<DebrisComponent>()) {
+                    if (dc->GetState() == DebrisState::BossOrbiting) {
+                        activeList.push_back(s);
+                    }
+                }
+            }
+        }
+    }
+    return activeList;
 }
 
 void RailShooterEnemyComponent::Draw() {

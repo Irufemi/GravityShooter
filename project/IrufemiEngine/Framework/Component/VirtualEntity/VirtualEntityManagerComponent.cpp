@@ -2,6 +2,7 @@
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
+#include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Math/MathFunction.h"
 #include <algorithm>
@@ -251,12 +252,23 @@ void VirtualEntityManagerComponent::Update() {
     }
 
     // 実体化済みのインスタンスの描画（Promote時にAddChildされているためGetChildrenで走査可能）
+    // Per-Instance Override: 子オブジェクトに有効な EffectMaskComponent が付いていれば個別属性を優先適用し、
+    // 未設定・無効時はゼロコストでバッチ既定値（defaultEffectType_）へフォールバックする
     for (auto& child : gameObject_->GetChildren()) {
         if (child && child->GetIsActive() && !child->IsDestroyed()) {
             auto t = child->GetComponent<TransformComponent>();
             if (t) {
-                batchRenderer_->AddInstanceWorld(t->GetWorldMatrix(), static_cast<int32_t>(defaultEffectType_),
-                                                 defaultEffectParam_, defaultEnableMask_);
+                int32_t effectType = static_cast<int32_t>(defaultEffectType_);
+                float effectParam = defaultEffectParam_;
+                bool enableMask = defaultEnableMask_;
+                if (auto maskComp = child->GetComponent<EffectMaskComponent>()) {
+                    if (maskComp->GetEnableEffectMask() && maskComp->GetCustomEffectType() > 0) {
+                        effectType = maskComp->GetCustomEffectType();
+                        effectParam = maskComp->GetCachedEffectParam();
+                        enableMask = true;
+                    }
+                }
+                batchRenderer_->AddInstanceWorld(t->GetWorldMatrix(), effectType, effectParam, enableMask);
             }
         }
     }

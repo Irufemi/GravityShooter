@@ -1314,11 +1314,14 @@ public:
 
     void Update() override {
         // ポーズ中も呼ばれる。
-        // ※この中で GetGameDeltaTime() を使うと 0 になるため、
-        //   ポーズ中も動かしたい場合は GetRealDeltaTime() など実時間を使う必要があります。
+        // ※GetDeltaTime() / GetGameDeltaTime() は TimeScale == 0.0f で 0.0f になるため、
+        //   ポーズ中も動かすタイマーやUI演出には必ず GetRealDeltaTime()（実時間）を使用すること。
     }
 };
 ```
+
+> **💡 ポーズ中UI描画・インタラクティブ・ポーズ（`TimeScale == 0.0f`）の標準仕様**
+> エンジン標準のUI系コンポーネント（`SpriteRendererComponent`, `TextRendererComponent`, `ButtonComponent`, `SliderComponent`）は標準で `CanUpdateWhenPaused() == true` になっており、`TimeScale == 0.0f` でゲーム世界を完全停止させた状態でもUIのテキスト書き換え・フェード・ボタン／スライダー操作が正常に機能します。チュートリアルや戦術アラート等で時間停止中に入力待機を行うディレクターコンポーネントを作成する場合は、`CanUpdateWhenPaused() == true` を実装した上で `GetRealDeltaTime()` を使用してください。
 
 #### 動的生成 (Instantiate)
 弾を撃つ、敵を出現させるといった「ゲームプレイ中にオブジェクトを生み出す」処理は、あらかじめ作成したプレハブ（JSON）を指定して呼び出します。
@@ -1527,6 +1530,7 @@ Unreal Engine の PostProcessVolume に相当するコンポーネントです�
 
 #### 5. EffectMaskComponent (個別オブジェクトマスク)
 特定オブジェクトに対してのみアウトラインやシルエット発光を適用するためのマスクバッファ登録コンポーネントです。
+- **プール再利用・スロット枯渇防止（自動解放）**: `PostProcessManager` のカスタムエフェクトスロット（最大255）を浪費しないよう、**`OnDisable()` および `SetEnableEffectMask(false)` の呼び出し時に割り当て済みスロットを即時解放（`UnregisterCustomEffectParams`）**します。オブジェクトプールで使い回すエンティティにも安全にアタッチできます。
 
 ---
 
@@ -1735,6 +1739,25 @@ if (realObj) {
 
 // 用済みになったらデータに戻す
 virtualManager->Demote(id);
+```
+
+5. **実体化インスタンスの個別エフェクト上書き (Per-Instance `EffectMaskComponent` Override)**:
+   GPU Instancing（1ドローコール）のバッチ描画を維持したまま、昇格（Promote）済みの特定オブジェクトだけアウトライン色やカスタムエフェクトを個別に切り替えられます。`VirtualEntityManagerComponent::Draw()` は、子オブジェクトに有効な `EffectMaskComponent`（`GetEnableEffectMask() && GetCustomEffectType() > 0`）が付いている場合のみその `customEffectType` / `cachedEffectParam` を優先適用し、無効・未設定時はゼロコストでバッチ既定値（`SetDefaultEffectAttributes`）へフォールバックします。
+```cpp
+// ファクトリ生成時に EffectMaskComponent を付与（通常時は無効でスロット非消費・既定値を使用）
+auto mask = obj->AddComponent<Irufemi::EffectMaskComponent>();
+mask->SetCustomEffectType(31); // カラーアウトライン
+mask->SetEnableEffectMask(false);
+
+// 状態変化時（例：敵シールド化）のみ有効化して個別カラーを上書き
+mask->SetEnableEffectMask(true);
+auto params = mask->GetCustomParams();
+params.color1 = {1.80f, 0.22f, 1.35f, 1.0f}; // 高輝度マゼンタ
+params.param1 = 2.6f;                        // アウトライン太さ
+mask->SetCustomParams(params);
+
+// 通常状態へ戻す／プール返却時は無効化するだけでスロット自動解放＆バッチ既定値へ復帰
+mask->SetEnableEffectMask(false);
 ```
 
 このシステムと前述の「GPU Culling」を組み合わせることで、数万個のオブジェクトがあっても 60FPS を余裕で維持できるパフォーマンスを実現できます。

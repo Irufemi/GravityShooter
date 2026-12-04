@@ -17,6 +17,7 @@
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/Renderer/PrimitiveRendererComponent.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
+#include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
 #include <cmath>
 #include <windows.h>
@@ -241,32 +242,82 @@ void DebrisComponent::UpdateAuraVisuals() {
         return;
     }
 
+    // 1. 本体のアウトライン（EffectMaskComponent / Per-Instance Override）を状態に連動させ、
+    //    黒線によるオーラ打ち消しを根本解消（Idle時は無効化してスロット解放＋バッチ既定の黒インク線へ戻す）
+    if (auto maskComp = gameObject_->GetComponent<Irufemi::EffectMaskComponent>()) {
+        switch (state_) {
+        case DebrisState::BossOrbiting: {
+            // 敵・ボスシールド：高輝度マゼンタ発光アウトライン（遠目でも0.2秒で判別可能）
+            maskComp->SetCustomEffectType(31);
+            maskComp->SetEnableEffectMask(true);
+            auto params = maskComp->GetCustomParams();
+            params.color1 = {1.80f, 0.22f, 1.35f, 1.0f};
+            params.param1 = 2.6f;
+            maskComp->SetCustomParams(params);
+            break;
+        }
+        case DebrisState::Pulled:
+        case DebrisState::Orbiting:
+        case DebrisState::Thrown: {
+            // 自機支配下：高輝度シアン発光アウトライン（強奪時の色反転快感を最大化）
+            maskComp->SetCustomEffectType(31);
+            maskComp->SetEnableEffectMask(true);
+            auto params = maskComp->GetCustomParams();
+            params.color1 = {0.20f, 1.45f, 1.75f, 1.0f};
+            params.param1 = 2.2f;
+            maskComp->SetCustomParams(params);
+            break;
+        }
+        case DebrisState::Idle:
+        default:
+            // 未回収：個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す
+            maskComp->SetEnableEffectMask(false);
+            break;
+        }
+    }
+
+    // 2. 子オブジェクト DebrisAura（エネルギー被膜球）の色・輝度・スケールを状態別に最適化
     for (auto& child : gameObject_->GetChildren()) {
         if (child && child->GetName() == "DebrisAura") {
-            struct AuraProperty {
-                bool isActive;
-                Irufemi::Vector4 (DebrisComponent::*colorGetter)() const;
-            };
-            static const std::unordered_map<DebrisState, AuraProperty> kAuraProperties = {
-                {DebrisState::Pulled, {true, &DebrisComponent::GetPlayerAuraColor}},
-                {DebrisState::Orbiting, {true, &DebrisComponent::GetPlayerAuraColor}},
-                {DebrisState::Thrown, {true, &DebrisComponent::GetPlayerAuraColor}},
-                {DebrisState::BossOrbiting, {true, &DebrisComponent::GetBossAuraColor}},
-                {DebrisState::Idle, {false, nullptr}},
-            };
-
             bool isActive = false;
-            Irufemi::Vector4 auraColor =
-                manager_ ? manager_->GetIdleAuraColor() : Irufemi::Vector4{0.6f, 0.2f, 1.0f, 0.4f};
+            Irufemi::Vector4 auraColor = {0.6f, 0.2f, 1.0f, 0.4f};
+            float auraScaleMult = 1.0f;
 
-            if (auto it = kAuraProperties.find(state_); it != kAuraProperties.end()) {
-                isActive = it->second.isActive;
-                if (it->second.colorGetter) {
-                    auraColor = (this->*(it->second.colorGetter))();
-                }
+            switch (state_) {
+            case DebrisState::BossOrbiting: {
+                isActive = true;
+                Irufemi::Vector4 base = GetBossAuraColor();
+                // アウトラインと一体化して鮮明に見える高輝度マゼンタ被膜
+                auraColor = {(std::max)(base.x * 1.55f, 1.25f), (std::max)(base.y, 0.20f),
+                             (std::max)(base.z * 1.65f, 1.00f), (std::max)(base.w, 0.65f)};
+                auraScaleMult = 1.18f;
+                break;
+            }
+            case DebrisState::Pulled:
+            case DebrisState::Orbiting:
+            case DebrisState::Thrown: {
+                isActive = true;
+                Irufemi::Vector4 base = GetPlayerAuraColor();
+                auraColor = {(std::max)(base.x, 0.15f), (std::max)(base.y * 1.35f, 1.10f),
+                             (std::max)(base.z * 1.40f, 1.40f), (std::max)(base.w, 0.58f)};
+                auraScaleMult = 1.08f;
+                break;
+            }
+            case DebrisState::Idle:
+            default:
+                isActive = false;
+                break;
             }
 
             child->SetIsActive(isActive);
+
+            if (isActive && manager_) {
+                if (auto auraTransform = child->GetTransform()) {
+                    const auto& baseScale = manager_->GetAuraScale();
+                    auraTransform->SetScale({baseScale.x * auraScaleMult, baseScale.y * auraScaleMult,
+                                             baseScale.z * auraScaleMult});
+                }
+            }
 
             if (auto auraModel = child->GetComponent<Irufemi::PrimitiveRendererComponent>()) {
                 if (auto primitive = dynamic_cast<Irufemi::Primitive3DObject*>(auraModel->GetRenderable())) {

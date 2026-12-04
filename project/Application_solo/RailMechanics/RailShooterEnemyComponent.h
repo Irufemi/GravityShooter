@@ -96,6 +96,11 @@ public:
      */
     std::shared_ptr<Irufemi::GameObject> GetFirstActiveShield() const;
 
+    /**
+     * @brief 現在有効な全シールドオブジェクトのリストを取得する（Multi-Spot SDF演出用）
+     */
+    std::vector<std::shared_ptr<Irufemi::GameObject>> GetActiveShields() const;
+
     DamageableType GetDamageableType() const override {
         return DamageableType::Enemy;
     }

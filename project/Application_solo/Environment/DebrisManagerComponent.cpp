@@ -4,6 +4,7 @@
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
 #include "Framework/Utility/ConsoleCommandSystem.h"
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
+#include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Framework/Scene/SceneSerializer.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Environment/DebrisComponent.h"
@@ -115,6 +116,11 @@ void DebrisManagerComponent::Initialize() {
             auto collider = obj->AddComponent<Irufemi::SphereColliderComponent>();
             collider->SetTrigger(true);
             collider->SetLocalRadius(colliderRadius_);
+
+            // 状態連動アウトライン用（Per-Instance Override: Idle時は無効でスロット非消費・黒インク線維持）
+            auto effectMask = obj->AddComponent<Irufemi::EffectMaskComponent>();
+            effectMask->SetCustomEffectType(31);
+            effectMask->SetEnableEffectMask(false);
 
             // --- Aura (EnergyCore) ---
             auto aura = std::make_shared<Irufemi::GameObject>("DebrisAura");

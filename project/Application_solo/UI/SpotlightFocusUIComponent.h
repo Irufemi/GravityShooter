@@ -4,8 +4,10 @@
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
+#include <array>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace Irufemi {
 class BaseScene;
@@ -22,19 +24,22 @@ class SpriteRendererComponent;
  */
 class SpotlightFocusUIComponent : public Irufemi::Component {
 public:
-    /// @brief HLSL register(b6) と完全一致する256バイト整列定数バッファ構造体
+    static constexpr int kMaxSpots_ = 8;
+
+    /// @brief HLSL register(b6) と完全一致する256バイト整列定数バッファ構造体（Multi-Spot SDF対応）
     struct alignas(256) SpotlightParamsCB {
         Irufemi::Vector4 overlayColor{0.02f, 0.04f, 0.08f, 0.60f};
-        Irufemi::Vector4 ringColor{0.20f, 0.90f, 1.00f, 1.00f};
-        Irufemi::Vector2 centerPx{640.0f, 360.0f};
-        Irufemi::Vector2 halfSizePx{100.0f, 100.0f};
+        Irufemi::Vector4 primaryRingColor{0.20f, 0.90f, 1.00f, 1.00f};
+        Irufemi::Vector4 secondaryRingColor{0.35f, 0.78f, 0.92f, 0.45f};
         Irufemi::Vector2 resolution{1280.0f, 720.0f};
-        float cornerRadiusPx = 100.0f;
         float featherPx = 12.0f;
         float ringThicknessPx = 3.0f;
         float ringGlowPx = 14.0f;
         float intensity = 0.0f;
         float time = 0.0f;
+        int spotCount = 1;
+        std::array<Irufemi::Vector4, kMaxSpots_> spotRects{};  ///< xy = centerPx, zw = halfSizePx
+        std::array<Irufemi::Vector4, kMaxSpots_> spotStyles{}; ///< x = cornerRadiusPx, y = ringMult, z = isSecondary
     };
 
     static_assert(sizeof(SpotlightParamsCB) % 256 == 0,
@@ -102,6 +107,19 @@ public:
                           float fadeInSec = 0.22f);
 
     /**
+     * @brief 複数の3D GameObjectを1ドローコールで同時にくり抜き、Primary（操作対象）とSecondary（文脈対象）で階層強調する
+     * @param primaryObjs 主要強調対象リスト（例：敵周囲に展開中の全シールド）
+     * @param primaryRadiusPx Primary の穴半径（px）
+     * @param secondaryObj 文脈強調対象（例：守られている敵本体、不要なら nullptr）
+     * @param secondaryRadiusPx Secondary の穴半径（px）
+     * @param fadeInSec フェードイン秒数
+     */
+    void FocusMultipleWorldObjects(const std::vector<std::shared_ptr<Irufemi::GameObject>>& primaryObjs,
+                                   float primaryRadiusPx,
+                                   const std::shared_ptr<Irufemi::GameObject>& secondaryObj = nullptr,
+                                   float secondaryRadiusPx = 88.0f, float fadeInSec = 0.22f);
+
+    /**
      * @brief フォーカス演出をフェードアウト解除する
      * @param fadeOutSec フェードアウト秒数
      */
@@ -115,10 +133,17 @@ public:
     }
 
     /**
-     * @brief 発光リング枠カラーを設定する
+     * @brief Primary 発光リング枠カラーを設定する
      */
     void SetRingColor(const Irufemi::Vector4& color) {
-        params_.ringColor = color;
+        params_.primaryRingColor = color;
+    }
+
+    /**
+     * @brief Secondary（文脈対象）の控えめリング枠カラーを設定する
+     */
+    void SetSecondaryRingColor(const Irufemi::Vector4& color) {
+        params_.secondaryRingColor = color;
     }
 
     /**
@@ -133,7 +158,15 @@ private:
         None,
         ScreenSpace,
         WorldPosition,
-        WorldObject
+        WorldObject,
+        MultipleWorldObjects
+    };
+
+    struct MultiSpotEntry {
+        std::weak_ptr<Irufemi::GameObject> obj;
+        float radiusPx = 64.0f;
+        bool isSecondary = false;
+        Irufemi::Vector2 lastUiPos{640.0f, 360.0f};
     };
 
     void EnsureResources();
@@ -147,7 +180,9 @@ private:
     TrackingMode trackingMode_ = TrackingMode::None;
     Irufemi::Vector3 trackedWorldPos_{0.0f, 0.0f, 0.0f};
     std::weak_ptr<Irufemi::GameObject> trackedWorldObj_;
+    std::vector<MultiSpotEntry> multiSpots_;
 
+    Irufemi::Vector2 singleCenterPx_{640.0f, 360.0f};
     Irufemi::Vector2 targetHalfSizePx_{100.0f, 100.0f};
     float targetCornerRadiusPx_ = 100.0f;
 

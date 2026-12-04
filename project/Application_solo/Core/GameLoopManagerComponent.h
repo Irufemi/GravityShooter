@@ -2,6 +2,7 @@
 #include "Framework/Component/Component.h"
 #include <string>
 #include <memory>
+#include <vector>
 
 namespace Irufemi {
 class GameObject;
@@ -52,10 +53,12 @@ public:
     }
 
     /**
-     * @brief 本編初回のシールド持ち敵遭遇時にインタラクティブ・ポーズ＋スポットライト強奪案内を発火する（1回限定）
-     * @param[in] shieldObj フォーカス対象のシールド瓦礫オブジェクト
+     * @brief 本編初回のシールド持ち敵遭遇時にインタラクティブ・ポーズ＋Multi-Spotスポットライト強奪案内を発火する（1回限定）
+     * @param[in] enemyObj 文脈対象（Secondary）となる敵本体オブジェクト
+     * @param[in] shieldObjs 主要強調対象（Primary）となる展開中の全シールドオブジェクト
      */
-    void TryTriggerFirstShieldEncounter(const std::shared_ptr<Irufemi::GameObject>& shieldObj);
+    void TryTriggerFirstShieldEncounter(const std::shared_ptr<Irufemi::GameObject>& enemyObj,
+                                        const std::vector<std::shared_ptr<Irufemi::GameObject>>& shieldObjs);
 
     /**
      * @brief インスペクター用プロパティの登録
