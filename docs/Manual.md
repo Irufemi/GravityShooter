@@ -2023,6 +2023,34 @@ if (auto* rawAnim = animator->GetRawAnimator()) {
 ```
 ※エディタの Inspector からも `Playback Speed` プロパティをリアルタイムに変更可能です。
 
+#### マルチレイヤー合成 ＆ Additive（加算）アニメーション
+`AnimatorComponent` は複数レイヤーの重ね合わせ（`PlayLayer`）および部位別マスク（`BoneMask`）に加え、UE5 準拠の **Additive 合成モード（`LayerBlendMode::Additive`）** に対応しています。
+- **`LayerBlendMode::Override`（デフォルト）**: ベース姿勢を指定ウェイトで上書き補間します（例: 飛行中に上半身だけ投擲ポーズへ差し替え）。
+- **`LayerBlendMode::Additive`**: 対象クリップの基準フレーム（`t = 0`）からの差分回転・移動を抽出し、ベース姿勢を壊さずに加算します（例: 飛行・攻撃ポーズを維持したまま被弾リアクションを重ねる）。
+
+```cpp
+// Layer 2 に Additive モードと上半身ボーンマスクを設定して加算再生
+animator->SetLayerBlendMode(2, Irufemi::Animator::LayerBlendMode::Additive);
+if (const auto* skeleton = skinnedRenderer->GetRawObject()->GetSkeletonData()) {
+    auto upperMask = Irufemi::BoneMask::CreateBranchMask(*skeleton, "mixamorig:Spine1", 1.0f);
+    animator->SetLayerMask(2, upperMask);
+}
+animator->PlayLayer(2, "character/hit_reaction.gltf", false, 0.04f, 0.0f, 1.2f);
+```
+
+#### ボーンソケット（ワールド座標・行列のリアルタイム取得）
+`SkinnedMeshRendererComponent` は、現在のスケルトン姿勢（`skeletonSpaceMatrix`）とモデルのワールド行列・ローカルオフセットを合成した任意ボーンのワールド座標・行列を取得できます。手のひらからのエフェクト発生や武器アタッチに活用してください。
+```cpp
+if (auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+    if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+        fxMgr->PlayEffect("GravityCastPulse", *handPos);
+    }
+    if (auto handMat = skinned->GetBoneWorldMatrix("mixamorig:RightHand")) {
+        // 回転込みで装備やエフェクトを追従させる場合に使用
+    }
+}
+```
+
 #### 足滑りを防ぐ Root Motion (ルートモーション)
 
 従来のアニメーション再生では「その場で足踏みするアニメーション」を再生しながら、プログラム側でキャラクターの座標を移動（Translate）させる必要がありましたが、これでは足の動きと実際の移動速度が合わず「足が滑っている（ムーンウォーク）」ように見えてしまう問題がありました。

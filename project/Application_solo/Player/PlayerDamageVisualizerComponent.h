@@ -1,13 +1,16 @@
 #pragma once
 #include "Framework/Component/Component.h"
 #include "Renderer/PostProcess/PostProcessHandle.h"
+#include "Core/Math/Quaternion.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include <memory>
+#include <string>
 
 class PlayerHealthComponent;
 class IPlayerDeathState;
 namespace Irufemi {
+class AnimatorComponent;
 class BaseModel;
 }
 namespace Irufemi {
@@ -54,6 +57,11 @@ public:
      * @brief 画面エフェクト（ポストエフェクト）を再生する
      */
     void TriggerScreenEffect();
+
+    /**
+     * @brief 被弾時のハイブリッドのけぞりリアクション（専用Additiveアニメ or プロシージャル3関節スプリング）を開始する
+     */
+    void TriggerHitReaction();
 
     /**
      * @brief 死亡時のモデル非表示演出を実行する
@@ -195,6 +203,22 @@ private:
      */
     void ClearEnemyOutlines();
 
+    /**
+     * @brief アタッチされたレンダラーからボクセル爆散用モデルパスを動的に解決する
+     */
+    void ResolveVoxelModelPath();
+
+    /**
+     * @brief プロシージャル多関節スプリングのけぞり演出を更新する（GetGameDeltaTime基準）
+     * @param[in] dtGame ゲーム内デルタタイム
+     */
+    void UpdateHitReaction(float dtGame);
+
+    /**
+     * @brief プロシージャルのけぞり用ボーンオフセット（Spine1/Spine2/Neck）を安全に解除する
+     */
+    void ClearHitReactionOffsets();
+
 private:
     PlayerHealthComponent* healthComp_ = nullptr; ///< 監視対象の体力コンポーネント
 
@@ -218,7 +242,16 @@ private:
     std::weak_ptr<Irufemi::GameObject> mainCameraObj_;
     Irufemi::CameraShakeComponent* cameraShakeComp_ = nullptr;
     Irufemi::ScreenEffectComponent* screenEffectComp_ = nullptr;
+    Irufemi::AnimatorComponent* animatorComp_ = nullptr;
     Irufemi::BaseModel* cachedTargetModel_ = nullptr;
+
+    // --- 動的Voxel爆散モデル＆ハイブリッド被弾リアクション ---
+    std::string voxelModelPath_;                    ///< 現在の描画レンダラーから動的解決したVoxel爆散モデルパス
+    std::string hitReactionAnimPath_;               ///< 専用被弾Additiveアニメパス（空文字時はプロシージャル3関節スプリング）
+    bool isHitReactionLayerInitialized_ = false;    ///< Layer 2（Additive + 上半身マスク）初期化済みフラグ
+    bool isHitRecoiling_ = false;                   ///< プロシージャル3関節のけぞり実行中フラグ
+    float hitRecoilTimer_ = 0.0f;                   ///< のけぞり経過時間（秒）
+    float hitRecoilSideSign_ = 1.0f;                ///< ランダム横ブレ係数 (-1.0〜1.0)
 
     // --- 死亡シーケンス・ステートマシン（SSOT & State Pattern） ---
     std::unique_ptr<IPlayerDeathState> currentDeathState_ = nullptr; ///< 現在の具象状態インスタンス
@@ -229,6 +262,7 @@ private:
     Irufemi::Vector2 deathScreenUV_{0.5f, 0.5f};                     ///< 自機のスクリーンUV
     Irufemi::Vector3 deathWorldPos_{0.0f, 0.0f, 0.0f};               ///< 自機の撃墜ワールド座標
     Irufemi::Vector3 deathWorldRot_{0.0f, 0.0f, 0.0f};               ///< 自機の撃墜ワールド回転
+    Irufemi::Quaternion deathWorldRotQuat_{0.0f, 0.0f, 0.0f, 1.0f};  ///< 自機の撃墜ワールド回転クォータニオン
     std::function<void()> onDeathSequenceCompleted_;                 ///< 演出完了コールバック
 
     // --- 死亡シーケンス・RAIIエフェクト寿命管理 ---

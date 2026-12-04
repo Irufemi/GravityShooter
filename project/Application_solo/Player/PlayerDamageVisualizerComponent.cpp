@@ -3,6 +3,8 @@
 #include "Player/PlayerHealthComponent.h"
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Resource/Model/Data/BoneMask.h"
 #include "Framework/Component/Effect/ScreenEffectComponent.h"
 #include "Framework/Component/Camera/CameraShakeComponent.h"
 #include "Framework/Component/TransformComponent.h"
@@ -47,6 +49,8 @@ void PlayerDamageVisualizerComponent::OnRegisterProperties() {
     RegisterProperty("Flash Interval", &flashInterval_);
     RegisterProperty("Flash Duration", &flashDuration_);
     RegisterProperty("Shake Intensity", &shakeIntensity_);
+    RegisterProperty("Hit Reaction Animation Path", &hitReactionAnimPath_)
+        .SetTooltip("Optional Additive hit reaction animation path (empty = procedural 3-joint spring recoil)");
 }
 
 void PlayerDamageVisualizerComponent::Initialize() {
@@ -54,22 +58,42 @@ void PlayerDamageVisualizerComponent::Initialize() {
     flashRemaining_ = 0.0f;
     isFlashing_ = false;
     colorCached_ = false;
+    isHitReactionLayerInitialized_ = false;
+    isHitRecoiling_ = false;
+    hitRecoilTimer_ = 0.0f;
+    hitRecoilSideSign_ = 1.0f;
     phase_ = DeathSequencePhase::None;
     phaseTimer_ = 0.0f;
     onDeathSequenceCompleted_ = nullptr;
     deathScreenUV_ = {0.5f, 0.5f};
     deathWorldPos_ = {0.0f, 0.0f, 0.0f};
     deathWorldRot_ = {0.0f, 0.0f, 0.0f};
+    deathWorldRotQuat_ = {0.0f, 0.0f, 0.0f, 1.0f};
 
-    // --- シーン初期化時の完全事前ロード（ゼロヒッチ保証） ---
-    if (auto engine = GetEngine()) {
-        // 1. 自機モデルの VoxelParticle プール事前確保＆パースキャッシュ（2,000粒子）
-        if (auto voxelManager = engine->GetVoxelParticleManager()) {
-            voxelManager->ReservePool("resources/model/PlayerCraft/PlayerCraft.obj", {8, 8, 8}, 2000);
-        }
-
-        // 2. 死亡シーケンスで使用する全オーディオSEのメモリ常駐化（SoundHelper経由で事前ロード保証）
+    // --- シーン初期化時のオーディオ事前ロード（ゼロヒッチ保証） ---
+    if (GetEngine()) {
         SoundHelper::PreloadAll();
+    }
+}
+
+void PlayerDamageVisualizerComponent::ResolveVoxelModelPath() {
+    if (!gameObject_) {
+        return;
+    }
+    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+        if (!skinned->GetModelFilename().empty()) {
+            voxelModelPath_ = skinned->GetModelFilename();
+            return;
+        }
+    }
+    if (auto mesh = gameObject_->GetComponent<Irufemi::MeshRendererComponent>()) {
+        if (!mesh->GetModelName().empty()) {
+            voxelModelPath_ = mesh->GetModelName();
+            return;
+        }
+    }
+    if (voxelModelPath_.empty()) {
+        voxelModelPath_ = "resources/model/PlayerCharacter/T-Pose.gltf";
     }
 }
 
@@ -80,7 +104,18 @@ void PlayerDamageVisualizerComponent::Start() {
 
     healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
     screenEffectComp_ = gameObject_->GetComponent<Irufemi::ScreenEffectComponent>();
+    animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
     cachedTargetModel_ = GetTargetModel();
+
+    // 現在の描画モデル（T-Pose.gltf / PlayerCraft.obj等）を動的解決し、Voxelプールを事前確保
+    ResolveVoxelModelPath();
+    if (auto engine = GetEngine()) {
+        if (auto voxelManager = engine->GetVoxelParticleManager()) {
+            if (!voxelModelPath_.empty()) {
+                voxelManager->ReservePool(voxelModelPath_, {8, 8, 8}, 2000);
+            }
+        }
+    }
 
     if (auto scene = gameObject_->GetScene()) {
         if (auto mainCam = scene->FindGameObject("MainCamera")) {
@@ -97,6 +132,7 @@ void PlayerDamageVisualizerComponent::Start() {
             TriggerDamageFlash();
             TriggerCameraShake();
             TriggerScreenEffect();
+            TriggerHitReaction();
         });
 
         // 死亡イベントリスナーを登録（ステートマシン起動）
@@ -149,6 +185,7 @@ void PlayerDamageVisualizerComponent::ResetVisuals() {
     isFlashing_ = false;
     flashRemaining_ = 0.0f;
     flashTimer_ = 0.0f;
+    ClearHitReactionOffsets();
 
     if (gameObject_) {
         BaseModel* model = nullptr;
@@ -199,6 +236,103 @@ void PlayerDamageVisualizerComponent::TriggerScreenEffect() {
     if (screenEffectComp_) {
         screenEffectComp_->Play();
     }
+}
+
+void PlayerDamageVisualizerComponent::TriggerHitReaction() {
+    if (!gameObject_) {
+        return;
+    }
+    if (!animatorComp_) {
+        animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    }
+    if (!animatorComp_) {
+        return;
+    }
+
+    // 1. 専用ヒットリアクションアニメーションが設定されている場合は Layer 2 (Additive + 上半身マスク) で再生
+    if (!hitReactionAnimPath_.empty()) {
+        if (!isHitReactionLayerInitialized_) {
+            animatorComp_->SetLayerBlendMode(2, Irufemi::Animator::LayerBlendMode::Additive);
+            if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+                if (auto rawObj = skinned->GetRawObject()) {
+                    if (const auto* skeletonData = rawObj->GetSkeletonData()) {
+                        auto upperBodyMask =
+                            Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
+                        animatorComp_->SetLayerMask(2, upperBodyMask);
+                        isHitReactionLayerInitialized_ = true;
+                    }
+                }
+            }
+        }
+        animatorComp_->PlayLayer(2, hitReactionAnimPath_, false, 0.04f, 0.0f, 1.2f);
+        return;
+    }
+
+    // 2. 専用アニメ未指定時: プロシージャル3関節減衰スプリングのけぞり（Spine1 -> Spine2 -> Neck）を起動
+    isHitRecoiling_ = true;
+    hitRecoilTimer_ = 0.0f;
+    hitRecoilSideSign_ = Irufemi::Random::GeneratorFloat(-1.0f, 1.0f);
+    if (std::abs(hitRecoilSideSign_) < 0.35f) {
+        hitRecoilSideSign_ = (hitRecoilSideSign_ >= 0.0f) ? 0.65f : -0.65f;
+    }
+}
+
+void PlayerDamageVisualizerComponent::ClearHitReactionOffsets() {
+    isHitRecoiling_ = false;
+    hitRecoilTimer_ = 0.0f;
+    if (animatorComp_) {
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Spine1");
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Spine2");
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Neck");
+    }
+}
+
+void PlayerDamageVisualizerComponent::UpdateHitReaction(float dtGame) {
+    if (!isHitRecoiling_ || dtGame <= 0.0f) {
+        return;
+    }
+    if (!animatorComp_ && gameObject_) {
+        animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    }
+    if (!animatorComp_) {
+        isHitRecoiling_ = false;
+        return;
+    }
+
+    constexpr float kRecoilDuration = 0.34f;
+    constexpr float kDamping = 9.5f;
+    constexpr float kFrequency = 20.0f;
+
+    hitRecoilTimer_ += dtGame;
+    if (hitRecoilTimer_ >= kRecoilDuration) {
+        ClearHitReactionOffsets();
+        return;
+    }
+
+    // 位相遅れ付き減衰振動スプリング関数 θ(t) = exp(-λt) * sin(ωt)
+    auto evalSpring = [](float t) -> float {
+        if (t <= 0.0f) {
+            return 0.0f;
+        }
+        return std::exp(-kDamping * t) * std::sin(kFrequency * t);
+    };
+
+    const float sSpine1 = evalSpring(hitRecoilTimer_);
+    const float sSpine2 = evalSpring(hitRecoilTimer_ - 0.03f);
+    const float sNeck = evalSpring(hitRecoilTimer_ - 0.06f);
+
+    // 体幹 -> 胸 -> 首へムチのように伝播する3関節のけぞりクォータニオンを加算（Hipsの飛行オフセットは非破壊）
+    animatorComp_->SetBoneRotationOffset(
+        "mixamorig:Spine1",
+        Irufemi::Math::ToQuaternionFromEuler({-0.30f * sSpine1, 0.08f * hitRecoilSideSign_ * sSpine1,
+                                              0.12f * hitRecoilSideSign_ * sSpine1}));
+    animatorComp_->SetBoneRotationOffset(
+        "mixamorig:Spine2",
+        Irufemi::Math::ToQuaternionFromEuler({-0.24f * sSpine2, 0.14f * hitRecoilSideSign_ * sSpine2,
+                                              0.08f * hitRecoilSideSign_ * sSpine2}));
+    animatorComp_->SetBoneRotationOffset(
+        "mixamorig:Neck",
+        Irufemi::Math::ToQuaternionFromEuler({-0.28f * sNeck, 0.20f * hitRecoilSideSign_ * sNeck, 0.0f}));
 }
 
 void PlayerDamageVisualizerComponent::HideInGameHUD() {
@@ -338,6 +472,7 @@ void PlayerDamageVisualizerComponent::TriggerDeathVisuals() {
         transform->CheckAndComputeMatrix();
         deathWorldPos_ = transform->GetWorldPosition();
         deathWorldRot_ = transform->GetWorldRotation();
+        deathWorldRotQuat_ = transform->GetWorldRotationQuat();
         originalLocalPos_ = transform->GetPosition(); // ローカル座標を確実に保存！
         originalScale_ = transform->GetWorldScale();
     }
@@ -415,9 +550,27 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
         p.endColor = {0.1f, 0.5f, 1.2f, 0.0f};    // 宇宙に溶ける深青プラズマ煙
         p.dissolveEdgeColor = {1.5f, 2.5f, 4.0f, 1.0f};
 
-        // 自機シルエットから完全爆散！
-        voxelManager->PlayExplosion("resources/model/PlayerCraft/PlayerCraft.obj", deathWorldPos_, deathWorldRot_,
-                                    {0.0f, 0.0f, 0.0f}, originalScale_, p, {8, 8, 8});
+        // 現在の描画モデル（SkinnedMeshRendererのオフセット含む）と完全一致する座標・回転・スケールで爆散！
+        ResolveVoxelModelPath();
+        Irufemi::Vector3 explosionPos = deathWorldPos_;
+        Irufemi::Vector3 explosionRot = deathWorldRot_;
+        Irufemi::Vector3 explosionScale = originalScale_;
+
+        if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+            Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(skinned->GetLocalOffsetRotation());
+            Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(deathWorldRotQuat_, offsetRot);
+            Irufemi::Vector3 rotatedOffset =
+                Irufemi::Math::RotateVector(skinned->GetLocalOffsetPosition(), deathWorldRotQuat_);
+
+            explosionPos = Irufemi::Math::Add(deathWorldPos_, rotatedOffset);
+            explosionRot = Irufemi::Math::ToEuler(combinedRot);
+            const auto& localScale = skinned->GetLocalOffsetScale();
+            explosionScale = {originalScale_.x * localScale.x, originalScale_.y * localScale.y,
+                              originalScale_.z * localScale.z};
+        }
+
+        voxelManager->PlayExplosion(voxelModelPath_, explosionPos, explosionRot, {0.0f, 0.0f, 0.0f}, explosionScale, p,
+                                    {8, 8, 8});
     }
 
     // ② 音響レイヤリング: 空間破壊重低音 + ボクセル結晶大破砕音
@@ -497,6 +650,9 @@ void PlayerDamageVisualizerComponent::Update() {
             }
         }
     }
+
+    // ハイブリッド被弾リアクション（プロシージャル3関節スプリング）の更新（GetGameDeltaTime基準・時間停止対応）
+    UpdateHitReaction(dtGame);
 
     // 死亡演出ステートマシンの更新（実時間 dtReal 依存）
     UpdateDeathSequence(dtReal);

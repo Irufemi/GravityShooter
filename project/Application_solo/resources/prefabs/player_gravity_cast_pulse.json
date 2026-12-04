@@ -1,0 +1,122 @@
+{
+  "name": "GravityCastPulseRoot",
+  "isFolder": false,
+  "isActive": true,
+  "components": [
+    {
+      "type": "TransformComponent",
+      "data": {
+        "position": [ 0.0, 0.0, 0.0 ],
+        "rotation": [ 0.0, 0.0, 0.0 ],
+        "scale": [ 1.0, 1.0, 1.0 ]
+      }
+    },
+    {
+      "type": "LifetimeComponent",
+      "data": {
+        "lifeTime": 0.35
+      }
+    }
+  ],
+  "children": [
+    {
+      "name": "HandSingularityFlash",
+      "components": [
+        {
+          "type": "TransformComponent"
+        },
+        {
+          "type": "ParticleEmitterComponent",
+          "data": {
+            "ParticleData": {
+              "texturePath": "resources/circle.png",
+              "blendMode": 2,
+              "depthWrite": 2,
+              "emitOnAwake": true,
+              "burstCountOnAwake": 1,
+              "emitType": 0,
+              "emissionRate": 0.0,
+              "radius": 0.01,
+              "direction": [ 0.0, 0.0, 0.0 ],
+              "lifeTimeMin": 0.12,
+              "lifeTimeMax": 0.16,
+              "startScale": [ 0.45, 0.45, 0.45 ],
+              "midScale": [ 0.22, 0.22, 0.22 ],
+              "endScale": [ 0.0, 0.0, 0.0 ],
+              "color": [ 0.6, 1.6, 2.4, 0.95 ],
+              "midColor": [ 0.2, 0.9, 1.8, 0.6 ],
+              "endColor": [ 0.05, 0.2, 0.8, 0.0 ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HandGravityRing",
+      "components": [
+        {
+          "type": "TransformComponent"
+        },
+        {
+          "type": "ParticleEmitterComponent",
+          "data": {
+            "ParticleData": {
+              "texturePath": "resources/texture/ring.png",
+              "blendMode": 2,
+              "depthWrite": 2,
+              "emitOnAwake": true,
+              "burstCountOnAwake": 1,
+              "emitType": 0,
+              "emissionRate": 0.0,
+              "radius": 0.01,
+              "direction": [ 0.0, 0.0, 0.0 ],
+              "lifeTimeMin": 0.18,
+              "lifeTimeMax": 0.24,
+              "startScale": [ 0.14, 0.14, 0.14 ],
+              "midScale": [ 0.62, 0.62, 0.62 ],
+              "endScale": [ 0.92, 0.92, 0.92 ],
+              "color": [ 0.25, 1.2, 2.2, 0.85 ],
+              "midColor": [ 0.35, 0.55, 1.7, 0.45 ],
+              "endColor": [ 0.1, 0.1, 0.8, 0.0 ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "HandGravitonSparks",
+      "components": [
+        {
+          "type": "TransformComponent"
+        },
+        {
+          "type": "ParticleEmitterComponent",
+          "data": {
+            "ParticleData": {
+              "texturePath": "resources/circle2.png",
+              "blendMode": 2,
+              "depthWrite": 2,
+              "emitOnAwake": true,
+              "burstCountOnAwake": 10,
+              "emitType": 0,
+              "emissionRate": 0.0,
+              "radius": 0.05,
+              "spread": 1.0,
+              "speedMin": 1.8,
+              "speedMax": 4.2,
+              "direction": [ 0.0, 0.0, 1.0 ],
+              "lifeTimeMin": 0.16,
+              "lifeTimeMax": 0.26,
+              "startScale": [ 0.07, 0.07, 0.07 ],
+              "midScale": [ 0.04, 0.04, 0.04 ],
+              "endScale": [ 0.005, 0.005, 0.005 ],
+              "color": [ 0.35, 1.3, 2.2, 0.9 ],
+              "midColor": [ 0.4, 0.5, 1.6, 0.5 ],
+              "endColor": [ 0.1, 0.05, 0.6, 0.0 ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

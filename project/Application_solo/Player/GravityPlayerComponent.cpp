@@ -18,6 +18,7 @@
 #include "Platform/Input/Mouse.h"
 #include "Core/Math/Random/Random.h"
 #include "Renderer/Camera/CameraManager.h"
+#include "Renderer/Camera/Camera.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Core/Math/MathFunction.h"
 #include "Physics/CollisionManager.h"
@@ -108,6 +109,7 @@ void GravityPlayerComponent::Start() {
     auto scene = gameObject_->GetScene();
     if (scene) {
         debrisManagerObj_ = scene->FindGameObject("DebrisManager");
+        mainCameraObj_ = scene->FindGameObject("MainCamera");
     }
 
     // --- 人型自機のレイヤードアニメーション＆姿勢補正セットアップ ---
@@ -301,9 +303,10 @@ void GravityPlayerComponent::ExecutePullAction() {
                 scoreMgr->TriggerPopup(CombatPopupType::MaxStock, 0, kMaxStockPopupDuration);
             }
         }
+        PlayRightHandGravityPulse();
         if (auto engine = GetEngine()) {
             if (auto ppManager = engine->GetPostProcessManager()) {
-                ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.12f, 0.48f, 1.2f, 0.03f);
+                ppManager->TriggerGravityDistortion(CalculatePlayerScreenUV(), 0.12f, 0.48f, 1.2f, 0.03f);
             }
         }
         return; // ボスから奪った場合はフリーガレキは吸わない
@@ -356,15 +359,16 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 引き寄せ成功時のコールバック ＆ 重力波ディストーションを発火
+    // 引き寄せ成功時のコールバック ＆ 右手パルス ＆ 重力波ディストーションを発火
     if (pulledDebris) {
         // TODO: ガレキ引き寄せ専用の短尺SEアセット（se_gravity_pull.mp3 等、0.25s前後）を用意して接続する
         if (onPullSucceededCallback_) {
             onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
         }
+        PlayRightHandGravityPulse();
         if (auto engine = GetEngine()) {
             if (auto ppManager = engine->GetPostProcessManager()) {
-                ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.10f, 0.45f, 1.1f, 0.025f);
+                ppManager->TriggerGravityDistortion(CalculatePlayerScreenUV(), 0.10f, 0.45f, 1.1f, 0.025f);
             }
         }
     }
@@ -447,6 +451,7 @@ void GravityPlayerComponent::ExecuteThrowAction() {
     }
 
     isThrowing_ = true;
+    isFirstThrowShot_ = true;
     throwTimer_ = throwInterval_; // 即座に1発目を撃つため
     if (onThrowStartedCallback_) {
         onThrowStartedCallback_(static_cast<int>(lockonCount), throwRemainingCount_);
@@ -492,6 +497,16 @@ void GravityPlayerComponent::UpdateThrowing() {
                 comp->SetOwnerObject(gameObject_->shared_from_this());
                 comp->SetState(DebrisState::Thrown);
                 // TODO: 瓦礫射出専用の短尺SEを用意できたら再生を追加する
+
+                // 【Juice】右手ボーンソケットからの重力パルス放出・軽快リコイルシェイク・連射モーション再同期
+                PlayRightHandGravityPulse();
+                TriggerThrowRecoilShake();
+                if (!isFirstThrowShot_ && animatorComp_) {
+                    animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf",
+                                             false, 0.04f, 0.65f, 1.35f);
+                }
+                isFirstThrowShot_ = false;
+
                 Irufemi::Vector3 debrisPos = debris->GetComponent<Irufemi::TransformComponent>()->GetWorldPosition();
 
                 if (throwTarget && throwTarget->GetIsActive()) {
@@ -525,6 +540,93 @@ void GravityPlayerComponent::UpdateThrowing() {
                     }
                 }
             }
+        }
+    }
+}
+
+Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
+    constexpr Irufemi::Vector2 kFallbackUV{0.5f, 0.55f};
+    auto engine = GetEngine();
+    if (!engine || !gameObject_) {
+        return kFallbackUV;
+    }
+
+    auto* cameraManager = engine->GetCameraManager();
+    auto* camera = cameraManager ? cameraManager->GetActiveCamera() : nullptr;
+    if (!camera) {
+        return kFallbackUV;
+    }
+
+    // 右手ボーンソケットが取得できれば右手座標、未取得時は自機ワールド座標を歪み中心にする
+    Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};
+    bool hasPos = false;
+    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+        if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+            worldPos = *handPos;
+            hasPos = true;
+        }
+    }
+    if (!hasPos) {
+        if (auto transform = GetTransform()) {
+            worldPos = transform->GetWorldPosition();
+            hasPos = true;
+        }
+    }
+    if (!hasPos) {
+        return kFallbackUV;
+    }
+
+    const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
+    constexpr float kMinProjectionW = 0.001f;
+    const float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
+                    viewProj.m[3][3];
+    if (w <= kMinProjectionW) {
+        return kFallbackUV;
+    }
+
+    const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
+    const float u = std::clamp((clipPos.x + 1.0f) * 0.5f, 0.05f, 0.95f);
+    const float v = std::clamp((1.0f - clipPos.y) * 0.5f, 0.05f, 0.95f);
+    return {u, v};
+}
+
+void GravityPlayerComponent::PlayRightHandGravityPulse() const {
+    if (!gameObject_) {
+        return;
+    }
+    auto* fxMgr = EffectManagerComponent::GetInstance();
+    if (!fxMgr) {
+        return;
+    }
+
+    Irufemi::Vector3 spawnPos{0.0f, 0.0f, 0.0f};
+    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+        if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+            spawnPos = *handPos;
+            fxMgr->PlayEffect("GravityCastPulse", spawnPos);
+            return;
+        }
+    }
+    if (auto transform = GetTransform()) {
+        spawnPos = transform->GetWorldPosition();
+        fxMgr->PlayEffect("GravityCastPulse", spawnPos);
+    }
+}
+
+void GravityPlayerComponent::TriggerThrowRecoilShake() {
+    auto camObj = mainCameraObj_.lock();
+    if (!camObj && gameObject_) {
+        if (auto scene = gameObject_->GetScene()) {
+            camObj = scene->FindGameObject("MainCamera");
+            mainCameraObj_ = camObj;
+        }
+    }
+    if (camObj) {
+        if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
+            constexpr float kRecoilShakeIntensity = 0.08f;
+            constexpr int kRecoilShakeFrames = 4;
+            constexpr float kRecoilShakeFrequency = 24.0f;
+            shake->PlayShake(kRecoilShakeIntensity, kRecoilShakeFrames, kRecoilShakeFrequency);
         }
     }
 }

@@ -79,6 +79,13 @@ public:
     void SetLayerWeight(uint32_t layerIndex, float weight);
 
     /**
+     * @brief 特定レイヤーの合成モード（Override / Additive）を設定する
+     * @param[in] layerIndex レイヤー番号
+     * @param[in] mode 合成モード
+     */
+    void SetLayerBlendMode(uint32_t layerIndex, Animator::LayerBlendMode mode);
+
+    /**
      * @brief 特定レイヤーが再生中かどうかを取得する
      * @param[in] layerIndex レイヤー番号
      * @return 再生中なら true

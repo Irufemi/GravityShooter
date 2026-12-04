@@ -28,6 +28,7 @@ void EffectManagerComponent::OnRegisterProperties() {
     RegisterProperty("Boss Explosion Effect Path", &bossExplosionEffectPath_);
     RegisterProperty("Enemy Explosion Effect Path", &enemyExplosionEffectPath_);
     RegisterProperty("Debris Trail Effect Path", &debrisTrailEffectPath_);
+    RegisterProperty("Gravity Cast Pulse Effect Path", &gravityCastPulseEffectPath_);
 }
 
 void EffectManagerComponent::Initialize() {
@@ -38,6 +39,7 @@ void EffectManagerComponent::Initialize() {
     effectDictionary_["BossExplosion"] = bossExplosionEffectPath_;
     effectDictionary_["EnemyExplosion"] = enemyExplosionEffectPath_;
     effectDictionary_["DebrisTrail"] = debrisTrailEffectPath_;
+    effectDictionary_["GravityCastPulse"] = gravityCastPulseEffectPath_;
 }
 
 void EffectManagerComponent::Start() {

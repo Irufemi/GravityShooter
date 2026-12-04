@@ -354,7 +354,7 @@
                 "Nozzle Offset": [
                   0.0,
                   0.0,
-                  -0.47999998927116394
+                  0.0
                 ]
               },
               "type": "PlayerThrusterVisualizerComponent"
@@ -2615,8 +2615,9 @@
             "Debris Trail Effect Path": "resources/prefabs/debris_trail_effect.json",
             "Dust Effect Path": "resources/prefabs/debris_dust_effect.json",
             "Enemy Explosion Effect Path": "resources/prefabs/enemy_explosion_effect.json",
+            "Gravity Cast Pulse Effect Path": "resources/prefabs/player_gravity_cast_pulse.json",
             "Hit Effect Path": "resources/prefabs/normal_attack_hit_effect.json",
-            "Thruster Effect Path": "resources/prefabs/player_thruster_effect.json"
+            "Thruster Effect Path": "resources/prefabs/player_gravity_aura_effect.json"
           },
           "type": "EffectManagerComponent"
         }

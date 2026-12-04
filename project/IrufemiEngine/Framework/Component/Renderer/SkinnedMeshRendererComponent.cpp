@@ -362,4 +362,53 @@ void SkinnedMeshRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS
     }
 }
 
+std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatrix(const std::string& boneName) const {
+    if (!animatedMesh_) {
+        return std::nullopt;
+    }
+
+    const SkeletonPose* pose = poseOverride_ ? poseOverride_ : animatedMesh_->GetInternalSkeletonPose();
+    if (!pose || !pose->data) {
+        return std::nullopt;
+    }
+
+    auto it = pose->data->jointMap.find(boneName);
+    if (it == pose->data->jointMap.end()) {
+        return std::nullopt;
+    }
+
+    const int32_t jointIndex = it->second;
+    if (jointIndex < 0 || static_cast<size_t>(jointIndex) >= pose->jointPoses.size()) {
+        return std::nullopt;
+    }
+
+    auto transform = GetTransform();
+    if (!transform) {
+        return std::nullopt;
+    }
+
+    Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
+    Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
+    Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
+
+    Irufemi::Vector3 rotatedOffsetPos = Irufemi::Math::RotateVector(localOffsetPosition_, parentRot);
+    Irufemi::Vector3 finalPos = Irufemi::Math::Add(transform->GetWorldPosition(), rotatedOffsetPos);
+
+    Irufemi::Vector3 pScale = transform->GetWorldScale();
+    Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
+                                   pScale.z * localOffsetScale_.z};
+
+    Irufemi::Matrix4x4 modelWorldMatrix = Irufemi::Math::MakeAffineMatrix(finalScale, combinedRot, finalPos);
+    return Irufemi::Math::Multiply(pose->jointPoses[static_cast<size_t>(jointIndex)].skeletonSpaceMatrix,
+                                   modelWorldMatrix);
+}
+
+std::optional<Irufemi::Vector3> SkinnedMeshRendererComponent::GetBoneWorldPosition(const std::string& boneName) const {
+    auto boneMat = GetBoneWorldMatrix(boneName);
+    if (!boneMat.has_value()) {
+        return std::nullopt;
+    }
+    return Irufemi::Vector3{boneMat->m[3][0], boneMat->m[3][1], boneMat->m[3][2]};
+}
+
 } // namespace Irufemi

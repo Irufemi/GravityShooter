@@ -180,6 +180,20 @@ public: // 静的ヘルパ
                                      const BoneMask& mask, float layerWeight = 1.0f, bool applyRootTranslation = false);
 
     /**
+     * @brief 加算（Additive）アニメーションをSkeletonPoseに加算合成する（UE5 Additive Animation 準拠）
+     * @details 対象アニメーションの基準時刻（t=0）からの差分（回転・平行移動）を抽出し、ベースポーズに乗算・加算します。
+     * @param[in,out] skeleton 対象のSkeletonPose（すでにベースアニメーションが適用された状態）
+     * @param[in] additiveAnim 加算するアニメーション
+     * @param[in] animTime アニメーションの再生時刻
+     * @param[in] mask 対象ボーンマスク（nullptrまたは無効マスクの場合は全ボーンへ適用）
+     * @param[in] layerWeight レイヤー全体の重み（0.0〜1.0）
+     * @param[in] applyRootTranslation ルート移動を加算するか
+     */
+    static void ApplyAdditiveAnimation(SkeletonPose& skeleton, const Animation& additiveAnim, float animTime,
+                                       const BoneMask* mask = nullptr, float layerWeight = 1.0f,
+                                       bool applyRootTranslation = false);
+
+    /**
      * @brief 特定のボーンに対して動的なプロシージャル回転オフセットを適用する（Aim Offset / 前傾チルト用）
      * @param[in,out] skeleton 対象のSkeletonPose
      * @param[in] jointIndex 対象ジョイントのインデックス

@@ -489,6 +489,55 @@ void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animat
     }
 }
 
+void AnimationManager::ApplyAdditiveAnimation(SkeletonPose& skeleton, const Animation& additiveAnim, float animTime,
+                                              const BoneMask* mask, float layerWeight, bool applyRootTranslation) {
+    if (!skeleton.data || layerWeight <= 0.0f) {
+        return;
+    }
+
+    const float clampedLayerWeight = std::clamp(layerWeight, 0.0f, 1.0f);
+    const bool useMask = (mask != nullptr && mask->IsValid());
+    const Irufemi::Quaternion identityQuat = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    for (const auto& [nodeName, nodeAnim] : additiveAnim.nodeAnimations) {
+        auto it = skeleton.data->jointMap.find(nodeName);
+        if (it == skeleton.data->jointMap.end()) {
+            continue;
+        }
+
+        const size_t jointIndex = static_cast<size_t>(it->second);
+        const float boneWeight = (useMask ? mask->GetWeight(jointIndex) : 1.0f) * clampedLayerWeight;
+        if (boneWeight <= 0.0f) {
+            continue;
+        }
+
+        JointPose& jointPose = skeleton.jointPoses[jointIndex];
+        const JointData& jointData = skeleton.data->joints[jointIndex];
+        const bool isRoot = IsRootMotionJoint(jointData);
+
+        // 基準時刻（t = 0.0f）と現在時刻（animTime）の差分を抽出
+        const Irufemi::Vector3 refTrans = CalculateValue(nodeAnim.translate, 0.0f);
+        const Irufemi::Vector3 curTrans = CalculateValue(nodeAnim.translate, animTime);
+
+        const Irufemi::Quaternion refRot = CalculateValue(nodeAnim.rotate, 0.0f);
+        const Irufemi::Quaternion curRot = CalculateValue(nodeAnim.rotate, animTime);
+
+        if (applyRootTranslation || !isRoot) {
+            Irufemi::Vector3 deltaTrans = Irufemi::Math::Subtract(curTrans, refTrans);
+            jointPose.transform.translate.x += deltaTrans.x * boneWeight;
+            jointPose.transform.translate.y += deltaTrans.y * boneWeight;
+            jointPose.transform.translate.z += deltaTrans.z * boneWeight;
+        }
+
+        // 差分クォータニオン Δq = refRot^-1 * curRot を重み補間してベース姿勢へ乗算加算
+        Irufemi::Quaternion invRefRot = Irufemi::Math::Inverse(refRot);
+        Irufemi::Quaternion deltaRot = Irufemi::Math::Normalize(Irufemi::Math::Multiply(invRefRot, curRot));
+        Irufemi::Quaternion weightedDelta = Irufemi::Math::Slerp(identityQuat, deltaRot, boneWeight);
+        jointPose.transform.rotate =
+            Irufemi::Math::Normalize(Irufemi::Math::Multiply(jointPose.transform.rotate, weightedDelta));
+    }
+}
+
 void AnimationManager::ApplyBoneRotationOffset(SkeletonPose& skeleton, int32_t jointIndex,
                                                const Quaternion& offsetRotation) {
     if (!skeleton.data || jointIndex < 0 || static_cast<size_t>(jointIndex) >= skeleton.jointPoses.size()) {

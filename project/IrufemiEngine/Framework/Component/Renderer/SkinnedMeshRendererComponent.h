@@ -3,6 +3,7 @@
 #include "Framework/Component/Component.h"
 #include "Renderer/Object/3D/AnimationModel/AnimatedMeshObject.h"
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include "Resource/Model/Data/ObjModel.h"
@@ -202,6 +203,29 @@ public:
     void SetLocalOffsetScale(const Irufemi::Vector3& scale) {
         localOffsetScale_ = scale;
     }
+
+    /**
+     * @brief 読み込まれているモデルファイルパスを取得する
+     * @return モデルファイルパス
+     */
+    const std::string& GetModelFilename() const {
+        return modelFilename_;
+    }
+
+    /**
+     * @brief 指定したボーン（ソケット）の現在のワールド空間行列を取得する
+     * @details 現在のスケルトン姿勢（skeletonSpaceMatrix）と本コンポーネントのワールド行列・オフセットを合成して返します。
+     * @param[in] boneName 対象ボーン名（例: "mixamorig:RightHand"）
+     * @return ボーンが見つかった場合はワールド行列、未ロード・未発見時は std::nullopt
+     */
+    [[nodiscard]] std::optional<Irufemi::Matrix4x4> GetBoneWorldMatrix(const std::string& boneName) const;
+
+    /**
+     * @brief 指定したボーン（ソケット）の現在のワールド座標を取得する
+     * @param[in] boneName 対象ボーン名（例: "mixamorig:RightHand"）
+     * @return ボーンが見つかった場合はワールド座標、未ロード・未発見時は std::nullopt
+     */
+    [[nodiscard]] std::optional<Irufemi::Vector3> GetBoneWorldPosition(const std::string& boneName) const;
 
 private:
     std::unique_ptr<Irufemi::AnimatedMeshObject> animatedMesh_;

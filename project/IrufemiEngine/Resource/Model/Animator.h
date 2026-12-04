@@ -35,6 +35,15 @@ public:
     using LayerIndex = uint32_t;
 
     /**
+     * @enum LayerBlendMode
+     * @brief レイヤー合成方式（Override: 上書き / Additive: 基準姿勢からの差分加算）
+     */
+    enum class LayerBlendMode {
+        Override, ///< ベース姿勢に対して指定ウェイトで上書き補間（標準）
+        Additive  ///< 対象アニメーションの基準時刻(t=0)との差分をベース姿勢へ加算合成
+    };
+
+    /**
      * @brief 特定レイヤーでアニメーションを再生する（Layer 0はベースレイヤー）
      * @param[in] layerIndex レイヤー番号（1以上はオーバーレイレイヤー）
      * @param[in] filename アニメーションファイル名
@@ -66,6 +75,20 @@ public:
      * @param[in] weight レイヤー全体の重み (0.0f ~ 1.0f)
      */
     void SetLayerWeight(LayerIndex layerIndex, float weight);
+
+    /**
+     * @brief 特定レイヤーの合成モード（Override / Additive）を設定する
+     * @param[in] layerIndex レイヤー番号
+     * @param[in] mode 合成モード
+     */
+    void SetLayerBlendMode(LayerIndex layerIndex, LayerBlendMode mode);
+
+    /**
+     * @brief 特定レイヤーの合成モードを取得する
+     * @param[in] layerIndex レイヤー番号
+     * @return 現在の合成モード
+     */
+    [[nodiscard]] LayerBlendMode GetLayerBlendMode(LayerIndex layerIndex) const;
 
     /**
      * @brief 特定レイヤーが再生中かどうかを取得する
@@ -166,6 +189,7 @@ private:
         bool isLooping = true;
         bool isPlaying = false;
         BoneMask mask;
+        LayerBlendMode blendMode = LayerBlendMode::Override;
 
         // レイヤー内クロスフェード用
         std::shared_ptr<Animation> previousAnimation;

@@ -1,0 +1,102 @@
+{
+  "name": "PlayerThrusterRoot",
+  "isFolder": false,
+  "isActive": true,
+  "components": [
+    {
+      "type": "TransformComponent",
+      "data": {
+        "position": [ 0.0, 0.0, 0.0 ],
+        "rotation": [ 0.0, 0.0, 0.0 ],
+        "scale": [ 1.0, 1.0, 1.0 ]
+      }
+    }
+  ],
+  "children": [
+    {
+      "name": "GravitonWakeMist",
+      "components": [
+        {
+          "type": "TransformComponent",
+          "data": {
+            "position": [ 0.0, 0.0, 0.0 ],
+            "rotation": [ 0.0, 0.0, 0.0 ],
+            "scale": [ 1.0, 1.0, 1.0 ]
+          }
+        },
+        {
+          "type": "ParticleEmitterComponent",
+          "data": {
+            "ParticleData": {
+              "texturePath": "resources/noise_circle.png",
+              "blendMode": 2,
+              "depthWrite": 2,
+              "emitOnAwake": true,
+              "enableRandomRotation": true,
+              "emitType": 4,
+              "areaSize": [ 0.55, 1.05, 0.40 ],
+              "emissionRate": 36.0,
+              "direction": [ 0.0, 0.0, 0.0 ],
+              "spread": 0.6,
+              "velocity": 0.25,
+              "damping": 0.06,
+              "gravity": -0.22,
+              "jitter": 0.004,
+              "lifeTimeMin": 0.45,
+              "lifeTimeMax": 0.85,
+              "midPoint": 0.35,
+              "startScale": [ 0.16, 0.16, 0.16 ],
+              "midScale": [ 0.24, 0.24, 0.24 ],
+              "endScale": [ 0.04, 0.04, 0.04 ],
+              "color": [ 0.04, 0.42, 0.72, 0.28 ],
+              "midColor": [ 0.02, 0.16, 0.52, 0.16 ],
+              "endColor": [ 0.00, 0.03, 0.22, 0.0 ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "AntiGravityMotes",
+      "components": [
+        {
+          "type": "TransformComponent",
+          "data": {
+            "position": [ 0.0, 0.0, 0.0 ],
+            "rotation": [ 0.0, 0.0, 0.0 ],
+            "scale": [ 1.0, 1.0, 1.0 ]
+          }
+        },
+        {
+          "type": "ParticleEmitterComponent",
+          "data": {
+            "ParticleData": {
+              "texturePath": "resources/circle2.png",
+              "blendMode": 2,
+              "depthWrite": 2,
+              "emitOnAwake": true,
+              "emitType": 4,
+              "areaSize": [ 0.65, 1.20, 0.50 ],
+              "emissionRate": 68.0,
+              "direction": [ 0.0, 0.0, 0.0 ],
+              "spread": 1.0,
+              "velocity": 0.30,
+              "damping": 0.05,
+              "gravity": -0.45,
+              "jitter": 0.005,
+              "lifeTimeMin": 0.55,
+              "lifeTimeMax": 1.10,
+              "midPoint": 0.40,
+              "startScale": [ 0.045, 0.045, 0.045 ],
+              "midScale": [ 0.032, 0.032, 0.032 ],
+              "endScale": [ 0.0, 0.0, 0.0 ],
+              "color": [ 0.05, 0.95, 1.55, 0.85 ],
+              "midColor": [ 0.02, 0.40, 1.15, 0.50 ],
+              "endColor": [ 0.00, 0.05, 0.45, 0.0 ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -155,12 +155,18 @@ void Animator::Update(SkeletonPose& targetPose) {
             }
         }
 
-        if (layer.animation) {
-            if (layer.mask.IsValid()) {
-                AnimationManager::ApplyMaskedAnimation(targetPose, *layer.animation, layer.time, layer.mask,
+        const Animation* activeAnim = layer.animation ? layer.animation.get() : layer.previousAnimation.get();
+        float activeTime = layer.animation ? layer.time : layer.previousTime;
+        if (activeAnim) {
+            if (layer.blendMode == LayerBlendMode::Additive) {
+                const BoneMask* maskPtr = layer.mask.IsValid() ? &layer.mask : nullptr;
+                AnimationManager::ApplyAdditiveAnimation(targetPose, *activeAnim, activeTime, maskPtr,
+                                                         currentLayerWeight, false);
+            } else if (layer.mask.IsValid()) {
+                AnimationManager::ApplyMaskedAnimation(targetPose, *activeAnim, activeTime, layer.mask,
                                                        currentLayerWeight, false);
             } else {
-                AnimationManager::ApplyAnimation(targetPose, *layer.animation, layer.time, false);
+                AnimationManager::ApplyAnimation(targetPose, *activeAnim, activeTime, false);
             }
         }
     }
@@ -318,6 +324,20 @@ void Animator::SetLayerWeight(LayerIndex layerIndex, float weight) {
         layers_.resize(layerIndex + 1);
     }
     layers_[layerIndex].weight = std::clamp(weight, 0.0f, 1.0f);
+}
+
+void Animator::SetLayerBlendMode(LayerIndex layerIndex, LayerBlendMode mode) {
+    if (layers_.size() <= layerIndex) {
+        layers_.resize(layerIndex + 1);
+    }
+    layers_[layerIndex].blendMode = mode;
+}
+
+Animator::LayerBlendMode Animator::GetLayerBlendMode(LayerIndex layerIndex) const {
+    if (layerIndex < layers_.size()) {
+        return layers_[layerIndex].blendMode;
+    }
+    return LayerBlendMode::Override;
 }
 
 bool Animator::IsLayerPlaying(LayerIndex layerIndex) const {

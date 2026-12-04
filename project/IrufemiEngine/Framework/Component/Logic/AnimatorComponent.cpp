@@ -114,6 +114,12 @@ void AnimatorComponent::SetLayerWeight(uint32_t layerIndex, float weight) {
     }
 }
 
+void AnimatorComponent::SetLayerBlendMode(uint32_t layerIndex, Animator::LayerBlendMode mode) {
+    if (animator_) {
+        animator_->SetLayerBlendMode(layerIndex, mode);
+    }
+}
+
 bool AnimatorComponent::IsLayerPlaying(uint32_t layerIndex) const {
     if (animator_) {
         return animator_->IsLayerPlaying(layerIndex);
