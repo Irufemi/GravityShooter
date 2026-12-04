@@ -93,7 +93,7 @@ void PlayerDamageVisualizerComponent::Start() {
         // 被弾イベントリスナーを登録
         healthComp_->AddOnDamageTakenListener([this](int damage) {
             (void)damage;
-            SoundHelper::Play(GameSE::ResultImpact, 0.75f, 0.75f);
+            // TODO: 自機通常被弾専用のSEアセット（se_player_hit.mp3 等）を用意して接続する
             TriggerDamageFlash();
             TriggerCameraShake();
             TriggerScreenEffect();

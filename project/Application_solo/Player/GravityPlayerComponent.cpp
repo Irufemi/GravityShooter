@@ -290,8 +290,8 @@ void GravityPlayerComponent::ExecutePullAction() {
             targetingComp_->ClearTargets();
         }
 
-        // 【Juice】シールド強奪成功のSE・重力波ディストーション・満タン通知
-        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.25f);
+        // 【Juice】シールド強奪の重力波ディストーション・満タン通知
+        // TODO: シールド強奪専用のSEアセット（se_shield_steal.mp3 等）を用意して接続する
         if (onPullSucceededCallback_) {
             onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), true);
         }
@@ -356,9 +356,9 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 引き寄せ成功時のみ SE ＆ 重力波ディストーションを発火
+    // 引き寄せ成功時のコールバック ＆ 重力波ディストーションを発火
     if (pulledDebris) {
-        SoundHelper::Play(GameSE::GravityWarp, 0.65f);
+        // TODO: ガレキ引き寄せ専用の短尺SEアセット（se_gravity_pull.mp3 等、0.25s前後）を用意して接続する
         if (onPullSucceededCallback_) {
             onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
         }

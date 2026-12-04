@@ -218,7 +218,8 @@
 - [x] **HUD・レティクル展開アニメーション（ReticleUIComponent）**
   - [x] FCSオンライン時のスプリング展開アニメーション（初期スケール 2.2x $\to$ 1.0x 収縮・オーバーシュート）
   - [x] 起動エミッシブ閃光パルス同期
-
+
+
 
 ## 13. スコア・リワード＆リザルト評価システム
 - [x] **マルチロック一斉殲滅特化型スコア基盤 (ScoreManagerComponent)**
@@ -301,3 +302,22 @@
   - **設計仕様**:
     - 引き寄せ射程内のガレキに対し、3D空間上の薄いサイバーコーナーブラケット（`[ 4.8t ]` 等の質量テキスト付き）を半透明オーバーレイ描画。
     - 3Dモデル側には一切手を加えず、純粋なコックピットUIセンサーとして機能させる。
+
+---
+
+## 15. サウンド（専用SEアセット追加・差し替えTODO）
+既存UI音や長尺SEの無理な流用を排除し、評価・サウンド実装時に漏れなく専用アセットを接続するための管理リスト。
+
+### 15.1 最優先（現在無音＋コード内TODO残置）
+- [ ] **`se_gravity_pull.mp3`（ガレキ引き寄せ・重力捕縛）**: `Player/GravityPlayerComponent.cpp`（0.25s前後のキレのある短尺吸引音。`0.22s` 連続捕縛でも濁らない設計）
+- [ ] **`se_debris_throw.mp3`（ガレキ射出・投擲）**: `Player/GravityPlayerComponent.cpp`（風切り＋重力加速の射出音）
+- [ ] **`se_shield_steal.mp3`（敵・ボスからのシールド強奪）**: `Player/GravityPlayerComponent.cpp`（シールド剥ぎ取り＋重力吸引のインパクト音）
+- [ ] **`se_shield_deflect.mp3`（シールド展開中の敵本体ダメージ弾き）**: `RailMechanics/RailShooterEnemyComponent.cpp`（硬質エネルギー防御リフレクト音）
+- [ ] **`se_player_hit.mp3`（自機通常被弾）**: `Player/PlayerDamageVisualizerComponent.cpp`（装甲被弾衝撃＋軽い警告音）
+- [ ] **`se_boss_warning.mp3`（ボス終盤出現警告）**: `Combat/Boss/BossComponent.cpp`（低音アラーム／重力異常警報サイレン）
+
+### 15.2 優先度中（既存UI/演出音の流用 → 将来的に専用音化）
+- [ ] **ボスコア露出専用SE**: `Combat/Boss/BossStateCoreExposed.cpp`（現在 `GameSE::HudSnap` を流用）
+- [ ] **チュートリアル完了専用SE**: `Level/TutorialDirectorComponent.cpp`（現在 `GameSE::RankStamp` を流用）
+- [ ] **自機撃破特異点収束専用SE**: `Player/PlayerDeathStates.cpp`（現在 `GameSE::LaunchCharge` を流用）
+- [ ] **ロックオン確定／解除専用SE**: `Player/PlayerTargetingComponent.cpp`（現在 `GameSE::HudSnap` / `GameSE::MenuCancel` を流用）

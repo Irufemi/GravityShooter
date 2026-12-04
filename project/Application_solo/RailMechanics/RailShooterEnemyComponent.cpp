@@ -578,7 +578,7 @@ void RailShooterEnemyComponent::TakeDamage(int damage) {
 
     // シールド展開中は本体へのダメージを弾き、「まずシールドを剥がす・奪う」ことを明確にフィードバック
     if (HasActiveShield()) {
-        SoundHelper::Play(GameSE::HudSnap, 0.72f, 0.58f);
+        // TODO: シールド防御弾き専用のSEアセット（se_shield_deflect.mp3 等）を用意して接続する
         if (auto maskComp = gameObject_->GetComponent<Irufemi::EffectMaskComponent>()) {
             if (!hasCachedOriginalOutline_) {
                 originalOutlineColor_ = maskComp->GetCustomParams().color1;

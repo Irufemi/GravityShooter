@@ -203,14 +203,14 @@ void BossComponent::ActivateBossCombat() {
         droneManager_->DeployDrones(gameObject_->shared_from_this(), initialDroneCount_, bulletManager_);
     }
 
-    // 遅延出現（Wave終盤登場）時は警告バナー＆SEで決戦開始を演出
+    // 遅延出現（Wave終盤登場）時は警告バナーで決戦開始を演出
     if (!autoActivateOnStart_) {
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
             scoreMgr->TriggerCenterBanner(L"WARNING // BOSS APPROACHING",
                                           L"GRAVITY SINGULARITY DETECTED — STRIP ITS SHIELD!",
                                           {1.0f, 0.25f, 0.25f, 1.0f}, 2.4f);
         }
-        SoundHelper::Play(GameSE::FcsOnline, 0.9f, 0.72f);
+        // TODO: ボス出現警告専用のSEアセット（se_boss_warning.mp3 等）を用意して接続する
     }
 }
 
