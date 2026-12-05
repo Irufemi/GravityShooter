@@ -1,110 +1,20 @@
 {
     "compute": [
         "GPUCulling",
-        "GpuParticleUpdate",
         "Skinning",
+        "GpuParticleUpdate",
         "GpuParticleInitSort",
         "GpuParticleInitialize",
-        "GpuParticleBitonicSort",
-        "GpuParticleEmit",
-        "VoxelParticleUpdate",
         "VoxelParticleInitialize",
-        "VoxelParticleEmit"
+        "GpuParticleBitonicSort",
+        "VoxelParticleUpdate",
+        "VoxelParticleEmit",
+        "GpuParticleEmit"
     ],
     "graphics": [
         {
-            "blend": 6,
-            "cull": 2,
-            "depth": 1,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Skybox"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Line"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Line"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "BossLightning"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 6,
-            "cull": 2,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
             "blend": 2,
             "cull": 0,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 6,
-            "cull": 2,
-            "depth": 2,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 6,
-            "cull": 2,
-            "depth": 1,
-            "name": "Line"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
             "depth": 0,
             "name": "LightningCrawl"
         },
@@ -115,8 +25,8 @@
             "name": "ShadowSkinning"
         },
         {
-            "blend": 2,
-            "cull": 0,
+            "blend": 0,
+            "cull": 2,
             "depth": 0,
             "name": "LightningCrawl"
         },
@@ -124,7 +34,103 @@
             "blend": 6,
             "cull": 2,
             "depth": 1,
-            "name": "LightningCrawl"
+            "name": "Line"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 2,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Line"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 1,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "Sprite"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "Sprite"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Line"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skybox"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Line"
         },
         {
             "blend": 0,
@@ -137,6 +143,12 @@
             "cull": 2,
             "depth": 1,
             "name": "Skybox"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 1,
+            "name": "LightningCrawl"
         },
         {
             "blend": 6,
@@ -149,18 +161,6 @@
             "cull": 0,
             "depth": 0,
             "name": "Particle"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skybox"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Line"
         },
         {
             "blend": 0,
@@ -175,70 +175,16 @@
             "name": "Skybox"
         },
         {
-            "blend": 3,
-            "cull": 2,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteForBackBuffer"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 2,
+            "blend": 0,
             "cull": 0,
             "depth": 0,
-            "name": "VoxelParticle"
+            "name": "Line"
         },
         {
-            "blend": 6,
-            "cull": 2,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
+            "blend": 1,
+            "cull": 0,
             "depth": 1,
             "name": "Skybox"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Line"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "BossLightning"
-        },
-        {
-            "blend": 3,
-            "cull": 2,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 3,
-            "cull": 2,
-            "depth": 1,
-            "name": "Line"
         },
         {
             "blend": 2,
@@ -247,40 +193,58 @@
             "name": "LuminanceAlpha2D"
         },
         {
+            "blend": 3,
+            "cull": 2,
+            "depth": 1,
+            "name": "Line"
+        },
+        {
             "blend": 0,
             "cull": 2,
             "depth": 1,
             "name": "BossLightning"
         },
         {
-            "blend": 1,
+            "blend": 3,
             "cull": 2,
             "depth": 1,
-            "name": "Batch"
+            "name": "Particle"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "Sprite"
         },
         {
             "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Skinning"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Object3D"
-        },
-        {
-            "blend": 1,
             "cull": 0,
             "depth": 2,
             "name": "Sprite"
         },
         {
-            "blend": 3,
+            "blend": 1,
             "cull": 2,
             "depth": 2,
-            "name": "Sprite"
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Line"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "BossLightning"
         },
         {
             "blend": 0,
@@ -295,147 +259,21 @@
             "name": "Skybox"
         },
         {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Skybox"
+        },
+        {
             "blend": 0,
             "cull": 2,
-            "depth": 2,
-            "name": "Sprite"
+            "depth": 1,
+            "name": "Skybox"
         },
         {
             "blend": 6,
             "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Batch"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Object3D"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skinning"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Object3D"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Batch"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
             "depth": 1,
-            "name": "Batch"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Skinning"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Object3D"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Object3D"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Batch"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "Object3D"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "Batch"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skinning"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Object3D"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Batch"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Batch"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skinning"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Object3D"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
             "name": "DebugPrimitive"
         },
         {
@@ -445,6 +283,12 @@
             "name": "ShadowBatch"
         },
         {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
             "blend": 0,
             "cull": 0,
             "depth": 0,
@@ -452,21 +296,45 @@
         },
         {
             "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
             "cull": 0,
-            "depth": 0,
-            "name": "Batch"
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "BossLightning"
         },
         {
             "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Skinning"
+            "cull": 2,
+            "depth": 1,
+            "name": "Line"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Particle"
         },
         {
             "blend": 2,
             "cull": 0,
             "depth": 0,
-            "name": "Object3D"
+            "name": "BossLightning"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Line"
         },
         {
             "blend": 0,
@@ -487,46 +355,64 @@
             "name": "CosmicNebula"
         },
         {
-            "blend": 1,
-            "cull": 2,
+            "blend": 2,
+            "cull": 0,
             "depth": 0,
-            "name": "Line"
+            "name": "VoxelParticle"
         },
         {
             "blend": 2,
             "cull": 2,
-            "depth": 0,
-            "name": "BossLightning"
+            "depth": 1,
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 1,
+            "name": "DebugPrimitive"
         },
         {
             "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Line"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "BossLightning"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skinning"
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 1,
-            "name": "Object3D"
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatch"
         },
         {
             "blend": 1,
             "cull": 0,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
             "depth": 1,
-            "name": "Batch"
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "DebugPrimitive"
         },
         {
             "blend": 1,
@@ -539,6 +425,18 @@
             "cull": 0,
             "depth": 1,
             "name": "CosmicNebula"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 2,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 2,
+            "name": "Sprite"
         },
         {
             "blend": 0,
@@ -547,18 +445,6 @@
             "name": "ShadowBatch"
         },
         {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
             "blend": 1,
             "cull": 0,
             "depth": 0,
@@ -571,166 +457,262 @@
             "name": "CosmicNebula"
         },
         {
-            "blend": 3,
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Line"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Object3D"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Batch"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skinning"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skinning"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Object3D"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Batch"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Skinning"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "Object3D"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
             "cull": 2,
             "depth": 2,
-            "name": "SpriteBatch"
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "Text"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Skinning"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Skinning"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Text"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 2,
-            "name": "SpriteBatch"
+            "name": "Text"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 2,
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Text"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Text"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "Text"
         },
         {
             "blend": 2,
             "cull": 0,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
             "depth": 0,
             "name": "Line"
         },
         {
             "blend": 1,
-            "cull": 0,
+            "cull": 2,
             "depth": 0,
             "name": "BossLightning"
         },
         {
             "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 3,
-            "cull": 2,
-            "depth": 1,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 3,
-            "cull": 0,
-            "depth": 0,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Text"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "Text"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "TextForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Text"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "Text"
-        },
-        {
-            "blend": 3,
-            "cull": 2,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 2,
             "cull": 0,
             "depth": 1,
             "name": "Line"
         },
         {
-            "blend": 1,
+            "blend": 2,
             "cull": 0,
             "depth": 1,
             "name": "BossLightning"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Text"
         },
         {
             "blend": 2,
@@ -739,28 +721,124 @@
             "name": "Text"
         },
         {
-            "blend": 2,
+            "blend": 0,
             "cull": 2,
             "depth": 1,
             "name": "Text"
         },
         {
-            "blend": 0,
+            "blend": 2,
             "cull": 0,
+            "depth": 0,
+            "name": "Text"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "Skybox"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
             "depth": 1,
             "name": "DebugPrimitive"
         },
         {
             "blend": 1,
-            "cull": 0,
+            "cull": 2,
             "depth": 1,
             "name": "LightningCrawl"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatchForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteBatchForBackBuffer"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpotlightMask"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Text"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skinning"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Object3D"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 1,
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Text"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 0,
             "name": "TextForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Skybox"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "LightningCrawl"
         },
         {
             "blend": 1,
@@ -772,19 +850,187 @@
             "blend": 1,
             "cull": 0,
             "depth": 1,
-            "name": "Line"
+            "name": "DebugPrimitive"
         },
         {
-            "blend": 2,
+            "blend": 0,
             "cull": 0,
             "depth": 1,
-            "name": "BossLightning"
+            "name": "LightningCrawl"
         },
         {
             "blend": 0,
             "cull": 2,
             "depth": 0,
+            "name": "Skybox"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skybox"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skybox"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Text"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "DebugPrimitive"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skybox"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Text"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Batch"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
             "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Particle"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "CosmicNebula"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatchForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteBatchForBackBuffer"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "CosmicNebula"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 2,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "CosmicNebula"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "Particle"
         },
         {
             "blend": 0,
@@ -794,69 +1040,9 @@
         },
         {
             "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 2,
             "cull": 2,
             "depth": 0,
-            "name": "Line"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "BossLightning"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skybox"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skybox"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skybox"
-        },
-        {
-            "blend": 3,
-            "cull": 2,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Skybox"
+            "name": "Object3D"
         },
         {
             "blend": 1,
@@ -865,250 +1051,148 @@
             "name": "Object3D"
         },
         {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skinning"
+        },
+        {
             "blend": 1,
             "cull": 0,
             "depth": 0,
             "name": "Batch"
         },
         {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "FadeOverlay"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "Text"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Particle"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
             "blend": 2,
             "cull": 0,
+            "depth": 1,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 3,
+            "cull": 0,
+            "depth": 0,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 1,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "SpriteBatchForBackBuffer"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Object3D"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Batch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
             "depth": 0,
             "name": "Skinning"
         },
         {
-            "blend": 6,
-            "cull": 2,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
             "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Sprite"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "Text"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skybox"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "Sprite"
-        },
-        {
-            "blend": 0,
             "cull": 0,
             "depth": 2,
             "name": "SpriteBatchForBackBuffer"
         },
         {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatchForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
             "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
             "cull": 0,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
+            "depth": 0,
             "name": "SpriteForBackBuffer"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteForBackBuffer"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Text"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Particle"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "SpriteBatchForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatchForBackBuffer"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "Fog"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Particle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "LightningCrawl"
         },
         {
             "blend": 0,
@@ -1123,32 +1207,200 @@
             "name": "CosmicNebula"
         },
         {
-            "blend": 1,
+            "blend": 2,
             "cull": 2,
-            "depth": 1,
+            "depth": 0,
             "name": "SpriteBatch"
         },
         {
-            "blend": 2,
+            "blend": 1,
             "cull": 2,
-            "depth": 1,
-            "name": "Skybox"
+            "depth": 2,
+            "name": "FadeOverlay"
         },
         {
             "blend": 2,
             "cull": 0,
             "depth": 0,
-            "name": "Skybox"
+            "name": "CosmicNebula"
         },
         {
-            "blend": 2,
+            "blend": 0,
             "cull": 2,
             "depth": 0,
-            "name": "VoxelParticle"
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "Particle"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 2,
+            "name": "SpriteForBackBuffer"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "LightningCrawl"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Sprite"
         },
         {
             "blend": 2,
             "cull": 2,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Sprite"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "Particle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Fog"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 2,
+            "name": "Fog"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 6,
+            "cull": 0,
+            "depth": 1,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
             "depth": 1,
             "name": "LineBatch"
         },
@@ -1159,9 +1411,69 @@
             "name": "EnergyCore"
         },
         {
-            "blend": 1,
+            "blend": 2,
             "cull": 0,
             "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 6,
+            "cull": 2,
+            "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skinning"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "LineBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "VoxelParticle"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "CosmicNebula"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
             "name": "LineBatch"
         },
         {
@@ -1173,170 +1485,50 @@
         {
             "blend": 0,
             "cull": 0,
-            "depth": 1,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
             "depth": 0,
-            "name": "LineBatch"
+            "name": "Skinning"
         },
         {
-            "blend": 0,
+            "blend": 2,
             "cull": 2,
             "depth": 0,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 6,
-            "cull": 0,
-            "depth": 1,
-            "name": "EnergyCore"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "LineBatch"
+            "name": "Sprite"
         },
         {
             "blend": 2,
             "cull": 0,
-            "depth": 1,
+            "depth": 0,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
             "name": "VoxelParticle"
         },
         {
-            "blend": 2,
+            "blend": 0,
             "cull": 0,
             "depth": 0,
-            "name": "LineBatch"
+            "name": "CosmicNebula"
         },
         {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 6,
-            "cull": 2,
-            "depth": 1,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "SpriteForBackBuffer"
-        },
-        {
-            "blend": 0,
+            "blend": 1,
             "cull": 2,
             "depth": 2,
-            "name": "SpriteForBackBuffer"
+            "name": "Sprite"
         },
         {
             "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 2,
             "cull": 0,
-            "depth": 0,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
             "depth": 0,
             "name": "SpriteBatch"
         },
         {
             "blend": 2,
             "cull": 2,
-            "depth": 0,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
             "depth": 1,
-            "name": "DebugPrimitive"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Particle"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "LineBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "Fog"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "SpriteBatchForBackBuffer"
+            "name": "SpriteBatch"
         },
         {
             "blend": 1,
@@ -1345,81 +1537,63 @@
             "name": "SpriteBatch"
         },
         {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "SpriteForBackBuffer"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "LightningCrawl"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "Particle"
-        },
-        {
             "blend": 0,
             "cull": 2,
             "depth": 0,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "Sprite"
+            "name": "Skinning"
         },
         {
             "blend": 0,
-            "cull": 2,
+            "cull": 0,
             "depth": 1,
             "name": "Skinning"
         },
         {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "AOEWarning"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "AOEWarning"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "AOEWarning"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "AOEWarning"
+        },
+        {
             "blend": 1,
             "cull": 0,
             "depth": 1,
             "name": "AOEWarning"
         },
         {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Particle"
-        },
-        {
             "blend": 1,
             "cull": 2,
-            "depth": 0,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
+            "depth": 1,
             "name": "AOEWarning"
         },
         {
@@ -1435,70 +1609,10 @@
             "name": "EnergyBeam"
         },
         {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "AOEWarning"
-        },
-        {
             "blend": 2,
             "cull": 0,
-            "depth": 0,
-            "name": "AOEWarning"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
             "depth": 1,
             "name": "AOEWarning"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "SpriteForBackBuffer"
         },
         {
             "blend": 3,
@@ -1507,207 +1621,33 @@
             "name": "AOEWarning"
         },
         {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "SpriteBatchForBackBuffer"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "SpriteBatch"
-        },
-        {
             "blend": 0,
             "cull": 0,
             "depth": 0,
-            "name": "Skinning"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 2,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 2,
-            "name": "FadeOverlay"
+            "name": "AOEWarning"
         },
         {
             "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "VoxelParticle"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "Sprite"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 2,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 2,
             "cull": 2,
             "depth": 0,
             "name": "AOEWarning"
         },
         {
-            "blend": 0,
-            "cull": 1,
-            "depth": 0,
-            "name": "Shadow"
-        },
-        {
-            "blend": 0,
+            "blend": 1,
             "cull": 0,
-            "depth": 0,
-            "name": "Shadow"
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
         },
         {
-            "blend": 2,
+            "blend": 0,
             "cull": 0,
             "depth": 1,
             "name": "AOEWarning"
         },
         {
-            "blend": 1,
-            "cull": 0,
-            "depth": 2,
-            "name": "FadeOverlay"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skinning"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "SpriteBatch"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skinning"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skydome"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skydome"
-        },
-        {
             "blend": 0,
             "cull": 2,
             "depth": 1,
-            "name": "Skydome"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "Skydome"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "Skydome"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "Skydome"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "Skydome"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
             "name": "Skydome"
         },
         {
@@ -1723,20 +1663,14 @@
             "name": "EnergyCore"
         },
         {
-            "blend": 1,
-            "cull": 2,
+            "blend": 0,
+            "cull": 0,
             "depth": 1,
             "name": "Skydome"
         },
         {
-            "blend": 1,
+            "blend": 0,
             "cull": 2,
-            "depth": 0,
-            "name": "Skydome"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
             "depth": 0,
             "name": "Skydome"
         },
@@ -1747,9 +1681,285 @@
             "name": "Skydome"
         },
         {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skydome"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "Skydome"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "Skydome"
+        },
+        {
             "blend": 0,
             "cull": 0,
             "depth": 0,
+            "name": "Skydome"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skydome"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "Skydome"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "Skydome"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "Skydome"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "AOEWarning"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "AOEWarning"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 0,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "BossLightning"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "Sprite"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "LuminanceAlpha2D"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "SpriteBatch"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 2,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 1,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "Shadow"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 2,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 1,
+            "depth": 0,
+            "name": "Shadow"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 0,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "GpuParticle"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
             "name": "GpuParticle"
         },
         {
@@ -1759,82 +1969,16 @@
             "name": "GpuParticle"
         },
         {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "GpuParticle"
-        },
-        {
             "blend": 2,
             "cull": 0,
             "depth": 1,
             "name": "GpuParticle"
         },
         {
-            "blend": 2,
-            "cull": 2,
-            "depth": 2,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "EnergyCore"
-        },
-        {
             "blend": 1,
             "cull": 2,
             "depth": 0,
             "name": "GpuParticle"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 2,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "EnergyCore"
         },
         {
             "blend": 3,
@@ -1843,160 +1987,52 @@
             "name": "GpuParticle"
         },
         {
+            "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "EnergyBeam"
+        },
+        {
             "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "EnergyBeam"
+        },
+        {
+            "blend": 1,
             "cull": 2,
+            "depth": 0,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
             "depth": 1,
             "name": "GpuParticle"
         },
         {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "GpuParticle"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "NebulaSeaFloor"
-        },
-        {
             "blend": 2,
             "cull": 2,
             "depth": 0,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "ElectricArc"
+            "name": "EnergyBeam"
         },
         {
             "blend": 0,
             "cull": 2,
             "depth": 0,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "NebulaSeaFloor"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
             "name": "NebulaSeaFloor"
         },
         {
             "blend": 2,
             "cull": 0,
             "depth": 1,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "LuminanceAlpha2D"
+            "name": "EnergyBeam"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 1,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
-            "name": "ElectricArc"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "ElectricArc"
+            "name": "EnergyBeam"
         },
         {
             "blend": 2,
@@ -2006,122 +2042,32 @@
         },
         {
             "blend": 1,
-            "cull": 0,
-            "depth": 0,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 0,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 1,
             "cull": 2,
             "depth": 1,
-            "name": "LuminanceAlpha2D"
+            "name": "EnergyBeam"
         },
         {
             "blend": 2,
             "cull": 0,
             "depth": 1,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "BossLightning"
+            "name": "CosmicNebula"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 1,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 1,
-            "name": "BossLightning"
+            "name": "NebulaSeaFloor"
         },
         {
             "blend": 2,
             "cull": 2,
             "depth": 1,
-            "name": "LuminanceAlpha2D"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "BossLightning"
-        },
-        {
-            "blend": 1,
-            "cull": 0,
-            "depth": 1,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "EnergyBeam"
+            "name": "CosmicNebula"
         },
         {
             "blend": 1,
             "cull": 0,
             "depth": 0,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 0,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 0,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 0,
-            "cull": 0,
-            "depth": 0,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 0,
-            "name": "EnergyBeam"
-        },
-        {
-            "blend": 0,
-            "cull": 2,
-            "depth": 1,
             "name": "EnergyBeam"
         },
         {
@@ -2133,14 +2079,20 @@
         {
             "blend": 1,
             "cull": 0,
-            "depth": 1,
-            "name": "EnergyCore"
+            "depth": 0,
+            "name": "ElectricArc"
         },
         {
             "blend": 0,
-            "cull": 0,
+            "cull": 2,
             "depth": 0,
-            "name": "EnergyCore"
+            "name": "EnergyBeam"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "EnergyBeam"
         },
         {
             "blend": 2,
@@ -2150,20 +2102,86 @@
         },
         {
             "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "EnergyBeam"
+        },
+        {
+            "blend": 2,
+            "cull": 2,
+            "depth": 1,
+            "name": "NebulaSeaFloor"
+        },
+        {
+            "blend": 1,
+            "cull": 0,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 0,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 2,
+            "depth": 0,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 1,
+            "cull": 2,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 1,
             "cull": 0,
             "depth": 1,
             "name": "EnergyCore"
         },
         {
             "blend": 2,
+            "cull": 0,
+            "depth": 0,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 3,
+            "cull": 2,
+            "depth": 1,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 1,
             "cull": 2,
             "depth": 0,
+            "name": "ElectricArc"
+        },
+        {
+            "blend": 0,
+            "cull": 0,
+            "depth": 1,
             "name": "EnergyCore"
         },
         {
             "blend": 2,
             "cull": 0,
-            "depth": 0,
+            "depth": 1,
             "name": "EnergyCore"
         },
         {
@@ -2180,30 +2198,18 @@
         },
         {
             "blend": 2,
+            "cull": 2,
+            "depth": 0,
+            "name": "EnergyCore"
+        },
+        {
+            "blend": 0,
             "cull": 0,
-            "depth": 1,
+            "depth": 0,
             "name": "EnergyCore"
         },
         {
             "blend": 1,
-            "cull": 2,
-            "depth": 1,
-            "name": "EnergyCore"
-        },
-        {
-            "blend": 2,
-            "cull": 0,
-            "depth": 1,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 2,
-            "cull": 2,
-            "depth": 1,
-            "name": "CosmicNebula"
-        },
-        {
-            "blend": 3,
             "cull": 2,
             "depth": 1,
             "name": "EnergyCore"

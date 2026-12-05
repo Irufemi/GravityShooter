@@ -21,10 +21,15 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     // 1. チャージSEの強制停止（真空の静寂を作り出す）
     director->StopChargeVoice();
 
-    // 2. 臨界蓄圧（マイクロフリーズ）開始：直ちにガレキ破砕せず、0.045秒のタメを作る
+    // 2. 臨界蓄圧（マイクロフリーズ）開始：直ちにガレキ破砕せず、0.15秒のタメを作る
     director->SetMicroFreezing(true);
     director->SetFreezeTimer(0.0f);
     director->SetTriggeredRelease(false);
+
+    // 足首オフセット完全解除＆飛行ポーズ・前傾100%保証
+    director->SetIdleFootFloatWeight(0.0f);
+    director->SetLaunchPitchWeight(1.0f);
+    director->TransitionToLaunchPose(0.15f);
 
     // 自機スラスターノズル内のGPUパーティクルを瞬間オーバードライブ再点火
     if (auto thruster = director->GetThrusterObject().lock()) {
@@ -58,7 +63,7 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
     if (director->IsMicroFreezing()) {
         director->AddFreezeTimer(dt);
 
-        // 0.15秒間は前進をロックし、超推力に耐える強烈な高周波ジッター（軋む身震い）を重畳
+        // 0.15秒間はすでに奥を向き切った飛行フォームのまま、超推力解放直前の微細な身震いのみを重畳
         if (director->GetFreezeTimer() < TitleSceneDirectorComponent::kDurationFreeze_) {
             if (shipTransform) {
                 float timer = director->GetFreezeTimer();
@@ -66,13 +71,14 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
                 float jitterY = std::cos(timer * 130.0f) * 0.008f;
                 shipTransform->SetPosition(
                     {initialShipPos.x + jitterX, initialShipPos.y + jitterY, initialShipPos.z - 0.45f});
-                shipTransform->SetRotation({0.0f, 0.0f, jitterX * 2.5f});
+                shipTransform->SetRotationQuat(Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * 2.0f}));
             }
             return; // フリーズ待機（前進加速・破砕展開を一時保留）
         }
 
-        // 臨界解放マイルストーン発火！（大爆発・Voxel破砕・多重音響・激震の解き放ち）
+        // 臨界解放マイルストーン発火！（大爆発・Voxel破砕・右手重力パルス・多重音響・激震の解き放ち）
         director->TriggerImpactRelease();
+        director->TriggerShipGravityPulse();
     }
 
     // フリーズ解除後の実効加速時間
@@ -82,12 +88,12 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
                           0.0f, 1.0f);
     float accelCurve = p2 * p2 * p2 * p2; // 4次急加速曲線（初速ゼロから猛烈な爆発的射出）
 
-    // 自機の超推力突進（画面中央の特異点へ向けて自然にスロープ上昇しながら前進）
+    // 自機の超推力突進（正面特異点へ向けて一直線にスロープ上昇しながら前進）
     if (shipTransform) {
         float boostZ = initialShipPos.z - 0.45f + accelCurve * 70.0f;
         float targetY = std::lerp(initialShipPos.y, 0.52f, accelCurve);
         shipTransform->SetPosition({initialShipPos.x, targetY, boostZ});
-        shipTransform->SetRotation({0.0f, 0.0f, 0.0f});
+        shipTransform->SetRotationQuat(Irufemi::Math::IdentityQuaternion());
     }
 
     // カメラ滑らかドリーイン（自機を見送りつつ衝撃波に乗って前進）

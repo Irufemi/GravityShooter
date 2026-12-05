@@ -146,19 +146,25 @@
       "tag": "Untagged"
     },
     {
+      "children": [
+        {
+          "name": "PlayerVFXRoot",
+          "prefabPath": "resources/prefabs/player_vfx_suite.json"
+        }
+      ],
       "components": [
         {
           "data": {
             "inheritScale": true,
             "position": [
               0.0,
-              0.06933988630771637,
+              0.05,
               0.0
             ],
             "rotation": [
-              0.09243334084749222,
-              -0.24999989569187164,
-              0.053201887756586075
+              0.03,
+              2.85,
+              0.0
             ],
             "scale": [
               1.0,
@@ -170,34 +176,41 @@
         },
         {
           "data": {
-            "modelName": "resources/model/PlayerCraft/PlayerCraft.obj"
+            "Model File": "resources/model/PlayerCharacter/T-Pose.gltf",
+            "isCullingEnabled": false,
+            "isVisible": true,
+            "localOffsetPosition": [
+              0.0,
+              -0.9,
+              0.0
+            ],
+            "localOffsetRotation": [
+              0.0,
+              3.1415927410125732,
+              0.0
+            ],
+            "localOffsetScale": [
+              1.5,
+              1.5,
+              1.5
+            ]
           },
-          "type": "MeshRendererComponent"
+          "type": "SkinnedMeshRendererComponent"
         },
         {
           "data": {
-            "customEffectType": 31,
-            "customParams": {
-              "color1": [
-                0.15000000596046448,
-                0.8999999761581421,
-                1.0,
-                1.0
-              ],
-              "color2": [
-                0.0,
-                0.0,
-                0.0,
-                1.0
-              ],
-              "param1": 1.5,
-              "param2": 0.0,
-              "param3": 0.0,
-              "param4": 0.0
-            },
-            "enableEffectMask": true
+            "Apply Root Motion": false,
+            "Default Animation": "resources/model/PlayerCharacter/Standing Idle.gltf",
+            "Default Animation Offset Rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Fade Duration": 0.25,
+            "Playback Speed": 0.85,
+            "Root Bone Name": "mixamorig:Hips"
           },
-          "type": "EffectMaskComponent"
+          "type": "AnimatorComponent"
         }
       ],
       "instanceId": 1000000000000000004,
@@ -508,13 +521,30 @@
             "Charge SE Path": "resources/audio/SE/se_launch_charge.mp3",
             "Debris Shatter SE Path": "resources/audio/SE/se_debris_shatter.mp3",
             "Gravity Warp SE Path": "resources/audio/SE/se_gravity_warp.mp3",
+            "Idle Animation Path": "resources/model/PlayerCharacter/Standing Idle.gltf",
+            "Idle Foot Offset": [
+              0.55,
+              0.0,
+              0.0
+            ],
+            "Idle Toe Offset": [
+              0.2,
+              0.0,
+              0.0
+            ],
+            "Launch Anim Offset Rotation": [
+              0.45,
+              0.0,
+              0.0
+            ],
+            "Launch Animation Path": "resources/model/PlayerCharacter/Flying.gltf",
             "Nozzle Offset": [
               0.0,
               0.0,
-              -0.47999998927116394
+              0.0
             ],
             "Player Boost SE Path": "resources/audio/SE/se_player_boost.mp3",
-            "Thruster Prefab Path": "resources/prefabs/player_thruster_effect.json",
+            "Thruster Prefab Path": "resources/prefabs/player_gravity_aura_effect.json",
             "Transition Duration": 0.2199999988079071
           },
           "type": "TitleSceneDirectorComponent"

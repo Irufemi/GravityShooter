@@ -6,6 +6,7 @@
 #include "Framework/Component/Camera/CameraComponent.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Math/MathFunction.h"
 #include "Audio/AudioManager.h"
 #include "Audio/SoundHelper.h"
 #include "Framework/Scene/BaseScene.h"
@@ -23,9 +24,16 @@ void TitleLaunchStateCharge::Enter(TitleSceneDirectorComponent* director) {
     auto shipTransform = director->GetShipTransform();
     if (shipTransform) {
         director->SetLaunchStartRot(shipTransform->GetRotation());
+        director->SetLaunchStartRotQuat(shipTransform->GetRotationQuat());
     } else {
         director->SetLaunchStartRot(director->GetInitialShipRot());
+        director->SetLaunchStartRotQuat(director->GetInitialShipRotQuat());
     }
+
+    // 決定直後から Standing Idle -> Flying.gltf へのロング・クロスフェードを開始し、
+    // 旋回・前傾・手足展開を一繋がりの自然な動作として同期させる
+    director->SetLaunchPitchWeight(0.0f);
+    director->TransitionToLaunchPose(0.70f);
 
     // 出撃SE再生（Springin' Sound Stock 製「気を溜める1」によるエネルギー充填・タメ）
     if (auto engine = director->GetEngine()) {
@@ -57,27 +65,34 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
 
     float stateTimer = director->GetLaunchStateTimer();
     float p1 = std::clamp(stateTimer / TitleSceneDirectorComponent::kDurationCharge_, 0.0f, 1.0f);
-    float alignT = 1.0f - std::pow(1.0f - p1, 2.0f); // 2次イーズアウト
+    // EaseInOutSine で開始から完了(p1=1.0)までに100%奥の特異点方向へ滑らかに向き切る
+    float sineEase = 0.5f - 0.5f * std::cos(p1 * Irufemi::Math::PI);
 
     auto shipTransform = director->GetShipTransform();
     const auto& initialShipPos = director->GetInitialShipPos();
-    const auto& launchStartRot = director->GetLaunchStartRot();
+    const auto& launchStartRotQuat = director->GetLaunchStartRotQuat();
 
-    // 自機の沈み込み＆斜め姿勢から正面水平([0, 0, 0])への整流 ＋ 充填エネルギー蓄積による身震い
+    // カメラ目線待機から奥の特異点方向(IdentityQuaternion)へ純粋SLERPで振り返りつつ、
+    // 無重力空間での自然なタメ（わずかな浮き上がりアーク＋引き戻し）を描く
     if (shipTransform) {
-        float backZ = initialShipPos.z - p1 * 0.45f;
-        // チャージ進行に伴い、臨界点直前のエネルギー凝縮による微細な身震い（高周波ジッター）を付与
-        float jitterAmp = p1 * p1 * 0.005f;
+        float backZ = initialShipPos.z - sineEase * 0.45f;
+        float arcY = std::sin(p1 * Irufemi::Math::PI) * 0.12f;
+        // 終盤の臨界点直前のみ微細なエネルギー凝縮ジッターを付与
+        float jitterAmp = p1 * p1 * p1 * 0.004f;
         float jitterX = std::sin(stateTimer * 90.0f) * jitterAmp;
         float jitterY = std::cos(stateTimer * 110.0f) * jitterAmp;
 
-        shipTransform->SetPosition({initialShipPos.x + jitterX, initialShipPos.y + jitterY, backZ});
-        shipTransform->SetRotation({std::lerp(launchStartRot.x, 0.0f, alignT),
-                                    std::lerp(launchStartRot.y, 0.0f, alignT),
-                                    std::lerp(launchStartRot.z, 0.0f, alignT)});
+        shipTransform->SetPosition({initialShipPos.x + jitterX, initialShipPos.y + arcY + jitterY, backZ});
+        shipTransform->SetRotationQuat(
+            Irufemi::Math::Slerp(launchStartRotQuat, Irufemi::Math::IdentityQuaternion(), sineEase));
     }
 
-    // スラスター炎の引き絞り（点火直前のエネルギー圧縮）
+    // 待機時の足首オフセットを前半でスーッと抜きつつ、Hips前傾をクロスフェード(0.70s)と完全同期して滑らかに補間
+    director->SetIdleFootFloatWeight(1.0f - std::clamp(p1 / 0.60f, 0.0f, 1.0f));
+    float pitchT = std::clamp(p1 / 0.78f, 0.0f, 1.0f);
+    float pitchWeight = pitchT * pitchT * (3.0f - 2.0f * pitchT); // SmoothStep
+    director->SetLaunchPitchWeight(pitchWeight);
+
     director->SetTargetThrusterScaleZ(0.35f);
 
     if (auto camComp = director->GetCameraComponent()) {
