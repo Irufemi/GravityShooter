@@ -307,12 +307,12 @@ private:
     float baseIdleY_ = 0.0f;
     float idleTimeY_ = 0.0f;
     float orbitAngle_ = 0.0f;
-    float pullTimer_ = 0.0f;                                 ///< 引き寄せ経過時間（3段階重力捕縛カーブ用）
-    Irufemi::Vector3 pullStartOffset_ = {0.0f, 0.0f, 0.0f};  ///< 引き寄せ開始時の自機基準相対オフセット
-    bool hasPullStartOffset_ = false;                        ///< 引き寄せ開始オフセット確定フラグ
-    float pullArcSign_ = 1.0f;                               ///< 吸引カーブの横弧方向符号 (+1 / -1)
-    Irufemi::Vector3 lastTargetPos_ = {0.0f, 0.0f, 0.0f};    ///< 自機移動量の結合用
-    bool hasLastTargetPos_ = false;                          ///< 前フレーム自機位置キャッシュの有効フラグ
+    float pullTimer_ = 0.0f;                                ///< 引き寄せ経過時間（3段階重力捕縛カーブ用）
+    Irufemi::Vector3 pullStartOffset_ = {0.0f, 0.0f, 0.0f}; ///< 引き寄せ開始時の自機基準相対オフセット
+    bool hasPullStartOffset_ = false;                       ///< 引き寄せ開始オフセット確定フラグ
+    float pullArcSign_ = 1.0f;                              ///< 吸引カーブの横弧方向符号 (+1 / -1)
+    Irufemi::Vector3 lastTargetPos_ = {0.0f, 0.0f, 0.0f};   ///< 自機移動量の結合用
+    bool hasLastTargetPos_ = false;                         ///< 前フレーム自機位置キャッシュの有効フラグ
     Irufemi::Vector3 throwDirection_ = {0, 0, 0};
     Irufemi::Vector3 throwOrigin_ = {0, 0, 0};
 

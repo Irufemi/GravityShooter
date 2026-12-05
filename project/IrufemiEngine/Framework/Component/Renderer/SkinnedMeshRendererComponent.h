@@ -214,7 +214,8 @@ public:
 
     /**
      * @brief 指定したボーン（ソケット）の現在のワールド空間行列を取得する
-     * @details 現在のスケルトン姿勢（skeletonSpaceMatrix）と本コンポーネントのワールド行列・オフセットを合成して返します。
+     * @details
+     * 現在のスケルトン姿勢（skeletonSpaceMatrix）と本コンポーネントのワールド行列・オフセットを合成して返します。
      * @param[in] boneName 対象ボーン名（例: "mixamorig:RightHand"）
      * @return ボーンが見つかった場合はワールド行列、未ロード・未発見時は std::nullopt
      */

@@ -417,8 +417,8 @@ private:
     bool hasCachedOriginalOutline_ = false;                            //!< 初期アウトライン色のキャッシュ完了フラグ
 
     // 周囲瓦礫シールド（IShieldHolder）
-    int shieldCount_ = 0;                                       //!< 展開予定シールド枚数
-    float shieldRadius_ = 3.5f;                                 //!< シールド公転半径 (m)
-    std::vector<std::weak_ptr<Irufemi::GameObject>> shields_;   //!< 展開中シールドの弱参照リスト
-    bool hasNotifiedShieldEncounter_ = false;                   //!< 初回シールド遭遇演出の通知済みフラグ
+    int shieldCount_ = 0;                                     //!< 展開予定シールド枚数
+    float shieldRadius_ = 3.5f;                               //!< シールド公転半径 (m)
+    std::vector<std::weak_ptr<Irufemi::GameObject>> shields_; //!< 展開中シールドの弱参照リスト
+    bool hasNotifiedShieldEncounter_ = false;                 //!< 初回シールド遭遇演出の通知済みフラグ
 };

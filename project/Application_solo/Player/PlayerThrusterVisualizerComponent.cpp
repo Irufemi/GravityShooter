@@ -44,7 +44,8 @@ void PlayerThrusterVisualizerComponent::Start() {
         hasCachedBaseRimColor_ = true;
     }
 
-    // 1. まずシーン上でPlayer配下（PlayerVFXRoot -> PlayerThrusterRoot 等）に事前アタッチされている常設エフェクトを再帰探索
+    // 1. まずシーン上でPlayer配下（PlayerVFXRoot -> PlayerThrusterRoot
+    // 等）に事前アタッチされている常設エフェクトを再帰探索
     std::shared_ptr<Irufemi::GameObject> thruster = nullptr;
     std::function<void(const Irufemi::GameObject&)> findThruster = [&](const Irufemi::GameObject& node) {
         for (const auto& child : node.GetChildren()) {

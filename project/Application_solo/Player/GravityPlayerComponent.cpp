@@ -179,8 +179,7 @@ void GravityPlayerComponent::Update() {
 
     if (isThrowing_) {
         UpdateThrowing();
-    } else if (!AttractDemoManager::IsAttractModeActive() &&
-               (!railPlayerComp_ || railPlayerComp_->IsInputEnabled())) {
+    } else if (!AttractDemoManager::IsAttractModeActive() && (!railPlayerComp_ || railPlayerComp_->IsInputEnabled())) {
         if (targetingComp_) {
             size_t maxLockOn = orbitingDebris_.size();
             if (maxLockOn == 0) {
@@ -320,9 +319,8 @@ void GravityPlayerComponent::ExecutePullAction() {
             // SSOT選定関数（視界内・中央寄り・手前優先）により、ガイド表示と100%同一のガレキを抽出
             PullCandidateInfo candidate =
                 debrisManager->SelectBestPullCandidate(transform->GetWorldPosition(), pullRadius_);
-            auto debrisObj = candidate.isValid
-                                 ? debrisManager->ExtractCandidate(candidate, transform->GetWorldPosition())
-                                 : nullptr;
+            auto debrisObj =
+                candidate.isValid ? debrisManager->ExtractCandidate(candidate, transform->GetWorldPosition()) : nullptr;
 
             // 【ゼロ弾薬フェイルセーフ (Failsafe Fallback)】
             // 周囲に浮遊ガレキが無く、自機の所持弾数もゼロの場合、自機前方に緊急ガレキを生成して即座に引き寄せる
@@ -597,7 +595,8 @@ void GravityPlayerComponent::PlayRightHandGravityPulse() const {
         return;
     }
 
-    // 1. まずPlayer配下（PlayerVFXRoot -> GravityCastPulseRoot）に事前アタッチされた常駐VFXリグを探索（ゼロアロケーション再生）
+    // 1. まずPlayer配下（PlayerVFXRoot ->
+    // GravityCastPulseRoot）に事前アタッチされた常駐VFXリグを探索（ゼロアロケーション再生）
     std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = nullptr;
     std::function<void(const Irufemi::GameObject&)> findPulseRoot = [&](const Irufemi::GameObject& node) {
         for (const auto& child : node.GetChildren()) {

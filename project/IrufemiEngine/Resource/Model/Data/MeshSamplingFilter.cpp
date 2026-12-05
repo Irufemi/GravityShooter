@@ -93,8 +93,7 @@ bool MeshSamplingFilter::operator==(const MeshSamplingFilter& other) const {
 }
 
 std::vector<uint32_t> BuildMeshSamplingIndices(const ObjModel& model, const SkeletonData* skeleton,
-                                               const MeshSamplingFilter& filter,
-                                               uint32_t* outTotalVertices) {
+                                               const MeshSamplingFilter& filter, uint32_t* outTotalVertices) {
     uint32_t totalVertices = 0;
     for (const auto& mesh : model.meshes) {
         totalVertices += static_cast<uint32_t>(mesh.vertices.size());
@@ -253,9 +252,8 @@ std::shared_ptr<MeshSamplingRegion> CreateMeshSamplingRegion(DirectXCommon* dxCo
     return region;
 }
 
-Microsoft::WRL::ComPtr<ID3D12Resource> CreateCombinedBindPoseVertexBuffer(DirectXCommon* dxCommon,
-                                                                          const ObjModel& model,
-                                                                          uint32_t& outTotalVertices) {
+Microsoft::WRL::ComPtr<ID3D12Resource>
+CreateCombinedBindPoseVertexBuffer(DirectXCommon* dxCommon, const ObjModel& model, uint32_t& outTotalVertices) {
     outTotalVertices = 0;
     for (const auto& mesh : model.meshes) {
         outTotalVertices += static_cast<uint32_t>(mesh.vertices.size());

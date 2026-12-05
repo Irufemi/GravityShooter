@@ -188,8 +188,7 @@ void ParticleObject::EnsureStaticModelLoaded() {
     const uint64_t currentHash = meshSamplingFilter_.ComputeHash();
     if (!staticSamplingRegion_ || staticRegionHash_ != currentHash) {
         const SkeletonData* skel = hasStaticModelSkeleton_ ? &staticModelSkeletonData_ : nullptr;
-        staticSamplingRegion_ =
-            CreateMeshSamplingRegion(dxCommon_, *cachedModel->cpuModel, skel, meshSamplingFilter_);
+        staticSamplingRegion_ = CreateMeshSamplingRegion(dxCommon_, *cachedModel->cpuModel, skel, meshSamplingFilter_);
         staticRegionHash_ = currentHash;
     }
 }
@@ -309,7 +308,8 @@ void ParticleObject::UpdateSystem() {
         bool resolvedFromSkinned = false;
 
         if (meshBindingMode_ == MeshBindingMode::AutoParentOrSelf) {
-            // バインドされた SkinnedMeshRendererComponent のみを厳密に参照（未バインド時は静的T-Poseへ勝手にフォールバックしない）
+            // バインドされた SkinnedMeshRendererComponent
+            // のみを厳密に参照（未バインド時は静的T-Poseへ勝手にフォールバックしない）
             if (boundSkinnedMesh_) {
                 ID3D12Resource* skinnedRes = nullptr;
                 D3D12_GPU_VIRTUAL_ADDRESS skinnedAddr = 0;
@@ -492,8 +492,7 @@ void ParticleObject::Serialize(nlohmann::json& j) const {
     if (!emitterModelPath_.empty()) {
         j["emitterModelPath"] = emitterModelPath_;
     }
-    if (emitType_ == 6 || !meshSamplingFilter_.IsEmpty() ||
-        meshBindingMode_ != MeshBindingMode::AutoParentOrSelf ||
+    if (emitType_ == 6 || !meshSamplingFilter_.IsEmpty() || meshBindingMode_ != MeshBindingMode::AutoParentOrSelf ||
         meshNormalVelMode_ != MeshNormalVelocityMode::SurfaceNormal || meshSurfaceOffset_ != 0.0f) {
         nlohmann::json ms;
         ms["bindingMode"] = static_cast<int>(meshBindingMode_);

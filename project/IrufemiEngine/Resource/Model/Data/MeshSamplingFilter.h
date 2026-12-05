@@ -38,17 +38,17 @@ enum class MeshNormalVelocityMode : uint32_t {
  * @brief メッシュ／スケルトンから特定部位（手のひら・後ろ半身等）を抽出するための汎用フィルタ条件
  */
 struct MeshSamplingFilter {
-    std::vector<std::string> boneNames;            ///< 対象ボーン名リスト（空なら全ボーン対象）
-    bool includeChildBones = true;                 ///< 指定ボーン配下（指先など）を自動的に対象へ含めるか
-    float minBoneWeight = 0.25f;                   ///< 対象ボーン群の合計ウェイトしきい値
+    std::vector<std::string> boneNames; ///< 対象ボーン名リスト（空なら全ボーン対象）
+    bool includeChildBones = true;      ///< 指定ボーン配下（指先など）を自動的に対象へ含めるか
+    float minBoneWeight = 0.25f;        ///< 対象ボーン群の合計ウェイトしきい値
 
     bool useNormalFilter = false;                  ///< バインドポーズ法線による面方向フィルタを使用するか
     Vector3 normalDirection = {0.0f, 0.0f, -1.0f}; ///< 基準方向ベクトル（正規化して評価）
     float minNormalDot = 0.2f;                     ///< 内積しきい値（dot(normal, dir) >= minNormalDot）
 
-    bool useBoundsFilter = false;                  ///< バインドポーズ空間AABBによる範囲切り出しを使用するか
-    Vector3 boundsMin = {-10.0f, -10.0f, -10.0f};  ///< ローカル範囲最小座標
-    Vector3 boundsMax = {10.0f, 10.0f, 10.0f};     ///< ローカル範囲最大座標
+    bool useBoundsFilter = false;                 ///< バインドポーズ空間AABBによる範囲切り出しを使用するか
+    Vector3 boundsMin = {-10.0f, -10.0f, -10.0f}; ///< ローカル範囲最小座標
+    Vector3 boundsMax = {10.0f, 10.0f, 10.0f};    ///< ローカル範囲最大座標
 
     /**
      * @brief フィルタ条件が何も指定されていない（全頂点対象）か判定する
@@ -93,8 +93,7 @@ struct MeshSamplingRegion {
  * @return 条件に一致した頂点インデックス配列（全サブメッシュ連結空間）
  */
 std::vector<uint32_t> BuildMeshSamplingIndices(const ObjModel& model, const SkeletonData* skeleton,
-                                               const MeshSamplingFilter& filter,
-                                               uint32_t* outTotalVertices = nullptr);
+                                               const MeshSamplingFilter& filter, uint32_t* outTotalVertices = nullptr);
 
 /**
  * @brief フィルタ条件からGPU用 MeshSamplingRegion を生成する
@@ -106,8 +105,7 @@ std::shared_ptr<MeshSamplingRegion> CreateMeshSamplingRegion(DirectXCommon* dxCo
 /**
  * @brief 全サブメッシュのバインドポーズ頂点を1つに連結したGPUバッファを生成する（プレビュー・静的モデル用）
  */
-Microsoft::WRL::ComPtr<ID3D12Resource> CreateCombinedBindPoseVertexBuffer(DirectXCommon* dxCommon,
-                                                                          const ObjModel& model,
-                                                                          uint32_t& outTotalVertices);
+Microsoft::WRL::ComPtr<ID3D12Resource>
+CreateCombinedBindPoseVertexBuffer(DirectXCommon* dxCommon, const ObjModel& model, uint32_t& outTotalVertices);
 
 } // namespace Irufemi

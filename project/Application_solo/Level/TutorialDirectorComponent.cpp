@@ -302,8 +302,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         if (tutorialHud_) {
             tutorialHud_->SetVisible(true);
             tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
-                                      L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能",
-                                      L"TARGET DESTROYED");
+                                      L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能", L"TARGET DESTROYED");
             tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED");
         }
         SoundHelper::Play(GameSE::HudSnap, 0.85f, 1.15f);
@@ -432,9 +431,11 @@ void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetD
             if (auto cam = camMgr->GetActiveCamera()) {
                 const auto& wm = cam->GetWorldMatrix();
                 Irufemi::Vector3 camPos = {wm.m[3][0], wm.m[3][1], wm.m[3][2]};
-                Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[0][0], wm.m[0][1], wm.m[0][2]});
+                Irufemi::Vector3 rightVec =
+                    Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[0][0], wm.m[0][1], wm.m[0][2]});
                 Irufemi::Vector3 upVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[1][0], wm.m[1][1], wm.m[1][2]});
-                Irufemi::Vector3 fwdVec = Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[2][0], wm.m[2][1], wm.m[2][2]});
+                Irufemi::Vector3 fwdVec =
+                    Irufemi::Math::Normalize(Irufemi::Vector3{wm.m[2][0], wm.m[2][1], wm.m[2][2]});
 
                 for (const auto& spec : kClusterLayout) {
                     float d = forwardOffsetDist + spec.distOffset;

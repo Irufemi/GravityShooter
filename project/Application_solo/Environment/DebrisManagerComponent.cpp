@@ -445,7 +445,8 @@ void DebrisManagerComponent::Update() {
                     Irufemi::Vector3 playerPos = pt->GetWorldPosition();
                     Irufemi::Vector3 forward = {0.0f, 0.0f, 1.0f};
                     if (spline && follower && !spline->GetWaypoints().empty()) {
-                        forward = Irufemi::Math::Normalize(spline->GetTangentAtDistance(follower->GetCurrentDistance()));
+                        forward =
+                            Irufemi::Math::Normalize(spline->GetTangentAtDistance(follower->GetCurrentDistance()));
                     } else {
                         forward = pt->GetWorldForward();
                     }

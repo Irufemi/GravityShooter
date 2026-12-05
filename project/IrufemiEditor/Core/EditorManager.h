@@ -203,16 +203,16 @@ private:
     float cameraFrameRadius_ = 2.0f;
     std::string playModeStartSceneName_ = "";
     std::string editingPrefabPath_ = "";
-    std::shared_ptr<GameObject> editingPrefabRoot_ = nullptr; ///< 編集中のプレハブルートオブジェクト（明示的保持）
+    std::shared_ptr<GameObject> editingPrefabRoot_ = nullptr;  ///< 編集中のプレハブルートオブジェクト（明示的保持）
     std::shared_ptr<GameObject> prefabPreviewActor_ = nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
     std::string prefabPreviewModelPath_ = "";
     std::string prefabPreviewAnimationPath_ = "";
     bool isPrefabPreviewAnimPlaying_ = true;
     bool isPrefabPreviewVisible_ = true;
-    std::shared_ptr<Irufemi::Camera> stageCamera_ = nullptr;  ///< ステージ専用エディタカメラ（純粋なViewport Camera）
-    bool isStepRequested_ = false;                            // コマ送りの予約フラグ
-    bool isPickingAllowedInPlayMode_ = false;                 // プレイ中のオブジェクト選択（ピッキング）許可フラグ
-    bool isExitPlayModeRequested_ = false;                    // ゲーム内からのプレイモード終了遅延リクエストフラグ
+    std::shared_ptr<Irufemi::Camera> stageCamera_ = nullptr; ///< ステージ専用エディタカメラ（純粋なViewport Camera）
+    bool isStepRequested_ = false;                           // コマ送りの予約フラグ
+    bool isPickingAllowedInPlayMode_ = false;                // プレイ中のオブジェクト選択（ピッキング）許可フラグ
+    bool isExitPlayModeRequested_ = false;                   // ゲーム内からのプレイモード終了遅延リクエストフラグ
 
     // PrefabMode 突入前のメインシーンカメラ状態の退避・復元
     std::string savedActiveCameraName_ = "";

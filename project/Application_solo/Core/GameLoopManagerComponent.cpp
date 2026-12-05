@@ -197,9 +197,10 @@ void GameLoopManagerComponent::Update() {
                     if (shieldHintPauseTimer_ >= kShieldHintMinDisplaySec_) {
                         if (!hasShownShieldHintPrompt_) {
                             if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
-                                hud->SetStepInfo(L"// FCS TACTICAL ALERT : SHIELDED TARGET",
-                                                 L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ",
-                                                 L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
+                                hud->SetStepInfo(
+                                    L"// FCS TACTICAL ALERT : SHIELDED TARGET",
+                                    L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ",
+                                    L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
                                 hud->SetPromptBlink(true);
                             }
                             hasShownShieldHintPrompt_ = true;

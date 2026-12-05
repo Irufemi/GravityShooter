@@ -107,7 +107,8 @@ public:
                           float fadeInSec = 0.22f);
 
     /**
-     * @brief 複数の3D GameObjectを1ドローコールで同時にくり抜き、Primary（操作対象）とSecondary（文脈対象）で階層強調する
+     * @brief 複数の3D
+     * GameObjectを1ドローコールで同時にくり抜き、Primary（操作対象）とSecondary（文脈対象）で階層強調する
      * @param primaryObjs 主要強調対象リスト（例：敵周囲に展開中の全シールド）
      * @param primaryRadiusPx Primary の穴半径（px）
      * @param secondaryObj 文脈強調対象（例：守られている敵本体、不要なら nullptr）
@@ -154,13 +155,7 @@ public:
     }
 
 private:
-    enum class TrackingMode {
-        None,
-        ScreenSpace,
-        WorldPosition,
-        WorldObject,
-        MultipleWorldObjects
-    };
+    enum class TrackingMode { None, ScreenSpace, WorldPosition, WorldObject, MultipleWorldObjects };
 
     struct MultiSpotEntry {
         std::weak_ptr<Irufemi::GameObject> obj;

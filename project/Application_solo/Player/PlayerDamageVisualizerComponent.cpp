@@ -325,12 +325,12 @@ void PlayerDamageVisualizerComponent::UpdateHitReaction(float dtGame) {
     // 体幹 -> 胸 -> 首へムチのように伝播する3関節のけぞりクォータニオンを加算（Hipsの飛行オフセットは非破壊）
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Spine1",
-        Irufemi::Math::ToQuaternionFromEuler({-0.30f * sSpine1, 0.08f * hitRecoilSideSign_ * sSpine1,
-                                              0.12f * hitRecoilSideSign_ * sSpine1}));
+        Irufemi::Math::ToQuaternionFromEuler(
+            {-0.30f * sSpine1, 0.08f * hitRecoilSideSign_ * sSpine1, 0.12f * hitRecoilSideSign_ * sSpine1}));
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Spine2",
-        Irufemi::Math::ToQuaternionFromEuler({-0.24f * sSpine2, 0.14f * hitRecoilSideSign_ * sSpine2,
-                                              0.08f * hitRecoilSideSign_ * sSpine2}));
+        Irufemi::Math::ToQuaternionFromEuler(
+            {-0.24f * sSpine2, 0.14f * hitRecoilSideSign_ * sSpine2, 0.08f * hitRecoilSideSign_ * sSpine2}));
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Neck",
         Irufemi::Math::ToQuaternionFromEuler({-0.28f * sNeck, 0.20f * hitRecoilSideSign_ * sNeck, 0.0f}));

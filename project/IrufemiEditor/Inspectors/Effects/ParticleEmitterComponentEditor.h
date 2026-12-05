@@ -10,7 +10,7 @@
 namespace Irufemi {
 struct ObjModel;
 struct SkeletonData;
-}
+} // namespace Irufemi
 
 class ParticleEmitterComponentEditor : public IComponentEditor {
 public:
@@ -20,7 +20,7 @@ public:
                         const SceneViewGUIContext& ctx) override;
 
 private:
-    bool showSamplingGuide_ = true; ///< エディタローカルの部位ガイド表示フラグ（Prefab JSONには保存しない）
+    bool showSamplingGuide_ = true;        ///< エディタローカルの部位ガイド表示フラグ（Prefab JSONには保存しない）
     bool enableViewportBonePicker_ = true; ///< 3Dビューポート直接ボーンクリック選択の有効フラグ
     const Irufemi::ObjModel* cachedGuideModel_ = nullptr;
     uint64_t cachedGuideFilterHash_ = 0;

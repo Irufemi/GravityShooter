@@ -199,10 +199,10 @@ private:
     float orbitRadiusMax_ = 4.0f;       ///< ガレキ回転半径（最大）
     float orbitAngleRandomMax_ = 6.28f; ///< 回転初期角度のランダム範囲
 
-    bool isThrowing_ = false;     ///< 投擲中フラグ
+    bool isThrowing_ = false;      ///< 投擲中フラグ
     bool isFirstThrowShot_ = true; ///< 今回の投擲シーケンスの1発目フラグ（連射モーション再同期用）
-    float throwTimer_ = 0.0f;     ///< 投擲インターバルタイマー
-    float hoverFrequency_ = 2.0f; ///< 浮遊の揺れ速度
+    float throwTimer_ = 0.0f;      ///< 投擲インターバルタイマー
+    float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
     float throwInterval_ = 0.15f; ///< 投擲インターバル（秒）
     int throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
@@ -212,18 +212,18 @@ private:
 
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json"; ///< ステータス設定ファイルパス
 
-    PlayerHealthComponent* healthComp_ = nullptr;        ///< プレイヤー体力コンポーネントの参照
+    PlayerHealthComponent* healthComp_ = nullptr;          ///< プレイヤー体力コンポーネントの参照
     RailShooterPlayerComponent* railPlayerComp_ = nullptr; ///< 入力有効状態の参照用コンポーネント
-    Irufemi::AnimatorComponent* animatorComp_ = nullptr; ///< アニメーション制御コンポーネント（人型自機用）
-    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;   ///< リコイルシェイク用のメインカメラ弱参照
-    bool isHumanoidInitialized_ = false;                 ///< 人型レイヤードアニメーションの初期設定完了フラグ
-    bool isHumanoidMaskInitialized_ = false;             ///< レイヤー1（右腕）ボーンマスクの確立フラグ
+    Irufemi::AnimatorComponent* animatorComp_ = nullptr;   ///< アニメーション制御コンポーネント（人型自機用）
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;     ///< リコイルシェイク用のメインカメラ弱参照
+    bool isHumanoidInitialized_ = false;                   ///< 人型レイヤードアニメーションの初期設定完了フラグ
+    bool isHumanoidMaskInitialized_ = false;               ///< レイヤー1（右腕）ボーンマスクの確立フラグ
 
     // チュートリアル・イベント向け段階制御フラグおよびコールバック
     bool isPullEnabled_ = true;
     bool isMarkEnabled_ = true;
     bool isThrowEnabled_ = true;
-    float pullHoldTimer_ = 0.0f;                      ///< 長押し連続捕縛用タイマー
+    float pullHoldTimer_ = 0.0f;                       ///< 長押し連続捕縛用タイマー
     static constexpr float kPullHoldInterval_ = 0.22f; ///< 長押し時の重厚捕縛リズム間隔 (sec)
     std::function<void(int, bool)> onPullSucceededCallback_;
     std::function<void(int, int)> onThrowStartedCallback_;

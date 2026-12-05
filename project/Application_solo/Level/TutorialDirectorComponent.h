@@ -31,13 +31,13 @@ class SpotlightFocusUIComponent;
 class TutorialDirectorComponent : public Irufemi::Component {
 public:
     enum class TutorialStep {
-        WaitingIntro,   ///< ステージ突入イントロ完了待ち
-        Step1_Pull,     ///< Step 1: 瓦礫を3個引き寄せる（初回1個目をスポットライト誘導）
-        Step1_GaugeTip, ///< Step 1達成直後: 左上 DEBRIS ゲージを一瞬角丸ハイライト
-        Step2_Single,   ///< Step 2: 標的1機を狙って撃破（撃破ドロップ循環を体験）
-        Step2_ClearWait,///< Step 2達成余韻
-        Step3_MultiLock,///< Step 3: V字3機編隊をマルチロックで一斉撃破
-        Completed       ///< 完了余韻 → InGame 遷移
+        WaitingIntro,    ///< ステージ突入イントロ完了待ち
+        Step1_Pull,      ///< Step 1: 瓦礫を3個引き寄せる（初回1個目をスポットライト誘導）
+        Step1_GaugeTip,  ///< Step 1達成直後: 左上 DEBRIS ゲージを一瞬角丸ハイライト
+        Step2_Single,    ///< Step 2: 標的1機を狙って撃破（撃破ドロップ循環を体験）
+        Step2_ClearWait, ///< Step 2達成余韻
+        Step3_MultiLock, ///< Step 3: V字3機編隊をマルチロックで一斉撃破
+        Completed        ///< 完了余韻 → InGame 遷移
     };
 
     TutorialDirectorComponent() = default;

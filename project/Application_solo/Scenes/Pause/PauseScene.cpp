@@ -350,8 +350,7 @@ void PauseScene::UpdateInput(float deltaTime) {
     }
 
     // 4. 決定判定（キーボード/パッドのフォーカス決定を最優先し、カーソル位置での誤上書きを防止）
-    bool isMouseClick =
-        input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) || input->IsKeyPressed(VK_LBUTTON);
+    bool isMouseClick = input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) || input->IsKeyPressed(VK_LBUTTON);
     bool isDecide = false;
     if (!isMouseClick) {
         isDecide = InputHelper::IsActionPressed(input, GameAction::UI_Submit);

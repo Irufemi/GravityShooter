@@ -12,7 +12,7 @@ class IPlayerDeathState;
 namespace Irufemi {
 class AnimatorComponent;
 class BaseModel;
-}
+} // namespace Irufemi
 namespace Irufemi {
 class CameraShakeComponent;
 }
@@ -246,12 +246,12 @@ private:
     Irufemi::BaseModel* cachedTargetModel_ = nullptr;
 
     // --- 動的Voxel爆散モデル＆ハイブリッド被弾リアクション ---
-    std::string voxelModelPath_;                    ///< 現在の描画レンダラーから動的解決したVoxel爆散モデルパス
-    std::string hitReactionAnimPath_;               ///< 専用被弾Additiveアニメパス（空文字時はプロシージャル3関節スプリング）
-    bool isHitReactionLayerInitialized_ = false;    ///< Layer 2（Additive + 上半身マスク）初期化済みフラグ
-    bool isHitRecoiling_ = false;                   ///< プロシージャル3関節のけぞり実行中フラグ
-    float hitRecoilTimer_ = 0.0f;                   ///< のけぞり経過時間（秒）
-    float hitRecoilSideSign_ = 1.0f;                ///< ランダム横ブレ係数 (-1.0〜1.0)
+    std::string voxelModelPath_;      ///< 現在の描画レンダラーから動的解決したVoxel爆散モデルパス
+    std::string hitReactionAnimPath_; ///< 専用被弾Additiveアニメパス（空文字時はプロシージャル3関節スプリング）
+    bool isHitReactionLayerInitialized_ = false; ///< Layer 2（Additive + 上半身マスク）初期化済みフラグ
+    bool isHitRecoiling_ = false;                ///< プロシージャル3関節のけぞり実行中フラグ
+    float hitRecoilTimer_ = 0.0f;                ///< のけぞり経過時間（秒）
+    float hitRecoilSideSign_ = 1.0f;             ///< ランダム横ブレ係数 (-1.0〜1.0)
 
     // --- 死亡シーケンス・ステートマシン（SSOT & State Pattern） ---
     std::unique_ptr<IPlayerDeathState> currentDeathState_ = nullptr; ///< 現在の具象状態インスタンス

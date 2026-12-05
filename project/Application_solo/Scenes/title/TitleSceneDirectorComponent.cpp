@@ -360,16 +360,16 @@ void TitleSceneDirectorComponent::SetupThrusterEffect() {
         shipObj_ = shipObj;
     }
 
-    // 1. まず HeroShip 配下（PlayerVFXRoot -> PlayerThrusterRoot / GravityCastPulseRoot）に事前アタッチ済みの常駐リグを再帰探索
+    // 1. まず HeroShip 配下（PlayerVFXRoot -> PlayerThrusterRoot /
+    // GravityCastPulseRoot）に事前アタッチ済みの常駐リグを再帰探索
     std::shared_ptr<Irufemi::GameObject> thruster = nullptr;
     std::function<void(const Irufemi::GameObject&)> findVfxNodes = [&](const Irufemi::GameObject& node) {
         for (const auto& child : node.GetChildren()) {
             if (!child || child->IsDestroyed()) {
                 continue;
             }
-            if (!thruster &&
-                (child->GetName() == "PlayerThrusterRoot" ||
-                 child->GetSourcePrefabPath().find("player_gravity_aura_effect") != std::string::npos)) {
+            if (!thruster && (child->GetName() == "PlayerThrusterRoot" ||
+                              child->GetSourcePrefabPath().find("player_gravity_aura_effect") != std::string::npos)) {
                 thruster = child;
             }
             if (gravityPulseObj_.expired() &&

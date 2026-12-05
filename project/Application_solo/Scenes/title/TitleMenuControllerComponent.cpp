@@ -440,31 +440,32 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
 
 void TitleMenuControllerComponent::ExecuteSelection() {
     using MenuAction = void (*)(TitleMenuControllerComponent*);
-    static const std::array<MenuAction, 5> kMenuActions = {
-        [](TitleMenuControllerComponent* self) {
-            self->pendingLaunchSceneName_ = std::string(GameScenes::InGame);
-            self->ChangeState(MenuState::Launching);
-        },
-        [](TitleMenuControllerComponent* self) {
-            self->pendingLaunchSceneName_ = std::string(GameScenes::Tutorial);
-            self->ChangeState(MenuState::Launching);
-        },
-        [](TitleMenuControllerComponent* self) {
-            self->pendingModalSceneName_ = GameScenes::HowToPlay;
-            self->ChangeState(MenuState::OpeningModal);
-        },
-        [](TitleMenuControllerComponent* self) {
-            self->pendingModalSceneName_ = GameScenes::Options;
-            self->ChangeState(MenuState::OpeningModal);
-        },
-        [](TitleMenuControllerComponent* self) {
-            UISound::PlayDecide();
-            if (auto engine = self->GetEngine()) {
-                engine->RequestQuit();
-            } else {
-                PostQuitMessage(0);
-            }
-        }};
+    static const std::array<MenuAction, 5> kMenuActions = {[](TitleMenuControllerComponent* self) {
+                                                               self->pendingLaunchSceneName_ =
+                                                                   std::string(GameScenes::InGame);
+                                                               self->ChangeState(MenuState::Launching);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingLaunchSceneName_ =
+                                                                   std::string(GameScenes::Tutorial);
+                                                               self->ChangeState(MenuState::Launching);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingModalSceneName_ = GameScenes::HowToPlay;
+                                                               self->ChangeState(MenuState::OpeningModal);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingModalSceneName_ = GameScenes::Options;
+                                                               self->ChangeState(MenuState::OpeningModal);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               UISound::PlayDecide();
+                                                               if (auto engine = self->GetEngine()) {
+                                                                   engine->RequestQuit();
+                                                               } else {
+                                                                   PostQuitMessage(0);
+                                                               }
+                                                           }};
 
     if (currentIndex_ >= 0 && static_cast<size_t>(currentIndex_) < kMenuActions.size()) {
         kMenuActions[static_cast<size_t>(currentIndex_)](this);

@@ -122,8 +122,8 @@ void GameScene::SetHUDActive(bool active) {
     if (auto lockon = FindGameObject("LockonMarkerUI")) {
         lockon->SetActive(active);
     }
-    const char* kScoreHudObjects[] = {"HUD_ScoreHeader", "HUD_ScoreText",   "HUD_KillsText",
-                                      "HUD_HitPopText",  "HUD_HitPopScore", "HUD_ControlGuideContainer",
+    const char* kScoreHudObjects[] = {"HUD_ScoreHeader",   "HUD_ScoreText",   "HUD_KillsText",
+                                      "HUD_HitPopText",    "HUD_HitPopScore", "HUD_ControlGuideContainer",
                                       "HUD_DebrisPullHint"};
     for (const char* name : kScoreHudObjects) {
         if (auto obj = FindGameObject(name)) {

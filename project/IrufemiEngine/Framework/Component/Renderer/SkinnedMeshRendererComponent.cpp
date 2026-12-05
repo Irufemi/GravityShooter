@@ -429,8 +429,8 @@ const Irufemi::SkeletonData* SkinnedMeshRendererComponent::GetSkeletonData() con
     return animatedMesh_ ? animatedMesh_->GetSkeletonData() : nullptr;
 }
 
-std::shared_ptr<Irufemi::MeshSamplingRegion> SkinnedMeshRendererComponent::GetOrCreateSamplingRegion(
-    const Irufemi::MeshSamplingFilter& filter) {
+std::shared_ptr<Irufemi::MeshSamplingRegion>
+SkinnedMeshRendererComponent::GetOrCreateSamplingRegion(const Irufemi::MeshSamplingFilter& filter) {
     return animatedMesh_ ? animatedMesh_->GetOrCreateSamplingRegion(filter) : nullptr;
 }
 

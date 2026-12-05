@@ -314,8 +314,8 @@ void DebrisComponent::UpdateAuraVisuals() {
             if (isActive && manager_) {
                 if (auto auraTransform = child->GetTransform()) {
                     const auto& baseScale = manager_->GetAuraScale();
-                    auraTransform->SetScale({baseScale.x * auraScaleMult, baseScale.y * auraScaleMult,
-                                             baseScale.z * auraScaleMult});
+                    auraTransform->SetScale(
+                        {baseScale.x * auraScaleMult, baseScale.y * auraScaleMult, baseScale.z * auraScaleMult});
                 }
             }
 

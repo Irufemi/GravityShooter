@@ -266,7 +266,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(2);
             ImGui::Separator();
 
-            const char* shapeNames[] = {"Sphere", "Beam", "Ring", "Cylinder", "Box", "Hemisphere", "Mesh / SkinnedMesh"};
+            const char* shapeNames[] = {
+                "Sphere", "Beam", "Ring", "Cylinder", "Box", "Hemisphere", "Mesh / SkinnedMesh"};
             int emitType = comp->GetEmitType();
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Emit Shape");
@@ -537,7 +538,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             } else if (comp->GetMeshBindingMode() == MeshBindingMode::ModelAssetOnly) {
                 ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "[Static Model Asset]");
             } else {
-                ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.35f, 1.0f), "[Unbound - Set Preview Host or Attach to Character]");
+                ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.35f, 1.0f),
+                                   "[Unbound - Set Preview Host or Attach to Character]");
             }
             ImGui::SameLine();
             if (totalVerts == 0) {
@@ -552,7 +554,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             // エディタ専用のプレビュー環境制御（Prefab JSONには一切保存されない）
             auto* editorMgr = EditorManager::GetInstance();
             if (editorMgr && editorMgr->IsPrefabMode()) {
-                if (ImGui::TreeNodeEx("Prefab Preview Actor (Editor Only / Not Saved)", ImGuiTreeNodeFlags_DefaultOpen)) {
+                if (ImGui::TreeNodeEx("Prefab Preview Actor (Editor Only / Not Saved)",
+                                      ImGuiTreeNodeFlags_DefaultOpen)) {
                     if (auto* modelMgr = ParticleObject::GetModelManager()) {
                         auto availModels = modelMgr->GetAvailableModels();
                         const std::string& curModel = editorMgr->GetPrefabPreviewModelPath();
@@ -622,7 +625,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 const char* bindModeNames[] = {"Auto (Parent/Self SkinnedMesh)", "Model Asset Only"};
                 int bindMode = static_cast<int>(comp->GetMeshBindingMode());
                 ImGui::TableNextRow();
-                ComponentUIHelpers::DrawPropertyLabel("Binding Mode", "実行時は親または明示指定のSkinnedMeshに追従します");
+                ComponentUIHelpers::DrawPropertyLabel("Binding Mode",
+                                                      "実行時は親または明示指定のSkinnedMeshに追従します");
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::Combo("##MeshBindingMode", &bindMode, bindModeNames, 2)) {
@@ -650,14 +654,16 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                         const char* modelLabel = currentPath.empty() ? "(None)" : currentPath.c_str();
                         if (ImGui::BeginCombo("##ModelAsset", modelLabel)) {
                             if (ImGui::Selectable("(None)", currentPath.empty())) {
-                                ApplyWithUndo<std::string>(actionManager, currentPath, "",
-                                                           [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
+                                ApplyWithUndo<std::string>(
+                                    actionManager, currentPath, "",
+                                    [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
                             }
                             for (const auto& mPath : availModels) {
                                 bool selected = (currentPath == mPath);
                                 if (ImGui::Selectable(mPath.c_str(), selected)) {
-                                    ApplyWithUndo<std::string>(actionManager, currentPath, mPath,
-                                                               [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
+                                    ApplyWithUndo<std::string>(
+                                        actionManager, currentPath, mPath,
+                                        [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
                                 }
                                 if (selected) {
                                     ImGui::SetItemDefaultFocus();
@@ -673,11 +679,12 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                         }
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::DrawPropertyResetButton("##ModelReset", !comp->GetEmitterModelPath().empty(), [&]() {
-                        std::string oldP = comp->GetEmitterModelPath();
-                        ApplyWithUndo<std::string>(actionManager, oldP, "",
-                                                   [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
-                    });
+                    ComponentUIHelpers::DrawPropertyResetButton(
+                        "##ModelReset", !comp->GetEmitterModelPath().empty(), [&]() {
+                            std::string oldP = comp->GetEmitterModelPath();
+                            ApplyWithUndo<std::string>(actionManager, oldP, "",
+                                                       [comp](const std::string& v) { comp->SetEmitterModelPath(v); });
+                        });
                 }
 
                 // Velocity Mode
@@ -730,8 +737,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TextDisabled("Quick Presets:");
             if (ImGui::SmallButton("Whole")) {
                 MeshSamplingFilter next;
-                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next,
-                                                  [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                    comp->SetMeshSamplingFilter(f);
+                });
                 filter = comp->GetMeshSamplingFilter();
             }
             ImGui::SameLine();
@@ -741,8 +749,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 next.useNormalFilter = true;
                 next.normalDirection = {0.0f, 0.0f, -1.0f};
                 next.minNormalDot = 0.15f;
-                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next,
-                                                  [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                    comp->SetMeshSamplingFilter(f);
+                });
                 filter = comp->GetMeshSamplingFilter();
             }
             ImGui::SameLine();
@@ -759,8 +768,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 next.includeChildBones = true;
                 next.minBoneWeight = 0.25f;
                 next.useNormalFilter = false;
-                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next,
-                                                  [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                    comp->SetMeshSamplingFilter(f);
+                });
                 filter = comp->GetMeshSamplingFilter();
             }
             ImGui::SameLine();
@@ -777,8 +787,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 next.includeChildBones = true;
                 next.minBoneWeight = 0.25f;
                 next.useNormalFilter = false;
-                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next,
-                                                  [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                    comp->SetMeshSamplingFilter(f);
+                });
                 filter = comp->GetMeshSamplingFilter();
             }
             ImGui::SameLine();
@@ -791,8 +802,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 }
                 next.includeChildBones = true;
                 next.minBoneWeight = 0.25f;
-                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next,
-                                                  [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                    comp->SetMeshSamplingFilter(f);
+                });
                 filter = comp->GetMeshSamplingFilter();
             }
 
@@ -815,9 +827,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 if (ImGui::Checkbox("Include Child Bones", &incChildren)) {
                     MeshSamplingFilter next = filter;
                     next.includeChildBones = incChildren;
-                    ApplyWithUndo<MeshSamplingFilter>(
-                        actionManager, filter, next,
-                        [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                    ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                        comp->SetMeshSamplingFilter(f);
+                    });
                     filter = comp->GetMeshSamplingFilter();
                 }
 
@@ -873,9 +885,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 if (ImGui::Checkbox("Enable Normal Filter", &useNorm)) {
                     MeshSamplingFilter next = filter;
                     next.useNormalFilter = useNorm;
-                    ApplyWithUndo<MeshSamplingFilter>(
-                        actionManager, filter, next,
-                        [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                    ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                        comp->SetMeshSamplingFilter(f);
+                    });
                     filter = comp->GetMeshSamplingFilter();
                 }
                 if (filter.useNormalFilter) {
@@ -887,17 +899,29 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                             [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
                         filter = comp->GetMeshSamplingFilter();
                     };
-                    if (ImGui::SmallButton("Back -Z")) setNormPreset({0.0f, 0.0f, -1.0f});
+                    if (ImGui::SmallButton("Back -Z")) {
+                        setNormPreset({0.0f, 0.0f, -1.0f});
+                    }
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Front +Z")) setNormPreset({0.0f, 0.0f, 1.0f});
+                    if (ImGui::SmallButton("Front +Z")) {
+                        setNormPreset({0.0f, 0.0f, 1.0f});
+                    }
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Up +Y")) setNormPreset({0.0f, 1.0f, 0.0f});
+                    if (ImGui::SmallButton("Up +Y")) {
+                        setNormPreset({0.0f, 1.0f, 0.0f});
+                    }
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Down -Y")) setNormPreset({0.0f, -1.0f, 0.0f});
+                    if (ImGui::SmallButton("Down -Y")) {
+                        setNormPreset({0.0f, -1.0f, 0.0f});
+                    }
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Right +X")) setNormPreset({1.0f, 0.0f, 0.0f});
+                    if (ImGui::SmallButton("Right +X")) {
+                        setNormPreset({1.0f, 0.0f, 0.0f});
+                    }
                     ImGui::SameLine();
-                    if (ImGui::SmallButton("Left -X")) setNormPreset({-1.0f, 0.0f, 0.0f});
+                    if (ImGui::SmallButton("Left -X")) {
+                        setNormPreset({-1.0f, 0.0f, 0.0f});
+                    }
 
                     Vector3 normDir = filter.normalDirection;
                     MeshSamplingFilter beforeNormDir = filter;
@@ -939,9 +963,9 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                             }
                         }
                     }
-                    ApplyWithUndo<MeshSamplingFilter>(
-                        actionManager, filter, next,
-                        [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                    ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                        comp->SetMeshSamplingFilter(f);
+                    });
                     filter = comp->GetMeshSamplingFilter();
                 }
                 if (filter.useBoundsFilter) {
@@ -1019,8 +1043,7 @@ void ParticleEmitterComponentEditor::OnDrawGizmos(Component* component, IrufemiE
         cachedGuideFilterHash_ = filterHash;
         cachedGuideVertexIndices_.clear();
 
-        std::vector<uint32_t> allMatched =
-            BuildMeshSamplingIndices(*cpuModel, skinnedComp->GetSkeletonData(), filter);
+        std::vector<uint32_t> allMatched = BuildMeshSamplingIndices(*cpuModel, skinnedComp->GetSkeletonData(), filter);
         constexpr size_t kMaxGuidePoints = 180;
         if (allMatched.size() <= kMaxGuidePoints) {
             cachedGuideVertexIndices_ = std::move(allMatched);
@@ -1082,12 +1105,9 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
         Matrix4x4 proj = ctx.projMatrix;
         Matrix4x4 worldCopy = meshWorld;
         float bounds[6] = {
-            (std::min)(filter.boundsMin.x, filter.boundsMax.x),
-            (std::min)(filter.boundsMin.y, filter.boundsMax.y),
-            (std::min)(filter.boundsMin.z, filter.boundsMax.z),
-            (std::max)(filter.boundsMin.x, filter.boundsMax.x),
-            (std::max)(filter.boundsMin.y, filter.boundsMax.y),
-            (std::max)(filter.boundsMin.z, filter.boundsMax.z),
+            (std::min)(filter.boundsMin.x, filter.boundsMax.x), (std::min)(filter.boundsMin.y, filter.boundsMax.y),
+            (std::min)(filter.boundsMin.z, filter.boundsMax.z), (std::max)(filter.boundsMin.x, filter.boundsMax.x),
+            (std::max)(filter.boundsMin.y, filter.boundsMax.y), (std::max)(filter.boundsMin.z, filter.boundsMax.z),
         };
 
         ImGuizmo::SetID(1);
@@ -1156,9 +1176,9 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
 
             Matrix4x4 vp = Math::Multiply(ctx.viewMatrix, ctx.projMatrix);
             ImDrawList* drawList = ImGui::GetWindowDrawList();
-            drawList->PushClipRect(ctx.viewportMin,
-                                   ImVec2(ctx.viewportMin.x + ctx.viewportSize.x, ctx.viewportMin.y + ctx.viewportSize.y),
-                                   true);
+            drawList->PushClipRect(
+                ctx.viewportMin, ImVec2(ctx.viewportMin.x + ctx.viewportSize.x, ctx.viewportMin.y + ctx.viewportSize.y),
+                true);
 
             ImVec2 mousePos = ImGui::GetMousePos();
             int hoveredJointIdx = -1;
@@ -1242,9 +1262,9 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
                     } else {
                         next.boneNames.push_back(boneName);
                     }
-                    ApplyWithUndo<MeshSamplingFilter>(
-                        actionManager, filter, next,
-                        [comp](const MeshSamplingFilter& f) { comp->SetMeshSamplingFilter(f); });
+                    ApplyWithUndo<MeshSamplingFilter>(actionManager, filter, next, [comp](const MeshSamplingFilter& f) {
+                        comp->SetMeshSamplingFilter(f);
+                    });
                     consumedInput = true;
                 }
             }

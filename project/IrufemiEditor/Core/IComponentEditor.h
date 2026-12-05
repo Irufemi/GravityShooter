@@ -25,7 +25,8 @@ struct SceneViewGUIContext {
 
 /**
  * @class IComponentEditor
- * @brief 特定のコンポーネントのInspectorUI描画およびエディタ専用3Dギズモ・ハンドル操作を行うクラスの基底インターフェース
+ * @brief
+ * 特定のコンポーネントのInspectorUI描画およびエディタ専用3Dギズモ・ハンドル操作を行うクラスの基底インターフェース
  */
 class IComponentEditor {
 public:

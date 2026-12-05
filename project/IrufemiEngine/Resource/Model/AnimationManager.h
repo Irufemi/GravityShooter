@@ -181,7 +181,8 @@ public: // 静的ヘルパ
 
     /**
      * @brief 加算（Additive）アニメーションをSkeletonPoseに加算合成する（UE5 Additive Animation 準拠）
-     * @details 対象アニメーションの基準時刻（t=0）からの差分（回転・平行移動）を抽出し、ベースポーズに乗算・加算します。
+     * @details
+     * 対象アニメーションの基準時刻（t=0）からの差分（回転・平行移動）を抽出し、ベースポーズに乗算・加算します。
      * @param[in,out] skeleton 対象のSkeletonPose（すでにベースアニメーションが適用された状態）
      * @param[in] additiveAnim 加算するアニメーション
      * @param[in] animTime アニメーションの再生時刻

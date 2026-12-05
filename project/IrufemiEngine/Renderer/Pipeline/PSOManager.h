@@ -191,9 +191,9 @@ private:
     std::unordered_map<std::string, std::vector<Key>>
         cacheKeysByName_; ///< ホットリロードのためのキートラッキング (名前ごとの生成済みキャッシュキー)
     std::unordered_map<std::string, ComPtr> computeCache_; ///< Compute PSO キャッシュ
-    std::vector<ComPtr> retiredPSOs_;    ///< ホットリロード時等に一時退避させて安全に寿命を延ばすための遅延解放リスト
+    std::vector<ComPtr> retiredPSOs_; ///< ホットリロード時等に一時退避させて安全に寿命を延ばすための遅延解放リスト
     std::atomic<uint64_t> cacheRevision_{1}; ///< キャッシュ破棄・シェーダー再登録ごとに加算される世代番号
-    mutable std::shared_mutex psoMutex_; ///< マルチスレッド並列アクセス保護用ミューテックス
+    mutable std::shared_mutex psoMutex_;     ///< マルチスレッド並列アクセス保護用ミューテックス
 
     /** @name 内部生成ヘルパー */
     ///@{

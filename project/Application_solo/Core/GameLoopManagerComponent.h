@@ -53,7 +53,8 @@ public:
     }
 
     /**
-     * @brief 本編初回のシールド持ち敵遭遇時にインタラクティブ・ポーズ＋Multi-Spotスポットライト強奪案内を発火する（1回限定）
+     * @brief
+     * 本編初回のシールド持ち敵遭遇時にインタラクティブ・ポーズ＋Multi-Spotスポットライト強奪案内を発火する（1回限定）
      * @param[in] enemyObj 文脈対象（Secondary）となる敵本体オブジェクト
      * @param[in] shieldObjs 主要強調対象（Primary）となる展開中の全シールドオブジェクト
      */

@@ -66,8 +66,7 @@ void ParticleEmitterComponent::Update() {
     }
 
     // Mesh / SkinnedMesh エミッターの場合、明示ターゲット優先・未指定なら自身または親階層の SkinnedMesh をバインド
-    if (particleObj_->GetEmitType() == 6 &&
-        particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
+    if (particleObj_->GetEmitType() == 6 && particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
         SkinnedMeshRendererComponent* target =
             overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
         particleObj_->SetBoundSkinnedMesh(target);
