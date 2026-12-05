@@ -95,6 +95,12 @@ void GameLoopManagerComponent::Start() {
             ScoreManagerComponent::GetOrCreate(scene);
             ScoreHUDComponent::GetOrCreate(scene);
             PlayerStatusHUDComponent::GetOrCreate(scene);
+
+            // 戦闘中の初回シールド遭遇演出でフォント生成ヒッチや1フレーム遅延が起きないよう事前プロビジョニング
+            SpotlightFocusUIComponent::GetOrCreate(scene);
+            if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+                hud->SetVisible(false);
+            }
         }
     }
 }

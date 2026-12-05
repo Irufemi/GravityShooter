@@ -209,22 +209,6 @@ void RailShooterEnemyComponent::Update() {
         currentState_->Update(this, dt);
     }
 
-    // 初回シールド持ち敵が交戦フェーズに入った瞬間、GameLoopManagerへ戦術スポットライト演出を通知
-    if (!hasNotifiedShieldEncounter_ && GetStateType() == EnemyAIState::Combat && HasActiveShield()) {
-        hasNotifiedShieldEncounter_ = true;
-        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
-            for (const auto& obj : scene->GetGameObjects()) {
-                if (!obj) {
-                    continue;
-                }
-                if (auto loopMgr = obj->GetComponent<GameLoopManagerComponent>()) {
-                    loopMgr->TryTriggerFirstShieldEncounter(gameObject_->shared_from_this(), GetActiveShields());
-                    break;
-                }
-            }
-        }
-    }
-
     // レールスプライン上の位置と局所直交基底（Frenet-Serret）を計算
     float enemyRailDist = playerDist + currentDistanceOffset_;
     float totalLength = cachedSpline_->GetTotalLength();
@@ -264,6 +248,23 @@ void RailShooterEnemyComponent::Update() {
     float pitch = std::asin(std::clamp(-lookDir.y, -1.0f, 1.0f));
     float currentRoll = (GetStateType() == EnemyAIState::Dive) ? diveRollAngle_ : 0.0f;
     transform->SetWorldRotation(Irufemi::Vector3{pitch, yaw, currentRoll});
+
+    // 初回シールド持ち敵が交戦距離付近へ入った瞬間（最新座標反映後）に戦術スポットライト演出を即時通知
+    if (!hasNotifiedShieldEncounter_ && HasActiveShield() &&
+        (GetStateType() == EnemyAIState::Combat || currentDistanceOffset_ <= targetDistance_ + 8.0f)) {
+        hasNotifiedShieldEncounter_ = true;
+        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+            for (const auto& obj : scene->GetGameObjects()) {
+                if (!obj) {
+                    continue;
+                }
+                if (auto loopMgr = obj->GetComponent<GameLoopManagerComponent>()) {
+                    loopMgr->TryTriggerFirstShieldEncounter(gameObject_->shared_from_this(), GetActiveShields());
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void RailShooterEnemyComponent::EnsureTelegraphResources() {
