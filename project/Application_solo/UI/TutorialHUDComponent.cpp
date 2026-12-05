@@ -83,7 +83,7 @@ void TutorialHUDComponent::EnsureUIElements() {
         t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
     }
 
-    const float halfW = kPanelWidth_ * 0.5f;
+    const float halfW = currentPanelWidth_ * 0.5f;
     const float halfH = kPanelHeight_ * 0.5f;
 
     // 1. 半透明ダークネイビー・バックプレート (TopMost sortingOrder = 10)
@@ -94,7 +94,7 @@ void TutorialHUDComponent::EnsureUIElements() {
         t->SetPosition({0.0f, 0.0f, 0.0f});
     }
     plateSprite_ = plateObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    plateSprite_->SetBaseSize({kPanelWidth_, kPanelHeight_});
+    plateSprite_->SetBaseSize({currentPanelWidth_, kPanelHeight_});
     plateSprite_->SetAnchor({0.5f, 0.5f});
     plateSprite_->SetColor({0.02f, 0.04f, 0.08f, 0.80f});
     plateSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
@@ -109,7 +109,7 @@ void TutorialHUDComponent::EnsureUIElements() {
         t->SetPosition({0.0f, -halfH, 0.0f});
     }
     topBorderSprite_ = topBorderObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    topBorderSprite_->SetBaseSize({kPanelWidth_, 2.5f});
+    topBorderSprite_->SetBaseSize({currentPanelWidth_, 2.5f});
     topBorderSprite_->SetAnchor({0.5f, 0.5f});
     topBorderSprite_->SetColor({0.25f, 0.90f, 1.00f, 0.95f});
     topBorderSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
@@ -223,14 +223,18 @@ void TutorialHUDComponent::SetStepInfo(const std::wstring& header, const std::ws
     EnsureUIElements();
     if (headerText_) {
         headerText_->SetText(header);
+        headerText_->SyncRenderState();
     }
     if (instructionText_) {
         instructionText_->SetText(instruction);
+        instructionText_->SyncRenderState();
     }
     if (progressText_) {
         progressText_->SetText(progress);
         progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+        progressText_->SyncRenderState();
     }
+    UpdateDynamicLayout();
 }
 
 void TutorialHUDComponent::TriggerStepClearFlash(const std::wstring& clearMessage) {
@@ -240,7 +244,9 @@ void TutorialHUDComponent::TriggerStepClearFlash(const std::wstring& clearMessag
     if (progressText_) {
         progressText_->SetText(clearMessage);
         progressText_->SetColor({0.30f, 1.00f, 0.65f, 1.00f});
+        progressText_->SyncRenderState();
     }
+    UpdateDynamicLayout();
 }
 
 void TutorialHUDComponent::SetPromptBlink(bool enabled) {
@@ -257,7 +263,7 @@ void TutorialHUDComponent::SetPromptBlink(bool enabled) {
 void TutorialHUDComponent::SetSkipProgress(float progress) {
     skipProgress_ = std::clamp(progress, 0.0f, 1.0f);
     if (skipFillSprite_) {
-        skipFillSprite_->SetBaseSize({kPanelWidth_ * skipProgress_, 4.0f});
+        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, 4.0f});
     }
 }
 
@@ -265,6 +271,96 @@ void TutorialHUDComponent::SetVisible(bool visible) {
     isVisible_ = visible;
     if (containerObj_) {
         containerObj_->SetActive(visible);
+    }
+}
+
+void TutorialHUDComponent::SetSkipHintVisible(bool visible) {
+    isSkipHintVisible_ = visible;
+    if (skipHintTextObj_) {
+        skipHintTextObj_->SetActive(visible);
+    }
+    if (skipFillObj_) {
+        skipFillObj_->SetActive(visible);
+    }
+    UpdateDynamicLayout();
+}
+
+void TutorialHUDComponent::UpdateDynamicLayout() {
+    if (!isElementsCreated_) {
+        return;
+    }
+    auto engine = GetEngine();
+    const Irufemi::Vector2 res = engine ? engine->GetGameResolution() : Irufemi::Vector2{1280.0f, 720.0f};
+
+    auto measureWidth = [](const Irufemi::TextRendererComponent* text) -> float {
+        if (!text) {
+            return 0.0f;
+        }
+        const auto& minB = text->GetLocalBoundsMin();
+        const auto& maxB = text->GetLocalBoundsMax();
+        return (std::max)(0.0f, maxB.x - minB.x);
+    };
+
+    constexpr float kPadLeft = 24.0f;
+    constexpr float kPadRight = 24.0f;
+    constexpr float kBottomGap = 28.0f;
+
+    const float headerW = measureWidth(headerText_);
+    const float instructionW = measureWidth(instructionText_);
+    const float progressW = measureWidth(progressText_);
+    const float skipW = isSkipHintVisible_ ? measureWidth(skipHintText_) : 0.0f;
+    const float bottomW = isSkipHintVisible_ ? (progressW + skipW + kBottomGap) : progressW;
+
+    const float requiredInnerW = (std::max)({headerW, instructionW, bottomW});
+    const float maxPanelW = (std::max)(kMinPanelWidth_, res.x * 0.88f);
+    currentPanelWidth_ = std::clamp(requiredInnerW + kPadLeft + kPadRight, kMinPanelWidth_, maxPanelW);
+
+    const float halfW = currentPanelWidth_ * 0.5f;
+    const float halfH = kPanelHeight_ * 0.5f;
+    const float maxInnerW = (std::max)(120.0f, currentPanelWidth_ - (kPadLeft + kPadRight));
+
+    if (plateSprite_) {
+        plateSprite_->SetBaseSize({currentPanelWidth_, kPanelHeight_});
+    }
+    if (topBorderSprite_) {
+        topBorderSprite_->SetBaseSize({currentPanelWidth_, 2.5f});
+    }
+    if (leftBarObj_) {
+        if (auto t = leftBarObj_->GetTransform()) {
+            t->SetPosition({-halfW, 0.0f, 0.0f});
+        }
+    }
+    if (skipFillObj_) {
+        if (auto t = skipFillObj_->GetTransform()) {
+            t->SetPosition({-halfW, halfH - 2.0f, 0.0f});
+        }
+    }
+    if (skipFillSprite_) {
+        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, 4.0f});
+    }
+
+    auto fitAndPlaceLeft = [&](const std::shared_ptr<Irufemi::GameObject>& obj, float textW, float yPos,
+                               float availW) {
+        if (!obj) {
+            return;
+        }
+        if (auto t = obj->GetTransform()) {
+            t->SetPosition({-halfW + kPadLeft, yPos, 0.0f});
+            float s = (textW > availW && textW > 1.0f) ? (availW / textW) : 1.0f;
+            t->SetScale({s, s, 1.0f});
+        }
+    };
+
+    fitAndPlaceLeft(headerTextObj_, headerW, -36.0f, maxInnerW);
+    fitAndPlaceLeft(instructionTextObj_, instructionW, -6.0f, maxInnerW);
+
+    const float maxProgressW = isSkipHintVisible_ ? (std::max)(120.0f, maxInnerW - skipW - kBottomGap) : maxInnerW;
+    fitAndPlaceLeft(progressTextObj_, progressW, 26.0f, maxProgressW);
+
+    if (skipHintTextObj_) {
+        if (auto t = skipHintTextObj_->GetTransform()) {
+            t->SetPosition({halfW - 18.0f, 30.0f, 0.0f});
+        }
     }
 }
 
@@ -281,12 +377,15 @@ void TutorialHUDComponent::Update() {
         return;
     }
 
-    // 画面解像度への動的追従
+    // 画面解像度への動的追従 ＆ テキスト実測幅によるパネル自動フィット
     const Irufemi::Vector2 res = engine->GetGameResolution();
     if (containerObj_) {
         if (auto t = containerObj_->GetTransform()) {
             t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
         }
+    }
+    if (isVisible_) {
+        UpdateDynamicLayout();
     }
 
     // ステップ達成時のネオングリーン閃光＋微小スケールパンチ演出（実時間ベース）

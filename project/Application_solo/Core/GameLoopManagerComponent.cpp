@@ -191,6 +191,7 @@ void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
         spotlight->FocusMultipleWorldObjects(shieldObjs, 62.0f, enemyObj, 92.0f, 0.20f);
     }
     if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+        hud->SetSkipHintVisible(false);
         hud->SetVisible(true);
         hud->SetPromptBlink(false);
         hud->SetStepInfo(L"// FCS TACTICAL ALERT : SHIELDED TARGET",

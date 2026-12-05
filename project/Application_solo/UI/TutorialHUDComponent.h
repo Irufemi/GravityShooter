@@ -70,9 +70,15 @@ public:
      */
     void SetVisible(bool visible);
 
+    /**
+     * @brief 右下のスキップ案内表示を切り替える（本編戦術アラート時は false）
+     */
+    void SetSkipHintVisible(bool visible);
+
 private:
     void EnsureUIElements();
     void PrecacheTutorialFonts();
+    void UpdateDynamicLayout();
 
     std::shared_ptr<Irufemi::GameObject> containerObj_;
     std::shared_ptr<Irufemi::GameObject> plateObj_;
@@ -99,9 +105,11 @@ private:
     float clearFlashTimer_ = 0.0f;
     float promptBlinkTimer_ = 0.0f;
     bool isPromptBlinking_ = false;
+    bool isSkipHintVisible_ = true;
     static constexpr float kClearFlashDuration_ = 0.55f;
-    static constexpr float kPanelWidth_ = 640.0f;
+    static constexpr float kMinPanelWidth_ = 640.0f;
     static constexpr float kPanelHeight_ = 112.0f;
+    float currentPanelWidth_ = kMinPanelWidth_;
 
     float skipProgress_ = 0.0f;
     bool isElementsCreated_ = false;
