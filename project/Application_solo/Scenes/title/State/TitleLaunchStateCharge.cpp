@@ -73,8 +73,9 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
     const auto& launchStartRotQuat = director->GetLaunchStartRotQuat();
 
     // カメラ目線待機から奥の特異点方向(IdentityQuaternion)へ純粋SLERPで振り返りつつ、
-    // 無重力空間での自然なタメ（わずかな浮き上がりアーク＋引き戻し）を描く
+    // 旋回と一体で画面中央(X=0.0)へふわっと弧を描いて回り込みながらタメを作る
     if (shipTransform) {
+        float curX = std::lerp(initialShipPos.x, 0.0f, sineEase);
         float backZ = initialShipPos.z - sineEase * 0.45f;
         float arcY = std::sin(p1 * Irufemi::Math::PI) * 0.12f;
         // 終盤の臨界点直前のみ微細なエネルギー凝縮ジッターを付与
@@ -82,7 +83,7 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
         float jitterX = std::sin(stateTimer * 90.0f) * jitterAmp;
         float jitterY = std::cos(stateTimer * 110.0f) * jitterAmp;
 
-        shipTransform->SetPosition({initialShipPos.x + jitterX, initialShipPos.y + arcY + jitterY, backZ});
+        shipTransform->SetPosition({curX + jitterX, initialShipPos.y + arcY + jitterY, backZ});
         shipTransform->SetRotationQuat(
             Irufemi::Math::Slerp(launchStartRotQuat, Irufemi::Math::IdentityQuaternion(), sineEase));
     }

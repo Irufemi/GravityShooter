@@ -55,11 +55,11 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
     const auto& initialShipPos = director->GetInitialShipPos();
     const auto& initialCameraPos = director->GetInitialCameraPos();
 
-    // 1. 自機は正面の重力の壁（奥の特異点）へ向かって猛スピードでダイブ
+    // 1. 自機は正面の重力の壁（画面中央の特異点 X=0.0, Y=0.52）へ向かって猛スピードでダイブ
     float startShipZ = initialShipPos.z - 0.45f + 70.0f;
     float boostZ = startShipZ + p3 * 160.0f;
     if (shipTransform) {
-        shipTransform->SetPosition({initialShipPos.x, 0.52f, boostZ});
+        shipTransform->SetPosition({0.0f, 0.52f, boostZ});
         shipTransform->SetScale({1.0f, 1.0f, 1.0f});
     }
 

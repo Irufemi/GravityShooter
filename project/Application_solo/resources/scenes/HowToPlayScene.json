@@ -313,7 +313,7 @@
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
-            "text": "機体移動\n照準 (レティクル) 移動\nガレキ引寄\n敵・ガレキ ロックオン\nガレキ投擲 / 攻撃\nロックオン解除\nポーズメニュー"
+            "text": "飛行移動\n照準 (レティクル) 移動\nガレキ引寄\n敵・ガレキ ロックオン\nガレキ投擲 / 攻撃\nロックオン解除\nポーズメニュー"
           },
           "type": "TextRendererComponent"
         }

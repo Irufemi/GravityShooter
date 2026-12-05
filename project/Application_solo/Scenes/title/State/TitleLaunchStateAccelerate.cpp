@@ -63,14 +63,13 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
     if (director->IsMicroFreezing()) {
         director->AddFreezeTimer(dt);
 
-        // 0.15秒間はすでに奥を向き切った飛行フォームのまま、超推力解放直前の微細な身震いのみを重畳
+        // 0.15秒間はすでに画面中央(X=0.0)で奥を向き切った飛行フォームのまま、超推力解放直前の微細な身震いのみを重畳
         if (director->GetFreezeTimer() < TitleSceneDirectorComponent::kDurationFreeze_) {
             if (shipTransform) {
                 float timer = director->GetFreezeTimer();
                 float jitterX = std::sin(timer * 160.0f) * 0.015f;
                 float jitterY = std::cos(timer * 130.0f) * 0.008f;
-                shipTransform->SetPosition(
-                    {initialShipPos.x + jitterX, initialShipPos.y + jitterY, initialShipPos.z - 0.45f});
+                shipTransform->SetPosition({jitterX, initialShipPos.y + jitterY, initialShipPos.z - 0.45f});
                 shipTransform->SetRotationQuat(Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * 2.0f}));
             }
             return; // フリーズ待機（前進加速・破砕展開を一時保留）
@@ -88,11 +87,11 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
                           0.0f, 1.0f);
     float accelCurve = p2 * p2 * p2 * p2; // 4次急加速曲線（初速ゼロから猛烈な爆発的射出）
 
-    // 自機の超推力突進（正面特異点へ向けて一直線にスロープ上昇しながら前進）
+    // 自機の超推力突進（画面中央 X=0.0 から奥の特異点 Y=0.52 へ向けて一直線に急加速突入）
     if (shipTransform) {
         float boostZ = initialShipPos.z - 0.45f + accelCurve * 70.0f;
         float targetY = std::lerp(initialShipPos.y, 0.52f, accelCurve);
-        shipTransform->SetPosition({initialShipPos.x, targetY, boostZ});
+        shipTransform->SetPosition({0.0f, targetY, boostZ});
         shipTransform->SetRotationQuat(Irufemi::Math::IdentityQuaternion());
     }
 
