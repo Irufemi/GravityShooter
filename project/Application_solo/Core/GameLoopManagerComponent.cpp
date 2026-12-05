@@ -13,6 +13,7 @@
 #include "Player/PlayerDamageVisualizerComponent.h"
 #include "Player/GravityPlayerComponent.h"
 #include "Combat/Boss/BossComponent.h"
+#include "RailMechanics/SplineFollowerComponent.h"
 #include "Platform/Input/InputManager.h"
 #include "Input/GameAction.h"
 #include "Audio/AudioManager.h"
@@ -63,12 +64,17 @@ void GameLoopManagerComponent::Initialize() {
     state_ = State::Playing;
     playerObj_.reset();
     bossObj_.reset();
+    playerCartObj_.reset();
     playerDiedListenerId_ = 0;
     bossDiedListenerId_ = 0;
     hasTriggeredShieldHint_ = false;
     isShieldHintPaused_ = false;
     hasShownShieldHintPrompt_ = false;
     shieldHintPauseTimer_ = 0.0f;
+    hasWarned20Sec_ = false;
+    hasWarned10Sec_ = false;
+    isWaitingEscapeResult_ = false;
+    escapeResultTimer_ = 0.0f;
 
     // 事前キャッシュ: ResultScene で使用するテキストのSDF生成をバックグラウンドで事前に行う
     if (auto engine = GetEngine()) {
@@ -125,6 +131,12 @@ bool GameLoopManagerComponent::BindTargets() {
         }
     }
 
+    if (playerCartObj_.expired()) {
+        if (auto cartObj = scene->FindGameObject("PlayerCart")) {
+            playerCartObj_ = cartObj;
+        }
+    }
+
     return !playerObj_.expired() && !bossObj_.expired();
 }
 
@@ -133,6 +145,9 @@ void GameLoopManagerComponent::OnRegisterProperties() {
     RegisterProperty("Result Time Scale", &timeScaleAtResult_);
     RegisterProperty("Target Player Name", &targetPlayerName_);
     RegisterProperty("Target Boss Name", &targetBossName_);
+    RegisterProperty("Warning 20s Distance", &warning20SecDist_);
+    RegisterProperty("Warning 10s Distance", &warning10SecDist_);
+    RegisterProperty("Boss Escape Distance", &bossEscapeDist_);
 }
 
 void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
@@ -239,7 +254,7 @@ void GameLoopManagerComponent::Update() {
             }
         }
 
-        if (playerObj_.expired() || bossObj_.expired()) {
+        if (playerObj_.expired() || bossObj_.expired() || playerCartObj_.expired()) {
             if (auto engine = GetEngine()) {
                 float dt = engine->GetRealDeltaTime();
                 bindRetryTimer_ += dt;
@@ -249,6 +264,9 @@ void GameLoopManagerComponent::Update() {
                 }
             }
         }
+
+        // ボス戦の残り距離チェック（2段階Warningポップアップ ＆ 逃げ切り敗北）
+        UpdateBossEscapeCheck();
 
         // ポーズ画面呼び出しトリガー（ESCキー または ゲームパッド STARTボタン）
         // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）はポーズ画面を呼び出さない
@@ -264,6 +282,87 @@ void GameLoopManagerComponent::Update() {
                 }
             }
         }
+    } else if (isWaitingEscapeResult_) {
+        if (auto engine = GetEngine()) {
+            escapeResultTimer_ += engine->GetRealDeltaTime();
+            if (escapeResultTimer_ >= kEscapeResultDelaySec_) {
+                isWaitingEscapeResult_ = false;
+                OnDeathSequenceFinished();
+            }
+        }
+    }
+}
+
+void GameLoopManagerComponent::UpdateBossEscapeCheck() {
+    auto bossObj = bossObj_.lock();
+    auto cartObj = playerCartObj_.lock();
+    if (!bossObj || !cartObj) {
+        return;
+    }
+
+    auto bossComp = bossObj->GetComponent<BossComponent>();
+    auto follower = cartObj->GetComponent<SplineFollowerComponent>();
+    if (!bossComp || !follower) {
+        return;
+    }
+
+    // ボスが戦闘起動済みかつ生存している間のみ監視
+    if (!bossComp->IsCombatActive() || bossComp->GetHp() <= 0.0f) {
+        return;
+    }
+
+    const float currentDist = follower->GetCurrentDistance();
+
+    if (!hasWarned20Sec_ && currentDist >= warning20SecDist_) {
+        hasWarned20Sec_ = true;
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING",
+                                          L"20 SECONDS LEFT — DESTROY IT NOW!",
+                                          {1.0f, 0.45f, 0.15f, 1.0f}, 3.0f);
+        }
+    }
+
+    if (!hasWarned10Sec_ && currentDist >= warning10SecDist_) {
+        hasWarned10Sec_ = true;
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"CRITICAL // FINAL 10 SECONDS!",
+                                          L"TARGET APPROACHING ESCAPE BOUNDARY!",
+                                          {1.0f, 0.15f, 0.15f, 1.0f}, 2.8f);
+        }
+    }
+
+    if (currentDist >= bossEscapeDist_) {
+        OnBossEscaped();
+    }
+}
+
+void GameLoopManagerComponent::OnBossEscaped() {
+    if (state_ != State::Playing) {
+        return;
+    }
+    state_ = State::Finished;
+    isClear_ = false;
+    isWaitingEscapeResult_ = true;
+    escapeResultTimer_ = 0.0f;
+
+    if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+        scoreMgr->TriggerCenterBanner(L"MISSION FAILED // TARGET ESCAPED",
+                                      L"GRAVITY SINGULARITY LOST...",
+                                      {1.0f, 0.15f, 0.2f, 1.0f}, 2.2f);
+    }
+
+    if (auto player = playerObj_.lock()) {
+        if (auto health = player->GetComponent<PlayerHealthComponent>()) {
+            health->SetGodMode(true);
+        }
+    }
+
+    if (auto engine = GetEngine()) {
+        if (auto am = engine->GetAudioManager()) {
+            SoundHelper::Play(GameSE::ResultImpact);
+            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.40f);
+        }
+        engine->SetTimeScale(timeScaleAtResult_);
     }
 }
 

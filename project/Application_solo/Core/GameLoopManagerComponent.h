@@ -9,6 +9,7 @@ class GameObject;
 }
 class PlayerHealthComponent;
 class BossComponent;
+class SplineFollowerComponent;
 
 /**
  * @class GameLoopManagerComponent
@@ -88,6 +89,16 @@ private:
     void OnPlayerDied();
 
     /**
+     * @brief ボス逃げ切り（タイムアップ敗北）時の処理
+     */
+    void OnBossEscaped();
+
+    /**
+     * @brief ボス戦の残り距離に応じた警告バナーと逃げ切り判定を更新する
+     */
+    void UpdateBossEscapeCheck();
+
+    /**
      * @brief 死亡演出終了時のコールバック（リザルトシーンへ遷移）
      */
     void OnDeathSequenceFinished();
@@ -102,12 +113,23 @@ private:
     // 生ポインタを排除し、安全な参照追跡のために weak_ptr で管理
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     std::weak_ptr<Irufemi::GameObject> bossObj_;
+    std::weak_ptr<Irufemi::GameObject> playerCartObj_;
 
     uint32_t playerDiedListenerId_ = 0;
     uint32_t bossDiedListenerId_ = 0;
 
     float bindRetryTimer_ = 0.0f;
     static constexpr float kBindRetryInterval_ = 0.5f; ///< ターゲット未解決時の再検索インターバル (秒)
+
+    // ボス逃げ切り（タイムアップ敗北）監視パラメータ
+    float warning20SecDist_ = 1900.0f; ///< 残り20秒警告を発火するレール距離 (m)
+    float warning10SecDist_ = 2050.0f; ///< 残り10秒警告を発火するレール距離 (m)
+    float bossEscapeDist_ = 2200.0f;   ///< ボス逃げ切り敗北を発火するレール距離 (m)
+    bool hasWarned20Sec_ = false;
+    bool hasWarned10Sec_ = false;
+    bool isWaitingEscapeResult_ = false;
+    float escapeResultTimer_ = 0.0f;
+    static constexpr float kEscapeResultDelaySec_ = 1.6f; ///< 逃げ切りバナー表示からリザルト遷移までの実時間 (秒)
 
     // 本編初回シールド敵遭遇・戦術スポットライト演出（1回限定）
     bool hasTriggeredShieldHint_ = false;

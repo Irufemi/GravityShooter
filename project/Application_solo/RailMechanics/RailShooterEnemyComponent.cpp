@@ -296,8 +296,6 @@ void RailShooterEnemyComponent::ResetTelegraph() {
     isAimLocked_ = false;
     lockedAimDir_ = {0.0f, 0.0f, -1.0f};
     lockedTargetPos_ = {0.0f, 0.0f, 0.0f};
-    ReleaseAllShields();
-    hasNotifiedShieldEncounter_ = false;
 }
 
 void RailShooterEnemyComponent::OnDisable() {

@@ -32,10 +32,7 @@ constexpr float kMaxCursorSpeed = 1250.0f;
 std::vector<OptionsScene::SliderBinding> OptionsScene::GetSliderBindings() {
     return {{"Slider_BGM", "ValueText_BGM", sliderBGM_, valueTextBGM_,
              []() { return Irufemi::CVarSystem::GetFloat("a.BGMVolume"); },
-             [](float val, InputManager*) {
-                 Irufemi::CVarSystem::SetFloat("a.BGMVolume", val);
-                 Irufemi::CVarSystem::SetFloat("a.MasterVolume", val);
-             }},
+             [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.BGMVolume", val); }},
             {"Slider_SE", "ValueText_SE", sliderSE_, valueTextSE_,
              []() { return Irufemi::CVarSystem::GetFloat("a.SEVolume"); },
              [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.SEVolume", val); }},

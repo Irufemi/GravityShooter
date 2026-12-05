@@ -145,7 +145,8 @@ Irufemi::GameObject* EnemyBulletManagerComponent::FireBullet(const Irufemi::Vect
     }
 
     if (auto collider = bullet->GetComponent<Irufemi::SphereColliderComponent>()) {
-        collider->SetLocalRadius(scale);
+        // Transform のスケールがそのままワールド半径倍率になるため、ローカル半径は 1.0f に固定する
+        collider->SetLocalRadius(1.0f);
     }
 
     if (auto bulletComp = bullet->GetComponent<EnemyBulletComponent>()) {
