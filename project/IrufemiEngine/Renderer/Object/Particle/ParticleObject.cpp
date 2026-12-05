@@ -1,8 +1,11 @@
 #include "Renderer/Object/Particle/ParticleObject.h"
 #include "Renderer/System/ParticleGPU/GPUParticleManager.h"
 #include "Resource/Model/ModelManager.h"
+#include "Resource/Model/AnimationManager.h"
 #include "Renderer/System/Core/BaseModel.h"
 #include "Framework/Component/Component.h"
+#include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
+#include <algorithm>
 #include <iostream>
 #include "Core/Utility/Log.h"
 #include "Core/Utility/JsonUtility.h"
@@ -65,7 +68,16 @@ void ParticleObject::EmitBurst(int count) {
 }
 
 void ParticleObject::Update() {
-    if (isDirty_ || burstCountPending_ > 0) {
+    // Mesh / SkinnedMesh エミッターは再生中、スキニングのフレームバッファ切替・ワールド姿勢変化に毎フレーム追従させる
+    const bool needsDynamicMeshSync = (emitType_ == 6) && isPlaying_;
+    if (isDirty_ || burstCountPending_ > 0 || needsDynamicMeshSync) {
+        UpdateSystem();
+        isDirty_ = false;
+    }
+}
+
+void ParticleObject::RefreshMeshSamplingState() {
+    if (emitType_ == 6) {
         UpdateSystem();
         isDirty_ = false;
     }
@@ -135,8 +147,59 @@ void ParticleObject::SetEmitterModelPath(const std::string& path) {
     if (emitterModelPath_ != path) {
         emitterModelPath_ = path;
         emitterModelHandle_ = ResourceHandle(); // Reset the cached handle
+        ClearStaticModelCache();
         MarkDirty();
     }
+}
+
+void ParticleObject::ClearStaticModelCache() {
+    staticModelSkeletonData_ = SkeletonData{};
+    hasStaticModelSkeleton_ = false;
+    staticCombinedVertexResource_.Reset();
+    staticCombinedVertexCount_ = 0;
+    staticSamplingRegion_.reset();
+    staticRegionHash_ = 0;
+}
+
+void ParticleObject::EnsureStaticModelLoaded() {
+    if (emitterModelPath_.empty() || !modelManager_) {
+        return;
+    }
+    if (!emitterModelHandle_.IsValid()) {
+        emitterModelHandle_ = modelManager_->LoadModel(emitterModelPath_);
+    }
+    auto cachedModel = modelManager_->Resolve(emitterModelHandle_);
+    if (!cachedModel || cachedModel->status.load() != ManagedModel::LoadingStatus::Loaded || !cachedModel->cpuModel) {
+        return;
+    }
+
+    if (!hasStaticModelSkeleton_) {
+        if (!cachedModel->cpuModel->skinClusterData.empty()) {
+            staticModelSkeletonData_ = AnimationManager::CreateSkeletonData(cachedModel->cpuModel->rootNode);
+            hasStaticModelSkeleton_ = true;
+        }
+    }
+
+    if (!staticCombinedVertexResource_ && dxCommon_ && !cachedModel->cpuModel->meshes.empty()) {
+        staticCombinedVertexResource_ =
+            CreateCombinedBindPoseVertexBuffer(dxCommon_, *cachedModel->cpuModel, staticCombinedVertexCount_);
+    }
+
+    const uint64_t currentHash = meshSamplingFilter_.ComputeHash();
+    if (!staticSamplingRegion_ || staticRegionHash_ != currentHash) {
+        const SkeletonData* skel = hasStaticModelSkeleton_ ? &staticModelSkeletonData_ : nullptr;
+        staticSamplingRegion_ =
+            CreateMeshSamplingRegion(dxCommon_, *cachedModel->cpuModel, skel, meshSamplingFilter_);
+        staticRegionHash_ = currentHash;
+    }
+}
+
+const SkeletonData* ParticleObject::GetResolvedSkeletonData() {
+    if (meshBindingMode_ == MeshBindingMode::AutoParentOrSelf) {
+        return boundSkinnedMesh_ ? boundSkinnedMesh_->GetSkeletonData() : nullptr;
+    }
+    EnsureStaticModelLoaded();
+    return hasStaticModelSkeleton_ ? &staticModelSkeletonData_ : nullptr;
 }
 
 void ParticleObject::UpdateSystem() {
@@ -239,26 +302,79 @@ void ParticleObject::UpdateSystem() {
     data.enableRandomRotation = enableRandomRotation_ ? 1 : 0;
 
     if (emitType_ == 6) {
-        if (!emitterModelHandle_.IsValid() && !emitterModelPath_.empty()) {
-            if (modelManager_) {
-                emitterModelHandle_ = modelManager_->LoadModel(emitterModelPath_);
+        MeshEmitterSource meshSource{};
+        Matrix4x4 resolvedWorld = hasEmitterWorldMatrix_ ? emitterWorldMatrix_ : Math::MakeTranslateMatrix(position_);
+        std::shared_ptr<MeshSamplingRegion> resolvedRegion;
+        uint32_t totalVertices = 0;
+        bool resolvedFromSkinned = false;
+
+        if (meshBindingMode_ == MeshBindingMode::AutoParentOrSelf) {
+            // バインドされた SkinnedMeshRendererComponent のみを厳密に参照（未バインド時は静的T-Poseへ勝手にフォールバックしない）
+            if (boundSkinnedMesh_) {
+                ID3D12Resource* skinnedRes = nullptr;
+                D3D12_GPU_VIRTUAL_ADDRESS skinnedAddr = 0;
+                bool isSkinnedUAV = false;
+                if (boundSkinnedMesh_->GetEmitterVertexBufferInfo(skinnedRes, skinnedAddr, totalVertices,
+                                                                  isSkinnedUAV)) {
+                    meshSource.vertexResource = skinnedRes;
+                    meshSource.vertexAddress = skinnedAddr;
+                    meshSource.isSkinnedUAV = isSkinnedUAV;
+                    resolvedWorld = boundSkinnedMesh_->GetMeshWorldMatrix();
+                    resolvedRegion = boundSkinnedMesh_->GetOrCreateSamplingRegion(meshSamplingFilter_);
+                    resolvedFromSkinned = true;
+                }
             }
-        }
-        if (emitterModelHandle_.IsValid() && modelManager_) {
-            auto cachedModel_ = modelManager_->Resolve(emitterModelHandle_);
-            if (cachedModel_) {
-                auto cpuModel = cachedModel_->cpuModel;
-                if (cpuModel && !cpuModel->meshes.empty() && !cachedModel_->gpuMeshes.empty()) {
-                    auto& mesh = cpuModel->meshes[0];
-                    auto gpuMesh = cachedModel_->gpuMeshes[0];
-                    if (gpuParticleManager_ && gpuMesh->vertexResource) {
-                        gpuParticleManager_->SetMeshEmitterBuffer(emitterHandle_,
-                                                                  gpuMesh->vertexResource->GetGPUVirtualAddress());
-                    }
-                    data.padFreqTime = static_cast<float>(mesh.vertices.size());
+        } else {
+            // ModelAssetOnly: 明示指定された静的モデルアセットから放出
+            EnsureStaticModelLoaded();
+            if (staticCombinedVertexResource_ && staticCombinedVertexCount_ > 0) {
+                meshSource.vertexResource = staticCombinedVertexResource_.Get();
+                meshSource.vertexAddress = staticCombinedVertexResource_->GetGPUVirtualAddress();
+                meshSource.isSkinnedUAV = false;
+                totalVertices = staticCombinedVertexCount_;
+                resolvedRegion = staticSamplingRegion_;
+            } else if (emitterModelHandle_.IsValid() && modelManager_) {
+                auto cachedModel = modelManager_->Resolve(emitterModelHandle_);
+                if (cachedModel && cachedModel->cpuModel && !cachedModel->cpuModel->meshes.empty() &&
+                    !cachedModel->gpuMeshes.empty() && cachedModel->gpuMeshes[0]->vertexResource) {
+                    meshSource.vertexResource = cachedModel->gpuMeshes[0]->vertexResource.Get();
+                    meshSource.vertexAddress = cachedModel->gpuMeshes[0]->vertexResource->GetGPUVirtualAddress();
+                    meshSource.isSkinnedUAV = false;
+                    totalVertices = static_cast<uint32_t>(cachedModel->cpuModel->meshes[0].vertices.size());
                 }
             }
         }
+
+        // 部位インデックスリージョンの適用（O(1) 参照）
+        data.meshWorldMatrix = resolvedWorld;
+        data.meshNormalVelMode = static_cast<uint32_t>(meshNormalVelMode_);
+        data.meshSurfaceOffset = meshSurfaceOffset_;
+        if (resolvedRegion && resolvedRegion->isFiltered) {
+            if (resolvedRegion->HasValidIndices()) {
+                meshSource.sampleIndicesAddress = resolvedRegion->gpuVirtualAddress;
+                data.useMeshSampleIndices = 1;
+                data.meshSampleCount = resolvedRegion->sampleCount;
+            } else {
+                data.useMeshSampleIndices = 1;
+                data.meshSampleCount = 0;
+            }
+        } else {
+            data.useMeshSampleIndices = 0;
+            data.meshSampleCount = totalVertices;
+        }
+
+        if (gpuParticleManager_) {
+            gpuParticleManager_->SetMeshEmitterSource(emitterHandle_, meshSource);
+        }
+
+        lastResolvedWorldMatrix_ = resolvedWorld;
+        lastResolvedSampleCount_ = data.meshSampleCount;
+        lastResolvedTotalVertices_ = totalVertices;
+        lastResolvedIsSkinned_ = resolvedFromSkinned;
+    } else {
+        lastResolvedSampleCount_ = 0;
+        lastResolvedTotalVertices_ = 0;
+        lastResolvedIsSkinned_ = false;
     }
 
     if (burstCountPending_ > 0) {
@@ -375,6 +491,29 @@ void ParticleObject::Serialize(nlohmann::json& j) const {
     }
     if (!emitterModelPath_.empty()) {
         j["emitterModelPath"] = emitterModelPath_;
+    }
+    if (emitType_ == 6 || !meshSamplingFilter_.IsEmpty() ||
+        meshBindingMode_ != MeshBindingMode::AutoParentOrSelf ||
+        meshNormalVelMode_ != MeshNormalVelocityMode::SurfaceNormal || meshSurfaceOffset_ != 0.0f) {
+        nlohmann::json ms;
+        ms["bindingMode"] = static_cast<int>(meshBindingMode_);
+        ms["normalVelocityMode"] = static_cast<uint32_t>(meshNormalVelMode_);
+        ms["surfaceOffset"] = meshSurfaceOffset_;
+        if (!meshSamplingFilter_.boneNames.empty()) {
+            ms["boneNames"] = meshSamplingFilter_.boneNames;
+        }
+        ms["includeChildBones"] = meshSamplingFilter_.includeChildBones;
+        ms["minBoneWeight"] = meshSamplingFilter_.minBoneWeight;
+        ms["useNormalFilter"] = meshSamplingFilter_.useNormalFilter;
+        ms["normalDirection"] = {meshSamplingFilter_.normalDirection.x, meshSamplingFilter_.normalDirection.y,
+                                 meshSamplingFilter_.normalDirection.z};
+        ms["minNormalDot"] = meshSamplingFilter_.minNormalDot;
+        ms["useBoundsFilter"] = meshSamplingFilter_.useBoundsFilter;
+        ms["boundsMin"] = {meshSamplingFilter_.boundsMin.x, meshSamplingFilter_.boundsMin.y,
+                           meshSamplingFilter_.boundsMin.z};
+        ms["boundsMax"] = {meshSamplingFilter_.boundsMax.x, meshSamplingFilter_.boundsMax.y,
+                           meshSamplingFilter_.boundsMax.z};
+        j["meshSampling"] = std::move(ms);
     }
     if (areaSize_.x != 10.0f || areaSize_.y != 10.0f || areaSize_.z != 10.0f) {
         j["areaSize"] = {areaSize_.x, areaSize_.y, areaSize_.z};
@@ -498,7 +637,49 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
         direction_ = {dir[0], dir[1], dir[2]};
     }
     if (j.contains("emitterModelPath")) {
-        emitterModelPath_ = j["emitterModelPath"].get<std::string>();
+        SetEmitterModelPath(j["emitterModelPath"].get<std::string>());
+    }
+    if (j.contains("meshSampling") && j["meshSampling"].is_object()) {
+        const auto& ms = j["meshSampling"];
+        if (ms.contains("bindingMode")) {
+            meshBindingMode_ = static_cast<MeshBindingMode>(ms["bindingMode"].get<int>());
+        }
+        if (ms.contains("normalVelocityMode")) {
+            meshNormalVelMode_ = static_cast<MeshNormalVelocityMode>(ms["normalVelocityMode"].get<uint32_t>());
+        }
+        if (ms.contains("surfaceOffset")) {
+            meshSurfaceOffset_ = ms["surfaceOffset"].get<float>();
+        }
+
+        MeshSamplingFilter filter;
+        if (ms.contains("boneNames") && ms["boneNames"].is_array()) {
+            filter.boneNames = ms["boneNames"].get<std::vector<std::string>>();
+        }
+        if (ms.contains("includeChildBones")) {
+            filter.includeChildBones = ms["includeChildBones"].get<bool>();
+        }
+        if (ms.contains("minBoneWeight")) {
+            filter.minBoneWeight = ms["minBoneWeight"].get<float>();
+        }
+        if (ms.contains("useNormalFilter")) {
+            filter.useNormalFilter = ms["useNormalFilter"].get<bool>();
+        }
+        if (ms.contains("normalDirection") && ms["normalDirection"].size() == 3) {
+            filter.normalDirection = {ms["normalDirection"][0], ms["normalDirection"][1], ms["normalDirection"][2]};
+        }
+        if (ms.contains("minNormalDot")) {
+            filter.minNormalDot = ms["minNormalDot"].get<float>();
+        }
+        if (ms.contains("useBoundsFilter")) {
+            filter.useBoundsFilter = ms["useBoundsFilter"].get<bool>();
+        }
+        if (ms.contains("boundsMin") && ms["boundsMin"].size() == 3) {
+            filter.boundsMin = {ms["boundsMin"][0], ms["boundsMin"][1], ms["boundsMin"][2]};
+        }
+        if (ms.contains("boundsMax") && ms["boundsMax"].size() == 3) {
+            filter.boundsMax = {ms["boundsMax"][0], ms["boundsMax"][1], ms["boundsMax"][2]};
+        }
+        SetMeshSamplingFilter(filter);
     }
     if (j.contains("areaSize") && j["areaSize"].size() == 3) {
         areaSize_ = {j["areaSize"][0], j["areaSize"][1], j["areaSize"][2]};
@@ -531,6 +712,11 @@ void ParticleObject::CopyFrom(const ParticleObject& other) {
 
     emitterModelPath_ = other.emitterModelPath_;
     emitterModelHandle_ = ResourceHandle();
+    meshBindingMode_ = other.meshBindingMode_;
+    meshNormalVelMode_ = other.meshNormalVelMode_;
+    meshSurfaceOffset_ = other.meshSurfaceOffset_;
+    meshSamplingFilter_ = other.meshSamplingFilter_;
+    ClearStaticModelCache();
 
     emitType_ = other.emitType_;
     emissionRate_ = other.emissionRate_;
@@ -585,7 +771,8 @@ void ParticleObject::RegisterProperties(Component* comp) {
     comp->RegisterHeader("Emitter Basics");
     comp->RegisterProperty("Emit On Awake", &emitOnAwake_);
     comp->RegisterProperty("Burst Count On Awake", &burstCountOnAwake_);
-    comp->RegisterEnum("Emit Type", &emitType_, {"0: Sphere", "1: Beam", "2: Box", "3: Cylinder"});
+    comp->RegisterEnum("Emit Type", &emitType_,
+                       {"0: Sphere", "1: Beam", "2: Ring", "3: Cylinder", "4: Box", "5: Hemisphere", "6: Mesh"});
     comp->RegisterPropertyRange("Emission Rate", &emissionRate_, 0.0f, 1000.0f);
     comp->RegisterPropertyRange("Life Time Min", &lifeTimeMin_, 0.01f, 10.0f);
     comp->RegisterPropertyRange("Life Time Max", &lifeTimeMax_, 0.01f, 10.0f);

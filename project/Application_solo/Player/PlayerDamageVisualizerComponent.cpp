@@ -23,6 +23,7 @@
 #include "Combat/BossBulletManagerComponent.h"
 #include "Player/PlayerThrusterVisualizerComponent.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
+#include <functional>
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Audio/AudioManager.h"
 #include "Audio/SoundHelper.h"
@@ -595,17 +596,25 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
     if (auto thrusterComp = gameObject_->GetComponent<PlayerThrusterVisualizerComponent>()) {
         thrusterComp->SetThrusterActive(false);
     }
-    for (const auto& child : gameObject_->GetChildren()) {
-        if (child && child->GetName() == "PlayerThrusterRoot") {
-            child->Destroy();
-        }
-    }
     auto allEmitters = gameObject_->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
     for (auto pe : allEmitters) {
         if (pe) {
             pe->Stop();
         }
     }
+    std::function<void(const Irufemi::GameObject&)> disableVfxNodes = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (child->GetName() == "PlayerThrusterRoot" || child->GetName() == "PlayerVFXRoot") {
+                child->SetIsActive(false);
+            } else {
+                disableVfxNodes(*child);
+            }
+        }
+    };
+    disableVfxNodes(*gameObject_);
 }
 
 void PlayerDamageVisualizerComponent::UpdateDeathSequence(float dtReal) {

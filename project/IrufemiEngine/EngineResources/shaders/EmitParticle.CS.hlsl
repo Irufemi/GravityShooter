@@ -16,6 +16,7 @@ struct ObjectVertex {
     float4 color;
 };
 StructuredBuffer<ObjectVertex> gMeshVertices : register(t3);
+StructuredBuffer<uint> gMeshSampleIndices : register(t4);
 
 cbuffer EmitConstants : register(b2)
 {
@@ -159,20 +160,41 @@ void main(uint3 DTid : SV_DispatchThreadID)
             }
             else if (emitter.type == 6)
             {
-                // Mesh Emitter
-                uint vertexCount = (uint)emitter.padFreqTime;
-                if (vertexCount > 0) {
-                    uint vertexIndex = (uint)(rng.Generate1d() * vertexCount);
-                    vertexIndex = min(vertexIndex, vertexCount - 1);
+                // Mesh / SkinnedMesh Emitter (O(1) 部位インデックスサンプリング + ワールド行列変換)
+                uint sampleCount = emitter.meshSampleCount;
+                if (sampleCount > 0) {
+                    uint sampleSlot = (uint)(rng.Generate1d() * sampleCount);
+                    sampleSlot = min(sampleSlot, sampleCount - 1);
+                    uint vertexIndex = (emitter.useMeshSampleIndices != 0) ? gMeshSampleIndices[sampleSlot] : sampleSlot;
                     ObjectVertex v = gMeshVertices[vertexIndex];
-                    
-                    float3 emitPos = v.position.xyz + basePos;
-                    float3 emitDir = normalize(v.normal);
-                    
+
+                    // モデルのワールド変換（位置・回転・スケール）を適用
+                    float3 worldPos = mul(float4(v.position.xyz, 1.0f), emitter.meshWorldMatrix).xyz;
+                    float3 worldNormal = mul(v.normal, (float3x3)emitter.meshWorldMatrix);
+                    float normalLen = length(worldNormal);
+                    worldNormal = (normalLen > 0.0001f) ? (worldNormal / normalLen) : float3(0.0f, 1.0f, 0.0f);
+
+                    // 高速移動時のフレーム間補間差分を反映しつつ、表面めり込み防止オフセットを付与
+                    float3 frameDelta = emitter.translate - emitter.prevTranslate;
+                    float3 emitPos = worldPos - frameDelta * (1.0f - subframeT) + worldNormal * emitter.meshSurfaceOffset;
+
+                    // 初速方向の決定モード分岐
+                    float3 emitDir = worldNormal;
+                    if (emitter.meshNormalVelMode == 1) {
+                        // Hybrid: 指定方向 + 法線方向spread
+                        float3 combined = emitter.direction + worldNormal * emitter.spread;
+                        float cLen = length(combined);
+                        emitDir = (cLen > 0.0001f) ? (combined / cLen) : worldNormal;
+                    } else if (emitter.meshNormalVelMode == 2) {
+                        // DirectionOnly: 指定方向 + ランダム広がり（反重力上昇トレイル等）
+                        float3 randDir = normalize(rng.Generate3d() * 2.0f - 1.0f + float3(0.0001f, 0.0f, 0.0f));
+                        emitDir = emitter.direction + randDir * emitter.spread;
+                    }
+
                     gParticles[particleIndex].translate = emitPos;
                     gParticles[particleIndex].velocity = emitDir * max(emitter.velocity + (rng.Generate1d() - 0.5f) * emitter.spread, 0.0f);
                 } else {
-                    gParticles[particleIndex].translate = emitter.translate;
+                    gParticles[particleIndex].translate = basePos;
                     gParticles[particleIndex].velocity = float3(0, 0, 0);
                 }
             }

@@ -387,6 +387,30 @@ std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatr
         return std::nullopt;
     }
 
+    Irufemi::Matrix4x4 modelWorldMatrix = GetMeshWorldMatrix();
+    return Irufemi::Math::Multiply(pose->jointPoses[static_cast<size_t>(jointIndex)].skeletonSpaceMatrix,
+                                   modelWorldMatrix);
+}
+
+std::optional<Irufemi::Vector3> SkinnedMeshRendererComponent::GetBoneWorldPosition(const std::string& boneName) const {
+    auto boneMat = GetBoneWorldMatrix(boneName);
+    if (!boneMat.has_value()) {
+        return std::nullopt;
+    }
+    return Irufemi::Vector3{boneMat->m[3][0], boneMat->m[3][1], boneMat->m[3][2]};
+}
+
+Irufemi::Matrix4x4 SkinnedMeshRendererComponent::GetMeshWorldMatrix() const {
+    // Single Source of Truth: 実際の描画本体（AnimatedMeshObject）のワールド行列を最優先で返す
+    if (animatedMesh_) {
+        return animatedMesh_->GetWorldMatrix();
+    }
+
+    auto transform = GetTransform();
+    if (!transform) {
+        return Irufemi::Math::MakeIdentity4x4();
+    }
+
     Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
     Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
     Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
@@ -398,17 +422,29 @@ std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatr
     Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
                                    pScale.z * localOffsetScale_.z};
 
-    Irufemi::Matrix4x4 modelWorldMatrix = Irufemi::Math::MakeAffineMatrix(finalScale, combinedRot, finalPos);
-    return Irufemi::Math::Multiply(pose->jointPoses[static_cast<size_t>(jointIndex)].skeletonSpaceMatrix,
-                                   modelWorldMatrix);
+    return Irufemi::Math::MakeAffineMatrix(finalScale, combinedRot, finalPos);
 }
 
-std::optional<Irufemi::Vector3> SkinnedMeshRendererComponent::GetBoneWorldPosition(const std::string& boneName) const {
-    auto boneMat = GetBoneWorldMatrix(boneName);
-    if (!boneMat.has_value()) {
-        return std::nullopt;
+const Irufemi::SkeletonData* SkinnedMeshRendererComponent::GetSkeletonData() const {
+    return animatedMesh_ ? animatedMesh_->GetSkeletonData() : nullptr;
+}
+
+std::shared_ptr<Irufemi::MeshSamplingRegion> SkinnedMeshRendererComponent::GetOrCreateSamplingRegion(
+    const Irufemi::MeshSamplingFilter& filter) {
+    return animatedMesh_ ? animatedMesh_->GetOrCreateSamplingRegion(filter) : nullptr;
+}
+
+bool SkinnedMeshRendererComponent::GetEmitterVertexBufferInfo(ID3D12Resource*& outResource,
+                                                              D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                                              uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const {
+    if (!animatedMesh_) {
+        outResource = nullptr;
+        outGpuAddress = 0;
+        outTotalVertices = 0;
+        outIsSkinnedUAV = false;
+        return false;
     }
-    return Irufemi::Vector3{boneMat->m[3][0], boneMat->m[3][1], boneMat->m[3][2]};
+    return animatedMesh_->GetEmitterVertexBufferInfo(outResource, outGpuAddress, outTotalVertices, outIsSkinnedUAV);
 }
 
 } // namespace Irufemi

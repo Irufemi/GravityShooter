@@ -4,10 +4,12 @@
 #include "Resource/Model/Data/SkeletonData.h"
 #include "Resource/Model/Data/SkeletonPose.h"
 #include "Resource/Model/Data/SkinCluster.h"
+#include "Resource/Model/Data/MeshSamplingFilter.h"
 #include "Renderer/Compute/IComputeTask.h"
 #include <string>
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace Irufemi {
@@ -32,6 +34,12 @@ public:
      * @brief RenderGraph構築時にリソース依存状態を宣言する。
      */
     void Setup(RenderGraphBuilder& builder) override;
+    /**
+     * @brief ComputePass内の実行フェーズ（パーティクルより先にスキニングを実行）
+     */
+    ComputePhase GetComputePhase() const override {
+        return ComputePhase::Skinning;
+    }
     /**
      * @brief Initialize を実行する。
      */
@@ -68,6 +76,45 @@ public:
      */
     Irufemi::SkeletonPose* GetInternalSkeletonPose(); // プログラマの手動制御用
 
+    /**
+     * @brief 指定フィルタに対応する部位サンプリングリージョンをキャッシュから取得（未生成時は構築）する
+     * @param[in] filter 部位抽出フィルタ条件
+     * @return 生成・キャッシュされたリージョン（モデル未ロード時は nullptr）
+     */
+    std::shared_ptr<MeshSamplingRegion> GetOrCreateSamplingRegion(const MeshSamplingFilter& filter);
+
+    /**
+     * @brief GPUパーティクル等のエミッター参照用に、現在フレームの変形後頂点バッファ情報を取得する
+     * @param[out] outResource 頂点バッファリソース
+     * @param[out] outGpuAddress Root SRV バインド用GPU仮想アドレス
+     * @param[out] outTotalVertices 全サブメッシュ連結後の総頂点数
+     * @param[out] outIsSkinnedUAV スキニングUAVバッファ（状態遷移が必要）か
+     * @return 取得成功なら true
+     */
+    bool GetEmitterVertexBufferInfo(ID3D12Resource*& outResource, D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                    uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const;
+
+    /**
+     * @brief 現在の描画ワールド行列を取得する
+     */
+    const Irufemi::Matrix4x4& GetWorldMatrix() const {
+        return transformationMatrix_.world;
+    }
+
+    /**
+     * @brief 現在適用中のスケルトンポーズを取得する（未設定時は nullptr）
+     */
+    const Irufemi::SkeletonPose* GetCurrentSkeletonPose() const {
+        return currentPose_;
+    }
+
+    /**
+     * @brief スキンクラスター（逆バインド行列・頂点インフルエンス等）を読み取り専用で取得する
+     */
+    const Irufemi::SkinCluster& GetSkinCluster() const {
+        return skinCluster_;
+    }
+
 private:
     /**
      * @brief InitializeResources を実行する。
@@ -90,6 +137,10 @@ private:
     std::string filename_;
     bool isCulled_ = false;
     bool isResourceInitialized_ = false;
+
+    std::unordered_map<uint64_t, std::shared_ptr<MeshSamplingRegion>> samplingRegionCache_;
+    Microsoft::WRL::ComPtr<ID3D12Resource> fallbackCombinedVertexResource_;
+    uint32_t fallbackCombinedVertexCount_ = 0;
 };
 
 } // namespace Irufemi

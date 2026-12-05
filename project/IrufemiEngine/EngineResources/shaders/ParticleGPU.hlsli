@@ -145,6 +145,15 @@ struct GPUParticleEmitter
 	// float4 x 23
 	float3 prevTranslate;
 	float pad10;
+
+	// float4 x 24..27
+	float4x4 meshWorldMatrix;       // Mesh/SkinnedMesh のワールド変換行列
+
+	// float4 x 28
+	uint meshSampleCount;           // 有効頂点数またはリージョンインデックス数
+	uint useMeshSampleIndices;      // 0: gMeshVertices直接参照, 1: gMeshSampleIndices経由
+	uint meshNormalVelMode;         // 0: SurfaceNormal, 1: Hybrid, 2: DirectionOnly
+	float meshSurfaceOffset;        // メッシュ表面から法線方向への微小オフセット
 };
 
 struct ParticleField

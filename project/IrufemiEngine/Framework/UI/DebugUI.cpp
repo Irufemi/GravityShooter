@@ -1338,7 +1338,7 @@ void DebugUI::DebugParticleObject(ParticleObject* particle, const char* name) {
             changed |= ImGui::Combo("Billboard Mode", &particle->billboardMode_, billboardNames, 3);
 
             ImGui::Separator();
-            if (particle->emitType_ == 2) { // Box
+            if (particle->emitType_ == 4) { // Box
                 changed |= ImGui::DragFloat3("Area Size", &particle->areaSize_.x, 0.1f, 0.0f, 100.0f);
             } else {
                 changed |= ImGui::DragFloat("Radius / Size", &particle->radius_, 0.1f, 0.0f, 100.0f);

@@ -89,6 +89,10 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
 
     // Initialize the slot
     ctx.system->emittersData_[assignedIndex] = GPUParticleEmitter();
+    if (assignedIndex >= ctx.system->meshEmitterSources_.size()) {
+        ctx.system->meshEmitterSources_.resize(assignedIndex + 1);
+    }
+    ctx.system->meshEmitterSources_[assignedIndex] = MeshEmitterSource{};
 
     EmitterHandle handle;
     handle.systemId = ctx.systemId;
@@ -110,6 +114,9 @@ void GPUParticleManager::UnregisterEmitter(const EmitterHandle& handle) {
             ctx->slotGenerations[handle.emitterIndex] == handle.generation) {
             if (handle.emitterIndex < ctx->system->emittersData_.size()) {
                 ctx->system->emittersData_[handle.emitterIndex].emit = 0;
+            }
+            if (handle.emitterIndex < ctx->system->meshEmitterSources_.size()) {
+                ctx->system->meshEmitterSources_[handle.emitterIndex] = MeshEmitterSource{};
             }
             // 世代番号をインクリメントして古いハンドルを無効化
             ctx->slotGenerations[handle.emitterIndex]++;
@@ -163,6 +170,13 @@ void GPUParticleManager::UpdateEmitterData(const EmitterHandle& handle, const GP
 }
 
 void GPUParticleManager::SetMeshEmitterBuffer(EmitterHandle handle, D3D12_GPU_VIRTUAL_ADDRESS vbAddress) {
+    MeshEmitterSource source{};
+    source.vertexAddress = vbAddress;
+    source.isSkinnedUAV = false;
+    SetMeshEmitterSource(handle, source);
+}
+
+void GPUParticleManager::SetMeshEmitterSource(EmitterHandle handle, const MeshEmitterSource& source) {
     if (!handle.IsValid()) {
         return;
     }
@@ -174,10 +188,10 @@ void GPUParticleManager::SetMeshEmitterBuffer(EmitterHandle handle, D3D12_GPU_VI
         if (handle.emitterIndex < ctx->slotGenerations.size() &&
             ctx->slotGenerations[handle.emitterIndex] == handle.generation &&
             handle.emitterIndex < ctx->system->emittersData_.size()) {
-            if (ctx->system->meshVertexBuffers_.size() <= handle.emitterIndex) {
-                ctx->system->meshVertexBuffers_.resize(handle.emitterIndex + 1, 0);
+            if (ctx->system->meshEmitterSources_.size() <= handle.emitterIndex) {
+                ctx->system->meshEmitterSources_.resize(handle.emitterIndex + 1);
             }
-            ctx->system->meshVertexBuffers_[handle.emitterIndex] = vbAddress;
+            ctx->system->meshEmitterSources_[handle.emitterIndex] = source;
         }
     }
 }

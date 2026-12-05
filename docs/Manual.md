@@ -2051,6 +2051,32 @@ if (auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererCompon
 }
 ```
 
+#### スキニングメッシュ部位指定 GPU パーティクル（Sampling Region & PrefabMode 編集）
+GPU パーティクルの `Emit Shape = 6 (Mesh / SkinnedMesh)` は、Compute Skinning（`Skinning.CS`）の出力頂点バッファを CPU リードバックなしで直接参照し、アニメーション変形中のキャラクター表面からパーティクルを放出できます。
+さらに、UE5 Niagara の `Sampling Regions` / `Filtered Bones` に準拠した **事前インデックス化（`MeshSamplingFilter` / `StructuredBuffer<uint>`）** により、GPU 上での棄却ループなし（O(1)・分岐ゼロ）で「後ろ半身だけ」「右手のひらだけ」といった部位指定放出が可能です。
+
+- **ランタイム追従とエディタ専用プレビュー環境の責務分離**:
+  - **ランタイム（`IrufemiEngine`）**: `MeshBindingMode::AutoParentOrSelf`（既定）時は自身・親階層の `SkinnedMeshRendererComponent`（または `ParticleEmitterComponent::SetTargetSkinnedMesh()` で明示指定した対象）のみを参照し、プレビュー用アセットやエディタ用データは一切保持しません。
+  - **エディタ（`IrufemiEditor` / PrefabMode）**: Prefab 単体編集時は、Inspector 内の `Prefab Preview Actor (Editor Only / Not Saved)` から非保存のプレビューキャラクター（モデル・アニメーション再生 ON/OFF）を配置でき、実際のアニメーション姿勢を動かしながらボーンチェックリスト・法線方向・ローカル範囲・エディタ専用ガイド（緑点群）で発生部位を調整して `Ctrl+S` で純粋なランタイム設定のみ保存できます。
+- **C++ からの設定例**:
+```cpp
+if (auto* pe = effectObj->GetComponent<Irufemi::ParticleEmitterComponent>()) {
+    auto* po = pe->GetParticleObject();
+    po->SetEmitType(6);
+    po->SetMeshBindingMode(Irufemi::MeshBindingMode::AutoParentOrSelf);
+    po->SetMeshNormalVelocityMode(Irufemi::MeshNormalVelocityMode::DirectionOnly);
+    po->SetMeshSurfaceOffset(0.03f);
+
+    Irufemi::MeshSamplingFilter filter;
+    filter.boneNames = {"mixamorig:RightHand"};
+    filter.includeChildBones = true;   // 指先ボーンも自動包含
+    filter.useNormalFilter = true;
+    filter.normalDirection = {0.0f, 0.0f, -1.0f};
+    filter.minNormalDot = 0.15f;
+    po->SetMeshSamplingFilter(filter);
+}
+```
+
 #### 足滑りを防ぐ Root Motion (ルートモーション)
 
 従来のアニメーション再生では「その場で足踏みするアニメーション」を再生しながら、プログラム側でキャラクターの座標を移動（Translate）させる必要がありましたが、これでは足の動きと実際の移動速度が合わず「足が滑っている（ムーンウォーク）」ように見えてしまう問題がありました。

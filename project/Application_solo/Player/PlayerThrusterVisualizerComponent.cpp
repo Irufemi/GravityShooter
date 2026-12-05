@@ -9,6 +9,7 @@
 #include "Core/System/IrufemiEngine.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 void PlayerThrusterVisualizerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
@@ -27,6 +28,7 @@ void PlayerThrusterVisualizerComponent::Initialize() {
     currentAuraGlowFactor_ = 0.0f;
     hasCachedBaseRimColor_ = false;
     isBoosting_ = false;
+    isDynamicallySpawnedThruster_ = false;
 }
 
 void PlayerThrusterVisualizerComponent::Start() {
@@ -42,17 +44,48 @@ void PlayerThrusterVisualizerComponent::Start() {
         hasCachedBaseRimColor_ = true;
     }
 
-    // 1. EffectManager経由でノズル位置にスラスターエフェクトをアタッチ (SpawnAttached方式)
-    if (auto fxMgr = EffectManagerComponent::GetInstance()) {
-        auto thruster = fxMgr->PlayAttachedEffect("Thruster", gameObject_->shared_from_this(), nozzleOffset_);
-        if (thruster) {
-            thrusterObj_ = thruster;
-            if (!isThrusterActive_) {
-                thruster->SetIsActive(false);
-                auto emitters = thruster->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
-                for (auto pe : emitters) {
-                    pe->Stop();
-                }
+    // 1. まずシーン上でPlayer配下（PlayerVFXRoot -> PlayerThrusterRoot 等）に事前アタッチされている常設エフェクトを再帰探索
+    std::shared_ptr<Irufemi::GameObject> thruster = nullptr;
+    std::function<void(const Irufemi::GameObject&)> findThruster = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (child->GetName() == "PlayerThrusterRoot" ||
+                child->GetSourcePrefabPath().find("player_gravity_aura_effect") != std::string::npos) {
+                thruster = child;
+                isDynamicallySpawnedThruster_ = false;
+                return;
+            }
+            findThruster(*child);
+            if (thruster) {
+                return;
+            }
+        }
+    };
+    findThruster(*gameObject_);
+
+    // 事前アタッチが見つからないシーンのみ EffectManager 経由でフォールバック生成
+    if (!thruster) {
+        if (auto fxMgr = EffectManagerComponent::GetInstance()) {
+            thruster = fxMgr->PlayAttachedEffect("Thruster", gameObject_->shared_from_this(), nozzleOffset_);
+            if (thruster) {
+                isDynamicallySpawnedThruster_ = true;
+            }
+        }
+    }
+
+    if (thruster) {
+        thrusterObj_ = thruster;
+        if (auto t = thruster->GetComponent<Irufemi::TransformComponent>()) {
+            t->SetPosition(nozzleOffset_);
+            t->CheckAndComputeMatrix();
+        }
+        if (!isThrusterActive_) {
+            thruster->SetIsActive(false);
+            auto emitters = thruster->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
+            for (auto pe : emitters) {
+                pe->Stop();
             }
         }
     }
@@ -94,7 +127,9 @@ void PlayerThrusterVisualizerComponent::OnDestroy() {
         for (auto pe : emitters) {
             pe->Stop();
         }
-        thruster->Destroy();
+        if (isDynamicallySpawnedThruster_) {
+            thruster->Destroy();
+        }
         thrusterObj_.reset();
     }
 }

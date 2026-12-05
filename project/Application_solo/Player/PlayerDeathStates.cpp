@@ -9,6 +9,7 @@
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/TransformComponent.h"
+#include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Audio/AudioManager.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
@@ -17,6 +18,7 @@
 #include "Core/Math/Random/Random.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #undef min
 #undef max
@@ -41,15 +43,28 @@ void PlayerDeathStateMeltdown::Enter(PlayerDamageVisualizerComponent* visualizer
     auto engine = visualizer->GetEngine();
     auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
 
-    // スラスターを直ちに完全消火 ＆ スラスターGameObject破棄
+    // スラスターおよび配下のVFXを直ちに完全消火
     if (auto thrusterComp = go->GetComponent<PlayerThrusterVisualizerComponent>()) {
         thrusterComp->SetThrusterActive(false);
     }
-    for (const auto& child : go->GetChildren()) {
-        if (child && child->GetName() == "PlayerThrusterRoot") {
-            child->Destroy();
+    for (auto* pe : go->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+        if (pe) {
+            pe->Stop();
         }
     }
+    std::function<void(const Irufemi::GameObject&)> disableVfxNodes = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (child->GetName() == "PlayerThrusterRoot" || child->GetName() == "PlayerVFXRoot") {
+                child->SetIsActive(false);
+            } else {
+                disableVfxNodes(*child);
+            }
+        }
+    };
+    disableVfxNodes(*go);
 
     // 自機コンポーネントを Dying ステートへ移行（入力遮断・姿勢固定）
     if (auto railPlayer = go->GetComponent<RailShooterPlayerComponent>()) {

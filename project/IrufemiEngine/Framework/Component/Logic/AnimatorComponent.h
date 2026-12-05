@@ -120,6 +120,9 @@ public:
     const Vector3& GetDefaultAnimationOffsetRotation() const {
         return defaultAnimationOffsetRotation_;
     }
+    const std::string& GetDefaultAnimation() const {
+        return defaultAnimation_;
+    }
 
     /**
      * @brief 特定アニメーション再生時のルートボーン回転オフセット（オイラー角）を設定する

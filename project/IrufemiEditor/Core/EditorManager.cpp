@@ -4,6 +4,9 @@
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/Log.h"
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
+#include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include "Framework/Component/Renderer/PrimitiveRendererComponent.h"
 #include "Framework/Component/Renderer/SpriteRendererComponent.h"
 #include "Framework/Component/TransformComponent.h"
@@ -138,6 +141,24 @@ void EditorManager::OnUpdate(float deltaTime) {
 
     if (shortcutManager_) {
         shortcutManager_->Update();
+    }
+
+    // PrefabMode専用の非保存プレビューアクター更新（アニメーション再生 & 編集中エミッターへの一時バインド）
+    if (IsPrefabMode() && editingPrefabRoot_) {
+        SkinnedMeshRendererComponent* previewSkinned = GetPrefabPreviewSkinnedMesh();
+        if (prefabPreviewActor_ && !prefabPreviewActor_->IsDestroyed() && isPrefabPreviewAnimPlaying_) {
+            if (auto* animComp = prefabPreviewActor_->GetComponent<AnimatorComponent>()) {
+                if (!prefabPreviewAnimationPath_.empty()) {
+                    animComp->Update();
+                }
+            }
+        }
+        auto emitters = editingPrefabRoot_->GetComponentsInChildren<ParticleEmitterComponent>();
+        for (auto* pe : emitters) {
+            if (pe) {
+                pe->SetTargetSkinnedMesh(previewSkinned);
+            }
+        }
     }
 }
 
@@ -278,6 +299,39 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
         }
     }
 
+    // 0.5. シーン上のキャラクター配下（Player -> PlayerThrusterRoot 等）から PrefabMode へ入った場合、
+    //      親階層の SkinnedMesh / Animator 情報を自動抽出し、Prefab編集開始時にプレビューアクターへ引き継ぐ
+    struct InheritedPreviewContext {
+        std::string modelPath;
+        Vector3 offsetPos{0.0f, 0.0f, 0.0f};
+        Vector3 offsetRot{0.0f, 0.0f, 0.0f};
+        Vector3 offsetScale{1.0f, 1.0f, 1.0f};
+        std::string animationPath;
+        Vector3 animOffsetRot{0.0f, 0.0f, 0.0f};
+        std::string rootBoneName = "mixamorig:Hips";
+    } inheritedPreview;
+
+    if (auto curSel = GetSelectedObject()) {
+        auto cursor = curSel;
+        while (cursor) {
+            if (auto* skinned = cursor->GetComponent<SkinnedMeshRendererComponent>()) {
+                if (!skinned->GetModelFilename().empty()) {
+                    inheritedPreview.modelPath = skinned->GetModelFilename();
+                    inheritedPreview.offsetPos = skinned->GetLocalOffsetPosition();
+                    inheritedPreview.offsetRot = skinned->GetLocalOffsetRotation();
+                    inheritedPreview.offsetScale = skinned->GetLocalOffsetScale();
+                    if (auto* anim = cursor->GetComponent<AnimatorComponent>()) {
+                        inheritedPreview.animationPath = anim->GetDefaultAnimation();
+                        inheritedPreview.animOffsetRot = anim->GetDefaultAnimationOffsetRotation();
+                        inheritedPreview.rootBoneName = anim->GetRootBoneName();
+                    }
+                    break;
+                }
+            }
+            cursor = cursor->GetParent();
+        }
+    }
+
     // 1. 現在のメインシーン状態をバックアップ
     SceneSerializer::Save(scene, "temp/.temp_prefab_backup");
 
@@ -323,12 +377,51 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
     // 5. 描画ステートの事前同期（Transform・GPUデータウォームアップ）
     baseScene->WarmUpRenderState();
 
-    // 6. オブジェクト選択 & Auto-Framing（画面中央へ最適フォーカス）
-    SetSelectedObject(editingPrefabRoot_);
-    FramePrefabObject();
-
     editContext_ = EditContext::Prefab;
     editingPrefabPath_ = prefabPath;
+
+    // 6.5. 親キャラクターから引き継いだモデル／アニメーションがあれば、プレビューアクターを自動生成して即バインド
+    if (!inheritedPreview.modelPath.empty()) {
+        SetPrefabPreviewModel(inheritedPreview.modelPath);
+        if (auto* previewSkinned = GetPrefabPreviewSkinnedMesh()) {
+            previewSkinned->SetLocalOffsetPosition(inheritedPreview.offsetPos);
+            previewSkinned->SetLocalOffsetRotation(inheritedPreview.offsetRot);
+            previewSkinned->SetLocalOffsetScale(inheritedPreview.offsetScale);
+            previewSkinned->SyncRenderState();
+        }
+        if (prefabPreviewActor_) {
+            if (auto* previewAnim = prefabPreviewActor_->GetComponent<AnimatorComponent>()) {
+                previewAnim->SetRootBoneName(inheritedPreview.rootBoneName);
+                previewAnim->SetDefaultAnimationOffsetRotation(inheritedPreview.animOffsetRot);
+            }
+        }
+        if (!inheritedPreview.animationPath.empty()) {
+            SetPrefabPreviewAnimation(inheritedPreview.animationPath);
+        }
+        if (auto* previewSkinned = GetPrefabPreviewSkinnedMesh()) {
+            auto emitters = editingPrefabRoot_->GetComponentsInChildren<ParticleEmitterComponent>();
+            for (auto* pe : emitters) {
+                if (pe) {
+                    pe->SetTargetSkinnedMesh(previewSkinned);
+                    pe->Restart(false);
+                }
+            }
+        }
+    }
+
+    // ルート自体に ParticleEmitter が無く子にエミッターがある場合は、最初の子エミッターを自動選択して即編集可能にする
+    if (!editingPrefabRoot_->GetComponent<ParticleEmitterComponent>()) {
+        auto childEmitters = editingPrefabRoot_->GetComponentsInChildren<ParticleEmitterComponent>();
+        if (!childEmitters.empty() && childEmitters[0] && childEmitters[0]->GetGameObject()) {
+            SetSelectedObject(childEmitters[0]->GetGameObject()->shared_from_this());
+        } else {
+            SetSelectedObject(editingPrefabRoot_);
+        }
+    } else {
+        SetSelectedObject(editingPrefabRoot_);
+    }
+
+    FramePrefabObject();
 
     // 7. Undo/Redo履歴をクリア（シーンを跨ぐ不正なUndo操作によるクラッシュを防止）
     if (actionManager_) {
@@ -342,7 +435,7 @@ void EditorManager::SaveCurrent() {
             std::string prefabName = std::filesystem::path(editingPrefabPath_).stem().string();
             editingPrefabRoot_->SetName(prefabName);
 
-            SceneSerializer::SavePrefab(editingPrefabRoot_, editingPrefabPath_);
+            SceneSerializer::SavePrefab(editingPrefabRoot_, editingPrefabPath_, true);
             SceneSerializer::ClearCache();
             Log::OutPutLog(std::cout, "Prefab saved successfully: " + editingPrefabPath_);
         }
@@ -370,12 +463,13 @@ void EditorManager::ExitPrefabMode(bool saveChanges) {
         std::string prefabName = std::filesystem::path(editingPrefabPath_).stem().string();
         editingPrefabRoot_->SetName(prefabName);
 
-        SceneSerializer::SavePrefab(editingPrefabRoot_, editingPrefabPath_);
+        SceneSerializer::SavePrefab(editingPrefabRoot_, editingPrefabPath_, true);
         SceneSerializer::ClearCache();
         Log::OutPutLog(std::cout, "Prefab saved successfully: " + editingPrefabPath_);
     }
 
     ClearSelectedObject();
+    ClearPrefabPreviewActor();
     editingPrefabRoot_ = nullptr;
 
     if (engine_ && engine_->GetCameraManager()) {
@@ -428,6 +522,92 @@ void EditorManager::ExitPrefabMode(bool saveChanges) {
     editingPrefabPath_ = "";
 }
 
+void EditorManager::SetPrefabPreviewModel(const std::string& modelPath) {
+    if (!IsPrefabMode() || !engine_ || !engine_->GetSceneManager()) {
+        return;
+    }
+    if (modelPath.empty()) {
+        ClearPrefabPreviewActor();
+        return;
+    }
+    if (prefabPreviewActor_ && !prefabPreviewActor_->IsDestroyed() && prefabPreviewModelPath_ == modelPath) {
+        return;
+    }
+
+    auto* baseScene = dynamic_cast<BaseScene*>(engine_->GetSceneManager()->GetCurrentScene());
+    if (!baseScene) {
+        return;
+    }
+
+    ClearPrefabPreviewActor();
+
+    prefabPreviewModelPath_ = modelPath;
+    prefabPreviewActor_ = std::make_shared<GameObject>("__PrefabPreviewActor__");
+    prefabPreviewActor_->SetIsSerializable(false);
+    prefabPreviewActor_->SetHideInHierarchy(true);
+    auto skinned = prefabPreviewActor_->AddComponent<SkinnedMeshRendererComponent>();
+    auto animator = prefabPreviewActor_->AddComponent<AnimatorComponent>();
+
+    baseScene->AddGameObject(prefabPreviewActor_);
+    if (skinned) {
+        skinned->LoadModel(modelPath);
+        skinned->SetVisible(isPrefabPreviewVisible_);
+        skinned->SyncRenderState();
+    }
+    if (animator) {
+        animator->Initialize();
+        if (!prefabPreviewAnimationPath_.empty()) {
+            animator->Play(prefabPreviewAnimationPath_, true, 0.0f);
+        }
+    }
+}
+
+void EditorManager::SetPrefabPreviewAnimation(const std::string& animationPath) {
+    prefabPreviewAnimationPath_ = animationPath;
+    if (!prefabPreviewActor_ || prefabPreviewActor_->IsDestroyed()) {
+        return;
+    }
+    if (auto* animator = prefabPreviewActor_->GetComponent<AnimatorComponent>()) {
+        if (!animationPath.empty()) {
+            animator->Play(animationPath, true, 0.0f);
+        }
+    }
+}
+
+void EditorManager::SetPrefabPreviewAnimPlaying(bool playing) {
+    isPrefabPreviewAnimPlaying_ = playing;
+}
+
+void EditorManager::SetPrefabPreviewVisible(bool visible) {
+    isPrefabPreviewVisible_ = visible;
+    if (auto* skinned = GetPrefabPreviewSkinnedMesh()) {
+        skinned->SetVisible(visible);
+    }
+}
+
+void EditorManager::ClearPrefabPreviewActor() {
+    if (editingPrefabRoot_) {
+        auto emitters = editingPrefabRoot_->GetComponentsInChildren<ParticleEmitterComponent>();
+        for (auto* pe : emitters) {
+            if (pe) {
+                pe->SetTargetSkinnedMesh(nullptr);
+            }
+        }
+    }
+    if (prefabPreviewActor_ && !prefabPreviewActor_->IsDestroyed()) {
+        prefabPreviewActor_->Destroy();
+    }
+    prefabPreviewActor_.reset();
+    prefabPreviewModelPath_.clear();
+}
+
+SkinnedMeshRendererComponent* EditorManager::GetPrefabPreviewSkinnedMesh() const {
+    if (!prefabPreviewActor_ || prefabPreviewActor_->IsDestroyed()) {
+        return nullptr;
+    }
+    return prefabPreviewActor_->GetComponent<SkinnedMeshRendererComponent>();
+}
+
 void EditorManager::FramePrefabObject() {
     if (!editingPrefabRoot_ || !stageCamera_) {
         return;
@@ -461,6 +641,34 @@ void EditorManager::FramePrefabObject() {
     // 大手エンジン標準設計: Prefab編集画面の回転軸（ピボット）はプレハブの原点 (0, 0, 0)
     // カメラコントローラー（OrbitCameraController）に対して原点を中心としたフレーミングを要求
     RequestCameraFrame(Irufemi::Vector3{0.0f, 0.0f, 0.0f}, radius);
+}
+
+void EditorManager::OnDraw() {
+    // エディタ専用ギズモ描画フェーズ（IEngineExtension::OnDraw 経由でシーン描画直後・ExecuteRenderQueues直前に実行）
+    // PlayMode 中は描画せず、EditMode / PrefabMode かつ選択中オブジェクト（および子階層）のみ対象とする
+    if (!engine_ || IsPlayMode() || !componentEditorRegistry_) {
+        return;
+    }
+
+    auto selected = GetSelectedObject();
+    if (!selected || !selected->GetIsActive()) {
+        return;
+    }
+
+    auto drawHierarchyGizmos = [&](auto& self, GameObject* obj) -> void {
+        if (!obj || !obj->GetIsActive()) {
+            return;
+        }
+        for (const auto& comp : obj->GetComponents()) {
+            if (comp) {
+                componentEditorRegistry_->DrawComponentGizmos(comp.get(), engine_);
+            }
+        }
+        for (const auto& child : obj->GetChildren()) {
+            self(self, child.get());
+        }
+    };
+    drawHierarchyGizmos(drawHierarchyGizmos, selected.get());
 }
 
 void EditorManager::OnDrawUI() {

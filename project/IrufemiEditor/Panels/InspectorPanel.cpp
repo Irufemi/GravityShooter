@@ -36,9 +36,16 @@ void InspectorPanel::Draw() {
             ImGui::BeginDisabled();
         }
 
-        // --- Prefab Instance Header (Unity/UnrealライクなPrefabバナー) ---
-        if (!selected->GetSourcePrefabPath().empty()) {
-            ComponentUIHelpers::DrawPrefabHeaderBanner(selected->GetSourcePrefabPath());
+        // --- Prefab Instance Header (Unity/UnrealライクなNested Prefabバナー + Apply) ---
+        // 自身または祖先から最寄りのPrefabインスタンスルートを検索し、子ノード選択中でも即Apply/Open可能にする
+        {
+            std::shared_ptr<GameObject> prefabRoot = selected;
+            while (prefabRoot && prefabRoot->GetSourcePrefabPath().empty()) {
+                prefabRoot = prefabRoot->GetParent();
+            }
+            if (prefabRoot && !prefabRoot->GetSourcePrefabPath().empty()) {
+                ComponentUIHelpers::DrawPrefabHeaderBanner(prefabRoot->GetSourcePrefabPath(), prefabRoot);
+            }
         }
 
         char nameBuffer[256];
@@ -88,7 +95,6 @@ void InspectorPanel::Draw() {
             }
 
             if (ImGui::BeginPopup("AddComponentPopup")) {
-                bool hasTransform = false;
                 bool hasAnyRenderer = false;
                 std::unordered_set<std::string> existingComponents;
 
@@ -99,9 +105,6 @@ void InspectorPanel::Draw() {
                     std::string name = comp->GetComponentName();
                     existingComponents.insert(name);
 
-                    if (name == "TransformComponent") {
-                        hasTransform = true;
-                    }
                     if (name.find("Renderer") != std::string::npos) {
                         hasAnyRenderer = true;
                     }
@@ -116,24 +119,13 @@ void InspectorPanel::Draw() {
                     s_categoriesCache.clear();
                     for (const auto& [name, reg] : factoryMap) {
                         if (name == "TransformComponent") {
-                            continue; // 個別処理
+                            continue; // 常設・着脱不可の不変コンポーネントのため追加メニューから除外
                         }
                         s_categoriesCache[reg.category].push_back(name);
                     }
                     s_lastFactoryMapSize = factoryMap.size();
                 }
                 const auto& categories = s_categoriesCache;
-
-                if (!hasTransform) {
-                    if (ImGui::Selectable("TransformComponent")) {
-                        auto comp = ComponentFactory::Create("TransformComponent");
-                        actionManager->PushAndExecute(std::make_unique<AddComponentCommand>(sel, comp));
-                    }
-                } else {
-                    ImGui::TextDisabled("TransformComponent (Already added)");
-                }
-
-                ImGui::Separator();
 
                 // カテゴリごとにメニューを描画
                 for (const auto& [category, names] : categories) {

@@ -69,6 +69,7 @@ private:
 
 private:
     std::weak_ptr<Irufemi::GameObject> thrusterObj_; ///< アタッチされたスラスター/重力オーラGameObject
+    bool isDynamicallySpawnedThruster_ = false;      ///< Start()でフォールバック動的生成したか（シーン事前アタッチ時はfalse）
 
     Irufemi::Vector3 nozzleOffset_ = {0.0f, 0.0f, 0.0f}; ///< 機体中心/重力残滓トレイル相対座標
     float minScaleZ_ = 0.8f;                               ///< アイドル時のスケール

@@ -227,6 +227,29 @@ public:
      */
     [[nodiscard]] std::optional<Irufemi::Vector3> GetBoneWorldPosition(const std::string& boneName) const;
 
+    /**
+     * @brief ローカルオフセットを合成した現在のメッシュ描画ワールド行列を取得する
+     * @return ワールド行列（Transform未設定時は単位行列）
+     */
+    [[nodiscard]] Irufemi::Matrix4x4 GetMeshWorldMatrix() const;
+
+    /**
+     * @brief スケルトンデータ（ボーン一覧・階層）を取得する
+     * @return スケルトンデータポインタ（未ロード時は nullptr）
+     */
+    const Irufemi::SkeletonData* GetSkeletonData() const;
+
+    /**
+     * @brief 部位フィルタに対応するサンプリングリージョンを取得（未生成時は構築してキャッシュ）する
+     */
+    std::shared_ptr<Irufemi::MeshSamplingRegion> GetOrCreateSamplingRegion(const Irufemi::MeshSamplingFilter& filter);
+
+    /**
+     * @brief GPUパーティクルエミッター向けに現在フレームの頂点バッファ情報を取得する
+     */
+    bool GetEmitterVertexBufferInfo(ID3D12Resource*& outResource, D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                    uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const;
+
 private:
     std::unique_ptr<Irufemi::AnimatedMeshObject> animatedMesh_;
     std::string modelFilename_ = "";

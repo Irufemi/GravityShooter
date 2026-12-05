@@ -1,0 +1,25 @@
+{
+  "name": "PlayerVFXRoot",
+  "isFolder": false,
+  "isActive": true,
+  "components": [
+    {
+      "type": "TransformComponent",
+      "data": {
+        "position": [ 0.0, 0.0, 0.0 ],
+        "rotation": [ 0.0, 0.0, 0.0 ],
+        "scale": [ 1.0, 1.0, 1.0 ]
+      }
+    }
+  ],
+  "children": [
+    {
+      "name": "PlayerThrusterRoot",
+      "prefabPath": "resources/prefabs/player_gravity_aura_effect.json"
+    },
+    {
+      "name": "GravityCastPulseRoot",
+      "prefabPath": "resources/prefabs/player_gravity_cast_pulse.json"
+    }
+  ]
+}

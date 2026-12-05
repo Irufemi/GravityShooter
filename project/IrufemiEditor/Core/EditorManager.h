@@ -11,6 +11,7 @@ class IrufemiEngine;
 namespace Irufemi {
 class GameObject;
 class Camera;
+class SkinnedMeshRendererComponent;
 } // namespace Irufemi
 using Irufemi::GameObject;
 class IEditorPanel;
@@ -49,6 +50,7 @@ public:
     void OnInitialize(IrufemiEngine* engine) override;
     void OnUpdate(float deltaTime) override;
     void OnDrawUI() override;
+    void OnDraw() override;
 
     /** @name 各パネルからアクセスするための状態管理 Getter/Setter */
     ///@{
@@ -142,6 +144,29 @@ public:
      */
     void ExitPrefabMode(bool saveChanges);
 
+    /** @name PrefabMode専用 プレビューアクター環境（非保存・エディタ専用） */
+    ///@{
+    void SetPrefabPreviewModel(const std::string& modelPath);
+    void SetPrefabPreviewAnimation(const std::string& animationPath);
+    void SetPrefabPreviewAnimPlaying(bool playing);
+    void SetPrefabPreviewVisible(bool visible);
+    void ClearPrefabPreviewActor();
+
+    const std::string& GetPrefabPreviewModelPath() const {
+        return prefabPreviewModelPath_;
+    }
+    const std::string& GetPrefabPreviewAnimationPath() const {
+        return prefabPreviewAnimationPath_;
+    }
+    bool IsPrefabPreviewAnimPlaying() const {
+        return isPrefabPreviewAnimPlaying_;
+    }
+    bool IsPrefabPreviewVisible() const {
+        return isPrefabPreviewVisible_;
+    }
+    Irufemi::SkinnedMeshRendererComponent* GetPrefabPreviewSkinnedMesh() const;
+    ///@}
+
     /**
      * @brief プレハブ編集用カメラをプレハブ全体が収まる最適な位置へ自動フォーカス（Auto-Framing）する
      */
@@ -179,6 +204,11 @@ private:
     std::string playModeStartSceneName_ = "";
     std::string editingPrefabPath_ = "";
     std::shared_ptr<GameObject> editingPrefabRoot_ = nullptr; ///< 編集中のプレハブルートオブジェクト（明示的保持）
+    std::shared_ptr<GameObject> prefabPreviewActor_ = nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
+    std::string prefabPreviewModelPath_ = "";
+    std::string prefabPreviewAnimationPath_ = "";
+    bool isPrefabPreviewAnimPlaying_ = true;
+    bool isPrefabPreviewVisible_ = true;
     std::shared_ptr<Irufemi::Camera> stageCamera_ = nullptr;  ///< ステージ専用エディタカメラ（純粋なViewport Camera）
     bool isStepRequested_ = false;                            // コマ送りの予約フラグ
     bool isPickingAllowedInPlayMode_ = false;                 // プレイ中のオブジェクト選択（ピッキング）許可フラグ

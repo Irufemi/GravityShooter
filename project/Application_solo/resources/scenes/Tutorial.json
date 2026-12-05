@@ -431,6 +431,12 @@
               "type": "EffectMaskComponent"
             }
           ],
+          "children": [
+            {
+              "name": "PlayerVFXRoot",
+              "prefabPath": "resources/prefabs/player_vfx_suite.json"
+            }
+          ],
           "instanceId": 372368188768739661,
           "name": "Player",
           "tag": "Untagged"

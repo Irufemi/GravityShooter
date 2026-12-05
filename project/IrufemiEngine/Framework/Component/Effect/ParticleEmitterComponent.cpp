@@ -1,10 +1,25 @@
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
+#include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
 
 namespace Irufemi {
+
+namespace {
+SkinnedMeshRendererComponent* FindSkinnedMeshInSelfOrAncestors(GameObject* obj) {
+    GameObject* cur = obj;
+    while (cur) {
+        if (auto* skinned = cur->GetComponent<SkinnedMeshRendererComponent>()) {
+            return skinned;
+        }
+        auto parent = cur->GetParent();
+        cur = parent.get();
+    }
+    return nullptr;
+}
+} // namespace
 
 ParticleEmitterComponent::ParticleEmitterComponent() {
     particleObj_ = std::make_unique<ParticleObject>();
@@ -30,14 +45,34 @@ void ParticleEmitterComponent::OnAwake() {
 }
 
 void ParticleEmitterComponent::OnSpawned() {
-    if (particleObj_ && GetTransform()) {
-        particleObj_->SetPosition(GetTransform()->GetWorldPosition());
+    if (particleObj_) {
+        if (auto* transform = GetTransform()) {
+            particleObj_->SetPosition(transform->GetWorldPosition());
+            particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
+        }
+        if (particleObj_->GetEmitType() == 6 &&
+            particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
+            SkinnedMeshRendererComponent* target =
+                overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
+            particleObj_->SetBoundSkinnedMesh(target);
+        }
     }
 }
 
 void ParticleEmitterComponent::Update() {
-    if (GetTransform()) {
-        particleObj_->SetPosition(GetTransform()->GetWorldPosition());
+    if (auto* transform = GetTransform()) {
+        particleObj_->SetPosition(transform->GetWorldPosition());
+        particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
+    }
+
+    // Mesh / SkinnedMesh エミッターの場合、明示ターゲット優先・未指定なら自身または親階層の SkinnedMesh をバインド
+    if (particleObj_->GetEmitType() == 6 &&
+        particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
+        SkinnedMeshRendererComponent* target =
+            overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
+        particleObj_->SetBoundSkinnedMesh(target);
+    } else {
+        particleObj_->SetBoundSkinnedMesh(nullptr);
     }
 
     particleObj_->Update();
@@ -46,10 +81,17 @@ void ParticleEmitterComponent::Update() {
 void ParticleEmitterComponent::Draw() {}
 
 void ParticleEmitterComponent::OnDisable() {
+    if (particleObj_) {
+        particleObj_->SetBoundSkinnedMesh(nullptr);
+    }
     Stop();
 }
 
 void ParticleEmitterComponent::OnDestroy() {
+    overrideTargetSkinnedMesh_ = nullptr;
+    if (particleObj_) {
+        particleObj_->SetBoundSkinnedMesh(nullptr);
+    }
     Stop();
     particleObj_.reset(); // 即座に ParticleObject を解体し、GPUから UnregisterEmitter させる
 }
@@ -60,9 +102,16 @@ void ParticleEmitterComponent::Play() {
 
 void ParticleEmitterComponent::Restart(bool withChildren) {
     if (particleObj_) {
-        // GPU側に放出リクエストを送る前に、最新のワールド座標を即座に反映する
-        if (GetTransform()) {
-            particleObj_->SetPosition(GetTransform()->GetWorldPosition());
+        // GPU側に放出リクエストを送る前に、最新のワールド座標およびスキニング参照を即座に反映する
+        if (auto* transform = GetTransform()) {
+            particleObj_->SetPosition(transform->GetWorldPosition());
+            particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
+        }
+        if (particleObj_->GetEmitType() == 6 &&
+            particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
+            SkinnedMeshRendererComponent* target =
+                overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
+            particleObj_->SetBoundSkinnedMesh(target);
         }
 
         particleObj_->Restart();

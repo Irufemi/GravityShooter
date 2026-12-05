@@ -3,7 +3,10 @@
 
 #ifdef EditorMode
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/Log.h"
+#include "Framework/Scene/SceneSerializer.h"
 #include "Physics/CollisionManager.h"
+#include <iostream>
 #include "Framework/Scene/BaseScene.h"
 #include "Resource/Model/ModelManager.h"
 #include "Resource/Model/AnimationManager.h"
@@ -666,7 +669,7 @@ bool DrawOpenPrefabButton(const std::string& prefabPath, const char* label, ImVe
     return clicked;
 }
 
-bool DrawPrefabHeaderBanner(const std::string& prefabPath) {
+bool DrawPrefabHeaderBanner(const std::string& prefabPath, std::shared_ptr<GameObject> prefabRoot) {
     if (prefabPath.empty()) {
         return false;
     }
@@ -681,7 +684,34 @@ bool DrawPrefabHeaderBanner(const std::string& prefabPath) {
             ImGui::SetTooltip("Source: %s", prefabPath.c_str());
         }
 
-        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 70.0f);
+        const bool canApply = (prefabRoot != nullptr && IsValidPrefabPath(prefabPath));
+        const float buttonsTotalWidth = canApply ? 142.0f : 70.0f;
+        float rightPos = ImGui::GetWindowContentRegionMax().x - buttonsTotalWidth;
+        if (rightPos > ImGui::GetCursorPosX()) {
+            ImGui::SameLine(rightPos);
+        } else {
+            ImGui::SameLine();
+        }
+
+        if (canApply) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.52f, 0.32f, 0.9f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.66f, 0.40f, 1.0f));
+            if (ImGui::Button(ICON_FA_FLOPPY_DISK " Apply##ApplyPrefab", ImVec2(68.0f, 22.0f))) {
+                if (prefabRoot->GetComponents().empty() && prefabRoot->GetChildren().empty()) {
+                    Log::OutPutLog(std::cerr, "[Prefab] Aborted Apply: prefab root has no components or children.");
+                } else {
+                    SceneSerializer::SavePrefab(prefabRoot, prefabPath, true);
+                    SceneSerializer::ClearCache();
+                    Log::OutPutLog(std::cout, "[Prefab] Applied scene overrides to prefab: " + prefabPath);
+                }
+            }
+            ImGui::PopStyleColor(2);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("現在の変更を元のPrefabファイルへ即上書き反映します:\n%s", prefabPath.c_str());
+            }
+            ImGui::SameLine();
+        }
+
         if (DrawOpenPrefabButton(prefabPath, ICON_FA_ARROW_UP_RIGHT_FROM_SQUARE " Open", ImVec2(65.0f, 22.0f))) {
             clicked = true;
         }

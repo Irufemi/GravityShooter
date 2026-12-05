@@ -296,8 +296,31 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
 }
 
 void DrawManager::ExecuteComputePasses() {
+    // 同一タスクのフレーム内重複登録を排除（例: Update と Draw の両方から登録された場合の二重ディスパッチ防止）
+    std::vector<IComputeTask*> uniqueTasks;
+    uniqueTasks.reserve(computeTasks_.size());
     for (auto* task : computeTasks_) {
+        if (task && std::find(uniqueTasks.begin(), uniqueTasks.end(), task) == uniqueTasks.end()) {
+            uniqueTasks.push_back(task);
+        }
+    }
+
+    // フェーズ優先度順（Skinning -> Default -> Particle）に安定ソートして実行
+    std::stable_sort(uniqueTasks.begin(), uniqueTasks.end(), [](const IComputeTask* a, const IComputeTask* b) {
+        return static_cast<int>(a->GetComputePhase()) < static_cast<int>(b->GetComputePhase());
+    });
+
+    bool hasPrevPhase = false;
+    ComputePhase prevPhase = ComputePhase::Skinning;
+    for (auto* task : uniqueTasks) {
+        ComputePhase currentPhase = task->GetComputePhase();
+        // フェーズが切り替わる境界（例: Skinning -> Particle）でUAVバリアを挿入し書き込み完了を保証
+        if (hasPrevPhase && currentPhase != prevPhase) {
+            ExecuteUAVBarrier(nullptr);
+        }
         task->DispatchCompute();
+        prevPhase = currentPhase;
+        hasPrevPhase = true;
     }
 
     // GPU Culling の実行

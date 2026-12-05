@@ -37,8 +37,10 @@
 #include "Combat/ScoreManagerComponent.h"
 #include "Audio/SoundHelper.h"
 #include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Framework/Component/Utility/LifetimeComponent.h"
 #include "Resource/Model/Data/BoneMask.h"
 #include "Resource/Model/AnimationManager.h"
+#include <functional>
 
 void GravityPlayerComponent::LoadStatusFromJson() {
     if (statusDataPath_.empty()) {
@@ -594,22 +596,81 @@ void GravityPlayerComponent::PlayRightHandGravityPulse() const {
     if (!gameObject_) {
         return;
     }
+
+    // 1. まずPlayer配下（PlayerVFXRoot -> GravityCastPulseRoot）に事前アタッチされた常駐VFXリグを探索（ゼロアロケーション再生）
+    std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = nullptr;
+    std::function<void(const Irufemi::GameObject&)> findPulseRoot = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (child->GetName() == "GravityCastPulseRoot" ||
+                child->GetSourcePrefabPath().find("player_gravity_cast_pulse") != std::string::npos) {
+                attachedPulseRoot = child;
+                return;
+            }
+            findPulseRoot(*child);
+            if (attachedPulseRoot) {
+                return;
+            }
+        }
+    };
+    findPulseRoot(*gameObject_);
+
+    auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>();
+    std::optional<Irufemi::Vector3> handWorldPos =
+        skinned ? skinned->GetBoneWorldPosition("mixamorig:RightHand") : std::nullopt;
+
+    if (attachedPulseRoot) {
+        if (handWorldPos) {
+            if (auto* pulseTransform = attachedPulseRoot->GetTransform()) {
+                Irufemi::Vector3 localPos = *handWorldPos;
+                if (auto parentObj = attachedPulseRoot->GetParent()) {
+                    if (auto* parentTransform = parentObj->GetTransform()) {
+                        Irufemi::Matrix4x4 invParentWorld = Irufemi::Math::Inverse(parentTransform->GetWorldMatrix());
+                        localPos = Irufemi::Math::Transform(*handWorldPos, invParentWorld);
+                    }
+                }
+                pulseTransform->SetPosition(localPos);
+                pulseTransform->CheckAndComputeMatrix();
+            }
+        }
+        attachedPulseRoot->SetIsActive(true);
+        for (auto* pe : attachedPulseRoot->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+            if (pe) {
+                pe->Restart(false);
+            }
+        }
+        return;
+    }
+
+    // 2. 事前アタッチが無いシーン用フォールバック：EffectManager経由で動的生成し、寿命コンポーネントを補完
     auto* fxMgr = EffectManagerComponent::GetInstance();
     if (!fxMgr) {
         return;
     }
 
-    Irufemi::Vector3 spawnPos{0.0f, 0.0f, 0.0f};
-    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
-        if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
-            spawnPos = *handPos;
-            fxMgr->PlayEffect("GravityCastPulse", spawnPos);
-            return;
+    Irufemi::Vector3 localOffset{0.0f, 0.0f, 0.0f};
+    if (handWorldPos) {
+        if (auto* transform = GetTransform()) {
+            Irufemi::Matrix4x4 invParentWorld = Irufemi::Math::Inverse(transform->GetWorldMatrix());
+            localOffset = Irufemi::Math::Transform(*handWorldPos, invParentWorld);
         }
     }
-    if (auto transform = GetTransform()) {
-        spawnPos = transform->GetWorldPosition();
-        fxMgr->PlayEffect("GravityCastPulse", spawnPos);
+    auto spawned = fxMgr->PlayAttachedEffect("GravityCastPulse", gameObject_->shared_from_this(), localOffset);
+
+    if (spawned) {
+        if (!spawned->GetComponent<Irufemi::LifetimeComponent>()) {
+            auto lifetime = spawned->AddComponent<Irufemi::LifetimeComponent>();
+            if (lifetime) {
+                lifetime->SetLifeTime(0.35f);
+            }
+        }
+        for (auto* pe : spawned->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+            if (pe) {
+                pe->Restart(false);
+            }
+        }
     }
 }
 

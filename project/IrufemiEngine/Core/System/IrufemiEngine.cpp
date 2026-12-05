@@ -298,6 +298,7 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     gpuParticleManager_->Initialize();
     ParticleObject::SetGPUParticleManager(gpuParticleManager_.get());
     ParticleObject::SetModelManager(modelManager_.get());
+    ParticleObject::SetDirectXCommon(dxCommon_.get());
 
     // 描画
     drawManager_ = std::make_unique<DrawManager>();
