@@ -131,6 +131,22 @@ void EditorManager::OnUpdate(float deltaTime) {
         return;
     }
 
+    // ImGui描画・コンポーネント走査がすべて完了した安全なタイミングで PrefabMode を切替（UAF防止）
+    if (isExitPrefabModeRequested_) {
+        const bool saveChanges = pendingExitPrefabSave_;
+        isExitPrefabModeRequested_ = false;
+        pendingExitPrefabSave_ = false;
+        ExitPrefabMode(saveChanges);
+        return;
+    }
+    if (isEnterPrefabModeRequested_) {
+        const std::string targetPath = pendingEnterPrefabPath_;
+        isEnterPrefabModeRequested_ = false;
+        pendingEnterPrefabPath_.clear();
+        EnterPrefabMode(targetPath);
+        return;
+    }
+
     if (isStepRequested_) {
         // 次のフレームで再び停止
         if (engine_) {
@@ -274,6 +290,16 @@ void EditorManager::TogglePauseMode() {
 }
 
 void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
+    // ImGui描画ループ中（Inspector等のコンポーネント走査中）は同期破棄を避け、次フレームの OnUpdate へ遅延実行
+    if (isDrawingUI_) {
+        pendingEnterPrefabPath_ = prefabPath;
+        isEnterPrefabModeRequested_ = true;
+        return;
+    }
+
+    // ClearGameObjects() で呼び出し元の文字列が破棄されても安全なよう値コピーを保持
+    const std::string prefabPathCopy = prefabPath;
+
     if (!engine_ || !engine_->GetSceneManager()) {
         return;
     }
@@ -344,9 +370,9 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
     baseScene->ClearGameObjects();
 
     // 3. Prefabの読み込み
-    editingPrefabRoot_ = SceneSerializer::LoadPrefab(prefabPath);
+    editingPrefabRoot_ = SceneSerializer::LoadPrefab(prefabPathCopy);
     if (!editingPrefabRoot_) {
-        Log::OutPutLog(std::cerr, "Failed to load prefab: " + prefabPath);
+        Log::OutPutLog(std::cerr, "Failed to load prefab: " + prefabPathCopy);
         // 読込失敗時はバックアップからシーンを復元して安全に脱出
         SceneSerializer::Load(scene, "temp/.temp_prefab_backup");
         baseScene->WarmUpRenderState();
@@ -354,7 +380,7 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
     }
 
     // 表示名はファイル名（拡張子なし）に統一
-    std::string prefabName = std::filesystem::path(prefabPath).stem().string();
+    std::string prefabName = std::filesystem::path(prefabPathCopy).stem().string();
     editingPrefabRoot_->SetName(prefabName);
     baseScene->AddGameObject(editingPrefabRoot_);
 
@@ -378,7 +404,7 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
     baseScene->WarmUpRenderState();
 
     editContext_ = EditContext::Prefab;
-    editingPrefabPath_ = prefabPath;
+    editingPrefabPath_ = prefabPathCopy;
 
     // 6.5. 親キャラクターから引き継いだモデル／アニメーションがあれば、プレビューアクターを自動生成して即バインド
     if (!inheritedPreview.modelPath.empty()) {
@@ -449,6 +475,13 @@ void EditorManager::SaveCurrent() {
 }
 
 void EditorManager::ExitPrefabMode(bool saveChanges) {
+    // ImGui描画ループ中は同期破棄を避け、次フレームの OnUpdate へ遅延実行
+    if (isDrawingUI_) {
+        pendingExitPrefabSave_ = saveChanges;
+        isExitPrefabModeRequested_ = true;
+        return;
+    }
+
     if (!engine_ || !engine_->GetSceneManager()) {
         return;
     }
@@ -675,6 +708,12 @@ void EditorManager::OnDrawUI() {
     if (!engine_ || !engine_->GetMainRenderTexture()) {
         return;
     }
+
+    struct ScopedDrawingUIGuard {
+        bool& flag;
+        explicit ScopedDrawingUIGuard(bool& f) : flag(f) { flag = true; }
+        ~ScopedDrawingUIGuard() { flag = false; }
+    } drawingGuard(isDrawingUI_);
 
     // 1. 全画面を覆う DockSpace の背景ウィンドウを作成
     ImGuiViewport* viewport = ImGui::GetMainViewport();

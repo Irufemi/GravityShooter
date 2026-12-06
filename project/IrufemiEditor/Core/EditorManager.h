@@ -213,6 +213,11 @@ private:
     bool isStepRequested_ = false;                           // コマ送りの予約フラグ
     bool isPickingAllowedInPlayMode_ = false;                // プレイ中のオブジェクト選択（ピッキング）許可フラグ
     bool isExitPlayModeRequested_ = false;                   // ゲーム内からのプレイモード終了遅延リクエストフラグ
+    bool isDrawingUI_ = false;                               // OnDrawUI 実行中ガード（描画中のシーン破棄・UAF防止）
+    bool isEnterPrefabModeRequested_ = false;                // PrefabMode 突入の遅延リクエストフラグ
+    std::string pendingEnterPrefabPath_ = "";                // 遅延実行用の Prefab パス（値コピー保持）
+    bool isExitPrefabModeRequested_ = false;                 // PrefabMode 終了の遅延リクエストフラグ
+    bool pendingExitPrefabSave_ = false;                     // PrefabMode 終了時の保存有無
 
     // PrefabMode 突入前のメインシーンカメラ状態の退避・復元
     std::string savedActiveCameraName_ = "";

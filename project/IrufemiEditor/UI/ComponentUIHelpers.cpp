@@ -183,13 +183,17 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
 }
 
 void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* actionManager) {
+    if (!component) {
+        return;
+    }
     const auto& props = component->GetProperties();
     if (props.empty()) {
         return;
     }
 
+    const std::string componentName = component->GetComponentName();
     ImGui::PushID(component);
-    bool headerOpen = ImGui::CollapsingHeader(component->GetComponentName().c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+    bool headerOpen = ImGui::CollapsingHeader(componentName.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
 
     if (DrawComponentContextMenu(component, actionManager)) {
         ImGui::PopID();
@@ -474,7 +478,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
             ImGui::EndTable();
         }
 
-        if (component->GetComponentName() == "SplineComponent") {
+        if (componentName == "SplineComponent") {
             ImGui::Spacing();
             auto* spline = static_cast<SplineComponent*>(component);
             if (ImGui::Button("Add Waypoint at End", ImVec2(-1, 0))) {
