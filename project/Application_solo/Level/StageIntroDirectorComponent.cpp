@@ -442,8 +442,15 @@ void StageIntroDirectorComponent::SetIntroState(StageIntroState newState) {
 }
 
 void StageIntroDirectorComponent::Update() {
-    // 演出完了済みの場合は処理をスキップ
+    // 演出完了済みの場合はスキップ直後ガードタイマーのみ減衰させてスキップ
     if (introState_ == StageIntroState::Active) {
+        if (skipPauseGraceTimer_ > 0.0f) {
+            if (auto engine = GetEngine()) {
+                skipPauseGraceTimer_ = (std::max)(0.0f, skipPauseGraceTimer_ - engine->GetRealDeltaTime());
+            } else {
+                skipPauseGraceTimer_ = 0.0f;
+            }
+        }
         return;
     }
 
@@ -520,6 +527,7 @@ void StageIntroDirectorComponent::Update() {
                 }
             }
             if (isExplicitSkip) {
+                skipPauseGraceTimer_ = 0.15f;
                 SkipIntroSequence();
                 return;
             }
@@ -763,11 +771,14 @@ void StageIntroDirectorComponent::SetHUDActive(bool active) {
         return;
     }
 
-    if (auto reticle = scene->FindGameObject("Reticle")) {
-        reticle->SetActive(active);
-    }
-    if (auto lockon = scene->FindGameObject("LockonMarkerUI")) {
-        lockon->SetActive(active);
+    const char* kIntroHudObjects[] = {"Reticle",          "LockonMarkerUI",           "HUD_PlayerStatusRoot",
+                                      "HUD_ScoreHeader",  "HUD_ScoreText",            "HUD_KillsText",
+                                      "HUD_HitPopText",   "HUD_HitPopScore",          "HUD_ControlGuideContainer",
+                                      "HUD_DebrisPullHint"};
+    for (const char* name : kIntroHudObjects) {
+        if (auto obj = scene->FindGameObject(name)) {
+            obj->SetActive(active);
+        }
     }
 }
 

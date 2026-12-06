@@ -422,6 +422,7 @@ void DebrisComponent::ResetForPool() {
     ownerObject_.reset();
     orbitAngle_ = 0.0f;
     currentOrbitRadius_ = orbitRadius_;
+    bossOrbitRadiusOverride_ = -1.0f;
     pullTimer_ = 0.0f;
     hasLastTargetPos_ = false;
     throwDirection_ = {0.0f, 0.0f, 0.0f};
@@ -453,6 +454,9 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
         manager_->UnregisterDebris(this, state_);
     }
     state_ = newState;
+    if (newState != DebrisState::BossOrbiting) {
+        bossOrbitRadiusOverride_ = -1.0f;
+    }
     if (manager_) {
         manager_->RegisterDebris(this, state_);
     }
@@ -815,7 +819,9 @@ void DebrisComponent::UpdateBossShieldOrbit(const Irufemi::Vector3& targetPos, f
 
     Irufemi::Matrix4x4 rotMatrix =
         Irufemi::Math::MakeRotateXYZMatrix(Irufemi::Vector3{bossOrbitAngleX_, bossOrbitAngleY_, bossOrbitAngleZ_});
-    float currentRadius = currentRadiusBase + bossOrbitRadiusOffset_;
+    float currentRadius = (bossOrbitRadiusOverride_ > 0.0f)
+                              ? (bossOrbitRadiusOverride_ + bossOrbitRadiusOffset_ * 0.25f)
+                              : (currentRadiusBase + bossOrbitRadiusOffset_);
     Irufemi::Vector3 baseOffset = {0, 0, currentRadius};
     Irufemi::Vector3 localPos = Irufemi::Math::TransformNormal(baseOffset, rotMatrix);
 

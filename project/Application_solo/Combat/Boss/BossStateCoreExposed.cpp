@@ -56,12 +56,19 @@ void BossStateCoreExposed::Enter(BossComponent* boss) {
 }
 
 void BossStateCoreExposed::Update(BossComponent* boss) {
+    if (!boss || !boss->GetEngine()) {
+        return;
+    }
+    float dt = boss->GetEngine()->GetGameDeltaTime();
+    if (dt <= 0.0f) {
+        return;
+    }
+
+    // コア露出中もビーム攻撃を継続（DOOM Eternal 型：シールド破壊後も緊張感のある撃ち合いを維持）
+    boss->UpdateBeamAttack(dt);
+
     // 被弾ヒットフラッシュタイマーの減衰
     if (hitFlashTimer_ > 0.0f) {
-        if (!boss || !boss->GetEngine()) {
-            return;
-        }
-        float dt = boss->GetEngine()->GetGameDeltaTime();
         hitFlashTimer_ -= dt;
         if (hitFlashTimer_ <= 0.0f) {
             hitFlashTimer_ = 0.0f;

@@ -121,11 +121,11 @@ private:
     float bindRetryTimer_ = 0.0f;
     static constexpr float kBindRetryInterval_ = 0.5f; ///< ターゲット未解決時の再検索インターバル (秒)
 
-    // ボス逃げ切り（タイムアップ敗北）監視パラメータ
-    float warning20SecDist_ = 1900.0f; ///< 残り20秒警告を発火するレール距離 (m)
-    float warning10SecDist_ = 2050.0f; ///< 残り10秒警告を発火するレール距離 (m)
-    float bossEscapeDist_ = 2200.0f;   ///< ボス逃げ切り敗北を発火するレール距離 (m)
-    bool hasWarned20Sec_ = false;
+    // ボス逃げ切り（タイムアップ敗北）監視パラメータ（走行速度 15.0 m/s 基準：ボス出現 1150m → 2500m = 90秒）
+    float warning30SecDist_ = 2050.0f; ///< 残り30秒警告を発火するレール距離 (m)
+    float warning10SecDist_ = 2350.0f; ///< 残り10秒警告を発火するレール距離 (m)
+    float bossEscapeDist_ = 2500.0f;   ///< ボス逃げ切り敗北を発火するレール距離 (m)
+    bool hasWarned30Sec_ = false;
     bool hasWarned10Sec_ = false;
     bool isWaitingEscapeResult_ = false;
     float escapeResultTimer_ = 0.0f;

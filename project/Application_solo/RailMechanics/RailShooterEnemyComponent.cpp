@@ -337,6 +337,7 @@ void RailShooterEnemyComponent::DeployShields(int count, float radius) {
             float angle = (kTwoPi * static_cast<float>(i)) / static_cast<float>(count);
             debrisComp->SetTarget(gameObject_->shared_from_this());
             debrisComp->SetOrbitParams(angle, radius);
+            debrisComp->SetBossOrbitRadiusOverride(radius);
             debrisComp->SetState(DebrisState::BossOrbiting);
         }
         shields_.push_back(debrisObj);

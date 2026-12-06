@@ -24,6 +24,7 @@
 #include "Combat/EnemySpawnerComponent.h"
 #include "Combat/Boss/BossComponent.h"
 #include "Combat/Boss/BossDamageVisualizerComponent.h"
+#include "Combat/Boss/BossDroneComponent.h"
 #include "Core/SceneTransitionButtonComponent.h"
 #include "Effects/EffectManagerComponent.h"
 #include "Environment/EnvironmentManagerComponent.h"
@@ -34,6 +35,7 @@
 #include "UI/SpotlightFocusUIComponent.h"
 #include "UI/TutorialHUDComponent.h"
 #include "UI/DebrisPullHintUIComponent.h"
+#include "UI/BossStatusHUDComponent.h"
 #include "Combat/DroneManagerComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
 #include "Core/GameLoopManagerComponent.h"
@@ -89,7 +91,7 @@ namespace {
 // --- ゲーム固有の定数 ---
 const int32_t kClientWidth = 1280;
 const int32_t kClientHeight = 720;
-const std::wstring kTitle = L"Application_solo";
+const std::wstring kTitle = L"GRAVITY SHOOTER";
 const Irufemi::Vector4 kClearColor = {0.08f, 0.03f, 0.02f, 1.0f}; // 退廃的な荒野（ダーク・ラスト）
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 constexpr std::string_view kInitialScene = GameScenes::InGame;
@@ -233,6 +235,10 @@ void RegisterComponents() {
                                         []() { return std::make_shared<TutorialHUDComponent>(); });
     Irufemi::ComponentFactory::Register("DebrisPullHintUIComponent", "UI",
                                         []() { return std::make_shared<DebrisPullHintUIComponent>(); });
+    Irufemi::ComponentFactory::Register("BossStatusHUDComponent", "UI",
+                                        []() { return std::make_shared<BossStatusHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("BossDroneComponent", "Game",
+                                        []() { return std::make_shared<BossDroneComponent>(); });
     Irufemi::ComponentFactory::Register("DroneManagerComponent", "Game",
                                         []() { return std::make_shared<DroneManagerComponent>(); });
     Irufemi::ComponentFactory::Register("BossBulletManagerComponent", "Game",

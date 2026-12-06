@@ -172,6 +172,26 @@ public:
     }
 
     /**
+     * @brief 現在有効なシールド残数を取得する
+     */
+    int GetActiveShieldCount() const {
+        int count = 0;
+        for (const auto& w : shields_) {
+            if (!w.expired()) {
+                ++count;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * @brief 最大シールド数（初期展開数）を取得する
+     */
+    int GetMaxShieldCount() const {
+        return (initialShieldsSpawned_ > 0) ? initialShieldsSpawned_ : maxShieldCount_;
+    }
+
+    /**
      * @brief コアが露出している（ターゲット可能）状態かどうかを返す
      */
     bool IsCoreExposed() const {

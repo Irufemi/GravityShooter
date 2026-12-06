@@ -294,6 +294,7 @@ exit 0</Command>
     <ClCompile Include="Combat\EnemyBulletManagerComponent.cpp" />
 
     <ClCompile Include="Combat\DroneManagerComponent.cpp" />
+    <ClCompile Include="Combat\Boss\BossDroneComponent.cpp" />
     <ClCompile Include="Environment\DebrisManagerComponent.cpp" />
     <ClCompile Include="Environment\EnvironmentManagerComponent.cpp" />
     <ClCompile Include="Environment\DestructibleEnvironmentComponent.cpp" />
@@ -315,6 +316,7 @@ exit 0</Command>
     <ClCompile Include="UI\LockonMarkerUIComponent.cpp" />
     <ClCompile Include="UI\ScoreHUDComponent.cpp" />
     <ClCompile Include="UI\PlayerStatusHUDComponent.cpp" />
+    <ClCompile Include="UI\BossStatusHUDComponent.cpp" />
     <ClCompile Include="UI\ControlGuideHUDComponent.cpp" />
     <ClCompile Include="Player\PlayerTargetingComponent.cpp" />
     <ClCompile Include="Level\EnemyBuilder.cpp" />
@@ -400,6 +402,7 @@ exit 0</Command>
     <ClInclude Include="Combat\EnemyBulletManagerComponent.h" />
 
     <ClInclude Include="Combat\DroneManagerComponent.h" />
+    <ClInclude Include="Combat\Boss\BossDroneComponent.h" />
     <ClInclude Include="Environment\DebrisManagerComponent.h" />
     <ClInclude Include="Environment\EnvironmentManagerComponent.h" />
     <ClInclude Include="Environment\DestructibleEnvironmentComponent.h" />
@@ -424,6 +427,7 @@ exit 0</Command>
     <ClInclude Include="UI\LockonMarkerUIComponent.h" />
     <ClInclude Include="UI\ScoreHUDComponent.h" />
     <ClInclude Include="UI\PlayerStatusHUDComponent.h" />
+    <ClInclude Include="UI\BossStatusHUDComponent.h" />
     <ClInclude Include="UI\ControlGuideHUDComponent.h" />
     <ClInclude Include="UI\SpotlightFocusUIComponent.h" />
     <ClInclude Include="UI\TutorialHUDComponent.h" />

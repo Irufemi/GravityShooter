@@ -24,6 +24,7 @@
 #include "UI/PlayerStatusHUDComponent.h"
 #include "UI/SpotlightFocusUIComponent.h"
 #include "UI/TutorialHUDComponent.h"
+#include "Level/StageIntroDirectorComponent.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
 #include <windows.h>
@@ -71,7 +72,7 @@ void GameLoopManagerComponent::Initialize() {
     isShieldHintPaused_ = false;
     hasShownShieldHintPrompt_ = false;
     shieldHintPauseTimer_ = 0.0f;
-    hasWarned20Sec_ = false;
+    hasWarned30Sec_ = false;
     hasWarned10Sec_ = false;
     isWaitingEscapeResult_ = false;
     escapeResultTimer_ = 0.0f;
@@ -151,7 +152,7 @@ void GameLoopManagerComponent::OnRegisterProperties() {
     RegisterProperty("Result Time Scale", &timeScaleAtResult_);
     RegisterProperty("Target Player Name", &targetPlayerName_);
     RegisterProperty("Target Boss Name", &targetBossName_);
-    RegisterProperty("Warning 20s Distance", &warning20SecDist_);
+    RegisterProperty("Warning 30s Distance", &warning30SecDist_);
     RegisterProperty("Warning 10s Distance", &warning10SecDist_);
     RegisterProperty("Boss Escape Distance", &bossEscapeDist_);
 }
@@ -276,8 +277,16 @@ void GameLoopManagerComponent::Update() {
         UpdateBossEscapeCheck();
 
         // ポーズ画面呼び出しトリガー（ESCキー または ゲームパッド STARTボタン）
-        // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）はポーズ画面を呼び出さない
-        if (!AttractDemoManager::IsAttractModeActive()) {
+        // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）およびステージイントロ中/スキップ直後は呼び出さない
+        bool isIntroBlockingPause = false;
+        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+            if (auto introObj = scene->FindGameObject("StageIntroDirector")) {
+                if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
+                    isIntroBlockingPause = introComp->ShouldBlockPauseInput();
+                }
+            }
+        }
+        if (!AttractDemoManager::IsAttractModeActive() && !isIntroBlockingPause) {
             if (auto engine = GetEngine()) {
                 if (auto input = engine->GetInputManager()) {
                     bool triggerPause = InputHelper::IsActionPressed(input, GameAction::Pause);
@@ -320,11 +329,11 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
 
     const float currentDist = follower->GetCurrentDistance();
 
-    if (!hasWarned20Sec_ && currentDist >= warning20SecDist_) {
-        hasWarned20Sec_ = true;
+    if (!hasWarned30Sec_ && currentDist >= warning30SecDist_) {
+        hasWarned30Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
             scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING",
-                                          L"20 SECONDS LEFT — DESTROY IT NOW!",
+                                          L"30 SECONDS LEFT — DESTROY IT NOW!",
                                           {1.0f, 0.45f, 0.15f, 1.0f}, 3.0f);
         }
     }

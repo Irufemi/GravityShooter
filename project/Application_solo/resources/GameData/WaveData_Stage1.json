@@ -267,7 +267,7 @@
       },
       {
         "WaveId": "W11_Boss_Spawn",
-        "Description": "【結・ボス決戦】終盤到達でボスを遅延起動。制限時間70秒（2200m逃げ切りライン）の決戦開始。",
+        "Description": "【結・ボス決戦】終盤到達でボスを遅延起動。制限時間90秒（2500m逃げ切りライン）の決戦開始。",
         "TriggerDistance": 1150.0,
         "Type": "SpawnBoss",
         "TargetBossName": "Boss"
@@ -321,7 +321,7 @@
       },
       {
         "WaveId": "W14_Last_Stand",
-        "Description": "【結・ラストスパート】逃げ切り直前の補給護衛4機ライン編隊。",
+        "Description": "【結・ラストスパート】後半戦の補給護衛4機ライン編隊。",
         "TriggerDistance": 1960.0,
         "Type": "SpawnEnemy",
         "Prefab": "resources/prefabs/Enemy_GravityGolem.json",
@@ -334,6 +334,22 @@
         "TargetDistance": 55.0,
         "ShootInterval": 2.4,
         "BulletSpeed": 33.0
+      },
+      {
+        "WaveId": "W15_Final_Push_Supply",
+        "Description": "【結・最終決戦補給】残り30秒警告直後の4機V字補給編隊。一斉掃射でガレキを補充しボスを仕留める。",
+        "TriggerDistance": 2180.0,
+        "Type": "SpawnEnemy",
+        "Prefab": "resources/prefabs/Enemy_GravityGolem.json",
+        "BehaviorType": 0,
+        "Count": 4,
+        "Formation": "V_Shape",
+        "FormationSpacing": 6.5,
+        "OffsetFromRail": {"x": 0.0, "y": 2.5, "z": 85.0},
+        "CombatDuration": 7.5,
+        "TargetDistance": 58.0,
+        "ShootInterval": 2.5,
+        "BulletSpeed": 32.0
       }
     ]
   }

@@ -272,6 +272,14 @@ public:
                                float deltaTime);
 
     /**
+     * @brief 中堅敵など非ボス用シールド公転半径の個別オーバーライドを設定する（0以下でデフォルトボス半径を使用）
+     * @param radius 個別公転半径
+     */
+    void SetBossOrbitRadiusOverride(float radius) {
+        bossOrbitRadiusOverride_ = radius;
+    }
+
+    /**
      * @brief 投擲移動を更新し、最大飛翔距離を超過したかを判定する
      * @param throwSpeed 投擲速度
      * @param maxDistSq 最大飛翔距離の二乗
@@ -401,6 +409,7 @@ private:
     float bossOrbitSpeedY_ = 0.0f;
     float bossOrbitSpeedZ_ = 0.0f;
     float bossOrbitRadiusOffset_ = 0.0f;
+    float bossOrbitRadiusOverride_ = -1.0f; ///< 非ボス（中堅シールド敵等）向けの個別公転半径（0以下で無効）
 
     std::string hitEffectKey_ = "Dust";
     std::string explosionModelPath_ = "resources/model/Debris/Generic/Debris_Generic.obj";

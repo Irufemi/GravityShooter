@@ -12,6 +12,7 @@
 #include "UI/ScoreHUDComponent.h"
 #include "UI/ControlGuideHUDComponent.h"
 #include "UI/DebrisPullHintUIComponent.h"
+#include "UI/BossStatusHUDComponent.h"
 #include "Renderer/Font/FontManager.h"
 #include "Core/System/IrufemiEngine.h"
 
@@ -27,6 +28,7 @@ void GameScene::Initialize(IrufemiEngine* engine) {
     ScoreHUDComponent::GetOrCreate(this);
     ControlGuideHUDComponent::GetOrCreate(this);
     DebrisPullHintUIComponent::GetOrCreate(this);
+    BossStatusHUDComponent::GetOrCreate(this);
 
     // インゲーム・HUD・リザルトで使われる全フォントグリフをロード画面中に同期先行ウォームアップ
     // （初出現文字によるMSDF生成＆GPUアトラス転送のヒッチを完全根絶）
@@ -45,6 +47,7 @@ void GameScene::Initialize(IrufemiEngine* engine) {
             // 2. スコアHUD & ポップアップ & プレイヤーHUD - NotoSansJP
             fm->PrecacheTextSync(hudFontId, L"// DATA: SCORE 0123456789 KILLS: +pts CHAIN x HIT!!");
             fm->PrecacheTextSync(hudFontId, L"// HULL INTEGRITY DEBRIS % (0123456789/10)");
+            fm->PrecacheTextSync(hudFontId, L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
 
             // 3. リザルト画面 & ゲームオーバー - toro_glitch
             fm->PrecacheTextSync(resultFontId,
@@ -124,10 +127,16 @@ void GameScene::SetHUDActive(bool active) {
     }
     const char* kScoreHudObjects[] = {"HUD_ScoreHeader",   "HUD_ScoreText",   "HUD_KillsText",
                                       "HUD_HitPopText",    "HUD_HitPopScore", "HUD_ControlGuideContainer",
-                                      "HUD_DebrisPullHint"};
+                                      "HUD_DebrisPullHint", "HUD_PlayerStatusRoot", "HUD_CenterBanner",
+                                      "HUD_CenterSubBanner"};
     for (const char* name : kScoreHudObjects) {
         if (auto obj = FindGameObject(name)) {
             obj->SetActive(active);
+        }
+    }
+    if (!active) {
+        if (auto bossHud = FindGameObject("HUD_BossStatusRoot")) {
+            bossHud->SetActive(false);
         }
     }
 }

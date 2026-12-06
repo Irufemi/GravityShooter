@@ -243,6 +243,9 @@
     <ClCompile Include="Combat\DroneManagerComponent.cpp">
       <Filter>Combat</Filter>
     </ClCompile>
+    <ClCompile Include="Combat\Boss\BossDroneComponent.cpp">
+      <Filter>Combat\Boss</Filter>
+    </ClCompile>
     <ClCompile Include="Environment\DebrisComponent.cpp">
       <Filter>Environment</Filter>
     </ClCompile>
@@ -304,6 +307,9 @@
       <Filter>UI</Filter>
     </ClCompile>
     <ClCompile Include="UI\PlayerStatusHUDComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\BossStatusHUDComponent.cpp">
       <Filter>UI</Filter>
     </ClCompile>
     <ClCompile Include="UI\ControlGuideHUDComponent.cpp">
@@ -543,6 +549,9 @@
     <ClInclude Include="Combat\DroneManagerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="Combat\Boss\BossDroneComponent.h">
+      <Filter>Combat\Boss</Filter>
+    </ClInclude>
     <ClInclude Include="Environment\DebrisComponent.h">
       <Filter>Environment</Filter>
     </ClInclude>
@@ -610,6 +619,9 @@
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="UI\PlayerStatusHUDComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\BossStatusHUDComponent.h">
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="UI\ControlGuideHUDComponent.h">
