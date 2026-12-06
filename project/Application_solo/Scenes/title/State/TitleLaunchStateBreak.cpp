@@ -17,8 +17,8 @@ void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
         return;
     }
 
-    // 1. 自機が正面の重力の壁（中心特異点）に激突！
-    // GPGPU流体場（FluidSimulation2D）へ超強度スワール＋8方向放射状外力＋シアン染料を一斉注入！
+    // 1. 自機が正面の重力界面（中心特異点）へ到達
+    // GPGPU流体場（FluidSimulation2D）へスワール・8方向放射状外力・シアン染料を注入
     if (auto nebulaComp = director->GetNebulaComponent()) {
         nebulaComp->TriggerWallImpactShockwave(Irufemi::Vector2{0.5f, 0.42f}, 1.35f);
     }

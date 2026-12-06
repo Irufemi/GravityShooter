@@ -21,7 +21,7 @@ class InputManager;
  */
 class WinApp final {
 public:
-    // クラス定数(課題要件の int 定数)
+    /// クラスバージョン定数
     static constexpr int kClassVersion = 1;
 
     /**

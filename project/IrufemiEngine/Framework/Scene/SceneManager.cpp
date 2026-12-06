@@ -368,7 +368,7 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
                                                  pendingColor_);
         }
     } else if (transitionPhase_ == TransitionPhase::Opening) {
-        // Openingフェーズ：新シーンの描画が裏で開始され、ローディング画面が0.5秒かけて優美にフェードアウト
+        // Openingフェーズ：新シーンの描画を開始しつつ、ローディング画面を0.5秒かけてフェードアウト
         loadingDismissTimer_ += engine_->GetRealDeltaTime();
         float fadeProgress =
             (loadingFadeDuration_ > 0.001f) ? (std::min)(1.0f, loadingDismissTimer_ / loadingFadeDuration_) : 1.0f;

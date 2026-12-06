@@ -102,7 +102,7 @@ void ScoreHUDComponent::EnsureUIElements() {
     killsText_->SetText(L"KILLS: 00");
     killsObj_->Initialize();
 
-    // --- 2. 照準周辺ポップアップ（普段は完全非表示！） ---
+    // --- 2. 照準周辺ポップアップ（通常時は非表示） ---
     popObj_ = std::make_shared<Irufemi::GameObject>("HUD_HitPopText");
     popObj_->SetIsSerializable(false);
     scene->AddGameObject(popObj_);

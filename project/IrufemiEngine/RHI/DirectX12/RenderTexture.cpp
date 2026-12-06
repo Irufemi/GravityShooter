@@ -141,7 +141,7 @@ void RenderTexture::InitializeFromResource(DirectXCommon* dxCommon, ID3D12Resour
                                                     dxCommon->GetSrvPool()->GetCPUHandle(imGuiSrvIndex_));
 }
 
-// Draw メソッドは DrawManager を使用するように変更済み
+// 描画処理は DrawManager 側で管理する
 void RenderTexture::Draw(DrawManager* drawManager, ID3D12PipelineState* pso, D3D12_GPU_VIRTUAL_ADDRESS cbvAddress,
                          D3D12_GPU_DESCRIPTOR_HANDLE depthSrvHandle) {
     if (!drawManager) {

@@ -37,16 +37,11 @@ bool WinApp::Initialize(HINSTANCE hInstance, int width, int height, const std::w
     // システムタイマーの分解能を上げる
     timeBeginPeriod(1);
 
-    // ─────────────────────────────────────────────────────
-    // 学校資料準拠：WNDCLASS + RegisterClass + CreateWindow
-    // ─────────────────────────────────────────────────────
-
-    /// ウィンドウクラスを登録する
-
+    // WNDCLASS 登録およびウィンドウ生成
     WNDCLASSW wc{};
     // ウィンドウプロシージャ
     wc.lpfnWndProc = &WinApp::WndProc;
-    // ウィンドウクラス名(なんでもいい)
+    // ウィンドウクラス名
     wc.lpszClassName = className_.c_str();
     // インスタンスハンドル
     wc.hInstance = hInstance;
@@ -57,22 +52,18 @@ bool WinApp::Initialize(HINSTANCE hInstance, int width, int height, const std::w
     ATOM atom = RegisterClassW(&wc);
     didRegisterClass_ = (atom != 0); // 既に登録済みなら 0(解除しない)
 
-    /// ウィンドウサイズを決める
-
-    // ウィンドウサイズを表す構造体にクライアント領域を入れる
+    // ウィンドウサイズの算出
     RECT wrc = {0, 0, clientWidth_, clientHeight_};
 
     // クライアント領域をもとに実際のサイズにwrcを変更してもらう
     AdjustWindowRect(&wrc, WS_OVERLAPPEDWINDOW, false);
 
-    /// ウィンドウを生成して表示
-
     // ウィンドウの生成
     hwnd_ = CreateWindowW(wc.lpszClassName,     // 利用するクラス名
-                          windowTitle_.c_str(), // タイトルバーの文字(何でも良い)
-                          WS_OVERLAPPEDWINDOW,  // よく見るウィンドウスタイル
-                          CW_USEDEFAULT,        // 表示X座標(windowsに任せる)
-                          CW_USEDEFAULT,        // 表示Y座標(windowsに任せる)
+                          windowTitle_.c_str(), // タイトルバーの文字列
+                          WS_OVERLAPPEDWINDOW,  // 標準的なオーバーラップウィンドウスタイル
+                          CW_USEDEFAULT,        // 表示X座標(OS既定)
+                          CW_USEDEFAULT,        // 表示Y座標(OS既定)
                           wrc.right - wrc.left, // ウィンドウ横幅
                           wrc.bottom - wrc.top, // ウィンドウ縦幅
                           nullptr,              // 親ウィンドウハンドル
@@ -83,8 +74,6 @@ bool WinApp::Initialize(HINSTANCE hInstance, int width, int height, const std::w
     if (!hwnd_) {
         return false;
     }
-
-    /// ウィンドウを生成して表示
 
     // ウィンドウを表示する
     ShowWindow(hwnd_, SW_SHOW);

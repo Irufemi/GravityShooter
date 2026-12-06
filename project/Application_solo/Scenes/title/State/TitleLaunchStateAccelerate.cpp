@@ -75,7 +75,7 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
             return; // フリーズ待機（前進加速・破砕展開を一時保留）
         }
 
-        // 臨界解放マイルストーン発火！（大爆発・Voxel破砕・右手重力パルス・多重音響・激震の解き放ち）
+        // 臨界解放マイルストーンを発火（爆発・Voxel破砕・重力パルス・多重SE・カメラシェイク）
         director->TriggerImpactRelease();
         director->TriggerShipGravityPulse();
     }

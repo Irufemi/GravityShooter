@@ -83,7 +83,7 @@ private:
     std::weak_ptr<Irufemi::GameObject> rankLabelObj_;
     std::weak_ptr<Irufemi::GameObject> rankValueObj_;
 
-    // 大手AAA基準: パネル階層コンテナ＆装飾オブジェクト
+    // パネル階層コンテナおよび装飾オブジェクト
     std::weak_ptr<Irufemi::GameObject> panelContainerObj_;
     struct DecorSpriteUI {
         std::weak_ptr<Irufemi::SpriteRendererComponent> sprite;

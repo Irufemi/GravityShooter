@@ -29,7 +29,7 @@ PixelShaderOutput main(VertexShaderOutput input) {
     // threshold ~ threshold + edgeRange の範囲を 1.0 ~ 0.0 に変換
     float32_t edge = 1.0f - smoothstep(gParams.threshold, gParams.threshold + gParams.edgeRange, mask);
     
-    // エッジっぽいほど指定した色を加算（発光感）
+    // エッジ領域に近いほど指定色を加算し、発光表現を行う
     output.color.rgb += edge * gParams.edgeColor.rgb;
 
     return output;

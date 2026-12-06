@@ -253,7 +253,7 @@ void ParticleShowcaseDirectorComponent::Update() {
                 }
             }
 
-            // 2. 対峙後、ボスに対抗するため自機がガレキを一気に引き寄せ！
+            // 2. 対峙後、自機が瓦礫を引き寄せ
             if (bossEncounterTimer_ >= Timing::kBossPullDebrisTime && !hasPulledBossDebris_) {
                 hasPulledBossDebris_ = true;
                 if (debrisMgr_) {
@@ -262,7 +262,7 @@ void ParticleShowcaseDirectorComponent::Update() {
                 PullDebrisToCount(2);
             }
 
-            // 3. ボスコアへ向けて反撃投擲！
+            // 3. ボスコアへ向けて投擲
             if (bossEncounterTimer_ >= Timing::kBossThrowDebrisTime && !hasThrownBossDebris_) {
                 hasThrownBossDebris_ = true;
                 if (auto boss = bossObj_.lock()) {
@@ -275,12 +275,12 @@ void ParticleShowcaseDirectorComponent::Update() {
                 }
             }
 
-            // 4. ボスコア直撃！4段連鎖爆散＆4,000ボクセル全方位大爆散発火！
+            // 4. ボスコア直撃（4段連鎖爆発・4,000ボクセル全方位飛散を発火）
             if (bossEncounterTimer_ >= Timing::kBossCoreDamageTime && bossComp_ && bossComp_->GetHp() > 0.0f) {
                 bossComp_->ApplyCoreDamage(99999.0f);
             }
         } else {
-            // ゲームオーバー敗北実演：被弾フィードバック ➔ 自機特異点大爆散！
+            // ゲームオーバー実演：被弾フィードバック -> 自機撃破演出
             if (!hasTriggeredClimax_) {
                 hasTriggeredClimax_ = true;
                 if (damageVisComp_) {

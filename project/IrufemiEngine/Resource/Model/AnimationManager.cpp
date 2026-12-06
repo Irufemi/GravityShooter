@@ -55,7 +55,7 @@ void AnimationManager::SetRootDirectory(std::string root) {
 
 /*Animation*/
 
-/// Animationを解析する
+// Animationの解析
 
 std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string& filename) {
     std::string filePath;
@@ -63,7 +63,7 @@ std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string
         filePath = NormalizeAndResolve(filename);
         std::error_code ec;
         if (!std::filesystem::exists(filePath, ec)) {
-            // パス解決で見つからなかった場合、ファイル名単体での再帰検索にフォールバック！
+            // パス解決で見つからない場合は、ファイル名単体での再帰検索にフォールバックする
             auto [dir, baseName] = SplitDirectoryAndFile(filename);
             std::string fallbackPath = FindFileRecursive(baseName);
             if (!fallbackPath.empty() && std::filesystem::exists(fallbackPath, ec)) {
@@ -339,7 +339,7 @@ void AnimationManager::ApplyAnimation(SkeletonPose& skeleton, const Animation& a
         }
     }
 
-    // キャッシュを使って毎フレームの文字列検索 (std::map::find) を排除！
+    // キャッシュを参照し、毎フレームの文字列検索 (std::map::find) を回避する
     for (const auto& binding : skeleton.activeAnimationBindings) {
         JointPose& jointPose = skeleton.jointPoses[binding.first];
         const NodeAnimation& rootNodeAnimation = *binding.second;
@@ -648,7 +648,7 @@ std::string AnimationManager::FindFileRecursive(const std::string& filename) con
 
 /*Skinning*/
 
-/// SkinClusterの生成
+// SkinClusterの生成
 
 // SkinClusterを生成 (ObjModel版)
 SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, const Irufemi::ObjModel& objModel) {
@@ -692,7 +692,7 @@ SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, co
     dxCommon_->GetDevice()->CreateShaderResourceView(skinCluster.inputVertexResource.Get(), &inputSrvDesc,
                                                      skinCluster.inputVertexSrvHandle.first);
 
-    /// MatrixPaletteの作成
+    // MatrixPaletteの作成
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         skinCluster.paletteResource[i] = dxCommon_->CreateBufferResource(sizeof(WellForGPU) * skeleton.joints.size());
         WellForGPU* mappedPalette = nullptr;
@@ -719,7 +719,7 @@ SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, co
                                                          skinCluster.paletteSrvHandle[i].first);
     }
 
-    /// influence用Resourceの作成
+    // influence用Resourceの作成
     skinCluster.influenceResource = dxCommon_->CreateBufferResource(sizeof(VertexInfluence) * totalVertices);
     VertexInfluence* mappedInfluence = nullptr;
     HRESULT hrInfluence = skinCluster.influenceResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluence));
@@ -753,7 +753,7 @@ SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, co
     std::generate(skinCluster.inverseBindPoseMatrices.begin(), skinCluster.inverseBindPoseMatrices.end(),
                   [] { return Irufemi::Math::MakeIdentity4x4(); });
 
-    /// ModelDataを解析してInstanceを埋める
+    // ModelDataを解析してInstanceを埋める
     for (const auto& jointWeight : objModel.skinClusterData) {
         auto it = skeleton.jointMap.find(jointWeight.first);
         if (it == skeleton.jointMap.end()) {

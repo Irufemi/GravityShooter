@@ -54,7 +54,7 @@ public:
      */
     void Update(float deltaTime);
 
-    /** @brief 演出（イン/アウト問わず）が完了しているか（未実行・待機中を含む業界標準セマンティクス） */
+    /** @brief 演出（イン/アウト問わず）が完了しているか（未実行・待機中も true を返す） */
     bool IsFinished() const {
         return !isActive_;
     }

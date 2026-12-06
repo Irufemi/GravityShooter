@@ -23,7 +23,7 @@ struct ShakeEvent {
 
 /**
  * @class CameraShakeComponent
- * @brief AAA品質のカメラシェイク（多重加算、パーリンノイズ、イージング減衰）を実現するコンポーネント
+ * @brief 多重加算・パーリンノイズ・イージング減衰を用いたカメラシェイクコンポーネント
  */
 class CameraShakeComponent : public Component {
 public:

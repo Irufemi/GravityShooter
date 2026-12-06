@@ -389,7 +389,7 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
             else if (demoTimeline_ < 4.70f) {
                 targetCursorPos = posStart_;
             }
-            // 区間5 (4.70s〜): GAME START クリック決定 ＆ 出撃演出（白熱Afterglow＋小惑星Voxel散華）発火！
+            // 区間5 (4.70s〜): GAME START 決定および出撃演出（Afterglow・小惑星Voxel破砕）を開始
             else {
                 targetCursorPos = posStart_;
                 TriggerDemoGameLaunch(currentScenePtr, dirComp);
@@ -657,14 +657,14 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
         }
 
         if (demoMode_ == DemoMode::ParticleShowcase) {
-            // パーティクル実演モード：次回周のためにクリア実演とゲームオーバー実演を交互にトグル反転！
+            // パーティクル実演モード：次回周回用にクリア実演とゲームオーバー実演を交互に切り替え
             AttractDemoManager::ToggleParticleShowcaseTarget();
             particleShowcaseTargetIsClear_ = AttractDemoManager::IsParticleShowcaseTargetClear();
             // タイトルへ滑らかに帰還し、タイトル演出〜出撃演出から再スタート（完全アトラクトループ）
             sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, 0.8f, EaseType::EaseInCubic,
                              Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
         } else if (demoMode_ == DemoMode::GameOverShowcase || demoMode_ == DemoMode::ClearShowcase) {
-            // 単体ショーケースデモ中は、Title を挟まず直接 InGame へ即時再出撃ループ！
+            // 単体ショーケースデモ中は Title を経由せず InGame へ再遷移する
             sm->TransitionTo(GameScenes::InGame, Irufemi::SceneTransition::Type::RadialBlur, 0.8f,
                              EaseType::EaseInCubic, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
         } else {

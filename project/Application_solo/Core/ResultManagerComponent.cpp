@@ -138,7 +138,7 @@ void ResultManagerComponent::Update() {
         float scaleOffset = 0.35f * std::pow(1.0f - scaleProgress, 3.0f);
         text->SetBaseScale(baseTitleScale_ * (1.0f + scaleOffset));
 
-        // スナップ完了の瞬間 (0.40秒) に se_hud_snap.mp3 (メカニカルラッチ音) を発火！
+        // スナップ完了時 (0.40秒) に se_hud_snap.mp3 を再生
         if (!hasPlayedSnapSE_ && scaleProgress >= 0.98f) {
             hasPlayedSnapSE_ = true;
             SoundHelper::Play(GameSE::HudSnap);
@@ -242,7 +242,7 @@ void ResultManagerComponent::SetupStatsUI() {
     }
 
     // =========================================================================
-    // 大手AAA基準: 親パネルコンテナの生成（中心: 640.0f, 355.0f）
+    // 親パネルコンテナの生成（中心: 640.0f, 355.0f）
     // =========================================================================
     auto panelContainer = std::make_shared<Irufemi::GameObject>("Result_PanelContainer");
     scene->AddGameObject(panelContainer);

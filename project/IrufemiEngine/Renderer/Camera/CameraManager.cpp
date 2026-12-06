@@ -25,7 +25,7 @@ void CameraManager::RemoveCamera(const std::string& name) {
         if (activeCameraName_ == name) {
             activeCameraName_.clear();
             activeCameraCache_.store(nullptr, std::memory_order_release);
-            // 代わりのカメラを適当に設定する
+            // 代替となる登録済みカメラをアクティブに設定する
             if (!cameras_.empty()) {
                 activeCameraName_ = cameras_.begin()->first;
                 activeCameraCache_.store(cameras_.begin()->second.get(), std::memory_order_release);

@@ -2,8 +2,6 @@
 
 #include <string>
 
-/*objファイルを読んでみよう*/
-
 namespace Irufemi {
 
 /**

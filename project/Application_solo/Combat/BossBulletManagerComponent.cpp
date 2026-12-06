@@ -258,7 +258,7 @@ void BossBulletManagerComponent::Update() {
                     }
                 }
 
-                // 命中確定！
+                // 命中確定
                 if (proxy.playerHealth) {
                     const bool isTarget =
                         (targetPlayerID_ == 0 || proxy.gameObject->GetInstanceID() == targetPlayerID_);

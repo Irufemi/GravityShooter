@@ -212,7 +212,7 @@ bool StageIntroDirectorComponent::EnsureShipInitialized() {
     transform->SetPosition(startPos);
     transform->CheckAndComputeMatrix();
 
-    // イントロ疾走区間として負のレール距離（-55.0m）からスタート！
+    // イントロ区間として負のレール距離（-55.0m）から開始
     if (playerCartObj_.expired()) {
         if (auto scene = GetScene()) {
             playerCartObj_ = scene->FindGameObject("PlayerCart");
@@ -229,7 +229,7 @@ bool StageIntroDirectorComponent::EnsureShipInitialized() {
     SetShipThrusterScale(3.8f, true); // 超光速突入用の超高出力オーバードライブブースト炎（3.8倍）を展開
     SetShipThrusterActive(true);      // 突入開始位置（後方）でスラスター点火
 
-    // シーン突入開始の瞬間（フェードイン中・第1フレーム）から最大広角とラジアルブラーを先行点火！
+    // シーン突入開始時（第1フレーム）から最大広角とラジアルブラーを適用
     UpdateWarpVisuals(0.0f);
 
     hasInitializedShip_ = true;
@@ -592,7 +592,7 @@ void StageIntroDirectorComponent::Update() {
             }
         }
 
-        // 自機が重力エネルギー界面を貫通した瞬間に突破インパルスを発火！（進行度または自機物理Z到達で完全同期）
+        // 自機が重力界面を通過したタイミングで突破インパルスを発火（進行度または物理Z到達で同期）
         bool isShipBreachingMembrane = (curPos.z >= membraneOffsetZ_);
         if ((progress >= breachProgressThreshold_ || isShipBreachingMembrane) && !hasTriggeredBreach_) {
             TriggerBreachImpulse();
@@ -675,7 +675,7 @@ void StageIntroDirectorComponent::TriggerBreachImpulse() {
         }
     }
 
-    // 3. GPGPU流体場（FluidSimulation2D）へ超強度重力渦＋8方向放射状外力＋シアン重力プラズマを一斉バースト注入！
+    // 3. GPGPU流体場（FluidSimulation2D）へ渦・8方向放射状外力・シアン染料を注入
     if (auto engine = GetEngine()) {
         if (auto fluid = engine->GetFluidSimulation()) {
             const Irufemi::Vector2 centerUV{0.50f, 0.50f};
@@ -698,7 +698,7 @@ void StageIntroDirectorComponent::TriggerBreachImpulse() {
         }
     }
 
-    // 4. 重力波ディストーション（空間波紋＋色収差）を一斉発火！（超広域・高強度・極太ショックウェーブ）
+    // 4. 重力波ディストーション（空間波紋・色収差）を発火
     if (auto engine = GetEngine()) {
         if (auto ppm = engine->GetPostProcessManager()) {
             ppm->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.5f), 0.28f, 0.65f, 1.6f, 0.045f, 0.22f);
@@ -872,7 +872,7 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
             float fadeIntensity = 0.0f;
 
             if (breachTimer_ > 0.0f) {
-                // 突破瞬間: まばゆい重力破断閃光（シアンホワイト閃光がパァン！と弾けて滑らかに減衰）
+                // 突破瞬間: シアンホワイト閃光をピークから滑らかに減衰させる
                 breachTimer_ += deltaTime;
                 float flash = breachFlashIntensity_ * std::exp(-breachTimer_ * 5.5f);
                 if (flash > 0.005f) {

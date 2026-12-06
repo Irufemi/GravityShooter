@@ -281,7 +281,7 @@ void GPUParticleSystem::Update() {
         }
     }
 
-    /*Particleを発生させる*/
+    // パーティクルの発生処理
 
     if (anyEmitting) {
         timeSinceStop_ = 0.0f; // 停止タイマーをリセット
@@ -1078,7 +1078,7 @@ void GPUParticleSystem::DispatchComputeShaders(ID3D12GraphicsCommandList* comman
 void GPUParticleSystem::CreateBuffersAndViews() {
     auto* srvPool = dxCommon_->GetSrvPool();
 
-    /*Emitter と Irufemi::PerFrame の定数バッファ初期化*/
+    // Emitter および Irufemi::PerFrame の定数バッファを初期化
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         emittersResource_[i] = dxCommon_->CreateBufferResource(sizeof(GPUParticleEmitter) * kMaxEmitters);
         emittersResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));

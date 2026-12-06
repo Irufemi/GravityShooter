@@ -569,7 +569,7 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
     // 2. 残りの小惑星群（41基）は既存通り優雅に宇宙へスライド流出（Afterglowの美しさを完全維持）
     TriggerDebrisExplosion();
 
-    // 3. 音響の多重レイヤー同時炸裂！（登録プロパティ変数を参照）
+    // 3. 多重レイヤーSEを同時再生（登録プロパティ変数を参照）
     if (auto engine = GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             // A: 爆砕重低音

@@ -247,7 +247,7 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
         fr.frameData.lightCommon = fr.frameData.camera + perFrameSize;
         fr.frameData.fog = fr.frameData.lightCommon + lightCommonSize;
 
-        // StructuredBuffer の初期化 (ひとまず1024個分を確保)
+        // ライト用 StructuredBuffer の初期化（最大 kMaxLights 個分を確保）
         fr.pointLightResource = dxCommon_->CreateBufferResource(sizeof(PointLight) * kMaxLights);
         fr.spotLightResource = dxCommon_->CreateBufferResource(sizeof(SpotLight) * kMaxLights);
         fr.areaLightResource = dxCommon_->CreateBufferResource(sizeof(AreaLight) * kMaxLights);
@@ -451,9 +451,7 @@ void DrawManager::PreDraw(std::array<float, 4> clearColor, float clearDepth, uin
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = dxCommon_->GetRtvHandles(backIdx);
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dxCommon_->GetDSVCPUDescriptorHandle(0);
 
-    /*完璧な画面クリアを目指して*/
-
-    /// TransitionBarrierを張るコード
+    // TransitionBarrierを設定する
 
     // TransitionBarrierの設定（現在のステート -> RenderTarget）
     if (backBufferStates_[backIdx] != D3D12_RESOURCE_STATE_RENDER_TARGET) {
@@ -465,16 +463,12 @@ void DrawManager::PreDraw(std::array<float, 4> clearColor, float clearDepth, uin
     // レンダーターゲット追跡の更新 (バックバッファ)
     currentRenderTexture_ = nullptr;
 
-    /*画面の色を変えよう*/
-
-    /// コマンドを積み込んで確定させる
+    // コマンドを積み込んで確定させる
 
     // 描画先のRTVを設定する
     commandList_->OMSetRenderTargets(1, &rtvHandle, false, &dsvHandle);
     // 指定した色で画面全体をクリアする
     commandList_->ClearRenderTargetView(rtvHandle, clearColor.data(), 0, nullptr);
-
-    /*前後関係を正しくしよう*/
 
     // 指定した深度で画面全体をクリアする
     commandList_->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, clearDepth, clearStencil, 0, nullptr);
@@ -515,8 +509,6 @@ void DrawManager::PostDraw() {
     const UINT backIdx = dxCommon_->GetSwapChain()->GetCurrentBackBufferIndex();
     ID3D12Resource* backBuffer = dxCommon_->GetSwapChainResources(backIdx);
 
-    /*完璧な画面クリアを目指して*/
-
     if (auto scm = dxCommon_->GetEngine()->GetScreenCaptureManager()) {
         scm->OnPostUIDraw(commandList_, backBuffer);
     }
@@ -528,9 +520,7 @@ void DrawManager::PostDraw() {
         backBufferStates_[backIdx] = D3D12_RESOURCE_STATE_PRESENT;
     }
 
-    /*画面の色を変えよう*/
-
-    /// コマンドを積み込んで確定させる
+    // コマンドを積み込んで確定させる
 
     // GPU計測終了
     if (auto* profiler = dxCommon_->GetGpuProfiler()) {
@@ -541,7 +531,7 @@ void DrawManager::PostDraw() {
     HRESULT hr = commandList_->Close();
     ASSERT_IF_FAILED(hr);
 
-    /// コマンドをキックする
+    // コマンドリストを実行する
 
     // GPUにコマンドリストの実行を行わせる
     ID3D12CommandList* commandLists[] = {commandList_};

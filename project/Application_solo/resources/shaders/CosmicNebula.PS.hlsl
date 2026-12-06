@@ -116,7 +116,7 @@ PixelShaderOutput main(VertexShaderOutput input) {
             vortexTangent /= rLen;
         }
 
-        // 航跡内での流体引きずり（渦の接線流に乗って円弧状に巻き込まれ、特異点へ吸い込まれる尾！）
+        // 航跡内での流体引きずり（渦の接線流に沿って特異点へ巻き込まれる尾）
         float2 wakePull = (-moveDir * 0.35 + vortexTangent * 0.40 + sideDir * (normWakeSide * exp(-normWakeSide * normWakeSide) * 0.70)) * (wakePower * 0.14);
 
         dynamicDisplacement = (bowShockPush + wakePull) * localMask;

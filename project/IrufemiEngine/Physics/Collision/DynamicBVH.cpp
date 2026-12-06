@@ -126,7 +126,7 @@ void DynamicBVH::Update(int32_t nodeId, const AABB& newAABB) {
                        newAABB.min.z >= fatAABB.min.z && newAABB.max.z <= fatAABB.max.z;
 
     if (isContained) {
-        // ツリー構造を変更する必要なし（超高速）
+        // ツリー構造の再構築が不要なため早期リターン
         return;
     }
 

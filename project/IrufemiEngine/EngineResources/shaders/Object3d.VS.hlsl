@@ -22,18 +22,7 @@ VertexShaderOutput main(VertexInput input)
 	output.texcoord = input.texcoord;
 	
 	
-	///*LambertianReflectance*/
-	
-	/////法線の座標系を変換してPixelShaderに送る
-	
-	//output.normal = normalize(mul(input.normal, (float32_t3x3) gTransformationMatrix.World));
-	
-	/*非均一スケール*/
-	
-	/// 組み込んで使う
-	
-	// 法線を変換する際に逆転置行列を使う
-	
+	// 非均一スケールに対応した法線変換（逆転置行列を使用）
 	output.normal = normalize(mul(input.normal, (float32_t3x3) gTransformationMatrix.WorldInverseTranspose));
 	
 	/* PhongReflectionModel */

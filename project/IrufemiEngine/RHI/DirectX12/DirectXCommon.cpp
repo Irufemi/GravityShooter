@@ -220,7 +220,7 @@ void DirectXCommon::InitializeDXGI() {
 }
 
 void DirectXCommon::CreateDevice() {
-    /// 使用するアダプタ(GPU)を決定する
+    // 使用するアダプタ(GPU)を決定する
     Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter = nullptr;
     for (UINT i = 0;
          dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
@@ -242,7 +242,7 @@ void DirectXCommon::CreateDevice() {
     }
     IRUFEMI_ASSERT(useAdapter != nullptr);
 
-    /// D3D12Deviceの生成
+    // D3D12Deviceの生成
     D3D_FEATURE_LEVEL featureLevels[] = {D3D_FEATURE_LEVEL_12_2, D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0};
     const char* featureLevelStrings[] = {"12.2", "12.1", "12.0"};
     for (size_t i = 0; i < _countof(featureLevels); ++i) {
@@ -544,8 +544,6 @@ void DirectXCommon::RegisterAllShaders() {
     scissorRect_.bottom = clientHeight_;
 }
 
-/*開発用のUIを出そう*/
-
 Microsoft::WRL::ComPtr<ID3D12DescriptorHeap>
 DirectXCommon::CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE heapType, UINT numDescriptors, bool shaderVisible) {
 
@@ -624,11 +622,9 @@ void DirectXCommon::FreeDSVIndex(uint32_t index) {
     swapChainManager_->FreeDSVIndex(index, GetCurrentFrameFenceValue());
 }
 
-/*三角形の色を変えよう*/
-
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_t sizeInBytes) {
 
-    /// BufferResourceを生成する
+    // BufferResourceを生成する
 
     // 頂点リソース用のヒープを生成
     D3D12_HEAP_PROPERTIES uploadHeapProperties{};
@@ -683,7 +679,7 @@ DirectXCommon::UploadTextureData(const Microsoft::WRL::ComPtr<ID3D12Resource>& t
                                  const DirectX::ScratchImage& mipImages) {
     // ExecuteUploadCommands 内でロック処理が行われるため、ここでのロックは不要です
 
-    /// IntermediateResource(中間リソース)
+    // IntermediateResource(中間リソース)
     std::vector<D3D12_SUBRESOURCE_DATA> subResources;
     DirectX::PrepareUpload(device_.Get(), mipImages.GetImages(), mipImages.GetImageCount(), mipImages.GetMetadata(),
                            subResources);
@@ -705,7 +701,7 @@ DirectXCommon::UploadTextureData(const Microsoft::WRL::ComPtr<ID3D12Resource>& t
     return intermediateResource;
 }
 
-/// DirectX12のTextureResourceを作る
+// DirectX12のTextureResourceを作成する
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(const DirectX::TexMetadata& metadata) {
     // 1. metadataを基にResourceの設定
     // 2. 利用するHeapの設定
@@ -753,7 +749,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(cons
     return resource;
 }
 
-/// Textureデータを読む
+// Textureデータを読む
 DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
     using namespace DirectX;
 
@@ -886,7 +882,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource>
 DirectXCommon::CreateDepthStencilTextureResource(const Microsoft::WRL::ComPtr<ID3D12Device>& device, int32_t width,
                                                  int32_t height) {
 
-    /// Resource/Heapの設定を行う
+    // Resource/Heapの設定を行う
 
     // 生成するResourceの設定
     D3D12_RESOURCE_DESC resourceDesc{};
@@ -903,14 +899,14 @@ DirectXCommon::CreateDepthStencilTextureResource(const Microsoft::WRL::ComPtr<ID
     D3D12_HEAP_PROPERTIES heapProperties{};
     heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT; // VRAM上に作る
 
-    /// 深度地のクリア最適化設定
+    // 深度値のクリア最適化設定
 
     // 深度地のクリア設定
     D3D12_CLEAR_VALUE depthClearValue{};
     depthClearValue.DepthStencil.Depth = 1.0f;              // 1.0f(最大値)でクリア
     depthClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; // クリアには実際の深度フォーマットを指定
 
-    /// Resourceの生成
+    // Resourceの生成
 
     // Resourceの生成
     Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;

@@ -281,7 +281,7 @@ void PlayerDeathStateSupernovaBurst::Update(PlayerDamageVisualizerComponent* vis
     auto& bh = ppm->GetBlackHoleSupernovaParams();
     bh.center = visualizer->GetDeathScreenUV();
 
-    // 【第3幕】0.75秒間: 臨界突破！スーパーノヴァ大爆発
+    // [Phase 3] 0.75秒間: 臨界突破・最終爆発演出
     constexpr float kDuration = 0.75f;
     float t = std::clamp(stateTimer_ / kDuration, 0.0f, 1.0f);
 

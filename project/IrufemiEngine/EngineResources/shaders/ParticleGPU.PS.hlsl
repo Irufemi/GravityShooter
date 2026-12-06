@@ -23,7 +23,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 	
 	/*UVTransform*/
 	
-	///Materialを拡張する
+	// マテリアル設定
 	
 	float4 transformedUV = mul(float32_t4(input.texcoord.xy, 0.0f, 1.0f), gMaterial.uvTransform);
 	float32_t4 textureColor = float4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -52,9 +52,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 
 	output.color = float4(gMaterial.color.rgb * litColor, gMaterial.color.a * textureColor.a * input.color.a);
 	
-	/*2値抜き*/
-		
-	/// disxard
+	// アルファテスト（discard）
 		
 	// output.aolorのα値が0の時にPixelを棄却
 	if (output.color.a == 0.0)
@@ -62,7 +60,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 		discard;
 	}
 	
-	/*ソフトパーティクル計算*/
+	// ソフトパーティクル計算
 	
 	float softScale = 1.0f; // TODO: 必要な場合はマテリアルやエミッターパラメータに出す
 	// float fade = CalculateDepthFade(gDepthTexture, input.position, input.cameraNear, input.cameraFar, softScale);
@@ -78,10 +76,10 @@ PixelShaderOutput main(VertexShaderOutput input)
 	// パーティクルの法線はビルボードなのでZ手前固定
 	output.normal = float4(0.0f, 0.0f, -1.0f, 1.0f); 
 	
-	// パーティクルのマテリアルは仮の値
+	// TODO: マテリアルパラメータの正規出力に対応する（現在はデフォルト値）
 	output.material = float4(0.0f, 1.0f, 0.0f, 1.0f);
 	
-	// ベロシティは仮
+	// TODO: モーションブラー用の速度ベクトル出力に対応する（現在は0固定）
 	output.velocity = float2(0.0f, 0.0f);
 
 	return output;

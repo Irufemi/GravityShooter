@@ -302,7 +302,7 @@ float32_t3 ApplyBandeDessineeOutline(
                      abs(leftMask - centerMask) + abs(rightMask - centerMask);
     float maskSilhouette = smoothstep(0.35f, 0.55f, maskDiff);
 
-    // 4. 多層インク線の乗算（Multiply）合成（ガレキ等の外郭シルエット主線を0.90でクッキリ際立たせる）
+    // 4. 多層インク線の乗算（Multiply）合成（外郭シルエット主線を強調）
     float totalInk = saturate(inkLine * distanceFade * 0.75f + maskSilhouette * 0.90f);
     float32_t3 inkBlended = color * lerp(float32_t3(1.0f, 1.0f, 1.0f), inkColor, totalInk);
     return lerp(color, inkBlended, totalInk);
@@ -796,7 +796,7 @@ float32_t3 ApplyBlackHoleSupernova(float32_t2 uv, float32_t2 center, float32_t b
             float darkDepth = pow(1.0f - streamVal, 2.0f) * innerEnvelope * snIntensity;
             gravityAbsorption = darkDepth * 0.85f;
 
-            // ④ 息を呑むほど重厚な多層グラデーション（漆黒インディゴ ➔ マゼンタ ➔ アメジスト ➔ ルミナスシアン）
+            // 4. 多層カラーグラデーション（インディゴ -> マゼンタ -> アメジスト -> シアン）
             // 色が白飛びせず、リッチな彩度と深みを極限まで保つカラーパレット
             float32_t3 colDeepIndigo = float32_t3(0.08f, 0.05f, 0.45f); // 宇宙の底のディープインディゴ
             float32_t3 colMagenta    = float32_t3(1.40f, 0.10f, 0.90f); // 濃密なコズミックマゼンタ
@@ -813,8 +813,7 @@ float32_t3 ApplyBlackHoleSupernova(float32_t2 uv, float32_t2 center, float32_t b
                 flowColor = lerp(colViolet, colCyan, (normR - 0.66f) / 0.34f);
             }
 
-            // ★すでに出ている紫の流体そのものに白を混ぜ、その割合を拡大していく
-            // 爆発の拡大（中盤〜後半）に伴い、紫の渦そのものが白熱ホワイトへと変貌！
+            // 膨張の進行に伴い、紫の流体カラーへ白を線形補間して白熱表現を行う
             float whiteRatio = smoothstep(1.0f, 3.2f, snRadius); // 0.0(紫) -> 1.0(純白)
             
             // 紫の流体色に白を直接ブレンド（余計な光条は出さず、紫の形そのものが白熱化）
@@ -842,13 +841,13 @@ float32_t3 ApplyBlackHoleSupernova(float32_t2 uv, float32_t2 center, float32_t b
         sampleColor = tex.Sample(smp, finalUV).rgb;
     }
 
-    // カイラル・ボイド事象の地平面による中心核の完全黒化（特異点コアは漆黒を堅持！）
+    // 事象の地平面マスクによる中心核の黒化
     sampleColor = lerp(sampleColor, float32_t3(0, 0, 0), blackHoleAlpha);
 
-    // ★重力シェード（ダークエネルギー）による時空の暗転・コントラスト圧縮（重厚感の付与）
+    // 重力吸収マスクによる背景の暗転・コントラスト圧縮
     sampleColor *= (1.0f - gravityAbsorption);
 
-    // ★白飛びを厳格に封殺するフィルム調トーン圧縮（色彩の階調と神秘性を100%保持！）
+    // 高輝度部の白飛びを抑えるトーン圧縮
     photonGlow = photonGlow / (1.0f + photonGlow * 0.32f);
 
     // 光子リング・オーロラ・プリズム虹の加算
@@ -973,7 +972,7 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
     float32_t3 lightningEmission = float32_t3(0.0f, 0.0f, 0.0f);
 
     // --- 1. 多層3Dボリューム爆炎 ＆ ノイズドーナツ爆炎リング (Volumetric Blast & Donut Ring) ---
-    // ゲーム・アニメのBoss撃破特有の、ノイズで激しく爆ぜる巨大なドーナツ状爆炎 ＆ 3Dボリューム火球！
+    // ノイズ変調を用いたリング状爆炎およびボリューム火球の合成
     if (empWaveRadius > 0.001f && empWaveIntensity > 0.0001f) {
         // [A] ドーナツ爆炎の波面ノイズ変形（爆炎の突起・激しい火焔のうねり）
         float flameTurbulence = sFBm(float2(angle * 5.0f - time * 6.0f, dist * 10.0f - time * 4.0f)) * 0.55f
@@ -1006,7 +1005,7 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
             // 合計強度
             float blastGlow = (coreLine + flameBody) * empWaveIntensity;
 
-            // 鮮烈なプラズマ爆炎カラー（純白超高熱コア ➔ 注入された炎色 ➔ 外周の深色）
+            // プラズマ爆炎のカラーグラデーション（中心白熱 -> 炎色 -> 外周暗色）
             float3 colWhiteCore = float3(4.5f, 4.8f, 5.5f);
             float3 colFlame     = flameColor;
             float3 colDeepEdge  = flameColor * 0.35f;
@@ -1063,9 +1062,9 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
             float2 endPt;
 
             if (empWaveRadius > 0.06f) {
-                // ★衝撃波リングと完全連動する放電
+                // 衝撃波リングの半径に連動した放電
                 if ((i % 2) == 0) {
-                    // 中心から衝撃波リングの波面へ向かってズドンと突き刺さるストライク
+                    // 中心から衝撃波リングの波面へ向かう放電パス
                     float strikeAngle = LightningHash12(float2(seed, 0.33f)) * TAU;
                     float2 ringDir = float2(cos(strikeAngle), sin(strikeAngle));
                     startPt = centerIso + ringDir * 0.02f;

@@ -160,7 +160,7 @@ void PlayerThrusterVisualizerComponent::SetThrusterActive(bool active) {
             currentScaleZ_ = 0.0f;
             targetScaleZ_ = 0.0f;
 
-            // 3. 自機撃破・死亡時は GameObject 自体を即座にシーンから完全破棄（業界標準のライフサイクル保証）
+            // 3. 自機撃破・死亡時は GameObject 自体を即座にシーンから破棄する
             if (healthComp_ && healthComp_->IsDead()) {
                 thruster->Destroy();
                 thrusterObj_.reset();

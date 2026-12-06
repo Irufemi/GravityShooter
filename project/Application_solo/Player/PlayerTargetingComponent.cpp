@@ -65,7 +65,7 @@ void PlayerTargetingComponent::Update() {
         return;
     }
 
-    // 自機が撃破状態（Dying）または入力無効の場合は自律的に即時シャットダウン（業界標準フェイルセーフ）
+    // 自機が撃破状態（Dying）または入力無効の場合は自律的に即時停止する（フェイルセーフ）
     if (auto ship = gameObject_) {
         if (auto playerComp = ship->GetComponent<RailShooterPlayerComponent>()) {
             if (playerComp->GetCurrentFlightState() == PlayerFlightState::Dying || !playerComp->IsInputEnabled()) {

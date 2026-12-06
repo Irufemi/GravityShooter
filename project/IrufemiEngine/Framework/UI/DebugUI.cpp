@@ -5,8 +5,6 @@
 
 // #define USE_EDITOR
 
-/*開発のUIを出そう*/
-
 #ifdef USE_IMGUI
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
@@ -111,7 +109,6 @@ LightEditorContext lightEditorContext_;
 
 void DebugUI::Initialize([[maybe_unused]] HWND hwnd, [[maybe_unused]] DirectXCommon* dxCommon) {
 #ifdef USE_IMGUI
-    /*開発UIをだそう*/
     const char* iniFileName = "imgui.ini";
 
 #ifdef EditorMode
@@ -146,9 +143,7 @@ void DebugUI::Initialize([[maybe_unused]] HWND hwnd, [[maybe_unused]] DirectXCom
 
     dxCommon_ = dxCommon;
 
-    /*開発UIを出そう*/
-    // ImGuiの初期化。詳細はさして重要ではないので解説は省略する。
-    // こういうもんである
+    // ImGui の初期化
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
@@ -216,9 +211,7 @@ void DebugUI::FrameStart() {
 
 #ifdef USE_IMGUI
 
-    /*開発のUIを出そう*/
-
-    /// ImGuiを使う
+    // ImGui フレーム開始
     ImGui_ImplDX12_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
@@ -229,12 +222,7 @@ void DebugUI::FrameStart() {
 void DebugUI::Shutdown() {
 #ifdef USE_IMGUI
 
-    /*開発のUIを出そう*/
-
-    /// ImGuiの終了処理
-
-    // ImGuiの終了処理。詳細はさして重要ではないので解説は省略する。
-    // こういうもんである。初期化と逆順に行う。
+    // ImGui の終了処理（初期化と逆順に解放）
     ImGui_ImplDX12_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
@@ -260,11 +248,6 @@ LRESULT DebugUI::WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 void DebugUI::QueueDrawCommands() {
 #ifdef USE_IMGUI
-
-    /*開発のUIを出そう*/
-
-    /// ImGuiを使う
-
     // ImGuiの内部コマンドを生成する
     ImGui::Render();
 #endif // USE_IMGUI
@@ -272,18 +255,10 @@ void DebugUI::QueueDrawCommands() {
 
 void DebugUI::QueuePostDrawCommands() {
 #ifdef USE_IMGUI
-
-    /*開発のUIを出そう*/
-    /*開発のUIを出そう*/
-
-    /// ImGuiを描画する
-
     // レンダーターゲットの設定 (Main Window) - ImGui用にUNORM版RTV(index 2, 3)を使用する
     uint32_t imGuiRtvIndex = dxCommon_->GetCurrentBackBufferIndex() + 2;
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = dxCommon_->GetRTVCPUDescriptorHandle(imGuiRtvIndex);
     dxCommon_->GetCommandList()->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
-
-    /// ImGuiを描画する
 
     // 実際のcommandListのImGuiの描画コマンドを積む
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), dxCommon_->GetCommandList());

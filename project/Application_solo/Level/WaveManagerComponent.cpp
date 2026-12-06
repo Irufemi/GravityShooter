@@ -194,7 +194,7 @@ void WaveManagerComponent::Draw() {
             };
 
             if (selectedEventIndex_ >= 0 && selectedEventIndex_ < (int)allEvents_.size()) {
-                // タイムラインで選択中のイベントのみを単独プレビュー！
+                // タイムラインで選択中のイベントのみを単独プレビュー
                 drawEvent(allEvents_[selectedEventIndex_]);
             } else {
                 // 未選択時は、プレイヘッド距離に最も近い直近の1イベントのみプレビュー

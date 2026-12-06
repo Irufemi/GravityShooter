@@ -282,7 +282,7 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
         }
     }
 
-    // 2. アニメーション完了時に Suspended 状態へ遷移（ExitStateでPushSceneが発火！）
+    // 2. アニメーション完了時に Suspended 状態へ遷移（ExitStateでPushSceneを実行）
     if (progress >= 1.0f) {
         ChangeState(MenuState::Suspended);
     }

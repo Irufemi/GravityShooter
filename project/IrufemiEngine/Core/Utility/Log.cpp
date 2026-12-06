@@ -3,8 +3,6 @@
 #include <Windows.h>
 #include <iostream>
 
-/*ログを出そう*/
-
 #include <format>
 
 // ファイルやディレクトリに関する操作を行うライブラリ
@@ -21,9 +19,6 @@
 namespace Irufemi {
 
 void Log::Initialize() {
-
-    /*ログを出そう*/
-
     // ログのディレクトリを用意
     std::filesystem::create_directories(FileSystem::GetLogPath());
 
@@ -44,8 +39,6 @@ void Log::Initialize() {
     // 出力ウィンドウへの文字出力
     OutPutLog(std::cout, "Hello,DirectX!\n");
 }
-
-/*ログを出そう*/
 
 // 出力ウィンドウに文字を出す
 void Log::OutPutLog(std::ostream& os, const std::string& message) {

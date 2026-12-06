@@ -1,8 +1,6 @@
 #include "SkinningObject3D.hlsli"
 
-/*GPUの有効利用*/
-
-/// 必要なResourceの定義
+// リソース定義
 
 #include "VertexData.hlsli"
 
@@ -28,19 +26,19 @@ RWStructuredBuffer<VertexInput> gOutputVertices : register(u0);
 // Skinningに関するちょっとした情報
 ConstantBuffer<SkinningInformation> gSkinningInformation : register(b0);
 
-/// ComputeShaderを作成する
+// ComputeShader エントリポイント
 
 [numthreads(256, 1, 1)] // ←一度にComputeShader内のthreadを起動する数。
 void main(uint32_t3 DTid : SV_DispatchThreadID)
 {
 	
-	/// 不必要に処理しないようにする
+	// 範囲外スレッドの早期リターン
 	uint32_t vertexIndex = DTid.x;
 	if (vertexIndex < gSkinningInformation.numVertices)
 	{
 		// Skinning計算
 		
-		/// Skinning処理をする
+		// スキニング計算
 		
 		// 必要なデータをStructureBufferから取ってくる。
 		// SkinningObject3D.VSでは入力頂点として受け取っていた

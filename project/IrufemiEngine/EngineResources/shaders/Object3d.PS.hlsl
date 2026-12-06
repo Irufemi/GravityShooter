@@ -29,9 +29,7 @@ StructuredBuffer<PointLight> gPointLights : register(t2);
 StructuredBuffer<SpotLight> gSpotLights : register(t3);
 StructuredBuffer<AreaLight> gAreaLights : register(t4);
 
-/*周囲の映り込み*/
-
-/// 環境マップを追加する
+// 環境マップ
 
 Texture2D<float32_t> gShadowMap : register(t5);
 
@@ -41,7 +39,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 	
 	/*UVTransform*/
 	
-	///Materialを拡張する
+	// マテリアル設定
 	
 	float4 transformedUV = mul(float32_t4(input.texcoord, 0.0f, 1.0f), gMaterial.uvTransform);
 	
@@ -56,12 +54,9 @@ PixelShaderOutput main(VertexShaderOutput input)
 		textureColor = gTextures[gMaterial.textureIndex].Sample(gSamplerWrap, transformedUV.xy);
 	}
 	
-    // sRGB -> Linear はハードウェアサンプラー（_SRGB形式）に任せるため削除
-    textureColor.rgb = textureColor.rgb;
+    // sRGB -> Linear 変換はハードウェアサンプラー（_SRGB形式）側で実施
     
-	/*2値抜き*/
-		
-	/// discard
+	// アルファテスト（2値抜き）
 		
 	// textureのα値が alphaReference 以下の時にPixelを棄却
 	if (textureColor.a <= gMaterial.alphaReference)
@@ -69,7 +64,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 		discard;
 	}
 	
-	///Lightingの計算を行う
+	// ライティング計算
 	
 	if (gMaterial.enableLighting != 0) //Lightingする場合
 	{

@@ -357,7 +357,7 @@ void PlayerDamageVisualizerComponent::HideInGameHUD() {
         scoreHud->SetIsActive(false);
     }
 
-    // 自機のターゲティングコンポーネントを即時完全無効化＆ハイライト消去（業界標準フェイルセーフ）
+    // 自機のターゲティングコンポーネントを即時無効化し、ハイライトを消去する（フェイルセーフ）
     if (auto targeting = gameObject_->GetComponent<PlayerTargetingComponent>()) {
         targeting->SetEnabled(false);
     }
@@ -474,7 +474,7 @@ void PlayerDamageVisualizerComponent::TriggerDeathVisuals() {
         deathWorldPos_ = transform->GetWorldPosition();
         deathWorldRot_ = transform->GetWorldRotation();
         deathWorldRotQuat_ = transform->GetWorldRotationQuat();
-        originalLocalPos_ = transform->GetPosition(); // ローカル座標を確実に保存！
+        originalLocalPos_ = transform->GetPosition(); // 元のローカル座標を保存
         originalScale_ = transform->GetWorldScale();
     }
     deathScreenUV_ = CalculateWorldScreenUV(deathWorldPos_);
@@ -539,19 +539,19 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
     }
     auto engine = GetEngine();
 
-    // ① 自機モデルの VoxelParticle 超新星大爆散（数千のクリスタル結晶が全方位へ超高速飛散）
+    // 1. 自機モデルの VoxelParticle 飛散演出（全方位へ高速拡散）
     if (auto voxelManager = engine ? engine->GetVoxelParticleManager() : nullptr) {
         VoxelEmitter p{};
         p.particleType = 5; // Explosive
         p.lifeTime = 2.5f;
         p.gravity = 0.0f;                         // 無重力空間を放射状に直進
-        p.dispersion = 75.0f;                     // ★超高速インパルス（爆円の広がりと破片の広がりが完全同期！）
-        p.scale = {0.12f, 0.12f, 0.12f};          // ★巨大ブロック化を防ぎ、繊細なクリスタル結晶
+        p.dispersion = 75.0f;                     // 爆円の拡大に同期した初速拡散
+        p.scale = {0.12f, 0.12f, 0.12f};          // 細かな破片スケールを設定
         p.startColor = {6.0f, 7.5f, 10.0f, 1.0f}; // 超高輝度HDRシアンホワイト
         p.endColor = {0.1f, 0.5f, 1.2f, 0.0f};    // 宇宙に溶ける深青プラズマ煙
         p.dissolveEdgeColor = {1.5f, 2.5f, 4.0f, 1.0f};
 
-        // 現在の描画モデル（SkinnedMeshRendererのオフセット含む）と完全一致する座標・回転・スケールで爆散！
+        // 現在の描画モデル（SkinnedMeshRendererのオフセット含む）と一致する座標・回転・スケールで飛散
         ResolveVoxelModelPath();
         Irufemi::Vector3 explosionPos = deathWorldPos_;
         Irufemi::Vector3 explosionRot = deathWorldRot_;

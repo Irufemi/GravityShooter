@@ -84,7 +84,7 @@ protected:
      * @return 取得された BoundingSphereRadius
      */
     float GetBoundingSphereRadius() const override {
-        return 1000.0f; /* 2D なので適当な大きな値 */
+        return 1000.0f; // 2Dバッチはフラスタムカリング対象外とするため十分大きな値を返す
     }
 
     // メッシュ再構築
