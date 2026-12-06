@@ -711,8 +711,12 @@ void EditorManager::OnDrawUI() {
 
     struct ScopedDrawingUIGuard {
         bool& flag;
-        explicit ScopedDrawingUIGuard(bool& f) : flag(f) { flag = true; }
-        ~ScopedDrawingUIGuard() { flag = false; }
+        explicit ScopedDrawingUIGuard(bool& f) : flag(f) {
+            flag = true;
+        }
+        ~ScopedDrawingUIGuard() {
+            flag = false;
+        }
     } drawingGuard(isDrawingUI_);
 
     // 1. 全画面を覆う DockSpace の背景ウィンドウを作成
