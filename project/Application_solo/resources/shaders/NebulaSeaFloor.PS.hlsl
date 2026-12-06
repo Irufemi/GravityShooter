@@ -38,35 +38,6 @@ struct VertexOutput {
     float3 viewRay : VIEW_RAY;
 };
 
-// 絹のような光の筋（フィラメント・波頭）を生成する Ridged Multifractal ノイズ
-float ridgedNoise(float2 p) {
-    float f = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        float n = noise(p);
-        float r = 1.0 - abs(n * 2.0 - 1.0); // 鋭い光の峰（リッジ）
-        r = r * r;
-        f += a * r;
-        p *= 2.15;
-        a *= 0.5;
-    }
-    return f;
-}
-
-// ふんわりとした雲塊のボリューム（Billowy Cumulus）
-float billowNoise(float2 p) {
-    float f = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-        float n = noise(p);
-        float b = 1.0 - abs(n * 2.0 - 1.0);
-        f += a * b;
-        p *= 2.05;
-        a *= 0.5;
-    }
-    return f;
-}
-
 // ふんわりとした雲塊の高度場（Height Field / Billowy Cumulus ＆ 生きた大気の対流）
 float EvaluateCloudHeight(float2 p, float breathTime) {
     // 独立した2つの乱流フロー（Dual Turbulent Flow）で雲が実際にうねり・対流する
