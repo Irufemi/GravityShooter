@@ -4,16 +4,16 @@
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include <memory>
+#include <mutex>
 #include <vector>
 #include <queue>
 #include <string>
 
 namespace Irufemi {
 class GameObject;
-}
-namespace Irufemi {
 class VirtualEntityManagerComponent;
-}
+class EffectMaskComponent;
+} // namespace Irufemi
 class DebrisComponent;
 enum class DebrisState;
 
@@ -215,6 +215,32 @@ public:
         return maxThrowDistance_ * maxThrowDistance_;
     }
 
+    // --- 重力圧縮スケーリング・オーラ・楕円軌道パラメータゲッター ---
+    float GetOrbitScaleMultiplier() const {
+        return orbitScaleMultiplier_;
+    }
+    float GetThrownScaleMultiplier() const {
+        return thrownScaleMultiplier_;
+    }
+    float GetOrbitAuraScaleRatio() const {
+        return orbitAuraScaleRatio_;
+    }
+    float GetPullAuraScaleRatio() const {
+        return pullAuraScaleRatio_;
+    }
+    float GetThrownAuraScaleRatio() const {
+        return thrownAuraScaleRatio_;
+    }
+    float GetOrbitSideXScale() const {
+        return orbitSideXScale_;
+    }
+    float GetOrbitFrontZScale() const {
+        return orbitFrontZScale_;
+    }
+    float GetOrbitBackZScale() const {
+        return orbitBackZScale_;
+    }
+
     /**
      * @brief 前方ガレキ自動補充の有効/無効を設定する
      */
@@ -276,6 +302,44 @@ private:
     Irufemi::Vector3 auraScale_ = {2.2f, 2.2f, 2.2f};
     float maxThrowDistance_ = 1500.0f;
 
+    // --- Gravitational Compression & 3C Orbit Framing Settings ---
+    float orbitScaleMultiplier_ = 0.45f;  ///< 自機周回時の重力圧縮スケール倍率（Idle=1.0x維持）
+    float thrownScaleMultiplier_ = 1.05f; ///< 投擲射出時のエネルギー解放スケール倍率
+    float orbitAuraScaleRatio_ = 0.58f;   ///< 自機周回時のオーラ球タイト化倍率
+    float pullAuraScaleRatio_ = 0.62f;    ///< 引き寄せ中のオーラ球倍率
+    float thrownAuraScaleRatio_ = 0.72f;  ///< 投擲中のオーラ球倍率
+    float orbitSideXScale_ = 1.08f;       ///< 周回楕円の左右（X）拡張係数
+    float orbitFrontZScale_ = 0.85f;      ///< 周回楕円の前方（+Z）係数
+    float orbitBackZScale_ = 0.55f;       ///< 周回楕円のカメラ側背面（-Z）扁平圧縮係数
+
+    // --- Capture Ripple (3D Billboard Plane + EffectMask) Pool ---
+    struct CaptureRippleInstance {
+        std::shared_ptr<Irufemi::GameObject> obj;
+        Irufemi::EffectMaskComponent* maskComp = nullptr;
+        Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};
+        bool isActive = false;
+        float elapsed = 0.0f;
+        float duration = 0.34f;
+    };
+    std::vector<CaptureRippleInstance> captureRipplePool_;
+    float captureRippleWorldRadius_ = 1.8f; ///< 局所重力波紋Planeのワールド半径 (m)
+    float captureRippleDuration_ = 0.34f;   ///< 局所重力波紋の再生時間 (秒)
+    float captureRippleIntensity_ = 0.095f; ///< 局所重力波紋の歪曲強度
+    float captureRippleChromatic_ = 0.028f; ///< 局所重力波紋の色収差強度
+
+    /**
+     * @brief 引き寄せ中のガレキへ空いている最適な周回Haloスロット（相対位相・段）を割り当てる
+     * @param debris 割り当て対象のガレキコンポーネント
+     */
+    void AssignHaloSlotForPull(DebrisComponent* debris);
+
+    /**
+     * @brief 共有公転基準位相を取得する
+     */
+    float GetSharedOrbitPhase() const {
+        return sharedOrbitPhase_;
+    }
+
     // --- Auto Supply Settings (スプライン基準・補給クラスター方式) ---
     bool autoSupplyEnabled_ = true;         ///< 前方ガレキの補給クラスター配置を有効にするか
     int targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
@@ -286,16 +350,26 @@ private:
     float nextClusterSpawnDist_ = 0.0f;     ///< 次回クラスター配置トリガー距離 (m)
     bool hasInitialClusterSpawned_ = false; ///< 開幕初期クラスター配置済みフラグ
 
+    // --- Shared Halo Orbit State (GRAVITY DAZE 風 動的等間隔リング管理) ---
+    float sharedOrbitPhase_ = 0.0f;                              ///< 自機周囲Haloリングの共通公転位相（ラジアン）
+    Irufemi::Vector3 prevCartWorldPos_ = {0.0f, 0.0f, 0.0f};     ///< PlayerCart前フレームワールド座標（レール前進同期用）
+    bool hasPrevCartWorldPos_ = false;                           ///< PlayerCart前フレーム座標の有効フラグ
+
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
     std::vector<std::pair<int, int>> pendingDestroys_;
 
     void UpdatePulledDebris(float deltaTime);
-    void UpdateOrbitingDebris(float deltaTime);
+    void UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta);
     void UpdateBossOrbitingDebris(float deltaTime);
     void UpdateThrownDebris(float deltaTime);
+    void InitializeCaptureRipplePool();
+    void SpawnCaptureRipple(const Irufemi::Vector3& worldPos);
+    void UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta);
+    void ResetAllCaptureRipples();
     void TrimExcessVirtualInstances(DebrisVariation& var);
     std::vector<DebrisComponent*>* GetDebrisList(DebrisState state);
 
+    mutable std::mutex debrisListsMutex_; ///< BaseSceneの並列Update下でのリスト競合防止用ミューテックス
     std::vector<DebrisComponent*> pulledDebris_;
     std::vector<DebrisComponent*> orbitingDebris_;
     std::vector<DebrisComponent*> bossOrbitingDebris_;

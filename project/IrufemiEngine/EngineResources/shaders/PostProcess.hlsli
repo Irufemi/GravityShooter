@@ -8,6 +8,7 @@
 // --- ヘルパー関数 ---
 #include "Noise.hlsli"
 #include "SpaceTransforms.hlsli"
+#include "GravityWarp.hlsli"
 
 // 輝度(Luminance)の取得
 float32_t GetLuminance(float32_t3 color) {
@@ -230,6 +231,17 @@ float32_t3 ApplyDepthBasedOutline(float32_t3 color, float32_t2 uv, float32_t2 uv
     return lerp(color, inkColor, inkLine);
 }
 
+// 3. G-Buffer Mask (enableMask = maskTex.b) のシルエット対象取得ヘルパー
+//    透明な重力歪曲Plane (kPostProcessMode_GravityDistortion) の四角い外周へ黒インク線が乗らないよう除外
+float SampleBandeDessineeSilhouetteMask(Texture2D<float32_t4> maskTex, SamplerState smp, float32_t2 sampleUV) {
+    float32_t4 m = maskTex.Sample(smp, sampleUV);
+    int effectMode = round(m.r * 255.0f);
+    if (effectMode == kPostProcessMode_GravityDistortion) {
+        return 0.0f;
+    }
+    return m.b;
+}
+
 // バンド・デシネ調 スタイライズド・アウトライン (Bande Dessinee Stylized Outline)
 float32_t3 ApplyBandeDessineeOutline(
     float32_t3 color, float32_t2 uv, float32_t2 uvStepSize,
@@ -280,11 +292,11 @@ float32_t3 ApplyBandeDessineeOutline(
     float inkLine = smoothstep(edgeThreshold - 0.02f, edgeThreshold + 0.03f, totalGeomEdge);
 
     // 3. G-Buffer Mask (enableMask = maskTex.b) による外郭シルエット主線の検出 (急峻な1pxエッジ)
-    float centerMask = maskTex.Sample(smp, uv).b;
-    float upMask     = maskTex.Sample(smp, uv + float32_t2(0, -uvStepSize.y)).b;
-    float downMask   = maskTex.Sample(smp, uv + float32_t2(0,  uvStepSize.y)).b;
-    float leftMask   = maskTex.Sample(smp, uv + float32_t2(-uvStepSize.x, 0)).b;
-    float rightMask  = maskTex.Sample(smp, uv + float32_t2( uvStepSize.x, 0)).b;
+    float centerMask = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv);
+    float upMask     = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(0, -uvStepSize.y));
+    float downMask   = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(0,  uvStepSize.y));
+    float leftMask   = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(-uvStepSize.x, 0));
+    float rightMask  = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2( uvStepSize.x, 0));
 
     float maskDiff = abs(upMask - centerMask) + abs(downMask - centerMask) +
                      abs(leftMask - centerMask) + abs(rightMask - centerMask);
@@ -658,48 +670,31 @@ float32_t3 ApplyDepthOfField(float32_t3 color, float32_t2 uv, Texture2D<float32_
 }
 
 // 29. Gravity Distortion (重力空間歪曲 ＋ 色収差)
+// 既存グローバル経路・従来互換（GravityWarp.hlsli の EvaluateScreenGravityRipple へ委譲し表現を完全維持）
 float32_t3 ApplyGravityDistortion(float32_t2 uv, float32_t2 center, float32_t radius, float32_t intensity, float32_t waveWidth, float32_t chromaticRatio, float32_t time, Texture2D<float32_t4> tex, SamplerState smp) {
-    if (intensity <= 0.0001f || waveWidth <= 0.0001f) {
+    GravityRippleResult ripple = EvaluateScreenGravityRipple(uv, center, radius, intensity, waveWidth, chromaticRatio);
+    if (!ripple.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
 
-    float32_t2 delta = uv - center;
-    float32_t dist = length(delta);
-    if (dist <= 0.0001f) {
+    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + ripple.uvOffset, ripple.chromaticOffset);
+    return shiftedColor + ripple.prismGlow;
+}
+
+// 29-b. Local 3D Mask Gravity Distortion (3D局所ビルボードPlane用・真円アスペクト補正版)
+// 既存の全画面 ApplyGravityDistortion とは完全分離し、GravityWarp.hlsli の EvaluateLocalGravityRipple を使用
+float32_t3 ApplyLocalGravityDistortion(float32_t2 uv, float32_t2 center, float32_t radius, float32_t intensity, float32_t waveWidth, float32_t chromaticRatio, float32_t time, Texture2D<float32_t4> tex, SamplerState smp) {
+    uint32_t texWidth, texHeight;
+    tex.GetDimensions(texWidth, texHeight);
+    float32_t aspect = float32_t(texWidth) / max(float32_t(texHeight), 1.0f);
+
+    GravityRippleResult ripple = EvaluateLocalGravityRipple(uv, center, aspect, radius, intensity, waveWidth, chromaticRatio);
+    if (!ripple.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
 
-    float32_t2 dir = delta / dist;
-
-    // 波面（リング帯）の距離
-    float32_t d = abs(dist - radius);
-    if (d > waveWidth) {
-        return tex.Sample(smp, uv).rgb;
-    }
-
-    // ガウシアン風の滑らかな減衰窓
-    float32_t normD = d / waveWidth;
-    float32_t wave = (1.0f - normD * normD);
-    wave = wave * wave;
-
-    // 波紋の正弦波変位（中心に向かって引き込まれる、または外側に押し出される波）
-    float32_t disp = sin((dist - radius) / waveWidth * 3.14159265f) * wave * intensity;
-
-    float32_t2 offset = dir * disp;
-
-    // 1. テクスチャサンプリングのRGBズレ
-    float32_t2 chromaticOffset = dir * (wave * chromaticRatio);
-    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + offset, chromaticOffset);
-
-    // 2. スペクトルフリンジ（暗い背景下でも視認可能なプリズム分光発光）
-    // Remedy『Control』等のVFX手法: 歪みの法線勾配（disp）に応じて
-    // 外側（disp > 0）に赤/オレンジ、内側（disp < 0）にシアン/青の分光光彩を付加
-    float32_t redGlow   = saturate(disp * 15.0f);
-    float32_t blueGlow  = saturate(-disp * 15.0f);
-    float32_t greenGlow = saturate(abs(disp) * 3.0f);
-    float32_t3 prismGlow = float32_t3(redGlow, greenGlow * 0.5f, blueGlow) * (wave * 0.5f);
-
-    return shiftedColor + prismGlow;
+    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + ripple.uvOffset, ripple.chromaticOffset);
+    return shiftedColor + ripple.prismGlow;
 }
 
 // 30. Black Hole & Supernova (カイラルボイド特異点＋スマートプラズマ重力流体＋スペクトルフリンジ衝撃波)

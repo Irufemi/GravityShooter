@@ -49,6 +49,14 @@ bool IsDistortionOrBlurEffect(int32_t mode) {
 }
 
 /**
+ * @brief 3D局所重力歪曲Plane（個別パラメータ有効なGravityDistortionマスク）かどうかを判定する
+ * @details 既存の他カスタムエフェクト（DisplacementMapやアウトライン等）の挙動を一切変更しないようピンポイントに判定する
+ */
+bool IsLocalGravityDistortionPlane(int effectMode, CustomEffectParams cParams) {
+    return (effectMode == kPostProcessMode_GravityDistortion) && (cParams.param3 > 0.0f);
+}
+
+/**
  * @brief マスク（ID）ベースのカスタムアウトラインを適用する
  * 
  * 自身のピクセルだけでなく周囲のマスクIDをサンプリングし、エッジを検出します。
@@ -68,8 +76,14 @@ float32_t3 ApplyMaskBasedOutline(float32_t3 color, float32_t2 uv, float32_t2 uvS
     // 自身のピクセルがオブジェクト表面（centerInstance > 0）である場合は、
     // モデル自体のテクスチャやライティング・ディテールを保護するため、
     // 内側への侵食アウトラインは描画せずそのままリターンする
+    // （3D局所重力歪曲Planeのみ透明空間マスクのため除外。先にcenterEffectで判定し動的CBVロードを回避）
     if (centerInstance > 0) {
-        return color;
+        bool isLocalRippleCenter = (centerEffect == kPostProcessMode_GravityDistortion) &&
+                                   (centerInstance < 256) &&
+                                   (gCustomParams[centerInstance].param3 > 0.0f);
+        if (!isLocalRippleCenter) {
+            return color;
+        }
     }
 
     float maxWeight = 0.0f;
@@ -90,8 +104,12 @@ float32_t3 ApplyMaskBasedOutline(float32_t3 color, float32_t2 uv, float32_t2 uvS
 
             // 近傍にアウトライン対象オブジェクトが存在する場合（背景ピクセルに外周アウトラインを描画）
             if (neighborInstance > 0 && neighborInstance < 256) {
-                CustomEffectParams cParams = gCustomParams[neighborInstance];
                 int neighborEffect = round(neighborMask.r * 255.0f);
+                // 動的CBVロードの前に重力歪曲マスクを即スキップ（複数Plane重複時のGPUストール防止）
+                if (neighborEffect == kPostProcessMode_GravityDistortion) {
+                    continue;
+                }
+                CustomEffectParams cParams = gCustomParams[neighborInstance];
                 
                 // 設定された太さ(param1)が 0 より大きい場合のみ、アウトラインを描画する
                 if (cParams.param1 > 0.0f) {
@@ -133,9 +151,14 @@ PixelShaderOutput main(VertexShaderOutput input) {
     float32_t2 uvStepSize = rcp(float32_t2(width, height));
 
     // マスク情報の復元
+    float32_t4 maskPoint = gMaskTexture.Sample(gSamplerPoint, input.texcoord);
     int customEffect = (gParams.useMask != 0) ? round(mask.r * 255.0f) : 0;
     float customParam = mask.g;
-    bool isProtected = (gParams.useMask != 0) && (mask.b > 0.5f);
+    int pointEffect = (gParams.useMask != 0) ? round(maskPoint.r * 255.0f) : 0;
+    int pointInstanceID = round(maskPoint.g * 255.0f);
+    bool isLocalGravityRipple = (pointInstanceID > 0 && pointInstanceID < 256) &&
+                                IsLocalGravityDistortionPlane(pointEffect, gCustomParams[pointInstanceID]);
+    bool isProtected = (gParams.useMask != 0) && (mask.b > 0.5f) && !isLocalGravityRipple;
     
     PixelShaderOutput output;
     
@@ -246,7 +269,11 @@ PixelShaderOutput main(VertexShaderOutput input) {
                 color.rgb = ApplyDepthOfField(color.rgb, uv, gExtraTexture, gSamplerPoint, gSampler, gParams.projectionInverse, instanceID > 0 ? cParams.param1 : gParams.dofFocusDistance, gParams.dofFocusRange, gParams.dofBlurSize, gParams.dofSamples, float32_t2(width, height), gTexture);
                 break;
             case kPostProcessMode_GravityDistortion:
-                color.rgb = ApplyGravityDistortion(uv, gParams.gravityDistortionCenter, gParams.gravityDistortionRadius, instanceID > 0 ? cParams.param1 : gParams.gravityDistortionIntensity, gParams.gravityDistortionWaveWidth, gParams.gravityDistortionChromaticRatio, gParams.gravityDistortionTime, gTexture, gSampler);
+                if (instanceID > 0 && cParams.param3 > 0.0f) {
+                    color.rgb = ApplyLocalGravityDistortion(uv, cParams.color1.xy, cParams.param2, cParams.param1, cParams.param3, cParams.param4, gParams.gravityDistortionTime, gTexture, gSampler);
+                } else {
+                    color.rgb = ApplyGravityDistortion(uv, gParams.gravityDistortionCenter, gParams.gravityDistortionRadius, instanceID > 0 ? cParams.param1 : gParams.gravityDistortionIntensity, gParams.gravityDistortionWaveWidth, gParams.gravityDistortionChromaticRatio, gParams.gravityDistortionTime, gTexture, gSampler);
+                }
                 break;
         }
     }

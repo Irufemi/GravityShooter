@@ -77,4 +77,96 @@ float4 GetGravityAuraColor(float intensity) {
     return float4(rgb, t);
 }
 
+/**
+ * @struct GravityRippleResult
+ * @brief 重力波紋・空間歪曲の評価結果（UV変位・色収差オフセット・プリズム分光発光）
+ */
+struct GravityRippleResult {
+    float2 uvOffset;
+    float2 chromaticOffset;
+    float3 prismGlow;
+    bool isActive;
+};
+
+/**
+ * @brief 重力波紋（ガウシアン減衰窓＋正弦波変位＋スペクトルフリンジ分光）の共通コア計算
+ * @param dist 中心からの距離（全画面UV空間またはアスペクト補正済み等方空間）
+ * @param radius 現在の波紋半径
+ * @param intensity 歪曲強度
+ * @param waveWidth 波面のリング幅
+ * @param chromaticRatio RGB色収差比率
+ * @param uvDir UV空間における変位方向ベクトル
+ * @return 算出された変位・色収差・分光発光
+ */
+GravityRippleResult EvaluateGravityRippleWave(float dist, float radius, float intensity, float waveWidth, float chromaticRatio, float2 uvDir) {
+    GravityRippleResult result;
+    result.uvOffset = float2(0.0f, 0.0f);
+    result.chromaticOffset = float2(0.0f, 0.0f);
+    result.prismGlow = float3(0.0f, 0.0f, 0.0f);
+    result.isActive = false;
+
+    if (intensity <= 0.0001f || waveWidth <= 0.0001f || dist <= 0.0001f) {
+        return result;
+    }
+
+    // 波面（リング帯）の距離
+    float d = abs(dist - radius);
+    if (d > waveWidth) {
+        return result;
+    }
+
+    // ガウシアン風の滑らかな減衰窓
+    float normD = d / waveWidth;
+    float wave = (1.0f - normD * normD);
+    wave = wave * wave;
+
+    // 波紋の正弦波変位（中心に向かって引き込まれる、または外側に押し出される波）
+    float disp = sin((dist - radius) / waveWidth * 3.14159265f) * wave * intensity;
+
+    result.uvOffset = uvDir * disp;
+    result.chromaticOffset = uvDir * (wave * chromaticRatio);
+
+    // スペクトルフリンジ（暗い背景下でも視認可能なプリズム分光発光）
+    float redGlow   = saturate(disp * 15.0f);
+    float blueGlow  = saturate(-disp * 15.0f);
+    float greenGlow = saturate(abs(disp) * 3.0f);
+    result.prismGlow = float3(redGlow, greenGlow * 0.5f, blueGlow) * (wave * 0.5f);
+    result.isActive = true;
+    return result;
+}
+
+/**
+ * @brief 全画面ポストプロセス用（既存互換・UV空間基準）の重力波紋を評価する
+ * @param uv 正規化スクリーンUV [0..1]
+ * @param center 波紋中心UV [0..1]
+ * @param radius 波紋半径（UV空間）
+ * @param intensity 歪曲強度
+ * @param waveWidth 波面幅（UV空間）
+ * @param chromaticRatio RGB色収差比率
+ */
+GravityRippleResult EvaluateScreenGravityRipple(float2 uv, float2 center, float radius, float intensity, float waveWidth, float chromaticRatio) {
+    float2 delta = uv - center;
+    float dist = length(delta);
+    float2 dir = (dist > 0.0001f) ? (delta / dist) : float2(0.0f, 0.0f);
+    return EvaluateGravityRippleWave(dist, radius, intensity, waveWidth, chromaticRatio, dir);
+}
+
+/**
+ * @brief 3D局所マスク用（アスペクト比補正済み・真円基準）の重力波紋を評価する
+ * @param uv 正規化スクリーンUV [0..1]
+ * @param center 波紋中心UV [0..1]
+ * @param aspect レンダーターゲットのアスペクト比 (width / height)
+ * @param radius 波紋半径（高さ基準の等方UV空間）
+ * @param intensity 歪曲強度
+ * @param waveWidth 波面幅（高さ基準の等方UV空間）
+ * @param chromaticRatio RGB色収差比率
+ */
+GravityRippleResult EvaluateLocalGravityRipple(float2 uv, float2 center, float aspect, float radius, float intensity, float waveWidth, float chromaticRatio) {
+    float safeAspect = max(aspect, 0.0001f);
+    float2 delta = (uv - center) * float2(safeAspect, 1.0f);
+    float dist = length(delta);
+    float2 uvDir = (dist > 0.0001f) ? ((delta / dist) * float2(rcp(safeAspect), 1.0f)) : float2(0.0f, 0.0f);
+    return EvaluateGravityRippleWave(dist, radius, intensity, waveWidth, chromaticRatio, uvDir);
+}
+
 #endif // GRAVITY_WARP_HLSLI

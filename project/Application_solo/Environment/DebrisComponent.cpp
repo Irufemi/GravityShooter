@@ -62,6 +62,54 @@ float DebrisComponent::GetBossShieldRadius() const {
 float DebrisComponent::GetPullYOffset() const {
     return manager_ ? manager_->GetDebrisPullYOffset() : 2.0f;
 }
+float DebrisComponent::GetOrbitScaleMultiplier() const {
+    return manager_ ? manager_->GetOrbitScaleMultiplier() : 0.45f;
+}
+float DebrisComponent::GetThrownScaleMultiplier() const {
+    return manager_ ? manager_->GetThrownScaleMultiplier() : 1.05f;
+}
+float DebrisComponent::GetOrbitAuraScaleRatio() const {
+    return manager_ ? manager_->GetOrbitAuraScaleRatio() : 0.58f;
+}
+float DebrisComponent::GetPullAuraScaleRatio() const {
+    return manager_ ? manager_->GetPullAuraScaleRatio() : 0.62f;
+}
+float DebrisComponent::GetThrownAuraScaleRatio() const {
+    return manager_ ? manager_->GetThrownAuraScaleRatio() : 0.72f;
+}
+float DebrisComponent::GetOrbitSideXScale() const {
+    return manager_ ? manager_->GetOrbitSideXScale() : 1.08f;
+}
+float DebrisComponent::GetOrbitFrontZScale() const {
+    return manager_ ? manager_->GetOrbitFrontZScale() : 0.85f;
+}
+float DebrisComponent::GetOrbitBackZScale() const {
+    return manager_ ? manager_->GetOrbitBackZScale() : 0.55f;
+}
+
+void DebrisComponent::CaptureBaseScaleIfNeeded() {
+    if (hasBaseScale_) {
+        return;
+    }
+    if (auto transform = GetTransform()) {
+        Irufemi::Vector3 s = transform->GetScale();
+        if (std::abs(s.x) > 0.001f && std::abs(s.y) > 0.001f && std::abs(s.z) > 0.001f) {
+            baseScale_ = s;
+        } else if (manager_) {
+            baseScale_ = manager_->GetDebrisBaseScale();
+        }
+        hasBaseScale_ = true;
+    }
+}
+
+void DebrisComponent::ApplyScaleMultiplier(float multiplier) {
+    CaptureBaseScaleIfNeeded();
+    currentScaleMultiplier_ = multiplier;
+    if (auto transform = GetTransform()) {
+        transform->SetScale(
+            {baseScale_.x * multiplier, baseScale_.y * multiplier, baseScale_.z * multiplier});
+    }
+}
 
 void DebrisComponent::OnRegisterProperties() {
     RegisterProperty("Hit Effect Key", &hitEffectKey_);
@@ -293,14 +341,31 @@ void DebrisComponent::UpdateAuraVisuals() {
                 auraScaleMult = 1.18f;
                 break;
             }
-            case DebrisState::Pulled:
-            case DebrisState::Orbiting:
+            case DebrisState::Pulled: {
+                isActive = true;
+                Irufemi::Vector4 base = GetPlayerAuraColor();
+                // 引き寄せ中：タイトなシアンエネルギー被膜で圧縮感を演出
+                auraColor = {(std::max)(base.x, 0.15f), (std::max)(base.y * 1.25f, 1.00f),
+                             (std::max)(base.z * 1.30f, 1.25f), 0.34f};
+                auraScaleMult = GetPullAuraScaleRatio();
+                break;
+            }
+            case DebrisState::Orbiting: {
+                isActive = true;
+                Irufemi::Vector4 base = GetPlayerAuraColor();
+                // 自機周回中：10個保持でも自機シルエット・照準を遮らない繊細でタイトなエネルギー皮膜
+                auraColor = {(std::max)(base.x, 0.12f), (std::max)(base.y * 1.15f, 0.90f),
+                             (std::max)(base.z * 1.20f, 1.15f), 0.28f};
+                auraScaleMult = GetOrbitAuraScaleRatio();
+                break;
+            }
             case DebrisState::Thrown: {
                 isActive = true;
                 Irufemi::Vector4 base = GetPlayerAuraColor();
-                auraColor = {(std::max)(base.x, 0.15f), (std::max)(base.y * 1.35f, 1.10f),
-                             (std::max)(base.z * 1.40f, 1.40f), (std::max)(base.w, 0.58f)};
-                auraScaleMult = 1.08f;
+                // 投擲解放中：エネルギー解放に合わせ少し強めの発光被膜
+                auraColor = {(std::max)(base.x, 0.18f), (std::max)(base.y * 1.35f, 1.10f),
+                             (std::max)(base.z * 1.40f, 1.35f), 0.42f};
+                auraScaleMult = GetThrownAuraScaleRatio();
                 break;
             }
             case DebrisState::Idle:
@@ -332,6 +397,26 @@ void DebrisComponent::ResetForPool() {
     if (manager_) {
         manager_->UnregisterDebris(this, state_);
     }
+
+    // VirtualEntityManagerComponent::Demote() が現在のTransformスケールを仮想インスタンスへ書き戻すため、
+    // プール返却時に必ず元のフィールド配置スケールへ厳密復元し、Idle瓦礫の縮小汚染を防止する
+    if (hasBaseScale_) {
+        if (auto transform = GetTransform()) {
+            transform->SetScale(baseScale_);
+        }
+    }
+    hasBaseScale_ = false;
+    currentScaleMultiplier_ = 1.0f;
+    orbitBounceTimer_ = 0.0f;
+    isOrbitBounceActive_ = false;
+    thrownScaleTimer_ = 0.0f;
+    thrownStartScaleMultiplier_ = GetOrbitScaleMultiplier();
+    hasHaloSlot_ = false;
+    orbitSlotPhaseOffset_ = 0.0f;
+    orbitTier_ = 0;
+    hasTargetOrbitAngle_ = false;
+    hasOrbitAnchor_ = false;
+
     state_ = DebrisState::Idle;
     targetObject_.reset();
     ownerObject_.reset();
@@ -410,12 +495,32 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
     }
 
     if (state_ == DebrisState::Pulled) {
+        CaptureBaseScaleIfNeeded();
+        ApplyScaleMultiplier(1.0f);
         pullTimer_ = 0.0f;
         hasPullStartOffset_ = false;
         hasLastTargetPos_ = false;
+        isOrbitBounceActive_ = false;
+        hasHaloSlot_ = false;
+        hasTargetOrbitAngle_ = false;
+        hasOrbitAnchor_ = false;
+    } else if (state_ == DebrisState::Orbiting) {
+        CaptureBaseScaleIfNeeded();
+        orbitBounceTimer_ = 0.0f;
+        isOrbitBounceActive_ = true;
+        ApplyScaleMultiplier(GetOrbitScaleMultiplier());
+    } else if (state_ == DebrisState::Idle) {
+        if (hasBaseScale_) {
+            ApplyScaleMultiplier(1.0f);
+        }
+        isOrbitBounceActive_ = false;
     }
 
     if (state_ == DebrisState::BossOrbiting) {
+        if (hasBaseScale_) {
+            ApplyScaleMultiplier(1.0f);
+        }
+        isOrbitBounceActive_ = false;
         bossOrbitAngleX_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
         bossOrbitAngleY_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
         bossOrbitAngleZ_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
@@ -426,6 +531,10 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
     }
 
     if (state_ == DebrisState::Thrown && gameObject_) {
+        CaptureBaseScaleIfNeeded();
+        isOrbitBounceActive_ = false;
+        thrownScaleTimer_ = 0.0f;
+        thrownStartScaleMultiplier_ = currentScaleMultiplier_;
         if (auto transform = GetTransform()) {
             throwOrigin_ = transform->GetWorldPosition();
         }
@@ -458,8 +567,35 @@ std::shared_ptr<Irufemi::Component> DebrisComponent::Clone() {
     return clone;
 }
 
-bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targetTransform, float pullSpeed,
-                                         float catchDistSq, float deltaTime) {
+Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::TransformComponent* targetTransform,
+                                                         float angle, float radius, int tier, float bobPhase) const {
+    if (!targetTransform) {
+        return {0.0f, 0.0f, 0.0f};
+    }
+
+    // 自機のロール・ピッチ（バンキング傾き）による振れを遮断し、水平面（Up = {0, 1, 0}）を安定キープ
+    Irufemi::Vector3 rawFwd = targetTransform->GetWorldForward();
+    Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
+    float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
+    forward =
+        (len > 0.001f) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
+    Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
+    Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
+
+    // GRAVITY DAZE 風 2段 Halo リング ＋ カメラ背面(-Z)扁平圧縮によるアクションコリドー保護
+    const float sideX = GetOrbitSideXScale();
+    const float rawX = std::cos(angle) * radius;
+    const float rawZ = std::sin(angle) * radius;
+    const float zScale = (rawZ < 0.0f) ? GetOrbitBackZScale() : GetOrbitFrontZScale();
+    const float baseY = (tier == 0) ? 0.85f : 1.35f;
+    const float bobY = std::sin(bobPhase) * 0.16f;
+
+    const Irufemi::Vector3 localOffset = {rawX * sideX, baseY + bobY, rawZ * zScale};
+    return right * localOffset.x + up * localOffset.y + forward * localOffset.z;
+}
+
+bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targetTransform, float sharedOrbitPhase,
+                                         float pullSpeed, float catchDistSq, float deltaTime) {
     (void)pullSpeed;
     (void)catchDistSq;
     auto transform = GetTransform();
@@ -468,28 +604,31 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
     }
 
     const Irufemi::Vector3 targetPos = targetTransform->GetWorldPosition();
-    const float pullYOffset = GetPullYOffset();
-    const Irufemi::Vector3 targetWithOffset = {targetPos.x, targetPos.y + pullYOffset, targetPos.z};
 
     // 初回フレームで自機基準の相対開始位置とカーブ方向を確定（自機の前進移動量に完全追従）
     if (!hasPullStartOffset_) {
-        pullStartOffset_ = transform->GetWorldPosition() - targetWithOffset;
+        pullStartOffset_ = transform->GetWorldPosition() - targetPos;
         pullTimer_ = 0.0f;
         pullArcSign_ = (Irufemi::Random::GeneratorFloat(-1.0f, 1.0f) >= 0.0f) ? 1.0f : -1.0f;
         hasPullStartOffset_ = true;
     }
 
     pullTimer_ += deltaTime;
+    idleTimeY_ += deltaTime * 2.2f;
 
     constexpr float kChargeDuration = 0.06f; // ① 初動「ため・重力捕捉」
     constexpr float kTravelDuration = 0.24f; // ② 急加速カーブ吸引
     constexpr float kTotalDuration = kChargeDuration + kTravelDuration;
 
     const float startDist = Irufemi::Math::Length(pullStartOffset_);
+    const float slotAngle = sharedOrbitPhase + orbitSlotPhaseOffset_;
+    const Irufemi::Vector3 endOffset =
+        ComputeHaloWorldOffset(targetTransform, slotAngle, orbitRadius_, orbitTier_, idleTimeY_);
+
     Irufemi::Vector3 currentOffset = pullStartOffset_;
 
     if (pullTimer_ < kChargeDuration) {
-        // ① 初動の「ため」: 重い質量が慣性に逆らって一瞬グッと浮き上がる
+        // ① 初動の「ため」: 重い質量が慣性に逆らって一瞬グッと浮き上がる（元サイズ1.0x維持で重量感を演出）
         float u = pullTimer_ / kChargeDuration;
         float liftY = std::sin(u * Irufemi::Math::PI * 0.5f) * 0.65f;
         float pushOut = 1.0f + 0.035f * std::sin(u * Irufemi::Math::PI);
@@ -498,18 +637,13 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
             pullStartOffset_.y * pushOut + liftY,
             pullStartOffset_.z * pushOut,
         };
+        ApplyScaleMultiplier(1.0f);
     } else {
-        // ② 重力井戸への急加速カーブ吸引（公転半径の端へシームレスに収束）
+        // ② 予約された2段Haloスロット座標へ直接カーブ吸引（着地時の位置・高さ段差ゼロ）
         float t = std::clamp((pullTimer_ - kChargeDuration) / kTravelDuration, 0.0f, 1.0f);
         float accel = t * t * (0.4f + 0.6f * t); // EaseInQuad と EaseInCubic の中間カーブ
-
-        // 到達目標点（開始水平方向の公転半径上）
-        Irufemi::Vector3 endOffset = {0.0f, 0.0f, orbitRadius_};
-        float horizLen = std::hypot(pullStartOffset_.x, pullStartOffset_.z);
-        if (horizLen > 0.001f) {
-            endOffset = {(pullStartOffset_.x / horizLen) * orbitRadius_, 0.0f,
-                         (pullStartOffset_.z / horizLen) * orbitRadius_};
-        }
+        float scaleSmooth = t * t * (3.0f - 2.0f * t);
+        ApplyScaleMultiplier(std::lerp(1.0f, GetOrbitScaleMultiplier(), scaleSmooth));
 
         Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + 0.65f, pullStartOffset_.z};
         currentOffset = {
@@ -518,19 +652,22 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
             std::lerp(startWithLift.z, endOffset.z, accel),
         };
 
-        // 重力流に沿う緩やかな横・上アーク膨らみ
+        // 重力流に沿う緩やかな横・上アーク膨らみ（t=1.0 で厳密に0へ収束）
         float arc = std::sin(t * Irufemi::Math::PI);
+        float horizLen = std::hypot(pullStartOffset_.x - endOffset.x, pullStartOffset_.z - endOffset.z);
         if (horizLen > 0.001f) {
-            float perpX = -pullStartOffset_.z / horizLen;
-            float perpZ = pullStartOffset_.x / horizLen;
-            float sideArc = (std::min)(startDist * 0.14f, 3.2f) * arc * pullArcSign_;
+            float dx = (pullStartOffset_.x - endOffset.x) / horizLen;
+            float dz = (pullStartOffset_.z - endOffset.z) / horizLen;
+            float perpX = -dz;
+            float perpZ = dx;
+            float sideArc = (std::min)(startDist * 0.14f, 3.0f) * arc * pullArcSign_;
             currentOffset.x += perpX * sideArc;
             currentOffset.z += perpZ * sideArc;
         }
-        currentOffset.y += (std::min)(startDist * 0.08f, 1.8f) * arc;
+        currentOffset.y += (std::min)(startDist * 0.07f, 1.5f) * arc;
     }
 
-    transform->SetWorldPosition(targetWithOffset + currentOffset);
+    transform->SetWorldPosition(targetPos + currentOffset);
 
     // 捕縛中の重量感ある回転加速
     Irufemi::Vector3 rot = transform->GetRotation();
@@ -538,8 +675,10 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
     rot.y += deltaTime * 4.5f;
     transform->SetRotation(rot);
 
-    // ③ 捕縛完了
+    // ③ 捕縛完了（スロット位置へ100%厳密に着地）
     if (pullTimer_ >= kTotalDuration) {
+        orbitAngle_ = slotAngle;
+        currentOrbitRadius_ = orbitRadius_;
         pullTimer_ = 0.0f;
         hasPullStartOffset_ = false;
         hasLastTargetPos_ = false;
@@ -555,64 +694,108 @@ void DebrisComponent::InitializeOrbitTransition(const Irufemi::TransformComponen
         return;
     }
 
-    // 自機の進行方向から水平な前進・右ベクトルを構築（機体のロール・ピッチ傾きによる振れを遮断）
-    Irufemi::Vector3 rawFwd = targetTransform->GetWorldForward();
-    Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
-    float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    forward =
-        (len > 0.001f) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
-    Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x}; // 水平右ベクトル
+    // 無重力慣性アンカーを自機現在位置で初期化し、引き寄せ完了フレームから一切の段差なく周回へ接続
+    orbitAnchorPos_ = targetTransform->GetWorldPosition();
+    hasOrbitAnchor_ = true;
 
-    // 自機から現在ガレキ位置への差分ベクトル
-    Irufemi::Vector3 diff = transform->GetWorldPosition() - targetTransform->GetWorldPosition();
-
-    float localX = Irufemi::Math::Dot(diff, right);
-    float localZ = Irufemi::Math::Dot(diff, forward);
-
-    // 自機の現在向きに対するローカル位相（角度）を逆算して設定（瞬間的な角度飛び・テレポートを根絶）
-    if (std::abs(localX) > 0.001f || std::abs(localZ) > 0.001f) {
-        orbitAngle_ = std::atan2(localZ, localX);
-        float currentDist = std::sqrt(localX * localX + localZ * localZ);
-        currentOrbitRadius_ = (std::max)(currentDist, 0.5f);
-    } else {
+    if (hasHaloSlot_) {
         currentOrbitRadius_ = orbitRadius_;
-    }
-}
-
-void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targetTransform, float orbitSpeed,
-                                        float deltaTime) {
-    auto transform = GetTransform();
-    if (!transform || !targetTransform) {
         return;
     }
 
-    // 1. 公転角度の更新
-    orbitAngle_ += orbitSpeed * deltaTime;
-
-    // 2. 指数平滑化 (Exponential Smoothing) によるフレームレート非依存の滑らかな半径遷移（ワープ防止）
-    float blendFactor = 1.0f - std::exp(-8.0f * deltaTime);
-    currentOrbitRadius_ = std::lerp(currentOrbitRadius_, orbitRadius_, blendFactor);
-
-    // 3. 水平安定化空間での軌道オフセット計算 (XZ平面円運動 + Y軸微小リサージュ波)
-    Irufemi::Vector3 localOffset = {std::cos(orbitAngle_) * currentOrbitRadius_,
-                                    std::sin(orbitAngle_ * 2.0f) * 0.5f + 1.0f,
-                                    std::sin(orbitAngle_) * currentOrbitRadius_};
-
-    // 4. 機体のロール・ピッチ（バンキング傾き）による振れを遮断し、水平面（Up = {0, 1, 0}）を安定キープ
+    // Haloスロット未予約の例外経路向けフォールバック逆算
     Irufemi::Vector3 rawFwd = targetTransform->GetWorldForward();
     Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
     float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
     forward =
         (len > 0.001f) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
-    Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
 
-    Irufemi::Vector3 worldOffset = right * localOffset.x + up * localOffset.y + forward * localOffset.z;
+    Irufemi::Vector3 diff = transform->GetWorldPosition() - targetTransform->GetWorldPosition();
+    float localX = Irufemi::Math::Dot(diff, right);
+    float localZ = Irufemi::Math::Dot(diff, forward);
 
-    Irufemi::Vector3 pos = targetTransform->GetWorldPosition() + worldOffset;
-    transform->SetWorldPosition(pos);
+    const float sideX = (std::max)(GetOrbitSideXScale(), 0.1f);
+    const float zScale = (localZ < 0.0f) ? (std::max)(GetOrbitBackZScale(), 0.1f)
+                                         : (std::max)(GetOrbitFrontZScale(), 0.1f);
+    const float normX = localX / sideX;
+    const float normZ = localZ / zScale;
 
-    // 5. 自転（Tumbling）回転の付与：公転に合わせてガレキ本体もタンブリング回転
+    if (std::abs(normX) > 0.001f || std::abs(normZ) > 0.001f) {
+        orbitAngle_ = std::atan2(normZ, normX);
+        float currentDist = std::sqrt(normX * normX + normZ * normZ);
+        currentOrbitRadius_ = (std::max)(currentDist, 0.5f);
+    } else {
+        currentOrbitRadius_ = orbitRadius_;
+    }
+}
+
+void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targetTransform,
+                                        const Irufemi::Vector3& cartDelta, float orbitSpeed, float deltaTime) {
+    auto transform = GetTransform();
+    if (!transform || !targetTransform) {
+        return;
+    }
+
+    // 1. 公転角度更新 ＋ 投擲・増減時の滑らかな等間隔リング再整列（最短角補間）
+    orbitAngle_ += orbitSpeed * deltaTime;
+    if (hasTargetOrbitAngle_) {
+        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+        float angleDiff = std::fmod(targetOrbitAngle_ - orbitAngle_ + Irufemi::Math::PI, kTwoPi);
+        if (angleDiff < 0.0f) {
+            angleDiff += kTwoPi;
+        }
+        angleDiff -= Irufemi::Math::PI;
+        float alignBlend = 1.0f - std::exp(-5.0f * deltaTime);
+        orbitAngle_ += angleDiff * alignBlend;
+    }
+
+    // 2. 無重力ボビング位相 ＆ 半径スムージング
+    idleTimeY_ += deltaTime * 2.2f;
+    float radiusBlend = 1.0f - std::exp(-8.0f * deltaTime);
+    currentOrbitRadius_ = std::lerp(currentOrbitRadius_, orbitRadius_, radiusBlend);
+
+    // 3. GRAVITY DAZE 風 無重力慣性ラグ追従：
+    //    高速レール前進分（cartDelta）は即時同期して後方置き去りを防ぎつつ、
+    //    自機の左右上下の飛行移動にはわずかな慣性遅れ（Spring Lag）を伴ってフワリと追従させる
+    const Irufemi::Vector3 targetPos = targetTransform->GetWorldPosition();
+    if (!hasOrbitAnchor_) {
+        orbitAnchorPos_ = targetPos;
+        hasOrbitAnchor_ = true;
+    } else {
+        orbitAnchorPos_ = orbitAnchorPos_ + cartDelta;
+        const float lagSpeed = (orbitTier_ == 0) ? 9.5f : 11.5f;
+        const float lagBlend = 1.0f - std::exp(-lagSpeed * deltaTime);
+        orbitAnchorPos_ = {
+            std::lerp(orbitAnchorPos_.x, targetPos.x, lagBlend),
+            std::lerp(orbitAnchorPos_.y, targetPos.y, lagBlend),
+            std::lerp(orbitAnchorPos_.z, targetPos.z, lagBlend),
+        };
+    }
+
+    // 4. 2段Haloオフセットを合成してワールド位置確定
+    const Irufemi::Vector3 worldOffset =
+        ComputeHaloWorldOffset(targetTransform, orbitAngle_, currentOrbitRadius_, orbitTier_, idleTimeY_);
+    transform->SetWorldPosition(orbitAnchorPos_ + worldOffset);
+
+    // 5. 回収完了スナップバウンス（3D局所重力波紋と同期して高密度圧縮の定着感を演出）
+    const float targetOrbitScale = GetOrbitScaleMultiplier();
+    if (isOrbitBounceActive_) {
+        constexpr float kBounceDuration = 0.14f;
+        orbitBounceTimer_ += deltaTime;
+        if (orbitBounceTimer_ >= kBounceDuration) {
+            isOrbitBounceActive_ = false;
+            ApplyScaleMultiplier(targetOrbitScale);
+        } else {
+            float u = orbitBounceTimer_ / kBounceDuration;
+            float bounce = std::sin(u * Irufemi::Math::PI) * (1.0f - u * 0.35f) * 0.11f;
+            ApplyScaleMultiplier(targetOrbitScale + bounce);
+        }
+    } else if (std::abs(currentScaleMultiplier_ - targetOrbitScale) > 0.001f) {
+        ApplyScaleMultiplier(targetOrbitScale);
+    }
+
+    // 6. 自転（Tumbling）回転の付与：公転に合わせてガレキ本体もタンブリング回転
     Irufemi::Vector3 currentRot = transform->GetRotation();
     currentRot.x += orbitSpeed * 1.5f * deltaTime;
     currentRot.y += orbitSpeed * 2.0f * deltaTime;
@@ -647,6 +830,19 @@ bool DebrisComponent::UpdateThrownMovement(float throwSpeed, float maxDistSq, fl
     auto transform = GetTransform();
     if (!transform) {
         return false;
+    }
+
+    // 投擲射出時のエネルギー解放膨張（0.12秒で圧縮サイズから元の迫力サイズへ高速復元）
+    constexpr float kExpandDuration = 0.12f;
+    const float targetThrownScale = GetThrownScaleMultiplier();
+    if (thrownScaleTimer_ < kExpandDuration) {
+        thrownScaleTimer_ += deltaTime;
+        float u = std::clamp(thrownScaleTimer_ / kExpandDuration, 0.0f, 1.0f);
+        float inv = 1.0f - u;
+        float easeOutCubic = 1.0f - inv * inv * inv;
+        ApplyScaleMultiplier(std::lerp(thrownStartScaleMultiplier_, targetThrownScale, easeOutCubic));
+    } else if (std::abs(currentScaleMultiplier_ - targetThrownScale) > 0.001f) {
+        ApplyScaleMultiplier(targetThrownScale);
     }
 
     Irufemi::Vector3 pos = transform->GetWorldPosition();

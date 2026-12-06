@@ -305,11 +305,6 @@ void GravityPlayerComponent::ExecutePullAction() {
             }
         }
         PlayRightHandGravityPulse();
-        if (auto engine = GetEngine()) {
-            if (auto ppManager = engine->GetPostProcessManager()) {
-                ppManager->TriggerGravityDistortion(CalculatePlayerScreenUV(), 0.12f, 0.48f, 1.2f, 0.03f);
-            }
-        }
         return; // ボスから奪った場合はフリーガレキは吸わない
     }
 
@@ -359,18 +354,13 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 引き寄せ成功時のコールバック ＆ 右手パルス ＆ 重力波ディストーションを発火
+    // 引き寄せ成功時のコールバック ＆ 右手パルスを発火（局所重力歪曲波紋は回収完了時にガレキ位置で発火）
     if (pulledDebris) {
         // TODO: ガレキ引き寄せ専用の短尺SEアセット（se_gravity_pull.mp3 等、0.25s前後）を用意して接続する
         if (onPullSucceededCallback_) {
             onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
         }
         PlayRightHandGravityPulse();
-        if (auto engine = GetEngine()) {
-            if (auto ppManager = engine->GetPostProcessManager()) {
-                ppManager->TriggerGravityDistortion(CalculatePlayerScreenUV(), 0.10f, 0.45f, 1.1f, 0.025f);
-            }
-        }
     }
 }
 

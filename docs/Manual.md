@@ -1529,8 +1529,31 @@ Unreal Engine の PostProcessVolume に相当するコンポーネントです�
 - **VoxelParticleComponent**: 敵やオブジェクト破壊時にブロック状のキューブ破片を四方へ飛散（事前プール32体、寿命・初速動的制御対応）。
 
 #### 5. EffectMaskComponent (個別オブジェクトマスク)
-特定オブジェクトに対してのみアウトラインやシルエット発光を適用するためのマスクバッファ登録コンポーネントです。
+特定オブジェクトに対してのみアウトラインやシルエット発光、局所的な空間歪曲（3Dビルボード Plane 等）を適用するためのマスクバッファ登録コンポーネントです。
 - **プール再利用・スロット枯渇防止（自動解放）**: `PostProcessManager` のカスタムエフェクトスロット（最大255）を浪費しないよう、**`OnDisable()` および `SetEnableEffectMask(false)` の呼び出し時に割り当て済みスロットを即時解放（`UnregisterCustomEffectParams`）**します。オブジェクトプールで使い回すエンティティにも安全にアタッチできます。
+- **個別 3D 局所重力歪曲 (`customEffectType = 29: kPostProcessMode_GravityDistortion`)**:
+  - 重力波紋・プリズム分光の共通数式は `GravityWarp.hlsli`（`EvaluateGravityRippleWave` / `EvaluateScreenGravityRipple` / `EvaluateLocalGravityRipple`）に体系化されており、既存の全画面 `ApplyGravityDistortion()` の表現には一切影響を与えません。
+  - 透明な `PrimitiveType::Plane`（`enableLighting = false`, `color.a = 0.0f`, `isTransparent = true`）に `EffectMaskComponent`（`customEffectType = 29`）を付与することで、画面全体ではなく **3D 空間上の任意位置に複数同時発火できる真円（アスペクト補正済み）の局所重力波紋** を描画できます。
+  - `PostProcess.PS.hlsl` のマスクアウトライン処理は `customEffectType == 29 && param3 > 0.0f` の局所歪曲 Plane のみをピンポイントで除外するため、他の既存マスクエフェクトに影響せず透明 Plane の四隅への誤アウトライン描画を防ぎます。
+  - `CustomEffectParams` に `param3 > 0.0f` を設定すると、グローバル設定ではなくインスタンス個別パラメータとして評価されます：
+    - `color1.x / color1.y`: 波紋中心のスクリーン UV `[0..1]`
+    - `param1`: 歪曲強度 (`intensity`)
+    - `param2`: 等方 UV 空間での波紋半径 (`radius`)
+    - `param3`: 波幅 (`waveWidth`、`> 0.0f` で個別モード有効)
+    - `param4`: 色収差ズレ量 (`chromaticRatio`)
+  ```cpp
+  auto maskComp = ripplePlane->AddComponent<Irufemi::EffectMaskComponent>();
+  maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+  maskComp->SetEnableEffectMask(true);
+
+  PostProcessManager::CustomEffectParams cParams{};
+  cParams.color1 = { centerU, centerV, 0.0f, 0.0f };
+  cParams.param1 = intensity;
+  cParams.param2 = radiusUV;
+  cParams.param3 = waveWidthUV; // > 0 で個別インスタンスパラメータを使用
+  cParams.param4 = chromaticRatio;
+  maskComp->SetCustomParams(cParams);
+  ```
 
 ---
 
@@ -1728,9 +1751,12 @@ for (const auto& vi : instances) {
 }
 ```
 
-4. **昇格 (Promote) と 降格 (Demote)**:
-   プレイヤーが近づいた、攻撃を当てた等のタイミングで、IDを指定して本物の `GameObject` に昇格させます。
+4. **昇格 (Promote) と 降格 (Demote) ／ プール事前確保 (`PrewarmPool`)**:
+   プレイヤーが近づいた、攻撃を当てた等のタイミングで、IDを指定して本物の `GameObject` に昇格させます。プレイ中の初回 `Promote()` スパイクを防ぎたい場合は、シーン遷移の `LoadingWait`（`Start()` / `StepPriming`）中に `PrewarmPool(count)` で必要個数だけ事前生成しておけます。
 ```cpp
+// LoadingWait 中に実体プールを必要分だけ事前確保（プレイ中の初回アロケーションを防止）
+virtualManager->PrewarmPool(8);
+
 // id を指定してGameObjectをプールから取得し、仮想インスタンスの座標を同期する
 auto realObj = virtualManager->Promote(id);
 if (realObj) {

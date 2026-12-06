@@ -85,6 +85,10 @@ void VirtualEntityManagerComponent::Setup(int poolSize, int maxVirtualInstances,
     }
 }
 
+size_t VirtualEntityManagerComponent::PrewarmPool(size_t count) {
+    return pool_ ? pool_->Prewarm(count) : 0;
+}
+
 int VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot,
                                                       const Irufemi::Vector3& scale) {
     if (freeIds_.empty()) {

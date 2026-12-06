@@ -20,7 +20,9 @@
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
 #include "Core/Type/PrimitiveType.h"
 #include "Renderer/Pipeline/PSOManager.h"
+#include "Renderer/PostProcess/PostProcessManager.h"
 #include "Player/TargetableComponent.h"
+#include "Player/GravityPlayerComponent.h"
 #include <cmath>
 #include <fstream>
 #include "Core/Utility/Log.h"
@@ -43,6 +45,8 @@ DebrisManagerComponent::~DebrisManagerComponent() {
 }
 
 void DebrisManagerComponent::OnDestroy() {
+    ResetAllCaptureRipples();
+    captureRipplePool_.clear();
     Irufemi::ConsoleCommandSystem::UnregisterCommand("spawn_debris");
     Irufemi::ConsoleCommandSystem::UnregisterCommand("clear_debris");
 }
@@ -68,6 +72,14 @@ void DebrisManagerComponent::OnRegisterProperties() {
     RegisterProperty("Debris Collider Radius", &colliderRadius_);
     RegisterProperty("Debris Aura Scale", &auraScale_);
     RegisterProperty("Max Throw Distance", &maxThrowDistance_);
+
+    RegisterPropertyRange("Orbit Scale Multiplier", &orbitScaleMultiplier_, 0.2f, 1.0f);
+    RegisterPropertyRange("Thrown Scale Multiplier", &thrownScaleMultiplier_, 0.5f, 1.5f);
+    RegisterPropertyRange("Orbit Aura Scale Ratio", &orbitAuraScaleRatio_, 0.3f, 1.5f);
+    RegisterPropertyRange("Orbit Back Z Scale", &orbitBackZScale_, 0.25f, 1.0f);
+    RegisterPropertyRange("Capture Ripple Radius", &captureRippleWorldRadius_, 0.5f, 6.0f);
+    RegisterPropertyRange("Capture Ripple Duration", &captureRippleDuration_, 0.1f, 1.0f);
+    RegisterPropertyRange("Capture Ripple Intensity", &captureRippleIntensity_, 0.01f, 0.3f);
 
     RegisterProperty("Auto Supply Enabled", &autoSupplyEnabled_);
     RegisterProperty("Target Field Count", &targetFieldCount_);
@@ -202,9 +214,33 @@ void DebrisManagerComponent::Start() {
             }
         }
     }
+
+    // LoadingWait（StepPriming）中にガレキ実体プールを必要分だけ事前生成（プレイ中初回回収時のスパイクを排除）
+    int maxOrbitCount = 10;
+    if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+        if (auto playerObj = scene->FindGameObject("Player")) {
+            if (auto gravityPlayer = playerObj->GetComponent<GravityPlayerComponent>()) {
+                maxOrbitCount = (std::max)(1, gravityPlayer->GetMaxOrbitCount());
+            }
+        }
+    }
+    if (!variations_.empty()) {
+        const size_t prewarmPerVar =
+            (std::max)(static_cast<size_t>(4),
+                       (static_cast<size_t>(maxOrbitCount) + variations_.size() - 1) / variations_.size() + 1);
+        for (auto& var : variations_) {
+            if (var.virtualManager) {
+                var.virtualManager->PrewarmPool(prewarmPerVar);
+            }
+        }
+    }
+
+    InitializeCaptureRipplePool();
 }
 
 void DebrisManagerComponent::ClearAllDebris() {
+    ResetAllCaptureRipples();
+    hasPrevCartWorldPos_ = false;
     hasInitialClusterSpawned_ = false;
     nextClusterSpawnDist_ = 0.0f;
     for (auto& var : variations_) {
@@ -542,10 +578,32 @@ void DebrisManagerComponent::Update() {
 #endif
 
     if (deltaTime > 0.0f) {
+        // 共通Halo公転位相を進め、PlayerCartの今フレーム移動量（レール前進分）を算出
+        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+        sharedOrbitPhase_ = std::fmod(sharedOrbitPhase_ + GetDebrisOrbitSpeed() * deltaTime, kTwoPi);
+        if (sharedOrbitPhase_ < 0.0f) {
+            sharedOrbitPhase_ += kTwoPi;
+        }
+
+        Irufemi::Vector3 cartDelta{0.0f, 0.0f, 0.0f};
+        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+            if (auto cartObj = scene->FindGameObject("PlayerCart")) {
+                if (auto cartTransform = cartObj->GetTransform()) {
+                    const Irufemi::Vector3 cartPos = cartTransform->GetWorldPosition();
+                    if (hasPrevCartWorldPos_) {
+                        cartDelta = cartPos - prevCartWorldPos_;
+                    }
+                    prevCartWorldPos_ = cartPos;
+                    hasPrevCartWorldPos_ = true;
+                }
+            }
+        }
+
         UpdatePulledDebris(deltaTime);
-        UpdateOrbitingDebris(deltaTime);
+        UpdateOrbitingDebris(deltaTime, cartDelta);
         UpdateBossOrbitingDebris(deltaTime);
         UpdateThrownDebris(deltaTime);
+        UpdateCaptureRipples(deltaTime, cartDelta);
 
         // --- 未回収（Idle状態）ガレキの微細ホバリング＆タンブリング自転 ---
         for (auto& var : variations_) {
@@ -570,15 +628,21 @@ void DebrisManagerComponent::Update() {
         }
     }
 
-    for (auto& debris : pendingReleases_) {
+    std::vector<std::shared_ptr<Irufemi::GameObject>> releasesToProcess;
+    std::vector<std::pair<int, int>> destroysToProcess;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        releasesToProcess.swap(pendingReleases_);
+        destroysToProcess.swap(pendingDestroys_);
+    }
+
+    for (auto& debris : releasesToProcess) {
         ReleaseDebris(debris);
     }
-    pendingReleases_.clear();
 
-    for (auto& pair : pendingDestroys_) {
+    for (auto& pair : destroysToProcess) {
         NotifyDestroyed(pair.first, pair.second);
     }
-    pendingDestroys_.clear();
 }
 
 std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::GetDebris(int variationIndex) {
@@ -647,7 +711,8 @@ void DebrisManagerComponent::ReleaseDebris(std::shared_ptr<Irufemi::GameObject> 
 
 void DebrisManagerComponent::MarkForRelease(std::shared_ptr<Irufemi::GameObject> debris) {
     if (debris) {
-        pendingReleases_.push_back(debris);
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        pendingReleases_.push_back(std::move(debris));
     }
 }
 
@@ -736,8 +801,13 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
         }
     };
 
-    // 1. 実体化済み Idle ガレキを評価
-    for (const auto* comp : activeIdleDebris_) {
+    // 1. 実体化済み Idle ガレキを評価（並列Update競合防止のためスナップショット取得）
+    std::vector<DebrisComponent*> idleSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        idleSnapshot = activeIdleDebris_;
+    }
+    for (const auto* comp : idleSnapshot) {
         if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
             continue;
         }
@@ -825,8 +895,13 @@ bool DebrisManagerComponent::FindNearestIdleDebrisPosition(const Irufemi::Vector
         return dot > 3.0f;
     };
 
-    // 1. 実体化 Idle ガレキを検索
-    for (const auto* comp : activeIdleDebris_) {
+    // 1. 実体化 Idle ガレキを検索（並列Update競合防止のためスナップショット取得）
+    std::vector<DebrisComponent*> idleSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        idleSnapshot = activeIdleDebris_;
+    }
+    for (const auto* comp : idleSnapshot) {
         if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
             continue;
         }
@@ -885,7 +960,12 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
     float maxDistSq = -1.0f;
     DebrisComponent* farthestComp = nullptr;
 
-    for (auto* comp : activeIdleDebris_) {
+    std::vector<DebrisComponent*> idleSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        idleSnapshot = activeIdleDebris_;
+    }
+    for (auto* comp : idleSnapshot) {
         if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
             continue;
         }
@@ -913,6 +993,7 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
 }
 
 void DebrisManagerComponent::MarkForDestroy(int virtualId, int variationIndex) {
+    std::lock_guard<std::mutex> lock(debrisListsMutex_);
     pendingDestroys_.push_back({virtualId, variationIndex});
 }
 
@@ -933,32 +1014,114 @@ std::vector<DebrisComponent*>* DebrisManagerComponent::GetDebrisList(DebrisState
 }
 
 void DebrisManagerComponent::RegisterDebris(DebrisComponent* debris, DebrisState state) {
+    std::lock_guard<std::mutex> lock(debrisListsMutex_);
     if (auto* list = GetDebrisList(state)) {
         list->push_back(debris);
     }
 }
 
 void DebrisManagerComponent::UnregisterDebris(DebrisComponent* debris, DebrisState state) {
+    std::lock_guard<std::mutex> lock(debrisListsMutex_);
     if (auto* list = GetDebrisList(state)) {
         Irufemi::Container::EraseSwap(*list, debris);
     }
+}
+
+void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
+    if (!debris) {
+        return;
+    }
+
+    constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+    auto normalizeAngle = [&](float a) {
+        if (!std::isfinite(a)) {
+            return 0.0f;
+        }
+        float r = std::fmod(a, kTwoPi);
+        return (r < 0.0f) ? (r + kTwoPi) : r;
+    };
+
+    std::vector<float> usedPhases;
+    int tier0Count = 0;
+    int tier1Count = 0;
+
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        usedPhases.reserve(orbitingDebris_.size() + pulledDebris_.size());
+
+        for (auto* d : orbitingDebris_) {
+            if (!d || d == debris) {
+                continue;
+            }
+            usedPhases.push_back(normalizeAngle(d->GetOrbitAngle() - sharedOrbitPhase_));
+            if (d->GetOrbitTier() == 0) {
+                ++tier0Count;
+            } else {
+                ++tier1Count;
+            }
+        }
+        for (auto* d : pulledDebris_) {
+            if (!d || d == debris || !d->HasHaloSlot()) {
+                continue;
+            }
+            usedPhases.push_back(normalizeAngle(d->GetOrbitSlotPhaseOffset()));
+            if (d->GetOrbitTier() == 0) {
+                ++tier0Count;
+            } else {
+                ++tier1Count;
+            }
+        }
+    }
+
+    // 下段（胸高さ）と上段（肩〜頭上）が常に交互バランスになるよう少ない段を選択
+    int chosenTier = (tier0Count <= tier1Count) ? 0 : 1;
+
+    float chosenPhase = 0.0f; // 1個目は自機の右横へスマートに着地
+    if (!usedPhases.empty()) {
+        std::sort(usedPhases.begin(), usedPhases.end());
+        float bestGap = -1.0f;
+        float bestMid = 0.0f;
+        const size_t n = usedPhases.size();
+        for (size_t i = 0; i < n; ++i) {
+            float a = usedPhases[i];
+            float b = (i + 1 < n) ? usedPhases[i + 1] : (usedPhases[0] + kTwoPi);
+            float gap = b - a;
+            if (gap > bestGap) {
+                bestGap = gap;
+                bestMid = normalizeAngle(a + gap * 0.5f);
+            }
+        }
+        chosenPhase = bestMid;
+    }
+
+    debris->SetHaloSlot(chosenPhase, chosenTier);
 }
 
 void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
     float catchDistSq = GetCatchDistanceSq();
     float pullSpeed = GetDebrisPullSpeed();
 
+    std::vector<DebrisComponent*> pulledSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        pulledSnapshot = pulledDebris_;
+    }
+
     std::vector<DebrisComponent*> caughtDebris;
 
-    for (int i = (int)pulledDebris_.size() - 1; i >= 0; --i) {
-        DebrisComponent* debris = pulledDebris_[i];
-        if (!debris || !debris->GetGameObject()) {
+    for (int i = static_cast<int>(pulledSnapshot.size()) - 1; i >= 0; --i) {
+        DebrisComponent* debris = pulledSnapshot[i];
+        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Pulled) {
             continue;
+        }
+
+        if (!debris->HasHaloSlot()) {
+            AssignHaloSlotForPull(debris);
         }
 
         if (auto target = debris->GetTarget().lock()) {
             if (auto targetTransform = target->GetComponent<Irufemi::TransformComponent>()) {
-                if (debris->UpdatePullMovement(targetTransform, pullSpeed, catchDistSq, deltaTime)) {
+                if (debris->UpdatePullMovement(targetTransform, sharedOrbitPhase_, pullSpeed, catchDistSq, deltaTime)) {
                     caughtDebris.push_back(debris);
                 }
             }
@@ -966,27 +1129,298 @@ void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
     }
 
     for (auto* debris : caughtDebris) {
+        if (!debris || debris->GetState() != DebrisState::Pulled) {
+            continue;
+        }
         if (auto target = debris->GetTarget().lock()) {
             if (auto targetTransform = target->GetComponent<Irufemi::TransformComponent>()) {
                 debris->InitializeOrbitTransition(targetTransform);
             }
         }
+        if (auto debrisTransform = debris->GetTransform()) {
+            SpawnCaptureRipple(debrisTransform->GetWorldPosition());
+        }
         debris->SetState(DebrisState::Orbiting);
     }
 }
 
-void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime) {
+void DebrisManagerComponent::InitializeCaptureRipplePool() {
+    if (!captureRipplePool_.empty() || !gameObject_) {
+        return;
+    }
+
+    auto scene = gameObject_->GetScene();
+    if (!scene) {
+        return;
+    }
+
+    // プールサイズは自機のガレキ所持最大数を動的参照（Single Source of Truth）
+    int poolSize = 10;
+    if (auto playerObj = scene->FindGameObject("Player")) {
+        if (auto gravityPlayer = playerObj->GetComponent<GravityPlayerComponent>()) {
+            poolSize = (std::max)(1, gravityPlayer->GetMaxOrbitCount());
+        }
+    }
+
+    // BaseScene の並列 Update 下で PlayerCart スレッドとの競合を完全に避けるため、
+    // DebrisManager 自身の子として保持し、レール前進追従は毎フレームの cartDelta 加算で行う
+    auto parentObj = gameObject_->shared_from_this();
+
+    captureRipplePool_.reserve(static_cast<size_t>(poolSize));
+    const float diameter = captureRippleWorldRadius_ * 2.0f;
+
+    for (int i = 0; i < poolSize; ++i) {
+        auto rippleObj = std::make_shared<Irufemi::GameObject>("CaptureRipplePlane_" + std::to_string(i));
+        rippleObj->SetIsSerializable(false);
+        rippleObj->SetHideInHierarchy(true);
+
+        if (auto t = rippleObj->GetTransform()) {
+            t->SetPosition({0.0f, 0.0f, 0.0f});
+            t->SetScale({diameter, diameter, 1.0f});
+        }
+
+        auto prim = rippleObj->AddComponent<Irufemi::PrimitiveRendererComponent>();
+        auto maskComp = rippleObj->AddComponent<Irufemi::EffectMaskComponent>();
+
+        // 先にシーンツリーへ接続してから PrimitiveRendererComponent の初期化完了を保証し、
+        // 完全透過 Plane 設定（SetTexture("") / SetEnableLighting(false) / alpha=0）を確実に反映する
+        parentObj->AddChild(rippleObj);
+        if (!prim->GetRenderable()) {
+            prim->Initialize();
+        }
+        prim->SetShape(Irufemi::PrimitiveType::Plane);
+        prim->SetTexture("");
+        prim->SetEnableLighting(false);
+        prim->SetColor({0.0f, 0.85f, 1.0f, 0.0f});
+        prim->SetIsTransparent(true);
+
+        maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+        maskComp->SetEnableEffectMask(false);
+        rippleObj->SetIsActive(false);
+
+        CaptureRippleInstance inst;
+        inst.obj = rippleObj;
+        inst.maskComp = maskComp.get();
+        inst.worldPos = {0.0f, 0.0f, 0.0f};
+        inst.isActive = false;
+        inst.elapsed = 0.0f;
+        inst.duration = captureRippleDuration_;
+        captureRipplePool_.push_back(std::move(inst));
+    }
+}
+
+void DebrisManagerComponent::SpawnCaptureRipple(const Irufemi::Vector3& worldPos) {
+    if (captureRipplePool_.empty()) {
+        InitializeCaptureRipplePool();
+    }
+    if (captureRipplePool_.empty()) {
+        return;
+    }
+
+    // 非アクティブなスロットを優先使用し、全使用中のみ最も経過時間の長いスロットを再利用
+    CaptureRippleInstance* selected = nullptr;
+    float maxElapsed = -1.0f;
+    for (auto& inst : captureRipplePool_) {
+        if (!inst.isActive) {
+            selected = &inst;
+            break;
+        }
+        if (inst.elapsed > maxElapsed) {
+            maxElapsed = inst.elapsed;
+            selected = &inst;
+        }
+    }
+    if (!selected || !selected->obj || !selected->maskComp) {
+        return;
+    }
+
+    selected->isActive = true;
+    selected->elapsed = 0.0f;
+    selected->duration = (std::max)(0.05f, captureRippleDuration_);
+    selected->worldPos = worldPos;
+    selected->obj->SetIsActive(true);
+
+    if (auto t = selected->obj->GetTransform()) {
+        const float diameter = captureRippleWorldRadius_ * 2.0f;
+        t->SetWorldPosition(worldPos);
+        t->SetWorldScale({diameter, diameter, 1.0f});
+    }
+
+    selected->maskComp->SetCustomEffectType(29);
+    selected->maskComp->SetEnableEffectMask(true);
+
+    // 発火フレームの初期パラメータを即時同期（1フレーム遅延によるデフォルト描画を防止）
+    UpdateCaptureRipples(0.0f, {0.0f, 0.0f, 0.0f});
+}
+
+void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta) {
+    if (captureRipplePool_.empty()) {
+        return;
+    }
+
+    auto engine = GetEngine();
+    auto camMgr = engine ? engine->GetCameraManager() : nullptr;
+    auto camera = camMgr ? camMgr->GetActiveCamera() : nullptr;
+
+    Irufemi::Matrix4x4 viewMat{};
+    Irufemi::Matrix4x4 viewProj{};
+    Irufemi::Vector3 camRot{0.0f, 0.0f, 0.0f};
+    float halfTanFov = 0.41421356f; // tan(45deg / 2)
+    if (camera) {
+        viewMat = camera->GetViewMatrix();
+        viewProj = camera->GetViewProjectionMatrix3D();
+        camRot = camera->GetRotate();
+        halfTanFov = (std::max)(std::tan(camera->GetFovY() * 0.5f), 0.05f);
+    }
+
+    const float diameter = captureRippleWorldRadius_ * 2.0f;
+
+    for (auto& inst : captureRipplePool_) {
+        if (!inst.isActive) {
+            continue;
+        }
+        if (!inst.obj || !inst.maskComp) {
+            inst.isActive = false;
+            continue;
+        }
+
+        inst.elapsed += deltaTime;
+        if (inst.elapsed >= inst.duration) {
+            inst.isActive = false;
+            inst.elapsed = 0.0f;
+            inst.maskComp->SetEnableEffectMask(false);
+            inst.obj->SetIsActive(false);
+            continue;
+        }
+
+        auto t = inst.obj->GetTransform();
+        if (!t || !camera) {
+            continue;
+        }
+
+        // レール前進移動量（cartDelta）を同期加算し、カメラ正面を向くビルボード姿勢へ更新
+        inst.worldPos = inst.worldPos + cartDelta;
+        t->SetWorldPosition(inst.worldPos);
+        t->SetWorldRotation(camRot);
+        t->SetWorldScale({diameter, diameter, 1.0f});
+
+        const Irufemi::Vector3 worldPos = inst.worldPos;
+        const Irufemi::Vector3 viewPos = Irufemi::Math::Transform(worldPos, viewMat);
+        const float depth = viewPos.z;
+
+        PostProcessManager::CustomEffectParams cParams{};
+        if (depth <= 0.15f) {
+            // カメラ背後・ニアクリップ直近時は安全に歪曲無効化
+            cParams.param1 = 0.0f;
+            cParams.param3 = 0.001f;
+            inst.maskComp->SetCustomParams(cParams);
+            continue;
+        }
+
+        const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
+        const float centerU = (clipPos.x + 1.0f) * 0.5f;
+        const float centerV = (1.0f - clipPos.y) * 0.5f;
+
+        // ワールド半径 R_world に対応する等方UV空間半径 R_uv を厳密算出（Planeエッジ見切れゼロ）
+        const float radiusUV = captureRippleWorldRadius_ / (2.0f * depth * halfTanFov);
+        const float maxRadiusUV = radiusUV * 0.76f;
+        const float waveWidthUV = (std::max)(radiusUV * 0.22f, 0.002f);
+
+        const float progress = std::clamp(inst.elapsed / inst.duration, 0.0f, 1.0f);
+        const float easeOut = 1.0f - (1.0f - progress) * (1.0f - progress);
+        const float fade = std::sin((1.0f - progress) * Irufemi::Math::PI * 0.5f);
+
+        cParams.color1 = {centerU, centerV, 0.0f, 0.0f};
+        cParams.param1 = captureRippleIntensity_ * fade;
+        cParams.param2 = maxRadiusUV * easeOut;
+        cParams.param3 = waveWidthUV;
+        cParams.param4 = captureRippleChromatic_ * (1.0f - progress);
+        inst.maskComp->SetCustomParams(cParams);
+    }
+}
+
+void DebrisManagerComponent::ResetAllCaptureRipples() {
+    for (auto& inst : captureRipplePool_) {
+        inst.isActive = false;
+        inst.elapsed = 0.0f;
+        if (inst.maskComp) {
+            inst.maskComp->SetEnableEffectMask(false);
+        }
+        if (inst.obj) {
+            inst.obj->SetIsActive(false);
+        }
+    }
+}
+
+void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta) {
     float orbitSpeed = GetDebrisOrbitSpeed();
 
-    for (int i = (int)orbitingDebris_.size() - 1; i >= 0; --i) {
-        DebrisComponent* debris = orbitingDebris_[i];
-        if (!debris || !debris->GetGameObject()) {
+    std::vector<DebrisComponent*> orbitingSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        orbitingSnapshot = orbitingDebris_;
+    }
+
+    // 2個以上の周回時は現在の並び順を保ったまま等間隔（2π / N）の目標角を算出して滑らかに再整列
+    // （投擲で歯抜けになってもワープや交差なしで美しい Halo リングを維持）
+    if (orbitingSnapshot.size() >= 2) {
+        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+        auto normalizeAngle = [&](float a) {
+            if (!std::isfinite(a)) {
+                return 0.0f;
+            }
+            float r = std::fmod(a, kTwoPi);
+            return (r < 0.0f) ? (r + kTwoPi) : r;
+        };
+
+        std::vector<std::pair<float, DebrisComponent*>> sorted;
+        sorted.reserve(orbitingSnapshot.size());
+        for (auto* debris : orbitingSnapshot) {
+            if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Orbiting) {
+                continue;
+            }
+            sorted.emplace_back(normalizeAngle(debris->GetOrbitAngle() - sharedOrbitPhase_), debris);
+        }
+
+        if (sorted.size() >= 2) {
+            std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+
+            const size_t n = sorted.size();
+            const float step = kTwoPi / static_cast<float>(n);
+            float sumSin = 0.0f;
+            float sumCos = 0.0f;
+            for (size_t i = 0; i < n; ++i) {
+                float shift = sorted[i].first - step * static_cast<float>(i);
+                sumSin += std::sin(shift);
+                sumCos += std::cos(shift);
+            }
+            const float baseShift = std::atan2(sumSin, sumCos);
+
+            for (size_t i = 0; i < n; ++i) {
+                float targetAngle = sharedOrbitPhase_ + baseShift + step * static_cast<float>(i);
+                sorted[i].second->SetTargetOrbitAngle(targetAngle);
+            }
+        } else if (sorted.size() == 1) {
+            sorted[0].second->ClearTargetOrbitAngle();
+        }
+    } else {
+        // 単独周回時は再整列ターゲットを解除し、現在の公転角から自由に公転継続
+        for (auto* debris : orbitingSnapshot) {
+            if (debris) {
+                debris->ClearTargetOrbitAngle();
+            }
+        }
+    }
+
+    for (int i = static_cast<int>(orbitingSnapshot.size()) - 1; i >= 0; --i) {
+        DebrisComponent* debris = orbitingSnapshot[i];
+        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Orbiting) {
             continue;
         }
 
         if (auto target = debris->GetTarget().lock()) {
             if (auto targetTransform = target->GetComponent<Irufemi::TransformComponent>()) {
-                debris->UpdatePlayerOrbit(targetTransform, orbitSpeed, deltaTime);
+                debris->UpdatePlayerOrbit(targetTransform, cartDelta, orbitSpeed, deltaTime);
             }
         }
     }
@@ -996,9 +1430,15 @@ void DebrisManagerComponent::UpdateBossOrbitingDebris(float deltaTime) {
     float shieldRotationSpeed = 1.0f;
     float currentRadiusBase = GetBossShieldRadius();
 
-    for (int i = (int)bossOrbitingDebris_.size() - 1; i >= 0; --i) {
-        DebrisComponent* debris = bossOrbitingDebris_[i];
-        if (!debris || !debris->GetGameObject()) {
+    std::vector<DebrisComponent*> bossSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        bossSnapshot = bossOrbitingDebris_;
+    }
+
+    for (int i = static_cast<int>(bossSnapshot.size()) - 1; i >= 0; --i) {
+        DebrisComponent* debris = bossSnapshot[i];
+        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::BossOrbiting) {
             continue;
         }
 
@@ -1024,9 +1464,15 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
         }
     }
 
-    for (int i = (int)thrownDebris_.size() - 1; i >= 0; --i) {
-        DebrisComponent* debris = thrownDebris_[i];
-        if (!debris || !debris->GetGameObject()) {
+    std::vector<DebrisComponent*> thrownSnapshot;
+    {
+        std::lock_guard<std::mutex> lock(debrisListsMutex_);
+        thrownSnapshot = thrownDebris_;
+    }
+
+    for (int i = static_cast<int>(thrownSnapshot.size()) - 1; i >= 0; --i) {
+        DebrisComponent* debris = thrownSnapshot[i];
+        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Thrown) {
             continue;
         }
         auto transform = debris->GetTransform();

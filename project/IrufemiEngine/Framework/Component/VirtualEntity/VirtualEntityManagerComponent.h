@@ -74,6 +74,14 @@ public:
     void Setup(int poolSize, int maxVirtualInstances, std::function<std::shared_ptr<GameObject>()> factory);
 
     /**
+     * @brief 内部ObjectPoolの未生成スロットを指定個数だけ事前生成（プリウォーム）する
+     * @details シーン遷移中のLoadingWait（StepPriming）等で呼ぶことで、プレイ中の初回Promote時アロケーションスパイクを防止します。
+     * @param count 事前生成する最大個数
+     * @return 実際に生成した個数
+     */
+    size_t PrewarmPool(size_t count);
+
+    /**
      * @brief 仮想インスタンスを追加する
      * @return 割り当てられたID
      */

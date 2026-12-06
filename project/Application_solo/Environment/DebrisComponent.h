@@ -203,29 +203,63 @@ public:
     float GetEnemyDamage() const;
 
     /**
-     * @brief プレイヤーへの引き寄せ移動を更新する
+     * @brief 引き寄せ完了時に自機の現在相対位置から初期公転角度と半径を滑らかに接続する（ワープ防止）
      * @param targetTransform 自機のTransformコンポーネント
+     */
+    void InitializeOrbitTransition(const Irufemi::TransformComponent* targetTransform);
+
+    /**
+     * @brief Halo周回スロットの予約パラメータを設定する（引き寄せ着地〜周回接続用）
+     * @param phaseOffset 共通公転位相からの相対角度オフセット（ラジアン）
+     * @param tier 段インデックス（0: 下段/胸高さ, 1: 上段/肩〜頭上高さ）
+     */
+    void SetHaloSlot(float phaseOffset, int tier) {
+        orbitSlotPhaseOffset_ = phaseOffset;
+        orbitTier_ = tier;
+        hasHaloSlot_ = true;
+    }
+
+    bool HasHaloSlot() const {
+        return hasHaloSlot_;
+    }
+    float GetOrbitSlotPhaseOffset() const {
+        return orbitSlotPhaseOffset_;
+    }
+    int GetOrbitTier() const {
+        return orbitTier_;
+    }
+    float GetOrbitAngle() const {
+        return orbitAngle_;
+    }
+    void SetTargetOrbitAngle(float targetAngle) {
+        targetOrbitAngle_ = targetAngle;
+        hasTargetOrbitAngle_ = true;
+    }
+    void ClearTargetOrbitAngle() {
+        hasTargetOrbitAngle_ = false;
+    }
+
+    /**
+     * @brief プレイヤーへの引き寄せ移動を更新する（予約Haloスロットへ直接カーブ吸引）
+     * @param targetTransform 自機のTransformコンポーネント
+     * @param sharedOrbitPhase Haloリングの現在共通公転位相
      * @param pullSpeed 引き寄せ速度
      * @param catchDistSq キャッチ判定の二乗距離
      * @param deltaTime フレーム経過時間
      * @return キャッチ完了（オービットへ遷移すべき）なら true
      */
-    bool UpdatePullMovement(const Irufemi::TransformComponent* targetTransform, float pullSpeed, float catchDistSq,
-                            float deltaTime);
+    bool UpdatePullMovement(const Irufemi::TransformComponent* targetTransform, float sharedOrbitPhase, float pullSpeed,
+                            float catchDistSq, float deltaTime);
 
     /**
-     * @brief プレイヤー周辺での公転位置・姿勢を自機の姿勢（Right/Up/Forward）に合わせて更新する
+     * @brief プレイヤー周辺での公転位置・姿勢を無重力慣性ラグ付きで更新する
      * @param targetTransform 自機のTransformコンポーネント（位置・向き）
+     * @param cartDelta レール前進（PlayerCart）による今フレームのワールド移動量
      * @param orbitSpeed 公転角速度
      * @param deltaTime フレーム経過時間
      */
-    void UpdatePlayerOrbit(const Irufemi::TransformComponent* targetTransform, float orbitSpeed, float deltaTime);
-
-    /**
-     * @brief 引き寄せ完了時に自機の現在相対位置から初期公転角度と半径を滑らかに接続する（ワープ防止）
-     * @param targetTransform 自機のTransformコンポーネント
-     */
-    void InitializeOrbitTransition(const Irufemi::TransformComponent* targetTransform);
+    void UpdatePlayerOrbit(const Irufemi::TransformComponent* targetTransform, const Irufemi::Vector3& cartDelta,
+                           float orbitSpeed, float deltaTime);
 
     /**
      * @brief ボス周辺でのシールド公転位置・姿勢を更新する
@@ -298,10 +332,53 @@ private:
     float GetCatchDistanceSq() const;
     float GetBossShieldRadius() const;
     float GetPullYOffset() const;
+    float GetOrbitScaleMultiplier() const;
+    float GetThrownScaleMultiplier() const;
+    float GetOrbitAuraScaleRatio() const;
+    float GetPullAuraScaleRatio() const;
+    float GetThrownAuraScaleRatio() const;
+    float GetOrbitSideXScale() const;
+    float GetOrbitFrontZScale() const;
+    float GetOrbitBackZScale() const;
+
+    /**
+     * @brief フィールド配置時の個体ベーススケールを未記録なら記録する
+     */
+    void CaptureBaseScaleIfNeeded();
+
+    /**
+     * @brief 個体ベーススケールに倍率を掛けて Transform へ反映する
+     * @param multiplier ベーススケールに対する倍率
+     */
+    void ApplyScaleMultiplier(float multiplier);
+
+    /**
+     * @brief 指定角度・半径・段に対する自機基準Haloスロットのワールドオフセットを算出する（引き寄せ着地・周回共通）
+     */
+    Irufemi::Vector3 ComputeHaloWorldOffset(const Irufemi::TransformComponent* targetTransform, float angle,
+                                            float radius, int tier, float bobPhase) const;
 
     // Orbit Radiusは動的に設定されるためローカルに保持
     float orbitRadius_ = 2.0f;
     float currentOrbitRadius_ = 2.0f; ///< 遷移スムージング用の現在公転半径 (ワープ防止)
+
+    // Halo スロット整列 ＆ 無重力慣性追従（GRAVITY DAZE 風）
+    float orbitSlotPhaseOffset_ = 0.0f;                     ///< 共有公転位相からの予約角度オフセット
+    int orbitTier_ = 0;                                     ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
+    bool hasHaloSlot_ = false;                              ///< Haloスロット予約済みフラグ
+    float targetOrbitAngle_ = 0.0f;                         ///< 再整列時の目標公転角
+    bool hasTargetOrbitAngle_ = false;                      ///< 再整列目標角の有効フラグ
+    Irufemi::Vector3 orbitAnchorPos_ = {0.0f, 0.0f, 0.0f};  ///< 無重力慣性ラグ付き追従アンカー
+    bool hasOrbitAnchor_ = false;                           ///< 追従アンカー初期化済みフラグ
+
+    // 重力圧縮スケーリング（Idle 1.0x 維持 → Orbiting 圧縮 → Thrown 高速復元）
+    Irufemi::Vector3 baseScale_ = {0.85f, 0.85f, 0.85f}; ///< フィールド配置時の元の個体スケール
+    bool hasBaseScale_ = false;                          ///< 個体ベーススケール記録済みフラグ
+    float currentScaleMultiplier_ = 1.0f;                ///< 現在のスケール倍率
+    float orbitBounceTimer_ = 0.0f;                      ///< 回収完了時の弾性スナップバウンス経過時間
+    bool isOrbitBounceActive_ = false;                   ///< 回収バウンス再生中フラグ
+    float thrownScaleTimer_ = 0.0f;                      ///< 投擲射出時の解放膨張経過時間
+    float thrownStartScaleMultiplier_ = 0.45f;           ///< 投擲開始時点のスケール倍率
 
     // 内部状態
     float baseIdleY_ = 0.0f;
