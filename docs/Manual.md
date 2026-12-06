@@ -1536,21 +1536,23 @@ Unreal Engine の PostProcessVolume に相当するコンポーネントです�
   - 透明な `PrimitiveType::Plane`（`enableLighting = false`, `color.a = 0.0f`, `isTransparent = true`）に `EffectMaskComponent`（`customEffectType = 29`）を付与することで、画面全体ではなく **3D 空間上の任意位置に複数同時発火できる真円（アスペクト補正済み）の局所重力波紋** を描画できます。
   - `PostProcess.PS.hlsl` のマスクアウトライン処理は `customEffectType == 29 && param3 > 0.0f` の局所歪曲 Plane のみをピンポイントで除外するため、他の既存マスクエフェクトに影響せず透明 Plane の四隅への誤アウトライン描画を防ぎます。
   - `CustomEffectParams` に `param3 > 0.0f` を設定すると、グローバル設定ではなくインスタンス個別パラメータとして評価されます：
-    - `color1.x / color1.y`: 波紋中心のスクリーン UV `[0..1]`
+    - `color1.x / color1.y`: 捕縛中心のスクリーン UV `[0..1]`
+    - `color1.z`: 再生進捗 `progress [0..1]`（前半で内向き収束、後半で脈動解放）
+    - `color1.w`: ノイズ位相シード `seed`（複数同時発火時のうねり差別化）
     - `param1`: 歪曲強度 (`intensity`)
-    - `param2`: 等方 UV 空間での波紋半径 (`radius`)
-    - `param3`: 波幅 (`waveWidth`、`> 0.0f` で個別モード有効)
-    - `param4`: 色収差ズレ量 (`chromaticRatio`)
+    - `param2`: Plane 内に収まる等方 UV 最大半径 (`maxRadiusUV`)
+    - `param3`: 個別 3D 局所モード有効フラグ（`> 0.0f` で有効）
+    - `param4`: RGB 色収差ズレ量 (`chromaticRatio`)
   ```cpp
   auto maskComp = ripplePlane->AddComponent<Irufemi::EffectMaskComponent>();
   maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
   maskComp->SetEnableEffectMask(true);
 
   PostProcessManager::CustomEffectParams cParams{};
-  cParams.color1 = { centerU, centerV, 0.0f, 0.0f };
+  cParams.color1 = { centerU, centerV, progress, seed };
   cParams.param1 = intensity;
-  cParams.param2 = radiusUV;
-  cParams.param3 = waveWidthUV; // > 0 で個別インスタンスパラメータを使用
+  cParams.param2 = maxRadiusUV;
+  cParams.param3 = 1.0f; // > 0 で個別3D局所重力異常モード有効
   cParams.param4 = chromaticRatio;
   maskComp->SetCustomParams(cParams);
   ```

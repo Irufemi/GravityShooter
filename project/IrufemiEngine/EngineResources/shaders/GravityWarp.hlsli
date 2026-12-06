@@ -152,21 +152,110 @@ GravityRippleResult EvaluateScreenGravityRipple(float2 uv, float2 center, float 
 }
 
 /**
- * @brief 3D局所マスク用（アスペクト比補正済み・真円基準）の重力波紋を評価する
+ * @brief 3D局所マスク用（アスペクト比補正済み・重力異常ディストーション）を評価する
+ * @details 単調な正円水波から脱却し、以下の3要素を統合して重力空間の捕縛・圧縮を表現する:
+ *          1. 2系統流動Simplexノイズによる有機的な時空のうねり・擬似法線屈折
+ *          2. 特異点への重力移流（内向きピンチ＋極座標重力渦スワール）と収束→反発の2拍モーション
+ *          3. 波面勾配の極性（外側＝赤/オレンジ、内側＝シアン/青）に応じたスペクトルフリンジ分光発光＋RGB色収差
  * @param uv 正規化スクリーンUV [0..1]
- * @param center 波紋中心UV [0..1]
+ * @param center 捕縛中心UV [0..1]
  * @param aspect レンダーターゲットのアスペクト比 (width / height)
- * @param radius 波紋半径（高さ基準の等方UV空間）
+ * @param maxRadiusUV Plane内に収まる高さ基準の等方最大半径
  * @param intensity 歪曲強度
- * @param waveWidth 波面幅（高さ基準の等方UV空間）
+ * @param progress 再生進捗 [0..1]
+ * @param seed スロット固有ノイズ位相シード
  * @param chromaticRatio RGB色収差比率
  */
-GravityRippleResult EvaluateLocalGravityRipple(float2 uv, float2 center, float aspect, float radius, float intensity, float waveWidth, float chromaticRatio) {
+GravityRippleResult EvaluateLocalGravityRipple(float2 uv, float2 center, float aspect, float maxRadiusUV, float intensity, float progress, float seed, float chromaticRatio) {
+    GravityRippleResult result;
+    result.uvOffset = float2(0.0f, 0.0f);
+    result.chromaticOffset = float2(0.0f, 0.0f);
+    result.prismGlow = float3(0.0f, 0.0f, 0.0f);
+    result.isActive = false;
+
+    if (intensity <= 0.0001f || maxRadiusUV <= 0.0001f) {
+        return result;
+    }
+
     float safeAspect = max(aspect, 0.0001f);
+    float2 invAspect = float2(rcp(safeAspect), 1.0f);
     float2 delta = (uv - center) * float2(safeAspect, 1.0f);
     float dist = length(delta);
-    float2 uvDir = (dist > 0.0001f) ? ((delta / dist) * float2(rcp(safeAspect), 1.0f)) : float2(0.0f, 0.0f);
-    return EvaluateGravityRippleWave(dist, radius, intensity, waveWidth, chromaticRatio, uvDir);
+    float rNorm = dist / maxRadiusUV;
+
+    // Plane内接円の外側は完全に無加工でバイパス（四角いエッジ見切れを1pxも出さない）
+    if (rNorm >= 1.0f || dist <= 0.0001f) {
+        return result;
+    }
+
+    float boundaryMask = 1.0f - smoothstep(0.66f, 0.98f, rNorm);
+    boundaryMask = boundaryMask * boundaryMask;
+    if (boundaryMask <= 0.0001f) {
+        return result;
+    }
+
+    float2 radDir = delta / dist;
+    float2 tanDir = float2(-radDir.y, radDir.x);
+
+    // 1. 2系統の対向流動Simplexノイズによる有機的な時空のうねり ＆ 擬似法線勾配
+    float2 localP = delta / maxRadiusUV;
+    float flowT = progress * 2.6f + seed * 13.7f;
+    float n1 = snoise(localP * 3.1f + float2(flowT, -flowT * 0.65f));
+    float n2 = snoise(localP * 6.2f + float2(-flowT * 0.85f + seed * 5.3f, flowT * 1.15f));
+    float turb = n1 * 0.65f + n2 * 0.35f;
+    float2 noiseGrad = float2(n1 - n2 * 0.5f, n2 + n1 * 0.5f);
+
+    // 2. 2拍の重力捕縛エンベロープ（前半0..0.35: 内向き収束 / 後半0.35..1.0: 臨界脈動・空間復元）
+    float p = saturate(progress);
+    float implosionPhase = saturate(p / 0.35f);
+    float releasePhase = saturate((p - 0.35f) / 0.65f);
+    float wellEnvelope = (p < 0.35f) ? sin(implosionPhase * 1.5707963f) : pow(1.0f - releasePhase, 1.45f);
+
+    // [A] 特異点への重力移流（内向きピンチ屈折）＋ 極座標重力渦（空間のねじれ）
+    float wellProfile = 1.0f - smoothstep(0.0f, 0.86f, rNorm);
+    wellProfile = wellProfile * wellProfile;
+    float pinchDisp = wellProfile * wellEnvelope * intensity * (0.85f + turb * 0.35f);
+    float swirlDisp = wellProfile * (1.0f - rNorm) * wellEnvelope * intensity * 0.55f;
+
+    // [B] 乱流ノイズで有機的に歪んだ重力異常波面（外周0.80 -> コア0.24へ収束後、0.46へ脈動解放）
+    float ringCenterNorm = (p < 0.35f)
+        ? lerp(0.80f, 0.24f, implosionPhase * implosionPhase)
+        : lerp(0.24f, 0.46f, 1.0f - pow(1.0f - releasePhase, 2.0f));
+    float distortedR = rNorm + turb * 0.14f;
+    float ringWidthNorm = 0.20f;
+    float dRing = abs(distortedR - ringCenterNorm);
+    float ringMask = saturate(1.0f - dRing / ringWidthNorm);
+    ringMask = ringMask * ringMask;
+
+    float signedSlope = sin(clamp((distortedR - ringCenterNorm) / ringWidthNorm, -1.0f, 1.0f) * 3.14159265f) * ringMask;
+    float ringDisp = signedSlope * wellEnvelope * intensity * 1.20f;
+
+    // 最終UV変位（動径ピンチ＋うねる波面＋極座標スワール＋擬似法線ゆらぎ）
+    float2 rawDisp = radDir * (pinchDisp + ringDisp)
+                   + tanDir * swirlDisp
+                   + noiseGrad * (wellProfile * wellEnvelope * intensity * 0.22f);
+    result.uvOffset = rawDisp * invAspect * boundaryMask;
+
+    // 3. RGB色収差（動径＋接線方向への重力プリズム分散）
+    float2 rawChromatic = radDir * (ringMask * 1.35f + wellProfile * 0.55f)
+                        + tanDir * (wellProfile * 0.35f);
+    result.chromaticOffset = rawChromatic * invAspect * (wellEnvelope * chromaticRatio * boundaryMask);
+
+    // 4. スペクトルフリンジ（波面勾配の外側＝赤/オレンジ、内側＝シアン/青の分光発光）
+    float fringeSlope = signedSlope * wellEnvelope + (wellProfile * wellEnvelope * turb * 0.30f);
+    float redGlow   = saturate(fringeSlope * 1.55f);
+    float blueGlow  = saturate(-fringeSlope * 1.65f);
+    float greenGlow = saturate(abs(fringeSlope) * 0.55f);
+    float3 spectrumFringe = float3(redGlow * 1.20f, greenGlow * 0.65f, blueGlow * 1.30f)
+                          * (ringMask * 0.78f + wellProfile * 0.18f);
+
+    // 特異点コア外周への繊細な重力オーラ（GravityWarp共通パレット）
+    float coreEdge = wellProfile * (1.0f - wellProfile) * 4.0f;
+    float3 gravityEdgeGlow = GetGravityAuraColor(wellEnvelope * 0.85f).rgb * (coreEdge * 0.28f * wellEnvelope);
+
+    result.prismGlow = (spectrumFringe + gravityEdgeGlow) * boundaryMask;
+    result.isActive = true;
+    return result;
 }
 
 #endif // GRAVITY_WARP_HLSLI

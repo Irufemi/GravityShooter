@@ -1275,7 +1275,8 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
 
     const float diameter = captureRippleWorldRadius_ * 2.0f;
 
-    for (auto& inst : captureRipplePool_) {
+    for (size_t slotIdx = 0; slotIdx < captureRipplePool_.size(); ++slotIdx) {
+        auto& inst = captureRipplePool_[slotIdx];
         if (!inst.isActive) {
             continue;
         }
@@ -1321,20 +1322,17 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
         const float centerU = (clipPos.x + 1.0f) * 0.5f;
         const float centerV = (1.0f - clipPos.y) * 0.5f;
 
-        // ワールド半径 R_world に対応する等方UV空間半径 R_uv を厳密算出（Planeエッジ見切れゼロ）
+        // ワールド半径 R_world に対応する等方UV空間最大半径 R_uv を厳密算出（Planeエッジ見切れゼロ）
         const float radiusUV = captureRippleWorldRadius_ / (2.0f * depth * halfTanFov);
-        const float maxRadiusUV = radiusUV * 0.76f;
-        const float waveWidthUV = (std::max)(radiusUV * 0.22f, 0.002f);
-
+        const float maxRadiusUV = radiusUV * 0.88f;
         const float progress = std::clamp(inst.elapsed / inst.duration, 0.0f, 1.0f);
-        const float easeOut = 1.0f - (1.0f - progress) * (1.0f - progress);
-        const float fade = std::sin((1.0f - progress) * Irufemi::Math::PI * 0.5f);
+        const float slotSeed = static_cast<float>(slotIdx + 1) * 0.73f;
 
-        cParams.color1 = {centerU, centerV, 0.0f, 0.0f};
-        cParams.param1 = captureRippleIntensity_ * fade;
-        cParams.param2 = maxRadiusUV * easeOut;
-        cParams.param3 = waveWidthUV;
-        cParams.param4 = captureRippleChromatic_ * (1.0f - progress);
+        cParams.color1 = {centerU, centerV, progress, slotSeed};
+        cParams.param1 = captureRippleIntensity_;
+        cParams.param2 = maxRadiusUV;
+        cParams.param3 = 1.0f; // > 0 で個別3D局所重力異常モード有効
+        cParams.param4 = captureRippleChromatic_;
         inst.maskComp->SetCustomParams(cParams);
     }
 }
