@@ -16,7 +16,8 @@ class BossComponent;
 
 /**
  * @class BossStatusHUDComponent
- * @brief ボス戦闘中に画面上部へボスHPバー（後追いGhost Bar・被弾フラッシュ付）およびシールド状態を表示するHUDコンポーネント
+ * @brief ボス戦闘中に画面上部へボスHPバー（後追いGhost
+ * Bar・被弾フラッシュ付）およびシールド状態を表示するHUDコンポーネント
  */
 class BossStatusHUDComponent : public Irufemi::Component {
 public:

@@ -351,9 +351,9 @@ private:
     bool hasInitialClusterSpawned_ = false; ///< 開幕初期クラスター配置済みフラグ
 
     // --- Shared Halo Orbit State (GRAVITY DAZE 風 動的等間隔リング管理) ---
-    float sharedOrbitPhase_ = 0.0f;                              ///< 自機周囲Haloリングの共通公転位相（ラジアン）
-    Irufemi::Vector3 prevCartWorldPos_ = {0.0f, 0.0f, 0.0f};     ///< PlayerCart前フレームワールド座標（レール前進同期用）
-    bool hasPrevCartWorldPos_ = false;                           ///< PlayerCart前フレーム座標の有効フラグ
+    float sharedOrbitPhase_ = 0.0f;                          ///< 自機周囲Haloリングの共通公転位相（ラジアン）
+    Irufemi::Vector3 prevCartWorldPos_ = {0.0f, 0.0f, 0.0f}; ///< PlayerCart前フレームワールド座標（レール前進同期用）
+    bool hasPrevCartWorldPos_ = false;                       ///< PlayerCart前フレーム座標の有効フラグ
 
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
     std::vector<std::pair<int, int>> pendingDestroys_;

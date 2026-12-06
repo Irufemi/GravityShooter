@@ -771,10 +771,9 @@ void StageIntroDirectorComponent::SetHUDActive(bool active) {
         return;
     }
 
-    const char* kIntroHudObjects[] = {"Reticle",          "LockonMarkerUI",           "HUD_PlayerStatusRoot",
-                                      "HUD_ScoreHeader",  "HUD_ScoreText",            "HUD_KillsText",
-                                      "HUD_HitPopText",   "HUD_HitPopScore",          "HUD_ControlGuideContainer",
-                                      "HUD_DebrisPullHint"};
+    const char* kIntroHudObjects[] = {
+        "Reticle",       "LockonMarkerUI", "HUD_PlayerStatusRoot", "HUD_ScoreHeader",           "HUD_ScoreText",
+        "HUD_KillsText", "HUD_HitPopText", "HUD_HitPopScore",      "HUD_ControlGuideContainer", "HUD_DebrisPullHint"};
     for (const char* name : kIntroHudObjects) {
         if (auto obj = scene->FindGameObject(name)) {
             obj->SetActive(active);

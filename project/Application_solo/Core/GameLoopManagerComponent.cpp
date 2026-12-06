@@ -332,8 +332,7 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
     if (!hasWarned30Sec_ && currentDist >= warning30SecDist_) {
         hasWarned30Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-            scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING",
-                                          L"30 SECONDS LEFT — DESTROY IT NOW!",
+            scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING", L"30 SECONDS LEFT — DESTROY IT NOW!",
                                           {1.0f, 0.45f, 0.15f, 1.0f}, 3.0f);
         }
     }
@@ -341,8 +340,7 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
     if (!hasWarned10Sec_ && currentDist >= warning10SecDist_) {
         hasWarned10Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-            scoreMgr->TriggerCenterBanner(L"CRITICAL // FINAL 10 SECONDS!",
-                                          L"TARGET APPROACHING ESCAPE BOUNDARY!",
+            scoreMgr->TriggerCenterBanner(L"CRITICAL // FINAL 10 SECONDS!", L"TARGET APPROACHING ESCAPE BOUNDARY!",
                                           {1.0f, 0.15f, 0.15f, 1.0f}, 2.8f);
         }
     }
@@ -362,8 +360,7 @@ void GameLoopManagerComponent::OnBossEscaped() {
     escapeResultTimer_ = 0.0f;
 
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-        scoreMgr->TriggerCenterBanner(L"MISSION FAILED // TARGET ESCAPED",
-                                      L"GRAVITY SINGULARITY LOST...",
+        scoreMgr->TriggerCenterBanner(L"MISSION FAILED // TARGET ESCAPED", L"GRAVITY SINGULARITY LOST...",
                                       {1.0f, 0.15f, 0.2f, 1.0f}, 2.2f);
     }
 

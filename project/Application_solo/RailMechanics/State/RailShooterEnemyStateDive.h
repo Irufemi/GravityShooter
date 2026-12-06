@@ -20,11 +20,11 @@ public:
     }
 
 private:
-    float chargeStartDist_ = 50.0f;                 ///< タメ開始時の距離オフセット (m)
-    float startDist_ = 50.0f;                       ///< 突撃開始時の自機との距離オフセット (m)
-    Irufemi::Vector2 startOffset_ = {0.0f, 0.0f};   ///< 突撃開始時のローカルXYオフセット
-    Irufemi::Vector2 targetOffset_ = {0.0f, 0.0f};  ///< 突撃開始時にロックした自機のローカルXYオフセット
-    float diveTimer_ = 0.0f;                        ///< ステート経過時間
-    bool hasLaunched_ = false;                      ///< タメ完了し急加速突撃へ移行したか
+    float chargeStartDist_ = 50.0f;                  ///< タメ開始時の距離オフセット (m)
+    float startDist_ = 50.0f;                        ///< 突撃開始時の自機との距離オフセット (m)
+    Irufemi::Vector2 startOffset_ = {0.0f, 0.0f};    ///< 突撃開始時のローカルXYオフセット
+    Irufemi::Vector2 targetOffset_ = {0.0f, 0.0f};   ///< 突撃開始時にロックした自機のローカルXYオフセット
+    float diveTimer_ = 0.0f;                         ///< ステート経過時間
+    bool hasLaunched_ = false;                       ///< タメ完了し急加速突撃へ移行したか
     static constexpr float kChargeDuration_ = 0.45f; ///< タメ（予備動作）の所要時間 (秒)
 };

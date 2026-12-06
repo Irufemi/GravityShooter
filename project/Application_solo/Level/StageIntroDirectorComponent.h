@@ -122,8 +122,8 @@ private:
     StageIntroState introState_ = StageIntroState::WarpIn;
     float stateTimer_ = 0.0f;
     bool hasInitializedShip_ = false;
-    bool hasTriggeredBreach_ = false; ///< 重力の壁突破インパルス発火済みフラグ
-    float breachTimer_ = 0.0f;        ///< 突破フラッシュの経過タイマー
+    bool hasTriggeredBreach_ = false;  ///< 重力の壁突破インパルス発火済みフラグ
+    float breachTimer_ = 0.0f;         ///< 突破フラッシュの経過タイマー
     float skipPauseGraceTimer_ = 0.0f; ///< イントロスキップ直後のポーズ誤爆防止タイマー
 
     std::weak_ptr<Irufemi::GameObject> shipObj_;

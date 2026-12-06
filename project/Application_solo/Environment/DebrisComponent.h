@@ -371,13 +371,13 @@ private:
     float currentOrbitRadius_ = 2.0f; ///< 遷移スムージング用の現在公転半径 (ワープ防止)
 
     // Halo スロット整列 ＆ 無重力慣性追従（GRAVITY DAZE 風）
-    float orbitSlotPhaseOffset_ = 0.0f;                     ///< 共有公転位相からの予約角度オフセット
-    int orbitTier_ = 0;                                     ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
-    bool hasHaloSlot_ = false;                              ///< Haloスロット予約済みフラグ
-    float targetOrbitAngle_ = 0.0f;                         ///< 再整列時の目標公転角
-    bool hasTargetOrbitAngle_ = false;                      ///< 再整列目標角の有効フラグ
-    Irufemi::Vector3 orbitAnchorPos_ = {0.0f, 0.0f, 0.0f};  ///< 無重力慣性ラグ付き追従アンカー
-    bool hasOrbitAnchor_ = false;                           ///< 追従アンカー初期化済みフラグ
+    float orbitSlotPhaseOffset_ = 0.0f;                    ///< 共有公転位相からの予約角度オフセット
+    int orbitTier_ = 0;                                    ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
+    bool hasHaloSlot_ = false;                             ///< Haloスロット予約済みフラグ
+    float targetOrbitAngle_ = 0.0f;                        ///< 再整列時の目標公転角
+    bool hasTargetOrbitAngle_ = false;                     ///< 再整列目標角の有効フラグ
+    Irufemi::Vector3 orbitAnchorPos_ = {0.0f, 0.0f, 0.0f}; ///< 無重力慣性ラグ付き追従アンカー
+    bool hasOrbitAnchor_ = false;                          ///< 追従アンカー初期化済みフラグ
 
     // 重力圧縮スケーリング（Idle 1.0x 維持 → Orbiting 圧縮 → Thrown 高速復元）
     Irufemi::Vector3 baseScale_ = {0.85f, 0.85f, 0.85f}; ///< フィールド配置時の元の個体スケール

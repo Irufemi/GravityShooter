@@ -339,8 +339,7 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
         skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, 4.0f});
     }
 
-    auto fitAndPlaceLeft = [&](const std::shared_ptr<Irufemi::GameObject>& obj, float textW, float yPos,
-                               float availW) {
+    auto fitAndPlaceLeft = [&](const std::shared_ptr<Irufemi::GameObject>& obj, float textW, float yPos, float availW) {
         if (!obj) {
             return;
         }

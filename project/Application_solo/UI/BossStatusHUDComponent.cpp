@@ -246,8 +246,8 @@ void BossStatusHUDComponent::Update() {
     bool shouldShow = false;
     if (cachedBossComp_ && !bossObj_.expired()) {
         if (auto bossObj = bossObj_.lock()) {
-            shouldShow = bossObj->GetIsActive() && cachedBossComp_->IsCombatActive() &&
-                         (cachedBossComp_->GetHp() > 0.0f);
+            shouldShow =
+                bossObj->GetIsActive() && cachedBossComp_->IsCombatActive() && (cachedBossComp_->GetHp() > 0.0f);
         }
     }
 
@@ -325,13 +325,14 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
         }
     }
 
-    if (statusSubText_ && (isExposed != wasCoreExposed_ || shieldCount != lastShieldCount_ || hpPercent != lastHpPercent_)) {
+    if (statusSubText_ &&
+        (isExposed != wasCoreExposed_ || shieldCount != lastShieldCount_ || hpPercent != lastHpPercent_)) {
         if (isExposed) {
             statusSubText_->SetText(L"CORE VULNERABLE  //  HP " + std::to_wstring(hpPercent) + L"%");
             statusSubText_->SetColor({1.0f, 0.88f, 0.35f, 0.95f});
         } else {
-            statusSubText_->SetText(L"SHIELD: " + std::to_wstring(shieldCount) + L" / " +
-                                    std::to_wstring(maxShields) + L"  [STRIP SHIELD TO EXPOSE CORE]");
+            statusSubText_->SetText(L"SHIELD: " + std::to_wstring(shieldCount) + L" / " + std::to_wstring(maxShields) +
+                                    L"  [STRIP SHIELD TO EXPOSE CORE]");
             statusSubText_->SetColor({0.40f, 0.90f, 1.0f, 0.85f});
         }
     }

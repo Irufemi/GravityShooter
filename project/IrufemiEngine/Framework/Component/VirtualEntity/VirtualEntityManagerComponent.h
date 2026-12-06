@@ -75,7 +75,8 @@ public:
 
     /**
      * @brief 内部ObjectPoolの未生成スロットを指定個数だけ事前生成（プリウォーム）する
-     * @details シーン遷移中のLoadingWait（StepPriming）等で呼ぶことで、プレイ中の初回Promote時アロケーションスパイクを防止します。
+     * @details
+     * シーン遷移中のLoadingWait（StepPriming）等で呼ぶことで、プレイ中の初回Promote時アロケーションスパイクを防止します。
      * @param count 事前生成する最大個数
      * @return 実際に生成した個数
      */

@@ -106,8 +106,7 @@ void DebrisComponent::ApplyScaleMultiplier(float multiplier) {
     CaptureBaseScaleIfNeeded();
     currentScaleMultiplier_ = multiplier;
     if (auto transform = GetTransform()) {
-        transform->SetScale(
-            {baseScale_.x * multiplier, baseScale_.y * multiplier, baseScale_.z * multiplier});
+        transform->SetScale({baseScale_.x * multiplier, baseScale_.y * multiplier, baseScale_.z * multiplier});
     }
 }
 
@@ -720,8 +719,8 @@ void DebrisComponent::InitializeOrbitTransition(const Irufemi::TransformComponen
     float localZ = Irufemi::Math::Dot(diff, forward);
 
     const float sideX = (std::max)(GetOrbitSideXScale(), 0.1f);
-    const float zScale = (localZ < 0.0f) ? (std::max)(GetOrbitBackZScale(), 0.1f)
-                                         : (std::max)(GetOrbitFrontZScale(), 0.1f);
+    const float zScale =
+        (localZ < 0.0f) ? (std::max)(GetOrbitBackZScale(), 0.1f) : (std::max)(GetOrbitFrontZScale(), 0.1f);
     const float normX = localX / sideX;
     const float normZ = localZ / zScale;
 

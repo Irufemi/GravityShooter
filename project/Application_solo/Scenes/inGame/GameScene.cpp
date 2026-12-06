@@ -47,7 +47,8 @@ void GameScene::Initialize(IrufemiEngine* engine) {
             // 2. スコアHUD & ポップアップ & プレイヤーHUD - NotoSansJP
             fm->PrecacheTextSync(hudFontId, L"// DATA: SCORE 0123456789 KILLS: +pts CHAIN x HIT!!");
             fm->PrecacheTextSync(hudFontId, L"// HULL INTEGRITY DEBRIS % (0123456789/10)");
-            fm->PrecacheTextSync(hudFontId, L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
+            fm->PrecacheTextSync(hudFontId,
+                                 L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
 
             // 3. リザルト画面 & ゲームオーバー - toro_glitch
             fm->PrecacheTextSync(resultFontId,
@@ -125,8 +126,8 @@ void GameScene::SetHUDActive(bool active) {
     if (auto lockon = FindGameObject("LockonMarkerUI")) {
         lockon->SetActive(active);
     }
-    const char* kScoreHudObjects[] = {"HUD_ScoreHeader",   "HUD_ScoreText",   "HUD_KillsText",
-                                      "HUD_HitPopText",    "HUD_HitPopScore", "HUD_ControlGuideContainer",
+    const char* kScoreHudObjects[] = {"HUD_ScoreHeader",    "HUD_ScoreText",        "HUD_KillsText",
+                                      "HUD_HitPopText",     "HUD_HitPopScore",      "HUD_ControlGuideContainer",
                                       "HUD_DebrisPullHint", "HUD_PlayerStatusRoot", "HUD_CenterBanner",
                                       "HUD_CenterSubBanner"};
     for (const char* name : kScoreHudObjects) {

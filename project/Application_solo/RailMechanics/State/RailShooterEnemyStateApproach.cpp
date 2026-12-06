@@ -37,8 +37,7 @@ void RailShooterEnemyStateApproach::Update(RailShooterEnemyComponent* enemy, flo
     stateTimer_ += dt;
     // 特攻機（DiveBomber）は編隊接近を見せた後、50m付近で Dive ステートへ移行する
     const bool readyToDive =
-        (enemy->GetBehaviorType() == EnemyBehaviorType::DiveBomber) &&
-        (currentDist <= 50.0f || stateTimer_ >= 1.0f);
+        (enemy->GetBehaviorType() == EnemyBehaviorType::DiveBomber) && (currentDist <= 50.0f || stateTimer_ >= 1.0f);
     if (readyToDive || std::abs(currentDist - targetDist) < 2.0f || stateTimer_ >= 3.0f) {
         if (enemy->GetBehaviorType() == EnemyBehaviorType::DiveBomber) {
             enemy->ChangeState(std::make_unique<RailShooterEnemyStateDive>());
