@@ -43,7 +43,7 @@ public: // 内部定数・構造体
      * @struct SimulationParams
      * @brief 定数バッファ (HLSL b0 整合用)
      */
-    static constexpr float kMinDeltaTime = 0.0001f;             ///< 数値発散・ゼロ除算防止用の最小タイムステップ閾値
+    static constexpr float kMinDeltaTime = 0.0001f;              ///< 数値発散・ゼロ除算防止用の最小タイムステップ閾値
     static constexpr float kDefaultFluidTimestep = 1.0f / 60.0f; ///< 初期値および極小dt時の安定化フォールバックステップ
 
     struct alignas(256) SimulationParams {

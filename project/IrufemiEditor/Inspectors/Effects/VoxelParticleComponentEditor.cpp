@@ -122,9 +122,9 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::Combo("##Particle Type", &currentType, particleTypes, IM_ARRAYSIZE(particleTypes))) {
                 auto oldType = emitterParams.particleType;
                 auto newType = static_cast<uint32_t>(currentType);
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldType, newType,
-                    [voxelComponent](uint32_t v) { voxelComponent->GetEmitterParams().particleType = v; });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldType, newType, [voxelComponent](uint32_t v) {
+                    voxelComponent->GetEmitterParams().particleType = v;
+                });
             }
             ImGui::PopItemWidth();
 
@@ -135,14 +135,14 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::DragFloat("##LifeTime", &emitterParams.lifeTime, 0.1f, 0.1f, 10.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &emitterParams.lifeTime,
-                [voxelComponent](float v) { voxelComponent->GetEmitterParams().lifeTime = v; });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &emitterParams.lifeTime, [voxelComponent](float v) {
+                voxelComponent->GetEmitterParams().lifeTime = v;
+            });
             ComponentUIHelpers::DrawPropertyResetButton("##LifeReset", emitterParams.lifeTime != 2.0f, [&]() {
                 float oldV = voxelComponent->GetEmitterParams().lifeTime;
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 2.0f,
-                    [voxelComponent](float v) { voxelComponent->GetEmitterParams().lifeTime = v; });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 2.0f, [voxelComponent](float v) {
+                    voxelComponent->GetEmitterParams().lifeTime = v;
+                });
             });
 
             ImGui::TableNextRow();
@@ -152,14 +152,14 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::DragFloat("##Gravity", &emitterParams.gravity, 0.1f, -20.0f, 100.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &emitterParams.gravity,
-                [voxelComponent](float v) { voxelComponent->GetEmitterParams().gravity = v; });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &emitterParams.gravity, [voxelComponent](float v) {
+                voxelComponent->GetEmitterParams().gravity = v;
+            });
             ComponentUIHelpers::DrawPropertyResetButton("##GravReset", emitterParams.gravity != 9.8f, [&]() {
                 float oldV = voxelComponent->GetEmitterParams().gravity;
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 9.8f,
-                    [voxelComponent](float v) { voxelComponent->GetEmitterParams().gravity = v; });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 9.8f, [voxelComponent](float v) {
+                    voxelComponent->GetEmitterParams().gravity = v;
+                });
             });
 
             ImGui::TableNextRow();
@@ -169,14 +169,14 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::DragFloat("##Dispersion", &emitterParams.dispersion, 0.1f, 0.0f, 100.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &emitterParams.dispersion,
-                [voxelComponent](float v) { voxelComponent->GetEmitterParams().dispersion = v; });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &emitterParams.dispersion, [voxelComponent](float v) {
+                voxelComponent->GetEmitterParams().dispersion = v;
+            });
             ComponentUIHelpers::DrawPropertyResetButton("##DispReset", emitterParams.dispersion != 1.0f, [&]() {
                 float oldV = voxelComponent->GetEmitterParams().dispersion;
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 1.0f,
-                    [voxelComponent](float v) { voxelComponent->GetEmitterParams().dispersion = v; });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 1.0f, [voxelComponent](float v) {
+                    voxelComponent->GetEmitterParams().dispersion = v;
+                });
             });
 
             ImGui::TableNextRow();
@@ -186,14 +186,14 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::DragFloat("##Convergence", &emitterParams.convergence, 0.01f, 0.0f, 1.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &emitterParams.convergence,
-                [voxelComponent](float v) { voxelComponent->GetEmitterParams().convergence = v; });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &emitterParams.convergence, [voxelComponent](float v) {
+                voxelComponent->GetEmitterParams().convergence = v;
+            });
             ComponentUIHelpers::DrawPropertyResetButton("##ConvReset", emitterParams.convergence != 0.0f, [&]() {
                 float oldV = voxelComponent->GetEmitterParams().convergence;
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 0.0f,
-                    [voxelComponent](float v) { voxelComponent->GetEmitterParams().convergence = v; });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 0.0f, [voxelComponent](float v) {
+                    voxelComponent->GetEmitterParams().convergence = v;
+                });
             });
 
             ComponentUIHelpers::EndPropertyTable();

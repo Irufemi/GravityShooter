@@ -78,8 +78,8 @@ void MeshRendererComponentEditor::Draw(Component* component, EditorActionManager
                 ImGui::Text("%s", comp->GetModelName().c_str());
             }
 
-            if (auto newModelName = ComponentUIHelpers::AcceptDroppedAssetPath(
-                    {".obj", ".gltf", ".fbx", ".glb"}, {"resources/model/"})) {
+            if (auto newModelName = ComponentUIHelpers::AcceptDroppedAssetPath({".obj", ".gltf", ".fbx", ".glb"},
+                                                                               {"resources/model/"})) {
                 std::string oldModel = comp->GetModelName();
                 ComponentUIHelpers::PushInstantUndo(actionManager, oldModel, *newModelName,
                                                     [comp](const std::string& v) { comp->LoadModel(v); });

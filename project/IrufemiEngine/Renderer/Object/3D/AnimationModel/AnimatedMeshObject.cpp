@@ -256,9 +256,8 @@ void AnimatedMeshObject::Draw() {
             drawVbvs_[i].BufferLocation += vertexOffset * sizeof(VertexData);
             drawVbvs_[i].SizeInBytes = static_cast<UINT>(m->cpuModel->meshes[i].vertices.size() * sizeof(VertexData));
 
-            engine_->GetDrawManager()->SubmitStandard3D(
-                res.get(), &drawVbvs_[i], castShadows_,
-                skinCluster_.skinnedVertexResource[frameIndex].Get());
+            engine_->GetDrawManager()->SubmitStandard3D(res.get(), &drawVbvs_[i], castShadows_,
+                                                        skinCluster_.skinnedVertexResource[frameIndex].Get());
 
             vertexOffset += static_cast<uint32_t>(m->cpuModel->meshes[i].vertices.size());
         } else {
@@ -283,8 +282,8 @@ void AnimatedMeshObject::DrawOutlineMask() {
             outlineVbvs_[i].SizeInBytes =
                 static_cast<UINT>(m->cpuModel->meshes[i].vertices.size() * sizeof(VertexData));
 
-            engine_->GetDrawManager()->SubmitOutlineMask(
-                res.get(), &outlineVbvs_[i], skinCluster_.skinnedVertexResource[frameIndex].Get());
+            engine_->GetDrawManager()->SubmitOutlineMask(res.get(), &outlineVbvs_[i],
+                                                         skinCluster_.skinnedVertexResource[frameIndex].Get());
 
             vertexOffset += static_cast<uint32_t>(m->cpuModel->meshes[i].vertices.size());
         } else {

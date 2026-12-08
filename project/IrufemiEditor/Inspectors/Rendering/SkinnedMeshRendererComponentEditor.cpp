@@ -74,22 +74,20 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
                                     }));
 
                                 ImGui::SliderFloat("Roughness", &overMat->roughness, 0.0f, 1.0f);
-                                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &overMat->roughness,
-                                                                      [comp, i](float v) {
-                                                                          if (ObjMaterial* m =
-                                                                                  comp->GetMaterialOverrideMutable(i)) {
-                                                                              m->roughness = v;
-                                                                          }
-                                                                      });
+                                ComponentUIHelpers::CheckUndoRedoDrag(
+                                    actionManager, &overMat->roughness, [comp, i](float v) {
+                                        if (ObjMaterial* m = comp->GetMaterialOverrideMutable(i)) {
+                                            m->roughness = v;
+                                        }
+                                    });
 
                                 ImGui::SliderFloat("Metallic", &overMat->metallic, 0.0f, 1.0f);
-                                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &overMat->metallic,
-                                                                      [comp, i](float v) {
-                                                                          if (ObjMaterial* m =
-                                                                                  comp->GetMaterialOverrideMutable(i)) {
-                                                                              m->metallic = v;
-                                                                          }
-                                                                      });
+                                ComponentUIHelpers::CheckUndoRedoDrag(
+                                    actionManager, &overMat->metallic, [comp, i](float v) {
+                                        if (ObjMaterial* m = comp->GetMaterialOverrideMutable(i)) {
+                                            m->metallic = v;
+                                        }
+                                    });
 
                                 bool enableLighting = overMat->enableLighting;
                                 if (ImGui::Checkbox("Enable Lighting", &enableLighting)) {

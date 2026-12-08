@@ -220,21 +220,20 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
                             {kHpBarWidth, kHpBarHeight}, {0.0f, 0.5f}, kColorHpSafe, kOrderFrontBar);
 
     // 6. HPパーセントテキスト
-    std::tie(hpTextObj_, hpText_) = CreateTextElement(
-        scene, rootContainerObj_, "HUD_HPText", {kHpBarWidth + kHpTextOffsetX, kHpBarY + kHpTextOffsetY, kDepthFrontBar},
-        kFontScaleHeader, kColorHpTextNormal, L"100%");
+    std::tie(hpTextObj_, hpText_) =
+        CreateTextElement(scene, rootContainerObj_, "HUD_HPText",
+                          {kHpBarWidth + kHpTextOffsetX, kHpBarY + kHpTextOffsetY, kDepthFrontBar}, kFontScaleHeader,
+                          kColorHpTextNormal, L"100%");
 
     // 7. デブリヘッダー（HPバー直下）
-    std::tie(debrisHeaderObj_, debrisHeaderText_) =
-        CreateTextElement(scene, rootContainerObj_, "HUD_DebrisHeader",
-                          {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText}, kFontScaleDebris, kColorDebrisHeader,
-                          L"DEBRIS");
+    std::tie(debrisHeaderObj_, debrisHeaderText_) = CreateTextElement(
+        scene, rootContainerObj_, "HUD_DebrisHeader", {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText},
+        kFontScaleDebris, kColorDebrisHeader, L"DEBRIS");
 
     // 8. デブリカウントテキスト
-    std::tie(debrisCountObj_, debrisCountText_) =
-        CreateTextElement(scene, rootContainerObj_, "HUD_DebrisCount",
-                          {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText}, kFontScaleDebris, kColorDebrisCount,
-                          L"(0/10)");
+    std::tie(debrisCountObj_, debrisCountText_) = CreateTextElement(
+        scene, rootContainerObj_, "HUD_DebrisCount", {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText},
+        kFontScaleDebris, kColorDebrisCount, L"(0/10)");
 
     // 9. 動的Pipスロットの初期構築（10個またはプレイヤー設定）
     int initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : kDefaultMaxPipCount;
@@ -299,10 +298,9 @@ void PlayerStatusHUDComponent::SetupDebrisPips(int maxCount) {
         float centerX = pipX + pipW * 0.5f;
 
         // Pip背景枠
-        auto [bgObj, bgSprite] =
-            CreateSpriteElement(scene, rootContainerObj_, "HUD_PipBg_" + std::to_string(i),
-                                {centerX, kDebrisRowY, kDepthText}, {pipW, kPipHeight}, {0.5f, 0.5f},
-                                kColorBarBgNormal, kOrderBg);
+        auto [bgObj, bgSprite] = CreateSpriteElement(scene, rootContainerObj_, "HUD_PipBg_" + std::to_string(i),
+                                                     {centerX, kDebrisRowY, kDepthText}, {pipW, kPipHeight},
+                                                     {0.5f, 0.5f}, kColorBarBgNormal, kOrderBg);
         (void)bgSprite;
         debrisPipBgObjs_[i] = bgObj;
 

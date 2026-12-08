@@ -34,19 +34,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##Shape Type", &typeIndex, typeNames, IM_ARRAYSIZE(typeNames))) {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex,
-                                                    [comp](int v) {
-                                                        comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
-                                                        comp->RebuildMesh();
-                                                    });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int v) {
+                    comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
+                    comp->RebuildMesh();
+                });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", typeIndex != 0, [&]() {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0,
-                                                    [comp](int v) {
-                                                        comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
-                                                        comp->RebuildMesh();
-                                                    });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int v) {
+                    comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
+                    comp->RebuildMesh();
+                });
             });
 
             Irufemi::PrimitiveType type = static_cast<Irufemi::PrimitiveType>(comp->GetCurrentTypeIndex());
@@ -65,18 +63,16 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &radius,
-                                                          [comp](float v) {
-                                                              comp->SetRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &radius, [comp](float v) {
+                        comp->SetRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton("##RadiusReset", comp->GetRadius() != 1.0f, [&]() {
                         float oldRadius = comp->GetRadius();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldRadius, 1.0f,
-                                                            [comp](float v) {
-                                                                comp->SetRadius(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldRadius, 1.0f, [comp](float v) {
+                            comp->SetRadius(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
 
@@ -91,18 +87,16 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions,
-                                                          [comp](int v) {
-                                                              comp->SetSubdivisions(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                        comp->SetSubdivisions(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", comp->GetSubdivisions() != 16, [&]() {
                         int oldSub = comp->GetSubdivisions();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16,
-                                                            [comp](int v) {
-                                                                comp->SetSubdivisions(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                            comp->SetSubdivisions(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
                 break;
@@ -118,19 +112,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &topRadius,
-                                                          [comp](float v) {
-                                                              comp->SetTopRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &topRadius, [comp](float v) {
+                        comp->SetTopRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##TopRadiusReset", comp->GetTopRadius() != 1.0f, [&]() {
                             float oldTop = comp->GetTopRadius();
-                            ComponentUIHelpers::PushInstantUndo(
-                                actionManager, oldTop, 1.0f, [comp](float v) {
-                                    comp->SetTopRadius(v);
-                                    comp->RebuildMesh();
-                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldTop, 1.0f, [comp](float v) {
+                                comp->SetTopRadius(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -145,19 +137,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &bottomRadius,
-                                                          [comp](float v) {
-                                                              comp->SetBottomRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &bottomRadius, [comp](float v) {
+                        comp->SetBottomRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##BottomRadiusReset", comp->GetBottomRadius() != 1.0f, [&]() {
                             float oldBot = comp->GetBottomRadius();
-                            ComponentUIHelpers::PushInstantUndo(
-                                actionManager, oldBot, 1.0f, [comp](float v) {
-                                    comp->SetBottomRadius(v);
-                                    comp->RebuildMesh();
-                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldBot, 1.0f, [comp](float v) {
+                                comp->SetBottomRadius(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -172,18 +162,16 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &height,
-                                                          [comp](float v) {
-                                                              comp->SetHeight(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &height, [comp](float v) {
+                        comp->SetHeight(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton("##HeightReset", comp->GetHeight() != 2.0f, [&]() {
                         float oldH = comp->GetHeight();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldH, 2.0f,
-                                                            [comp](float v) {
-                                                                comp->SetHeight(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldH, 2.0f, [comp](float v) {
+                            comp->SetHeight(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
 
@@ -198,19 +186,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions,
-                                                          [comp](int v) {
-                                                              comp->SetSubdivisions(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                        comp->SetSubdivisions(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##SegmentsReset", comp->GetSubdivisions() != 16, [&]() {
                             int oldSub = comp->GetSubdivisions();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16,
-                                                                [comp](int v) {
-                                                                    comp->SetSubdivisions(v);
-                                                                    comp->RebuildMesh();
-                                                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                                comp->SetSubdivisions(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -220,19 +206,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     ImGui::TableSetColumnIndex(1);
                     bool hasTop = comp->HasTop();
                     if (ImGui::Checkbox("##Has Top", &hasTop)) {
-                        ComponentUIHelpers::PushInstantUndo(actionManager, comp->HasTop(), hasTop,
-                                                            [comp](bool v) {
-                                                                comp->SetHasTop(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, comp->HasTop(), hasTop, [comp](bool v) {
+                            comp->SetHasTop(v);
+                            comp->RebuildMesh();
+                        });
                     }
                     ComponentUIHelpers::DrawPropertyResetButton("##HasTopReset", !comp->HasTop(), [&]() {
                         bool oldTop = comp->HasTop();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldTop, true,
-                                                            [comp](bool v) {
-                                                                comp->SetHasTop(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldTop, true, [comp](bool v) {
+                            comp->SetHasTop(v);
+                            comp->RebuildMesh();
+                        });
                     });
 
                     ImGui::TableNextRow();
@@ -248,11 +232,10 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     }
                     ComponentUIHelpers::DrawPropertyResetButton("##HasBottomReset", !comp->HasBottom(), [&]() {
                         bool oldBot = comp->HasBottom();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldBot, true,
-                                                            [comp](bool v) {
-                                                                comp->SetHasBottom(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldBot, true, [comp](bool v) {
+                            comp->SetHasBottom(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
                 break;
@@ -268,18 +251,16 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &radius,
-                                                          [comp](float v) {
-                                                              comp->SetRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &radius, [comp](float v) {
+                        comp->SetRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton("##RadiusReset", comp->GetRadius() != 1.0f, [&]() {
                         float oldRadius = comp->GetRadius();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldRadius, 1.0f,
-                                                            [comp](float v) {
-                                                                comp->SetRadius(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldRadius, 1.0f, [comp](float v) {
+                            comp->SetRadius(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
 
@@ -294,18 +275,16 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &height,
-                                                          [comp](float v) {
-                                                              comp->SetHeight(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &height, [comp](float v) {
+                        comp->SetHeight(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton("##HeightReset", comp->GetHeight() != 2.0f, [&]() {
                         float oldH = comp->GetHeight();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldH, 2.0f,
-                                                            [comp](float v) {
-                                                                comp->SetHeight(v);
-                                                                comp->RebuildMesh();
-                                                            });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldH, 2.0f, [comp](float v) {
+                            comp->SetHeight(v);
+                            comp->RebuildMesh();
+                        });
                     });
                 }
 
@@ -320,19 +299,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions,
-                                                          [comp](int v) {
-                                                              comp->SetSubdivisions(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                        comp->SetSubdivisions(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##SegmentsReset", comp->GetSubdivisions() != 16, [&]() {
                             int oldSub = comp->GetSubdivisions();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16,
-                                                                [comp](int v) {
-                                                                    comp->SetSubdivisions(v);
-                                                                    comp->RebuildMesh();
-                                                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                                comp->SetSubdivisions(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
                 break;
@@ -348,19 +325,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorRadius,
-                                                          [comp](float v) {
-                                                              comp->SetTorusMajorRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorRadius, [comp](float v) {
+                        comp->SetTorusMajorRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MajorRadiusReset", comp->GetTorusMajorRadius() != 1.0f, [&]() {
                             float oldR = comp->GetTorusMajorRadius();
-                            ComponentUIHelpers::PushInstantUndo(
-                                actionManager, oldR, 1.0f, [comp](float v) {
-                                    comp->SetTorusMajorRadius(v);
-                                    comp->RebuildMesh();
-                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldR, 1.0f, [comp](float v) {
+                                comp->SetTorusMajorRadius(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -375,19 +350,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorRadius,
-                                                          [comp](float v) {
-                                                              comp->SetTorusMinorRadius(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorRadius, [comp](float v) {
+                        comp->SetTorusMinorRadius(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MinorRadiusReset", comp->GetTorusMinorRadius() != 0.25f, [&]() {
                             float oldR = comp->GetTorusMinorRadius();
-                            ComponentUIHelpers::PushInstantUndo(
-                                actionManager, oldR, 0.25f, [comp](float v) {
-                                    comp->SetTorusMinorRadius(v);
-                                    comp->RebuildMesh();
-                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldR, 0.25f, [comp](float v) {
+                                comp->SetTorusMinorRadius(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -402,19 +375,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorSegments,
-                                                          [comp](int v) {
-                                                              comp->SetTorusMajorSegments(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorSegments, [comp](int v) {
+                        comp->SetTorusMajorSegments(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MajorSegReset", comp->GetTorusMajorSegments() != 32, [&]() {
                             int oldS = comp->GetTorusMajorSegments();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 32,
-                                                                [comp](int v) {
-                                                                    comp->SetTorusMajorSegments(v);
-                                                                    comp->RebuildMesh();
-                                                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 32, [comp](int v) {
+                                comp->SetTorusMajorSegments(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
 
@@ -429,19 +400,17 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorSegments,
-                                                          [comp](int v) {
-                                                              comp->SetTorusMinorSegments(v);
-                                                              comp->RebuildMesh();
-                                                          });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorSegments, [comp](int v) {
+                        comp->SetTorusMinorSegments(v);
+                        comp->RebuildMesh();
+                    });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MinorSegReset", comp->GetTorusMinorSegments() != 16, [&]() {
                             int oldS = comp->GetTorusMinorSegments();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 16,
-                                                                [comp](int v) {
-                                                                    comp->SetTorusMinorSegments(v);
-                                                                    comp->RebuildMesh();
-                                                                });
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 16, [comp](int v) {
+                                comp->SetTorusMinorSegments(v);
+                                comp->RebuildMesh();
+                            });
                         });
                 }
                 break;
@@ -555,16 +524,14 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::Combo("##Lighting Mode", &lightingMode, lightingModes, IM_ARRAYSIZE(lightingModes))) {
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, mat.lightingMode, lightingMode,
-                        [comp](int v) { comp->SetLightingMode(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, mat.lightingMode, lightingMode,
+                                                        [comp](int v) { comp->SetLightingMode(v); });
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::DrawPropertyResetButton("##LightModeReset", mat.lightingMode != 1, [&]() {
                     int oldLM = mat.lightingMode;
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldLM, 1,
-                        [comp](int v) { comp->SetLightingMode(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldLM, 1,
+                                                        [comp](int v) { comp->SetLightingMode(v); });
                 });
 
                 // Enable Lighting
@@ -573,15 +540,13 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ComponentUIHelpers::DrawPropertyLabel("Enable Lighting");
                 ImGui::TableSetColumnIndex(1);
                 if (ImGui::Checkbox("##Enable Lighting", &enableLighting)) {
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, mat.enableLighting, enableLighting,
-                        [comp](bool v) { comp->SetEnableLighting(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, mat.enableLighting, enableLighting,
+                                                        [comp](bool v) { comp->SetEnableLighting(v); });
                 }
                 ComponentUIHelpers::DrawPropertyResetButton("##EnableLightingReset", !mat.enableLighting, [&]() {
                     bool oldEL = mat.enableLighting;
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldEL, true,
-                        [comp](bool v) { comp->SetEnableLighting(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldEL, true,
+                                                        [comp](bool v) { comp->SetEnableLighting(v); });
                 });
 
                 if (mat.lightingMode == 3) { // PBR
@@ -591,14 +556,12 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     ImGui::PushItemWidth(-1);
                     ImGui::SliderFloat("##Metallic", &mat.metallic, 0.0f, 1.0f);
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(
-                        actionManager, &mat.metallic,
-                        [comp](float v) { comp->SetMetallic(v); });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &mat.metallic,
+                                                          [comp](float v) { comp->SetMetallic(v); });
                     ComponentUIHelpers::DrawPropertyResetButton("##MetallicReset", mat.metallic != 0.0f, [&]() {
                         float oldM = mat.metallic;
-                        ComponentUIHelpers::PushInstantUndo(
-                            actionManager, oldM, 0.0f,
-                            [comp](float v) { comp->SetMetallic(v); });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldM, 0.0f,
+                                                            [comp](float v) { comp->SetMetallic(v); });
                     });
 
                     ImGui::TableNextRow();
@@ -607,14 +570,12 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     ImGui::PushItemWidth(-1);
                     ImGui::SliderFloat("##Roughness", &mat.roughness, 0.0f, 1.0f);
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(
-                        actionManager, &mat.roughness,
-                        [comp](float v) { comp->SetRoughness(v); });
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &mat.roughness,
+                                                          [comp](float v) { comp->SetRoughness(v); });
                     ComponentUIHelpers::DrawPropertyResetButton("##RoughnessReset", mat.roughness != 1.0f, [&]() {
                         float oldR = mat.roughness;
-                        ComponentUIHelpers::PushInstantUndo(
-                            actionManager, oldR, 1.0f,
-                            [comp](float v) { comp->SetRoughness(v); });
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldR, 1.0f,
+                                                            [comp](float v) { comp->SetRoughness(v); });
                     });
                 }
 
@@ -625,14 +586,12 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::PushItemWidth(-1);
                 ImGui::SliderFloat("##Alpha Ref", &mat.alphaReference, 0.0f, 1.0f);
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(
-                    actionManager, &mat.alphaReference,
-                    [comp](float v) { comp->SetAlphaReference(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &mat.alphaReference,
+                                                      [comp](float v) { comp->SetAlphaReference(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##AlphaRefReset", mat.alphaReference != 0.01f, [&]() {
                     float oldA = mat.alphaReference;
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldA, 0.01f,
-                        [comp](float v) { comp->SetAlphaReference(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldA, 0.01f,
+                                                        [comp](float v) { comp->SetAlphaReference(v); });
                 });
 
                 // Sampler
@@ -643,16 +602,14 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::Combo("##Sampler", &samplerMode, samplerModes, IM_ARRAYSIZE(samplerModes))) {
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, mat.useClampSampler, samplerMode,
-                        [comp](int v) { comp->SetUseClampSampler(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, mat.useClampSampler, samplerMode,
+                                                        [comp](int v) { comp->SetUseClampSampler(v); });
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::DrawPropertyResetButton("##SamplerReset", mat.useClampSampler != 0, [&]() {
                     int oldS = mat.useClampSampler;
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldS, 0,
-                        [comp](int v) { comp->SetUseClampSampler(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 0,
+                                                        [comp](int v) { comp->SetUseClampSampler(v); });
                 });
             }
             ComponentUIHelpers::EndPropertyTable();

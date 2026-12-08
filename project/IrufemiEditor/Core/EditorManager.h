@@ -202,8 +202,10 @@ private:
     float cameraFrameRadius_ = 2.0f;
     std::string playModeStartSceneName_ = "";
     std::string editingPrefabPath_ = "";
-    std::shared_ptr<Irufemi::GameObject> editingPrefabRoot_ = nullptr; ///< 編集中のプレハブルートオブジェクト（明示的保持）
-    std::shared_ptr<Irufemi::GameObject> prefabPreviewActor_ = nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
+    std::shared_ptr<Irufemi::GameObject> editingPrefabRoot_ =
+        nullptr; ///< 編集中のプレハブルートオブジェクト（明示的保持）
+    std::shared_ptr<Irufemi::GameObject> prefabPreviewActor_ =
+        nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
     std::string prefabPreviewModelPath_ = "";
     std::string prefabPreviewAnimationPath_ = "";
     bool isPrefabPreviewAnimPlaying_ = true;

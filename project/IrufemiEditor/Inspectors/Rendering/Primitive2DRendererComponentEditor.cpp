@@ -98,14 +98,11 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                     comp->SetSubdivision(sub);
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(
-                    actionManager, &sub,
-                    [comp](int v) { comp->SetSubdivision(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sub, [comp](int v) { comp->SetSubdivision(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", sub != 32, [&]() {
                     int oldSub = comp->GetSubdivision();
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldSub, 32,
-                        [comp](int v) { comp->SetSubdivision(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 32,
+                                                        [comp](int v) { comp->SetSubdivision(v); });
                 });
             } break;
             default:
@@ -124,14 +121,12 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                     comp->SetThickness(thick);
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(
-                    actionManager, &thick,
-                    [comp](float v) { comp->SetThickness(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &thick,
+                                                      [comp](float v) { comp->SetThickness(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##ThicknessReset", thick != 1.0f, [&]() {
                     float oldT = comp->GetThickness();
-                    ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldT, 1.0f,
-                        [comp](float v) { comp->SetThickness(v); });
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldT, 1.0f,
+                                                        [comp](float v) { comp->SetThickness(v); });
                 });
             } break;
             default:
@@ -153,15 +148,13 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
             ComponentUIHelpers::DrawPropertyLabel("TopMost");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##TopMost", &topMost)) {
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, comp->IsTopMost(), topMost,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsTopMost(), topMost,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", topMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldTopMost, false,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTopMost, false,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             // Color

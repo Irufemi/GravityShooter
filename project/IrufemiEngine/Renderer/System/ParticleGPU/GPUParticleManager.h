@@ -142,8 +142,7 @@ public:
      * @brief デバッグ表示用に登録済み各パーティクルシステムへ安全に走査アクセスする
      * @param[in] visitor 各システム (texturePath, activeEmitterCount, maxEmitterCount, system) に対するコールバック
      */
-    void ForEachSystemForDebug(
-        const std::function<void(const std::string&, int, int, GPUParticleSystem*)>& visitor);
+    void ForEachSystemForDebug(const std::function<void(const std::string&, int, int, GPUParticleSystem*)>& visitor);
 
 private:
     GPUParticleManager(const GPUParticleManager&) = delete;

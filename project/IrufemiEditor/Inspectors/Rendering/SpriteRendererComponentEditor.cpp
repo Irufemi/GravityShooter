@@ -79,8 +79,8 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 }
             }
 
-            if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath(
-                    {".png", ".jpg", ".jpeg", ".dds", ".tga"}, {"resources/texture/", "resources/"})) {
+            if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath({".png", ".jpg", ".jpeg", ".dds", ".tga"},
+                                                                             {"resources/texture/", "resources/"})) {
                 std::string oldTex = comp->GetTexturePath();
                 ComponentUIHelpers::PushInstantUndo(actionManager, oldTex, *newTexName,
                                                     [comp](const std::string& v) { comp->SetTexture(v); });
@@ -98,15 +98,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             ComponentUIHelpers::DrawPropertyLabel("TopMost");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##TopMost", &isTopMost)) {
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, comp->IsTopMost(), isTopMost,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsTopMost(), isTopMost,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", isTopMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldTopMost, false,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTopMost, false,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             bool isFlipX = comp->IsFlipX();
@@ -114,15 +112,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             ComponentUIHelpers::DrawPropertyLabel("Flip X");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##Flip X", &isFlipX)) {
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, comp->IsFlipX(), isFlipX,
-                    [comp](bool v) { comp->SetFlipX(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsFlipX(), isFlipX,
+                                                    [comp](bool v) { comp->SetFlipX(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##FlipXReset", isFlipX, [&]() {
                 bool oldFlipX = comp->IsFlipX();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldFlipX, false,
-                    [comp](bool v) { comp->SetFlipX(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldFlipX, false,
+                                                    [comp](bool v) { comp->SetFlipX(v); });
             });
 
             bool isFlipY = comp->IsFlipY();
@@ -130,15 +126,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             ComponentUIHelpers::DrawPropertyLabel("Flip Y");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##Flip Y", &isFlipY)) {
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, comp->IsFlipY(), isFlipY,
-                    [comp](bool v) { comp->SetFlipY(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsFlipY(), isFlipY,
+                                                    [comp](bool v) { comp->SetFlipY(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##FlipYReset", isFlipY, [&]() {
                 bool oldFlipY = comp->IsFlipY();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldFlipY, false,
-                    [comp](bool v) { comp->SetFlipY(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldFlipY, false,
+                                                    [comp](bool v) { comp->SetFlipY(v); });
             });
 
             ImGui::TableNextRow();

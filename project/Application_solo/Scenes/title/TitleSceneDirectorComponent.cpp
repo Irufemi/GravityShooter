@@ -408,7 +408,8 @@ void TitleSceneDirectorComponent::SpawnAsteroidBelt() {
                                baseScale * (1.0f + (distTumble(rng) * kAsteroidAxisAsymmetryFactor))};
 
         // 星雲の流動速度に完全同期した角速度
-        float orbitSpeed = kAsteroidOrbitSpeedBase * std::sqrt(kAsteroidOrbitSpeedRefDist / (r + kAsteroidOrbitSpeedOffset));
+        float orbitSpeed =
+            kAsteroidOrbitSpeedBase * std::sqrt(kAsteroidOrbitSpeedRefDist / (r + kAsteroidOrbitSpeedOffset));
 
         AsteroidInstanceData ast;
         ast.basePos = pos;
@@ -642,9 +643,8 @@ void TitleSceneDirectorComponent::TriggerDebrisExplosion() {
         if (ast.currentPos.z < kBlastMaxZ) {
             float angle = static_cast<float>(i) * Irufemi::Math::PIDiv4;
             float outwardSpeed = kBlastSpeedBase + static_cast<float>(i % kBlastSpeedVariantCount) * kBlastSpeedStep;
-            ast.blastVelocity = Irufemi::Vector3{std::cos(angle) * outwardSpeed,
-                                                 std::sin(angle) * outwardSpeed * kBlastVelocityYScale,
-                                                 kBlastVelocityZ};
+            ast.blastVelocity = Irufemi::Vector3{
+                std::cos(angle) * outwardSpeed, std::sin(angle) * outwardSpeed * kBlastVelocityYScale, kBlastVelocityZ};
         }
     }
 }
@@ -784,12 +784,12 @@ void TitleSceneDirectorComponent::UpdateAsteroidSimulation(float deltaTime) {
 
         // 微小な宇宙波打ち（深宇宙の揺らぎ）
         float timeVal = idleTimer_ + ast.phase;
-        float driftX = std::sin(timeVal * ast.driftFreq.x) * ast.driftAmp.x +
-                       std::cos(timeVal * ast.driftFreq.x * kAsteroidDriftXSubFreq) *
-                           (ast.driftAmp.x * kAsteroidDriftXSubAmp);
-        float driftY = std::cos(timeVal * ast.driftFreq.y) * ast.driftAmp.y +
-                       std::sin(timeVal * ast.driftFreq.y * kAsteroidDriftYSubFreq) *
-                           (ast.driftAmp.y * kAsteroidDriftYSubAmp);
+        float driftX =
+            std::sin(timeVal * ast.driftFreq.x) * ast.driftAmp.x +
+            std::cos(timeVal * ast.driftFreq.x * kAsteroidDriftXSubFreq) * (ast.driftAmp.x * kAsteroidDriftXSubAmp);
+        float driftY =
+            std::cos(timeVal * ast.driftFreq.y) * ast.driftAmp.y +
+            std::sin(timeVal * ast.driftFreq.y * kAsteroidDriftYSubFreq) * (ast.driftAmp.y * kAsteroidDriftYSubAmp);
         float driftZ = std::sin(timeVal * ast.driftFreq.z) * ast.driftAmp.z;
 
         ast.currentPos = Irufemi::Vector3{orbitX + driftX, orbitY + driftY, ast.basePos.z + driftZ};

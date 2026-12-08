@@ -300,7 +300,7 @@ void DebrisComponent::UpdateAuraVisuals() {
         bool useBossBaseColor;
         Irufemi::Vector3 colorScale;
         Irufemi::Vector3 colorMin;
-        float fixedAlpha;      ///< > 0 なら固定アルファ、<= 0 なら (std::max)(base.w, -fixedAlpha)
+        float fixedAlpha; ///< > 0 なら固定アルファ、<= 0 なら (std::max)(base.w, -fixedAlpha)
         AuraScaleSource scaleSource;
         float fixedScaleMult;
     };
@@ -309,20 +309,65 @@ void DebrisComponent::UpdateAuraVisuals() {
     // DebrisState の定義順 (Idle, Pulled, Orbiting, BossOrbiting, Thrown) に対応したデータテーブル
     static constexpr std::array<DebrisAuraVisualPreset, 5> kVisualPresets = {{
         // Idle: 未回収（個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す）
-        {false, 0, {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, false, false, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, 0.0f,
-         AuraScaleSource::Fixed, 1.0f},
+        {false,
+         0,
+         {0.0f, 0.0f, 0.0f, 0.0f},
+         0.0f,
+         false,
+         false,
+         {1.0f, 1.0f, 1.0f},
+         {0.0f, 0.0f, 0.0f},
+         0.0f,
+         AuraScaleSource::Fixed,
+         1.0f},
         // Pulled: 自機支配下（引き寄せ中・タイトなシアンエネルギー被膜で圧縮感を演出）
-        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.25f, 1.30f},
-         {0.15f, 1.00f, 1.25f}, 0.34f, AuraScaleSource::Pull, 1.0f},
+        {true,
+         kGlowingOutlineEffectType,
+         {0.20f, 1.45f, 1.75f, 1.0f},
+         2.2f,
+         true,
+         false,
+         {1.0f, 1.25f, 1.30f},
+         {0.15f, 1.00f, 1.25f},
+         0.34f,
+         AuraScaleSource::Pull,
+         1.0f},
         // Orbiting: 自機支配下（周回中・10個保持でも照準を遮らない繊細でタイトな被膜）
-        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.15f, 1.20f},
-         {0.12f, 0.90f, 1.15f}, 0.28f, AuraScaleSource::Orbit, 1.0f},
+        {true,
+         kGlowingOutlineEffectType,
+         {0.20f, 1.45f, 1.75f, 1.0f},
+         2.2f,
+         true,
+         false,
+         {1.0f, 1.15f, 1.20f},
+         {0.12f, 0.90f, 1.15f},
+         0.28f,
+         AuraScaleSource::Orbit,
+         1.0f},
         // BossOrbiting: 敵・ボスシールド（高輝度マゼンタ発光アウトライン＋鮮明なマゼンタ被膜）
-        {true, kGlowingOutlineEffectType, {1.80f, 0.22f, 1.35f, 1.0f}, 2.6f, true, true, {1.55f, 1.0f, 1.65f},
-         {1.25f, 0.20f, 1.00f}, -0.65f, AuraScaleSource::Fixed, 1.18f},
+        {true,
+         kGlowingOutlineEffectType,
+         {1.80f, 0.22f, 1.35f, 1.0f},
+         2.6f,
+         true,
+         true,
+         {1.55f, 1.0f, 1.65f},
+         {1.25f, 0.20f, 1.00f},
+         -0.65f,
+         AuraScaleSource::Fixed,
+         1.18f},
         // Thrown: 自機支配下（投擲解放中・エネルギー解放に合わせ少し強めの発光被膜）
-        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.35f, 1.40f},
-         {0.18f, 1.10f, 1.35f}, 0.42f, AuraScaleSource::Thrown, 1.0f},
+        {true,
+         kGlowingOutlineEffectType,
+         {0.20f, 1.45f, 1.75f, 1.0f},
+         2.2f,
+         true,
+         false,
+         {1.0f, 1.35f, 1.40f},
+         {0.18f, 1.10f, 1.35f},
+         0.42f,
+         AuraScaleSource::Thrown,
+         1.0f},
     }};
 
     const size_t stateIdx = static_cast<size_t>(state_);

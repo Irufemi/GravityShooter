@@ -91,8 +91,7 @@ void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const 
 
 template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int> = 0>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, Func&& setter) {
-    actionManager->PushAndExecute(
-        std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, std::forward<Func>(setter)));
+    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, std::forward<Func>(setter)));
 }
 
 /**

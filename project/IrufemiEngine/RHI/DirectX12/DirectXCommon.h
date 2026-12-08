@@ -180,8 +180,7 @@ public: // メンバ関数
     /**
      * @brief リソース配列の一括遅延解放登録（全要素をムーブして安全に空にする）
      */
-    template <size_t N>
-    void ReleaseAfterFence(std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, N>& resources) {
+    template <size_t N> void ReleaseAfterFence(std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, N>& resources) {
         for (auto& res : resources) {
             if (res) {
                 ReleaseAfterFence(std::move(res));

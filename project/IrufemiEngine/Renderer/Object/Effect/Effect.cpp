@@ -1016,8 +1016,7 @@ void Effect::Play(const Irufemi::Vector3& position, const Irufemi::Vector3& rota
     baseRotation_ = rotation;
     baseScale_ = scale;
 
-    using PlayHandler =
-        void (Effect::*)(const Irufemi::Vector3&, const Irufemi::Vector3&, const Irufemi::Vector3&);
+    using PlayHandler = void (Effect::*)(const Irufemi::Vector3&, const Irufemi::Vector3&, const Irufemi::Vector3&);
     static const std::unordered_map<EffectType, PlayHandler> kPlayHandlers = {
         {EffectType::kHit, &Effect::PlayHit},
         {EffectType::kImpact, &Effect::PlayImpact},

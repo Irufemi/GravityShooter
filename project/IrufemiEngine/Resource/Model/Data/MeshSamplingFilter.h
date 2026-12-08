@@ -75,10 +75,10 @@ struct MeshSamplingFilter {
  */
 struct MeshSamplingRegion {
     DeferredResource indexBuffer;                    ///< StructuredBuffer<uint> 用GPUバッファ
-    D3D12_GPU_VIRTUAL_ADDRESS gpuVirtualAddress = 0;    ///< Root SRV (t4) バインド用アドレス
-    uint32_t sampleCount = 0;                           ///< 条件に一致した頂点数
-    uint32_t totalVertexCount = 0;                      ///< モデルの全頂点数
-    bool isFiltered = false;                            ///< フィルタ適用済みか（falseなら全頂点直接参照可）
+    D3D12_GPU_VIRTUAL_ADDRESS gpuVirtualAddress = 0; ///< Root SRV (t4) バインド用アドレス
+    uint32_t sampleCount = 0;                        ///< 条件に一致した頂点数
+    uint32_t totalVertexCount = 0;                   ///< モデルの全頂点数
+    bool isFiltered = false;                         ///< フィルタ適用済みか（falseなら全頂点直接参照可）
 
     bool HasValidIndices() const {
         return indexBuffer != nullptr && gpuVirtualAddress != 0 && sampleCount > 0;

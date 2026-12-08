@@ -278,7 +278,7 @@ private:
     std::vector<std::shared_ptr<GameObject>> gameObjects_;
     std::vector<std::shared_ptr<GameObject>> pendingAdds_;
     std::vector<std::shared_ptr<GameObject>> pendingRemoves_;
-    size_t primingIndex_ = 0; ///< タイムスライス初期化（StepPriming）の進行カーソル
+    size_t primingIndex_ = 0;                        ///< タイムスライス初期化（StepPriming）の進行カーソル
     std::deque<std::function<bool()>> primingTasks_; ///< 時分割プリウォームタスクキュー（StepPriming で消化）
 
     // オブジェクトインデックス管理レジストリ

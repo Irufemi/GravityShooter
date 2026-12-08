@@ -246,15 +246,13 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##EmitAwake", &emitAwake)) {
                 bool oldE = comp->GetEmitOnAwake();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldE, emitAwake,
-                    [comp](bool v) { comp->SetEmitOnAwake(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldE, emitAwake,
+                                                    [comp](bool v) { comp->SetEmitOnAwake(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##AwakeReset", !comp->GetEmitOnAwake(), [&]() {
                 bool oldE = comp->GetEmitOnAwake();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldE, true,
-                    [comp](bool v) { comp->SetEmitOnAwake(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldE, true,
+                                                    [comp](bool v) { comp->SetEmitOnAwake(v); });
             });
 
             ImGui::TableNextRow();
@@ -310,9 +308,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 if (ImGui::DragFloat("##Radius", &rad, 0.1f, 0.0f, 100.0f)) {
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(
-                    actionManager, &rad,
-                    [comp](float v) { comp->SetRadius(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &rad, [comp](float v) { comp->SetRadius(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##RadReset", rad != 0.0f, [&]() {
                     float oldR = comp->GetRadius();
                     ApplyWithUndo<float>(actionManager, oldR, 0.0f, [comp](const float& v) { comp->SetRadius(v); });
@@ -327,14 +323,10 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##Spread", &spread, 0.01f, 0.0f, 1.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &spread,
-                [comp](float v) { comp->SetSpread(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &spread, [comp](float v) { comp->SetSpread(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##SpreadReset", spread != 0.1f, [&]() {
                 float oldS = comp->GetSpread();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldS, 0.1f,
-                    [comp](float v) { comp->SetSpread(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 0.1f, [comp](float v) { comp->SetSpread(v); });
             });
 
             float eRate = comp->GetEmissionRate();
@@ -345,14 +337,11 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##EmissionRate", &eRate, 1.0f, 0.0f, 10000.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &eRate,
-                [comp](float v) { comp->SetEmissionRate(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &eRate, [comp](float v) { comp->SetEmissionRate(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##ERateReset", eRate != 50.0f, [&]() {
                 float oldE = comp->GetEmissionRate();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldE, 50.0f,
-                    [comp](float v) { comp->SetEmissionRate(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldE, 50.0f,
+                                                    [comp](float v) { comp->SetEmissionRate(v); });
             });
 
             ImGui::TableNextRow();
@@ -372,14 +361,11 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##Velocity", &vel, 0.1f, 0.0f, 100.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &vel,
-                [comp](float v) { comp->SetVelocity(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &vel, [comp](float v) { comp->SetVelocity(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##VelReset", vel != 1.0f, [&]() {
                 float oldV = comp->GetVelocity();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 1.0f,
-                    [comp](float v) { comp->SetVelocity(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 1.0f,
+                                                    [comp](float v) { comp->SetVelocity(v); });
             });
 
             float grav = comp->GetGravity();
@@ -390,14 +376,11 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##Gravity", &grav, 0.1f, -50.0f, 50.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &grav,
-                [comp](float v) { comp->SetGravity(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &grav, [comp](float v) { comp->SetGravity(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##GravReset", grav != 0.0f, [&]() {
                 float oldV = comp->GetGravity();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 0.0f,
-                    [comp](float v) { comp->SetGravity(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 0.0f,
+                                                    [comp](float v) { comp->SetGravity(v); });
             });
 
             float jitter = comp->GetJitter();
@@ -408,14 +391,10 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##Jitter", &jitter, 0.01f, 0.0f, 10.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &jitter,
-                [comp](float v) { comp->SetJitter(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &jitter, [comp](float v) { comp->SetJitter(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##JitReset", jitter != 0.0f, [&]() {
                 float oldV = comp->GetJitter();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 0.0f,
-                    [comp](float v) { comp->SetJitter(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 0.0f, [comp](float v) { comp->SetJitter(v); });
             });
 
             ImGui::TableNextRow();
@@ -435,14 +414,12 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##LifeMin", &lifeMin, 0.05f, 0.01f, 10.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &lifeMin,
-                [comp](float v) { comp->SetLifeTimeMin(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &lifeMin,
+                                                  [comp](float v) { comp->SetLifeTimeMin(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##LMinReset", lifeMin != 0.5f, [&]() {
                 float oldV = comp->GetLifeTimeMin();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 0.5f,
-                    [comp](float v) { comp->SetLifeTimeMin(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 0.5f,
+                                                    [comp](float v) { comp->SetLifeTimeMin(v); });
             });
 
             float lifeMax = comp->GetLifeTimeMax();
@@ -453,14 +430,12 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ImGui::DragFloat("##LifeMax", &lifeMax, 0.05f, 0.01f, 10.0f)) {
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &lifeMax,
-                [comp](float v) { comp->SetLifeTimeMax(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &lifeMax,
+                                                  [comp](float v) { comp->SetLifeTimeMax(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##LMaxReset", lifeMax != 1.0f, [&]() {
                 float oldV = comp->GetLifeTimeMax();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldV, 1.0f,
-                    [comp](float v) { comp->SetLifeTimeMax(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 1.0f,
+                                                    [comp](float v) { comp->SetLifeTimeMax(v); });
             });
 
             Irufemi::Vector4 col = comp->GetColor();
@@ -719,9 +694,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                     comp->SetMeshSurfaceOffset(surfOffset);
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(
-                    actionManager, &surfOffset,
-                    [comp](float v) { comp->SetMeshSurfaceOffset(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &surfOffset,
+                                                      [comp](float v) { comp->SetMeshSurfaceOffset(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##OffsetReset", surfOffset != 0.0f, [&]() {
                     float oldO = comp->GetMeshSurfaceOffset();
                     ApplyWithUndo<float>(actionManager, oldO, 0.0f,

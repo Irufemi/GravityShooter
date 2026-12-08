@@ -145,8 +145,7 @@ void TitleMenuControllerComponent::ChangeState(std::unique_ptr<ITitleMenuState> 
 void TitleMenuControllerComponent::ChangeState(MenuState newState) {
     using StateCreator = std::unique_ptr<ITitleMenuState> (*)();
     static const std::unordered_map<MenuState, StateCreator> kMenuStateFactory = {
-        {MenuState::Idle,
-         []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateIdle>(); }},
+        {MenuState::Idle, []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateIdle>(); }},
         {MenuState::OpeningModal,
          []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateOpeningModal>(); }},
         {MenuState::Suspended,

@@ -85,11 +85,8 @@ public:
      */
     void CycleNextDemoMode() {
         static constexpr std::array<DemoMode, 5> kDemoModeOrder = {
-            DemoMode::ClearShowcase,
-            DemoMode::GameOverShowcase,
-            DemoMode::TransitionShowcase,
-            DemoMode::StandardAttract,
-            DemoMode::ParticleShowcase,
+            DemoMode::ClearShowcase,   DemoMode::GameOverShowcase, DemoMode::TransitionShowcase,
+            DemoMode::StandardAttract, DemoMode::ParticleShowcase,
         };
         const size_t currentIdx = static_cast<size_t>(demoMode_);
         demoMode_ = kDemoModeOrder[(currentIdx + 1) % kDemoModeOrder.size()];

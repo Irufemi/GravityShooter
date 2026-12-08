@@ -317,10 +317,8 @@ public:
         auto engine = boss->GetEngine();
         auto dxCommon = engine->GetDirectXCommon();
 
-        Irufemi::Vector4 lightningColor =
-            visualizer ? visualizer->GetDeathLightningColor() : kFallbackLightningColor;
-        Irufemi::Vector4 blastColor =
-            visualizer ? visualizer->GetDeathBlastColor() : kFallbackBlastColor;
+        Irufemi::Vector4 lightningColor = visualizer ? visualizer->GetDeathLightningColor() : kFallbackLightningColor;
+        Irufemi::Vector4 blastColor = visualizer ? visualizer->GetDeathBlastColor() : kFallbackBlastColor;
 
         if (dxCommon) {
             config_ = Irufemi::LightningConfig{};
@@ -409,7 +407,8 @@ public:
         config_.boltCount = std::lerp(kLightningBoltStart, kLightningBoltEnd, progress);
         config_.thickness = std::lerp(kLightningThicknessStart, kLightningThicknessEnd, progress);
         config_.speed = std::lerp(kLightningSpeedStart, kLightningSpeedEnd, progress);
-        config_.intensity = std::lerp(kLightningIntensityStart, kLightningIntensityEnd, progress * progress); // 2次加速で超発光
+        config_.intensity =
+            std::lerp(kLightningIntensityStart, kLightningIntensityEnd, progress * progress); // 2次加速で超発光
 
         // 装甲放電ディゾルブ（後半にかけて徐々に分解・消失）
         float dissolve = std::clamp((progress - kDissolveStartProgress) / kDissolveSpan, 0.0f, 1.0f);
@@ -543,8 +542,7 @@ public:
         if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
             staticHandle_ = voxelMgr->RegisterEmitter(kBossRingModelPath, kBossVoxelResolution);
             if (staticHandle_.IsValid()) {
-                Irufemi::Vector4 voxelColor =
-                    visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
+                Irufemi::Vector4 voxelColor = visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
                 emitterParams_ = Irufemi::VoxelEmitter{};
                 emitterParams_.emit = 1;
                 emitterParams_.emitPosition = basePos_;
@@ -587,8 +585,7 @@ public:
         float progress = std::clamp(elapsedTime_ / targetDuration_, 0.0f, 1.0f);
 
         if (boss && boss->GetEngine()) {
-            Irufemi::Vector4 voxelColor =
-                visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
+            Irufemi::Vector4 voxelColor = visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
 
             // convergence を引き上げ、ボクセルを中心へ収束させる
             if (staticHandle_.IsValid()) {
@@ -715,8 +712,7 @@ public:
 
         // 3. 高密度（20x20x20）ボクセルの全方位飛散（マゼンタから暗色へ減衰）
         if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
-            Irufemi::Vector4 voxelColor =
-                visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
+            Irufemi::Vector4 voxelColor = visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
 
             Irufemi::VoxelEmitter p{};
             p.lifeTime = kExplosionVoxelLifeTime;
@@ -724,7 +720,7 @@ public:
             p.dispersion = kExplosionVoxelDispersion; // 全方位へ高速拡散
             p.particleType = kExplosionVoxelParticleType;
             p.scale = {kExplosionVoxelScale, kExplosionVoxelScale, kExplosionVoxelScale};
-            p.startColor = voxelColor; // ボス固有の暴走マゼンタプラズマ
+            p.startColor = voxelColor;            // ボス固有の暴走マゼンタプラズマ
             p.endColor = kExplosionVoxelEndColor; // 飛散して冷え切った機体の金属煤
             p.dissolveEdgeColor = {voxelColor.x * kExplosionEdgeColorMulR, voxelColor.y * kExplosionEdgeColorMulG,
                                    voxelColor.z * kExplosionEdgeColorMulB, 1.0f};

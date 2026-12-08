@@ -141,12 +141,12 @@ void BossStatusHUDComponent::EnsureUIElements() {
     hpBarBgSprite_ = createBarSprite("HUD_BossHPBarBg", kBarBgDepthZ, kBarBgSortOrder, kBarBgColor, hpBarBgObj_);
     hpGhostBarSprite_ =
         createBarSprite("HUD_BossHPGhostBar", kBarGhostDepthZ, kBarGhostSortOrder, kBarGhostColor, hpGhostBarObj_);
-    hpFrontBarSprite_ = createBarSprite("HUD_BossHPFrontBar", kBarFrontDepthZ, kBarFrontSortOrder, kBarShieldedColor,
-                                        hpFrontBarObj_);
+    hpFrontBarSprite_ =
+        createBarSprite("HUD_BossHPFrontBar", kBarFrontDepthZ, kBarFrontSortOrder, kBarShieldedColor, hpFrontBarObj_);
 
     // 6. サブステータス（シールド残数 / コア露出HP%）
-    statusSubText_ = createHudText("HUD_BossStatusSub", kBarOffsetY + kSubTextOffsetY, kSubFontScale,
-                                   kSubShieldedColor, L"SHIELD: 10 / 10", statusSubObj_);
+    statusSubText_ = createHudText("HUD_BossStatusSub", kBarOffsetY + kSubTextOffsetY, kSubFontScale, kSubShieldedColor,
+                                   L"SHIELD: 10 / 10", statusSubObj_);
 
     rootContainerObj_->Initialize();
     UpdateLayout();

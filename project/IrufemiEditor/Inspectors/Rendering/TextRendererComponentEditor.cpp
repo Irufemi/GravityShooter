@@ -162,14 +162,11 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 comp->SetBaseScale(scale);
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(
-                actionManager, &scale,
-                [comp](float v) { comp->SetBaseScale(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &scale, [comp](float v) { comp->SetBaseScale(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##ScaleReset", scale != 100.0f, [&]() {
                 float oldS = comp->GetBaseScale();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldS, 100.0f,
-                    [comp](float v) { comp->SetBaseScale(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 100.0f,
+                                                    [comp](float v) { comp->SetBaseScale(v); });
             });
 
             // Color
@@ -199,15 +196,13 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ComponentUIHelpers::DrawPropertyLabel("TopMost");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##TopMost", &isTopMost)) {
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, comp->IsTopMost(), isTopMost,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsTopMost(), isTopMost,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", isTopMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
-                ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldTopMost, false,
-                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTopMost, false,
+                                                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             ComponentUIHelpers::EndPropertyTable();

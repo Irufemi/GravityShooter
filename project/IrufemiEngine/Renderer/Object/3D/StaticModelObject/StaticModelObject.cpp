@@ -274,9 +274,9 @@ void StaticModelObject::Draw() {
     }
     for (auto& res : meshResources_) {
         if (hasSkinCluster) {
-            engine_->GetDrawManager()->SubmitStandard3D(
-                res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex], castShadows_,
-                skinCluster_.skinnedVertexResource[frameIndex].Get());
+            engine_->GetDrawManager()->SubmitStandard3D(res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex],
+                                                        castShadows_,
+                                                        skinCluster_.skinnedVertexResource[frameIndex].Get());
         } else {
             engine_->GetDrawManager()->SubmitStandard3D(res.get(), nullptr, castShadows_);
         }
@@ -291,9 +291,8 @@ void StaticModelObject::DrawOutlineMask() {
     uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
     for (auto& res : meshResources_) {
         if (m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
-            engine_->GetDrawManager()->SubmitOutlineMask(
-                res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex],
-                skinCluster_.skinnedVertexResource[frameIndex].Get());
+            engine_->GetDrawManager()->SubmitOutlineMask(res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex],
+                                                         skinCluster_.skinnedVertexResource[frameIndex].Get());
         } else {
             engine_->GetDrawManager()->SubmitOutlineMask(res.get(), nullptr);
         }
