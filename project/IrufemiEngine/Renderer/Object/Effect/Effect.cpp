@@ -531,7 +531,7 @@ void Effect::Draw() {
             explosionWaveObject_->Draw();
 
             // スケールが大きい（ミサイル等）時のみ垂直リング（XY,
-            // YZ平面）を描画し、描画コールと同期処理を大幅にカット！
+            // YZ平面）を描画し、ドローコール数と同期コストを削減
             if (!isSmallExplosion) {
                 // 垂直（XY平面 - ピッチ回転）
                 explosionWaveObject_->SetRotate({1.57f, 0.0f, 0.0f});
@@ -869,7 +869,7 @@ void Effect::Debug(const char* name) {
                         changed = true;
                     }
 
-                    // 新規追加したカスタムパラメータのUI
+                    // リング形状カスタムパラメータのUI
                     ImGui::Separator();
                     ImGui::Text("Ring Shape Settings");
                     if (ImGui::DragFloat("Inner Radius", &swingConfig_.innerRadius, 0.01f, 0.0f, 1.0f)) {

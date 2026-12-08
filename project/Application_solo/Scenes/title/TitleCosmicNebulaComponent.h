@@ -1,9 +1,11 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
 #include <wrl/client.h>
+#include <array>
 #include <string>
 
 /**
@@ -74,8 +76,7 @@ private:
     void CreateConstantBuffer();
 
 private: // メンバ変数
-    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-    CosmicNebulaParams* mappedParams_ = nullptr;
+    Irufemi::ConstantBuffer<CosmicNebulaParams> constantBuffer_;
     CosmicNebulaParams params_{};
 
     float totalTime_ = 0.0f;

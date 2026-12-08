@@ -286,7 +286,7 @@ void DXRootSignatureManager::Initialize(ID3D12Device* device) {
         uavRanges[2] = {D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 2, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND}; // u2
         uavRanges[3] = {D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 3, 0, D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND}; // u3
 
-        D3D12_ROOT_PARAMETER computeRootParameters[11] = {};
+        D3D12_ROOT_PARAMETER computeRootParameters[12] = {};
         computeRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         computeRootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
         computeRootParameters[0].DescriptorTable.pDescriptorRanges = &srvRanges[0];
@@ -341,6 +341,11 @@ void DXRootSignatureManager::Initialize(ID3D12Device* device) {
         computeRootParameters[10].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
         computeRootParameters[10].Descriptor.ShaderRegister = 3; // t3
         computeRootParameters[10].Descriptor.RegisterSpace = 0;
+
+        computeRootParameters[11].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+        computeRootParameters[11].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+        computeRootParameters[11].Descriptor.ShaderRegister = 4; // t4 (Mesh Sampling Indices)
+        computeRootParameters[11].Descriptor.RegisterSpace = 0;
 
         D3D12_STATIC_SAMPLER_DESC computeSampler{};
         computeSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;

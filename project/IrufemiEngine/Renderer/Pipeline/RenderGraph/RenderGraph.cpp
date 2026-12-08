@@ -178,7 +178,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                                "RenderGraph: Failed to acquire placed resource from TransientResourceManager.");
             if (lifetimes[i].physicalResource) {
                 // キャッシュ再利用時の実ステートを正確に登録（不正なCOMMON仮定バリアを防止）
-                resourceStates_[lifetimes[i].physicalResource] = actualState;
+                bool isBuffer = (tDesc.desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
+                resourceStates_[lifetimes[i].physicalResource] = {actualState, isBuffer};
 
                 std::wstring wname = ConvertString(tDesc.name);
                 lifetimes[i].physicalResource->SetName(wname.c_str());
@@ -192,6 +193,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
     }
 
     // 3. Execution Phase (バリアの発行と描画コマンドの積み込み)
+    uint32_t frameTransitionBarriers = 0;
+    uint32_t frameAliasingBarriers = 0;
     for (size_t passIdx = 0; passIdx < passes_.size(); ++passIdx) {
         auto& pass = passes_[passIdx];
         std::vector<D3D12_RESOURCE_BARRIER> barriers;
@@ -208,6 +211,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Aliasing.pResourceBefore = nullptr;
                 b.Aliasing.pResourceAfter = lifetimes[i].physicalResource;
                 barriers.push_back(b);
+                ++frameAliasingBarriers;
             }
         }
 
@@ -219,7 +223,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
             auto it = resourceStates_.find(usage.resource);
             D3D12_RESOURCE_STATES currentState =
-                (it != resourceStates_.end()) ? it->second : D3D12_RESOURCE_STATE_COMMON;
+                (it != resourceStates_.end()) ? it->second.state : D3D12_RESOURCE_STATE_COMMON;
 
             if (currentState != usage.state) {
                 D3D12_RESOURCE_BARRIER b{};
@@ -230,7 +234,12 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Transition.StateBefore = currentState;
                 b.Transition.StateAfter = usage.state;
                 barriers.push_back(b);
-                resourceStates_[usage.resource] = usage.state;
+                ++frameTransitionBarriers;
+
+                bool isBuffer = (it != resourceStates_.end())
+                                    ? it->second.isBuffer
+                                    : (usage.resource->GetDesc().Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
+                resourceStates_[usage.resource] = {usage.state, isBuffer};
             }
         }
 
@@ -246,7 +255,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
             auto it = resourceStates_.find(res);
             D3D12_RESOURCE_STATES currentState =
-                (it != resourceStates_.end()) ? it->second : D3D12_RESOURCE_STATE_COMMON;
+                (it != resourceStates_.end()) ? it->second.state : D3D12_RESOURCE_STATE_COMMON;
 
             if (currentState != usage.state) {
                 D3D12_RESOURCE_BARRIER b{};
@@ -257,7 +266,10 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 b.Transition.StateBefore = currentState;
                 b.Transition.StateAfter = usage.state;
                 barriers.push_back(b);
-                resourceStates_[res] = usage.state;
+                ++frameTransitionBarriers;
+
+                bool isBuffer = (it != resourceStates_.end()) ? it->second.isBuffer : false;
+                resourceStates_[res] = {usage.state, isBuffer};
             }
         }
 
@@ -276,7 +288,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
             continue;
         }
         auto it = resourceStates_.find(resource);
-        D3D12_RESOURCE_STATES currentState = (it != resourceStates_.end()) ? it->second : D3D12_RESOURCE_STATE_COMMON;
+        D3D12_RESOURCE_STATES currentState =
+            (it != resourceStates_.end()) ? it->second.state : D3D12_RESOURCE_STATE_COMMON;
 
         if (currentState != finalState) {
             D3D12_RESOURCE_BARRIER b{};
@@ -287,20 +300,51 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
             b.Transition.StateBefore = currentState;
             b.Transition.StateAfter = finalState;
             finalBarriers.push_back(b);
-            resourceStates_[resource] = finalState;
+
+            bool isBuffer = (it != resourceStates_.end())
+                                ? it->second.isBuffer
+                                : (resource->GetDesc().Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
+            resourceStates_[resource] = {finalState, isBuffer};
         }
     }
 
     if (!finalBarriers.empty()) {
         cmdList->ResourceBarrier(static_cast<UINT>(finalBarriers.size()), finalBarriers.data());
+        frameTransitionBarriers += static_cast<uint32_t>(finalBarriers.size());
     }
+
+    // 読み取り専用フレーム統計スナップショットを更新
+    lastFrameStats_.executedPassCount = static_cast<uint32_t>(passes_.size());
+    lastFrameStats_.transitionBarrierCount = frameTransitionBarriers;
+    lastFrameStats_.aliasingBarrierCount = frameAliasingBarriers;
+    lastFrameStats_.memoryStats =
+        transientResourceManager_ ? transientResourceManager_->GetCurrentFrameStats() : TransientMemoryStats{};
 
     // 一時リソースの最終ステートを TransientResourceManager に同期
     if (transientResourceManager_) {
-        for (const auto& [res, state] : resourceStates_) {
-            transientResourceManager_->UpdateResourceState(res, state);
+        for (auto* res : transientPhysicalResources_) {
+            if (res) {
+                auto it = resourceStates_.find(res);
+                if (it != resourceStates_.end()) {
+                    transientResourceManager_->UpdateResourceState(res, it->second.state);
+                }
+            }
         }
     }
+
+    // DirectX 12 公式仕様 (Resource State Transitions):
+    // バッファリソース（isBuffer == true）は ExecuteCommandLists 境界を跨ぐと
+    // 自動的に D3D12_RESOURCE_STATE_COMMON へディケイ（復帰）するため、フレーム終了時に消去する。
+    // 一方、テクスチャ（ShadowMap, MainRenderTarget等）はステートを維持するため次フレームへ引き継ぐ。
+    // ※生ポインタへの GetDesc() は一切行わず、登録時に安全に記録した isBuffer フラグのみを用いて消去する。
+    for (auto it = resourceStates_.begin(); it != resourceStates_.end();) {
+        if (it->second.isBuffer) {
+            it = resourceStates_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    finalResourceStates_.clear();
 }
 
 void RenderGraph::ClearPasses() {
@@ -314,7 +358,14 @@ void RenderGraph::ResetStates() {
 }
 
 void RenderGraph::OnResize() {
-    ResetStates();
+    // 破棄される一時リソースのみステート追跡から除外（永続リソースのステートは維持してバリア不整合を防止）
+    for (auto* res : transientPhysicalResources_) {
+        if (res) {
+            resourceStates_.erase(res);
+        }
+    }
+    transientPhysicalResources_.clear();
+
     if (transientResourceManager_) {
         transientResourceManager_->ClearCache();
     }
@@ -322,7 +373,8 @@ void RenderGraph::OnResize() {
 
 void RenderGraph::SetInitialResourceState(ID3D12Resource* resource, D3D12_RESOURCE_STATES state) {
     if (resource) {
-        resourceStates_[resource] = state;
+        bool isBuffer = (resource->GetDesc().Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
+        resourceStates_[resource] = {state, isBuffer};
     }
 }
 

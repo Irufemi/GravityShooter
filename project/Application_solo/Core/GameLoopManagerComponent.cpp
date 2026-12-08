@@ -11,7 +11,9 @@
 
 #include "Player/PlayerHealthComponent.h"
 #include "Player/PlayerDamageVisualizerComponent.h"
+#include "Player/GravityPlayerComponent.h"
 #include "Combat/Boss/BossComponent.h"
+#include "RailMechanics/SplineFollowerComponent.h"
 #include "Platform/Input/InputManager.h"
 #include "Input/GameAction.h"
 #include "Audio/AudioManager.h"
@@ -20,12 +22,22 @@
 #include "Combat/ScoreManagerComponent.h"
 #include "UI/ScoreHUDComponent.h"
 #include "UI/PlayerStatusHUDComponent.h"
+#include "UI/SpotlightFocusUIComponent.h"
+#include "UI/TutorialHUDComponent.h"
+#include "Level/StageIntroDirectorComponent.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
+#include <windows.h>
 
 using namespace Irufemi;
 
 GameLoopManagerComponent::~GameLoopManagerComponent() {
+    if (isShieldHintPaused_) {
+        if (auto engine = GetEngine()) {
+            engine->SetTimeScale(1.0f);
+        }
+        isShieldHintPaused_ = false;
+    }
     if (auto player = playerObj_.lock()) {
         if (auto health = player->GetComponent<PlayerHealthComponent>()) {
             if (playerDiedListenerId_ != 0) {
@@ -53,8 +65,17 @@ void GameLoopManagerComponent::Initialize() {
     state_ = State::Playing;
     playerObj_.reset();
     bossObj_.reset();
+    playerCartObj_.reset();
     playerDiedListenerId_ = 0;
     bossDiedListenerId_ = 0;
+    hasTriggeredShieldHint_ = false;
+    isShieldHintPaused_ = false;
+    hasShownShieldHintPrompt_ = false;
+    shieldHintPauseTimer_ = 0.0f;
+    hasWarned30Sec_ = false;
+    hasWarned10Sec_ = false;
+    isWaitingEscapeResult_ = false;
+    escapeResultTimer_ = 0.0f;
 
     // 事前キャッシュ: ResultScene で使用するテキストのSDF生成をバックグラウンドで事前に行う
     if (auto engine = GetEngine()) {
@@ -75,6 +96,12 @@ void GameLoopManagerComponent::Start() {
             ScoreManagerComponent::GetOrCreate(scene);
             ScoreHUDComponent::GetOrCreate(scene);
             PlayerStatusHUDComponent::GetOrCreate(scene);
+
+            // 戦闘中の初回シールド遭遇演出でフォント生成ヒッチや1フレーム遅延が起きないよう事前プロビジョニング
+            SpotlightFocusUIComponent::GetOrCreate(scene);
+            if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+                hud->SetVisible(false);
+            }
         }
     }
 }
@@ -111,6 +138,12 @@ bool GameLoopManagerComponent::BindTargets() {
         }
     }
 
+    if (playerCartObj_.expired()) {
+        if (auto cartObj = scene->FindGameObject("PlayerCart")) {
+            playerCartObj_ = cartObj;
+        }
+    }
+
     return !playerObj_.expired() && !bossObj_.expired();
 }
 
@@ -119,13 +152,119 @@ void GameLoopManagerComponent::OnRegisterProperties() {
     RegisterProperty("Result Time Scale", &timeScaleAtResult_);
     RegisterProperty("Target Player Name", &targetPlayerName_);
     RegisterProperty("Target Boss Name", &targetBossName_);
+    RegisterProperty("Warning 30s Distance", &warning30SecDist_);
+    RegisterProperty("Warning 10s Distance", &warning10SecDist_);
+    RegisterProperty("Boss Escape Distance", &bossEscapeDist_);
+}
+
+void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
+    const std::shared_ptr<Irufemi::GameObject>& enemyObj,
+    const std::vector<std::shared_ptr<Irufemi::GameObject>>& shieldObjs) {
+    if (hasTriggeredShieldHint_ || shieldObjs.empty() || state_ != State::Playing ||
+        AttractDemoManager::IsAttractModeActive()) {
+        return;
+    }
+    auto engine = GetEngine();
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+    if (!engine || !scene) {
+        return;
+    }
+    // チュートリアルシーンでは発火しない
+    if (auto sm = engine->GetSceneManager()) {
+        if (sm->GetCurrent() == GameScenes::Tutorial) {
+            return;
+        }
+    }
+
+    hasTriggeredShieldHint_ = true;
+    isShieldHintPaused_ = true;
+    hasShownShieldHintPrompt_ = false;
+    shieldHintPauseTimer_ = 0.0f;
+
+    engine->SetTimeScale(0.0f);
+
+    // Multi-Spot SDF 階層ハイライト:
+    // Primary（各シールド）を鮮明なマゼンタ脈動リングで個別強調、Secondary（敵本体）を控えめシアン枠で文脈表示
+    if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
+        spotlight->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
+        spotlight->SetRingColor({1.00f, 0.25f, 0.85f, 1.00f});
+        spotlight->SetSecondaryRingColor({0.25f, 0.85f, 1.00f, 0.45f});
+        spotlight->FocusMultipleWorldObjects(shieldObjs, 62.0f, enemyObj, 92.0f, 0.20f);
+    }
+    if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+        hud->SetSkipHintVisible(false);
+        hud->SetVisible(true);
+        hud->SetPromptBlink(false);
+        hud->SetStepInfo(L"// FCS TACTICAL ALERT : SHIELDED TARGET",
+                         L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ",
+                         L"SHIELD DETECTED // 強奪すれば自機の弾として即座に撃ち返せる");
+    }
+    SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.1f);
 }
 
 void GameLoopManagerComponent::Update() {
     if (state_ == State::Playing) {
-        if (playerObj_.expired() || bossObj_.expired()) {
+        // 本編初回シールド敵遭遇のインタラクティブ・ポーズ解除処理
+        if (isShieldHintPaused_) {
+            auto engine = GetEngine();
+            auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+            if (engine && scene) {
+                bool isTopScene = true;
+                if (auto sm = engine->GetSceneManager()) {
+                    if (sm->GetCurrentScene() != scene) {
+                        isTopScene = false;
+                    }
+                }
+                if (isTopScene) {
+                    shieldHintPauseTimer_ += engine->GetRealDeltaTime();
+                    if (shieldHintPauseTimer_ >= kShieldHintMinDisplaySec_) {
+                        if (!hasShownShieldHintPrompt_) {
+                            if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+                                hud->SetStepInfo(
+                                    L"// FCS TACTICAL ALERT : SHIELDED TARGET",
+                                    L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ",
+                                    L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
+                                hud->SetPromptBlink(true);
+                            }
+                            hasShownShieldHintPrompt_ = true;
+                        }
+                        if (auto input = engine->GetInputManager()) {
+                            bool pullPressed = InputHelper::IsActionPressed(input, GameAction::Pull) ||
+                                               input->IsKeyPressed('E') || input->IsLeftTriggerPressed() ||
+                                               input->IsButtonPressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
+                            bool continuePressed = InputHelper::IsActionPressed(input, GameAction::UI_Submit) ||
+                                                   input->IsKeyPressed(VK_SPACE) || input->IsKeyPressed(VK_RETURN) ||
+                                                   input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) ||
+                                                   input->IsButtonPressed(XINPUT_GAMEPAD_A);
+                            if (pullPressed || continuePressed) {
+                                isShieldHintPaused_ = false;
+                                engine->SetTimeScale(1.0f);
+                                if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
+                                    spotlight->ClearFocus(0.22f);
+                                }
+                                if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
+                                    hud->SetPromptBlink(false);
+                                    hud->SetVisible(false);
+                                }
+                                if (pullPressed) {
+                                    if (auto player = playerObj_.lock()) {
+                                        if (auto gp = player->GetComponent<GravityPlayerComponent>()) {
+                                            gp->ExecutePullAction();
+                                        }
+                                    }
+                                } else {
+                                    SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (playerObj_.expired() || bossObj_.expired() || playerCartObj_.expired()) {
             if (auto engine = GetEngine()) {
-                float dt = engine->GetDeltaTime();
+                float dt = engine->GetRealDeltaTime();
                 bindRetryTimer_ += dt;
                 if (bindRetryTimer_ >= kBindRetryInterval_) {
                     bindRetryTimer_ = 0.0f;
@@ -134,9 +273,20 @@ void GameLoopManagerComponent::Update() {
             }
         }
 
+        // ボス戦の残り距離チェック（2段階Warningポップアップ ＆ 逃げ切り敗北）
+        UpdateBossEscapeCheck();
+
         // ポーズ画面呼び出しトリガー（ESCキー または ゲームパッド STARTボタン）
-        // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）はポーズ画面を呼び出さない
-        if (!AttractDemoManager::IsAttractModeActive()) {
+        // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）およびステージイントロ中/スキップ直後は呼び出さない
+        bool isIntroBlockingPause = false;
+        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+            if (auto introObj = scene->FindGameObject("StageIntroDirector")) {
+                if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
+                    isIntroBlockingPause = introComp->ShouldBlockPauseInput();
+                }
+            }
+        }
+        if (!AttractDemoManager::IsAttractModeActive() && !isIntroBlockingPause) {
             if (auto engine = GetEngine()) {
                 if (auto input = engine->GetInputManager()) {
                     bool triggerPause = InputHelper::IsActionPressed(input, GameAction::Pause);
@@ -148,6 +298,84 @@ void GameLoopManagerComponent::Update() {
                 }
             }
         }
+    } else if (isWaitingEscapeResult_) {
+        if (auto engine = GetEngine()) {
+            escapeResultTimer_ += engine->GetRealDeltaTime();
+            if (escapeResultTimer_ >= kEscapeResultDelaySec_) {
+                isWaitingEscapeResult_ = false;
+                OnDeathSequenceFinished();
+            }
+        }
+    }
+}
+
+void GameLoopManagerComponent::UpdateBossEscapeCheck() {
+    auto bossObj = bossObj_.lock();
+    auto cartObj = playerCartObj_.lock();
+    if (!bossObj || !cartObj) {
+        return;
+    }
+
+    auto bossComp = bossObj->GetComponent<BossComponent>();
+    auto follower = cartObj->GetComponent<SplineFollowerComponent>();
+    if (!bossComp || !follower) {
+        return;
+    }
+
+    // ボスが戦闘起動済みかつ生存している間のみ監視
+    if (!bossComp->IsCombatActive() || bossComp->GetHp() <= 0.0f) {
+        return;
+    }
+
+    const float currentDist = follower->GetCurrentDistance();
+
+    if (!hasWarned30Sec_ && currentDist >= warning30SecDist_) {
+        hasWarned30Sec_ = true;
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING", L"30 SECONDS LEFT — DESTROY IT NOW!",
+                                          {1.0f, 0.45f, 0.15f, 1.0f}, 3.0f);
+        }
+    }
+
+    if (!hasWarned10Sec_ && currentDist >= warning10SecDist_) {
+        hasWarned10Sec_ = true;
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"CRITICAL // FINAL 10 SECONDS!", L"TARGET APPROACHING ESCAPE BOUNDARY!",
+                                          {1.0f, 0.15f, 0.15f, 1.0f}, 2.8f);
+        }
+    }
+
+    if (currentDist >= bossEscapeDist_) {
+        OnBossEscaped();
+    }
+}
+
+void GameLoopManagerComponent::OnBossEscaped() {
+    if (state_ != State::Playing) {
+        return;
+    }
+    state_ = State::Finished;
+    isClear_ = false;
+    isWaitingEscapeResult_ = true;
+    escapeResultTimer_ = 0.0f;
+
+    if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+        scoreMgr->TriggerCenterBanner(L"MISSION FAILED // TARGET ESCAPED", L"GRAVITY SINGULARITY LOST...",
+                                      {1.0f, 0.15f, 0.2f, 1.0f}, 2.2f);
+    }
+
+    if (auto player = playerObj_.lock()) {
+        if (auto health = player->GetComponent<PlayerHealthComponent>()) {
+            health->SetGodMode(true);
+        }
+    }
+
+    if (auto engine = GetEngine()) {
+        if (auto am = engine->GetAudioManager()) {
+            SoundHelper::Play(GameSE::ResultImpact);
+            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.40f);
+        }
+        engine->SetTimeScale(timeScaleAtResult_);
     }
 }
 

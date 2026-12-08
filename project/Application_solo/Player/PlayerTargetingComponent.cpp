@@ -13,6 +13,7 @@
 #include "Core/Shape/LinePrimitive.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "RailMechanics/RailShooterPlayerComponent.h"
+#include "Audio/SoundHelper.h"
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -40,7 +41,7 @@ void PlayerTargetingComponent::SetEnabled(bool enabled) {
         RestoreAllOutlineHighlights();
         hoverTarget_ = nullptr;
         if (auto markerUI = lockonMarkerUI_.lock()) {
-            markerUI->SyncTargets({});
+            markerUI->SyncTargets({}, nullptr);
         }
     }
 }
@@ -64,7 +65,7 @@ void PlayerTargetingComponent::Update() {
         return;
     }
 
-    // 自機が撃破状態（Dying）または入力無効の場合は自律的に即時シャットダウン（業界標準フェイルセーフ）
+    // 自機が撃破状態（Dying）または入力無効の場合は自律的に即時停止する（フェイルセーフ）
     if (auto ship = gameObject_) {
         if (auto playerComp = ship->GetComponent<RailShooterPlayerComponent>()) {
             if (playerComp->GetCurrentFlightState() == PlayerFlightState::Dying || !playerComp->IsInputEnabled()) {
@@ -112,11 +113,9 @@ void PlayerTargetingComponent::Update() {
 
     if (auto markerUI = lockonMarkerUI_.lock()) {
         markerUI->SetMaxLockonCount(maxLockonCount_);
-        std::vector<std::shared_ptr<Irufemi::GameObject>> displayTargets(queuedTargets_.begin(), queuedTargets_.end());
-        if (hoverTarget_) {
-            displayTargets.push_back(hoverTarget_);
-        }
-        markerUI->SyncTargets(displayTargets);
+        std::vector<std::shared_ptr<Irufemi::GameObject>> confirmedTargets(queuedTargets_.begin(),
+                                                                           queuedTargets_.end());
+        markerUI->SyncTargets(confirmedTargets, hoverTarget_);
     }
 
     // ロックオン・ホバー対象のアウトラインハイライトを同期更新 (Juice)
@@ -199,6 +198,9 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
         return;
     }
     auto playerObj = gameObject_;
+    auto collisionManager = engine->GetCollisionManager();
+    // 遮蔽判定は建造物（Environment）のみを対象とし、自機周囲の保持ガレキ等による誤遮蔽を防止
+    uint32_t envMask = collisionManager ? collisionManager->GetLayerMask("Environment") : 0xFFFFFFFF;
 
     // 2. ターゲット候補のスコアリングと評価
     for (auto targetComp : TargetableComponent::GetTargets()) {
@@ -243,8 +245,9 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             ray.origin = cameraPos;
                             ray.diff = dir;
                             RaycastHit hitInfo{};
-                            bool hit = engine->GetCollisionManager()->Raycast(ray, hitInfo, dist3D + 10.0f, 0xFFFFFFFF,
-                                                                              playerObj);
+                            bool hit = collisionManager
+                                           ? collisionManager->Raycast(ray, hitInfo, dist3D + 10.0f, envMask, playerObj)
+                                           : false;
 
                             bool canSee = true;
                             if (hit && hitInfo.hitObject != nullptr) {
@@ -257,7 +260,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             cache.lastCheckTime = currentTime;
                         } else {
                             // 2回目以降: 0.1秒以上経過していれば、非同期レイキャストを発行（Amortization）
-                            if (currentTime - cache.lastCheckTime > 0.1f && !cache.pendingTask) {
+                            if (currentTime - cache.lastCheckTime > 0.1f && !cache.pendingTask && collisionManager) {
                                 cache.lastCheckTime = currentTime;
                                 Irufemi::Vector3 dir = Irufemi::Math::Normalize(toTarget);
                                 Irufemi::Ray ray;
@@ -265,8 +268,8 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                                 ray.diff = dir;
 
                                 cache.pendingTask = std::make_unique<std::future<std::pair<bool, RaycastHit>>>(
-                                    engine->GetCollisionManager()->RaycastAsync(engine->GetThreadPool(), ray,
-                                                                                dist3D + 10.0f, 0xFFFFFFFF, playerObj));
+                                    collisionManager->RaycastAsync(engine->GetThreadPool(), ray, dist3D + 10.0f,
+                                                                   envMask, playerObj));
                             }
                         }
 
@@ -291,12 +294,22 @@ void PlayerTargetingComponent::MarkTarget(size_t maxLockOn) {
 
     if (hoverTarget_) {
         queuedTargets_.push_back(hoverTarget_);
+        // 【Juice】ロックオン数に応じた音階上昇SE（Rez風マルチロック感）
+        float pitch = 1.0f + (std::min)(static_cast<float>(queuedTargets_.size() - 1), 5.0f) * 0.08f;
+        SoundHelper::Play(GameSE::HudSnap, 0.75f, pitch);
+        if (onTargetMarkedCallback_) {
+            onTargetMarkedCallback_(queuedTargets_.size());
+        }
     }
 }
 
-void PlayerTargetingComponent::ClearTargets() {
+void PlayerTargetingComponent::ClearTargets(bool playCancelSE) {
+    bool hadTargets = !queuedTargets_.empty();
     RestoreAllOutlineHighlights();
     queuedTargets_.clear();
+    if (playCancelSE && hadTargets) {
+        SoundHelper::Play(GameSE::MenuCancel, 0.55f, 1.15f);
+    }
 }
 
 void PlayerTargetingComponent::AddExplicitTarget(const std::shared_ptr<Irufemi::GameObject>& target) {
@@ -345,7 +358,10 @@ Irufemi::Vector3 PlayerTargetingComponent::CalculateAimPoint(float maxDistance) 
 
     RaycastHit hitInfo;
     if (auto collisionManager = engine->GetCollisionManager()) {
-        if (collisionManager->Raycast(ray, hitInfo, maxDistance)) {
+        // 自機や周回ガレキへの誤爆を防ぎ、敵・敵シールド・環境建造物のみを照準レイ対象とする
+        uint32_t aimMask = collisionManager->GetLayerMask("Enemy") | collisionManager->GetLayerMask("Debris_Enemy") |
+                           collisionManager->GetLayerMask("Environment");
+        if (collisionManager->Raycast(ray, hitInfo, maxDistance, aimMask, gameObject_)) {
             return hitInfo.hitPoint;
         }
     }

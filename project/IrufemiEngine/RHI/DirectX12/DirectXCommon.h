@@ -67,8 +67,9 @@ public: // メンバ関数
      * @brief 指定したフェンス値の完了を待機する（ワーカースレッドからの安全な非同期待機用）
      * @param[in] fenceValue 待機する目標フェンス値
      * @param[in] timeoutMs タイムアウトミリ秒（デフォルト1000ms）
+     * @return 指定フェンス値に正常到達した場合は true、Device Removed やタイムアウト時は false
      */
-    void WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs = 1000);
+    bool WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs = 1000);
 
     /**
      * @brief 初期化
@@ -468,6 +469,22 @@ public: // ゲッター
     void AdvanceFrameIndex() {
         frameIndex_ = (frameIndex_ + 1) % kMaxFramesInFlight;
     }
+
+    /**
+     * @brief 使用中のGPUアダプタ名を取得する
+     * @return GPUアダプタ名（UTF-8文字列）
+     */
+    const std::string& GetGpuAdapterName() const {
+        return gpuAdapterName_;
+    }
+
+    /**
+     * @brief 使用中のGPU専用ビデオメモリ（VRAM）容量をMB単位で取得する
+     * @return 専用VRAM容量（MB）
+     */
+    uint64_t GetDedicatedVideoMemoryMB() const {
+        return dedicatedVideoMemoryMB_;
+    }
     ///@}
 
     /** @name Compute Shader 関連の取得 */
@@ -615,6 +632,10 @@ private: // メンバ変数
 
     // エンジン本体への参照
     IrufemiEngine* engine_ = nullptr;
+
+    // GPUアダプタ情報（プロファイラ・ベンチマーク環境出力用キャッシュ）
+    std::string gpuAdapterName_ = "Unknown GPU";
+    uint64_t dedicatedVideoMemoryMB_ = 0;
 };
 
 } // namespace Irufemi

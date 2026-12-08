@@ -4,6 +4,7 @@
 #include <string>
 #include "Core/Type/PrimitiveType.h"
 #include "Core/Shape/Sphere.h"
+#include "Renderer/Pipeline/PSOManager.h"
 
 namespace Irufemi {
 
@@ -188,6 +189,28 @@ public:
     void SetCustomEffectParam(float param);
 
     /**
+     * @brief CustomPSO を設定します（名前指定）
+     * @param[in] psoName PSO名（空文字の場合は解除）
+     * @param[in] blend ブレンドモード
+     * @param[in] depth 深度設定
+     * @param[in] cull カリングモード
+     */
+    void SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend = Irufemi::BlendMode::kBlendModeNormal,
+                      PSOManager::DepthWrite depth = PSOManager::DepthWrite::Enable,
+                      PSOManager::CullMode cull = PSOManager::CullMode::Back);
+
+    /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻します
+     */
+    void ClearCustomPSO();
+
+    /**
+     * @brief 汎用カスタム定数バッファ（RootSlot::Special = b6）のGPU仮想アドレスを設定します
+     * @param[in] addr GPU仮想アドレス
+     */
+    void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr);
+
+    /**
      * @brief エフェクトマスクが有効かどうかを取得します
      * @return 有効な場合は true
      */
@@ -296,6 +319,15 @@ private:
     bool enableEffectMask_ = false;
     int32_t customEffectType_ = 0;
     float customEffectParam_ = 0.0f;
+
+    // --- カスタム描画設定（OnAwake前・RebuildMesh後でも維持） ---
+    std::string customPSOName_;
+    Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
+    PSOManager::DepthWrite customDepth_ = PSOManager::DepthWrite::Enable;
+    PSOManager::CullMode customCull_ = PSOManager::CullMode::Back;
+    D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
+
+    void ApplyCustomRenderState();
 
     // --- メッシュ生成用パラメータ ---
     // 汎用

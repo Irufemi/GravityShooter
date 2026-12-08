@@ -1,5 +1,6 @@
 #include "Player/GravityPlayerComponent.h"
 #include "Player/PlayerHealthComponent.h"
+#include "RailMechanics/RailShooterPlayerComponent.h"
 #include "Input/GameAction.h"
 #include "Input/PlayerCommands.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
@@ -17,11 +18,13 @@
 #include "Platform/Input/Mouse.h"
 #include "Core/Math/Random/Random.h"
 #include "Renderer/Camera/CameraManager.h"
+#include "Renderer/Camera/Camera.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Core/Math/MathFunction.h"
 #include "Physics/CollisionManager.h"
 #include "Framework/Component/Camera/CameraShakeComponent.h"
 #include "Combat/Boss/BossComponent.h"
+#include "Combat/IShieldHolder.h"
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
 #include "Core/AttractDemoManager.h"
@@ -33,6 +36,11 @@
 #include "Core/Utility/JsonUtility.h"
 #include "Combat/ScoreManagerComponent.h"
 #include "Audio/SoundHelper.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Framework/Component/Utility/LifetimeComponent.h"
+#include "Resource/Model/Data/BoneMask.h"
+#include "Resource/Model/AnimationManager.h"
+#include <functional>
 
 void GravityPlayerComponent::LoadStatusFromJson() {
     if (statusDataPath_.empty()) {
@@ -98,16 +106,56 @@ void GravityPlayerComponent::Start() {
     }
     targetingComp_ = gameObject_->GetComponent<PlayerTargetingComponent>();
     healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
+    railPlayerComp_ = gameObject_->GetComponent<RailShooterPlayerComponent>();
 
     auto scene = gameObject_->GetScene();
     if (scene) {
         debrisManagerObj_ = scene->FindGameObject("DebrisManager");
+        mainCameraObj_ = scene->FindGameObject("MainCamera");
+    }
+
+    // --- 人型自機のレイヤードアニメーション＆姿勢補正セットアップ ---
+    animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    if (animatorComp_) {
+        // 1. レイヤー0（ベース飛行姿勢）を再生
+        animatorComp_->PlayLayer(0, "resources/model/PlayerCharacter/Flying.gltf", true, 0.0f);
+        isHumanoidInitialized_ = true;
+
+        // 2. 投擲モーション（Standing 1H Magic Attack 01.gltf）を事前にプリロードして初回入力スパイクを解消
+        if (auto engine = GetEngine()) {
+            if (auto animMgr = engine->GetAnimationManager()) {
+                animMgr->LoadAnimationFile("resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf");
+            }
+        }
     }
 }
 
 void GravityPlayerComponent::Update() {
     if (healthComp_ && healthComp_->IsDead()) {
         return;
+    }
+
+    // 人型レイヤードアニメーションのマスク遅延初期化（非同期モデルロード完了待ち）
+    // UE5 Upper Body Blend 準拠: Spine1（上半身全体）からマスクを生成し、左腕は飛行姿勢維持のため除外
+    if (!isHumanoidMaskInitialized_ && animatorComp_) {
+        if (auto skinnedRenderer = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+            if (auto rawObj = skinnedRenderer->GetRawObject()) {
+                if (const auto* skeletonData = rawObj->GetSkeletonData()) {
+                    auto upperBodyMask = Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
+                    auto leftArmMask =
+                        Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:LeftShoulder", 1.0f);
+                    for (size_t i = 0; i < upperBodyMask.boneWeights.size(); ++i) {
+                        if (leftArmMask.GetWeight(i) > 0.0f) {
+                            upperBodyMask.SetWeight(i, 0.0f); // 左腕はLayer 0（飛行滑空姿勢）を100%維持
+                        }
+                    }
+                    animatorComp_->SetLayerMask(1, upperBodyMask);
+                    isHumanoidMaskInitialized_ = true;
+                    Irufemi::Log::OutPutLog(
+                        std::cout, "[GravityPlayer] Layer 1 upperBodyMask (Spine1) initialized successfully.\n");
+                }
+            }
+        }
     }
 
     auto engine = GetEngine();
@@ -131,7 +179,7 @@ void GravityPlayerComponent::Update() {
 
     if (isThrowing_) {
         UpdateThrowing();
-    } else if (!AttractDemoManager::IsAttractModeActive()) {
+    } else if (!AttractDemoManager::IsAttractModeActive() && (!railPlayerComp_ || railPlayerComp_->IsInputEnabled())) {
         if (targetingComp_) {
             size_t maxLockOn = orbitingDebris_.size();
             if (maxLockOn == 0) {
@@ -150,16 +198,30 @@ void GravityPlayerComponent::ExecuteCommand(IPlayerCommand& command) {
 }
 
 void GravityPlayerComponent::HandlePullInput() {
+    if (!isPullEnabled_) {
+        pullHoldTimer_ = 0.0f;
+        return;
+    }
     auto engine = GetEngine();
     auto input = engine ? engine->GetInputManager() : nullptr;
     if (!input) {
         return;
     }
 
-    // ガレキ引き寄せ入力検知 ➔ Command オブジェクトをディスパッチ
+    // 単押しで即時1個捕捉、長押し中は 0.22秒 の重厚なリズムで連続捕縛
     if (InputHelper::IsActionPressed(input, GameAction::Pull)) {
+        pullHoldTimer_ = 0.0f;
         PullDebrisCommand command;
         ExecuteCommand(command);
+    } else if (InputHelper::IsActionDown(input, GameAction::Pull)) {
+        pullHoldTimer_ += engine->GetGameDeltaTime();
+        if (pullHoldTimer_ >= kPullHoldInterval_) {
+            pullHoldTimer_ -= kPullHoldInterval_;
+            PullDebrisCommand command;
+            ExecuteCommand(command);
+        }
+    } else {
+        pullHoldTimer_ = 0.0f;
     }
 }
 
@@ -211,12 +273,12 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 2. ターゲットが見つかった場合、ボスのシールドを奪う実行処理
+    // 2. ターゲットが見つかった場合、シールド保持アクター（ボス／シールド敵）からシールドを強奪する
     if (targetToSteal) {
         auto debrisComp = targetToSteal->GetComponent<DebrisComponent>();
-        if (auto bossTarget = debrisComp->GetTarget().lock()) {
-            if (auto bossComp = bossTarget->GetComponent<BossComponent>()) {
-                bossComp->RemoveShield(targetToSteal);
+        if (auto holderTarget = debrisComp->GetTarget().lock()) {
+            if (auto shieldHolder = holderTarget->GetComponentByInterface<IShieldHolder>()) {
+                shieldHolder->RemoveShield(targetToSteal);
             }
         }
 
@@ -230,25 +292,45 @@ void GravityPlayerComponent::ExecutePullAction() {
         if (isQueuedTarget) {
             targetingComp_->ClearTargets();
         }
+
+        // 【Juice】シールド強奪の重力波ディストーション・満タン通知
+        // TODO: シールド強奪専用のSEアセット（se_shield_steal.mp3 等）を用意して接続する
+        if (onPullSucceededCallback_) {
+            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), true);
+        }
+        if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
+            if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+                constexpr float kMaxStockPopupDuration = 0.65f;
+                scoreMgr->TriggerPopup(CombatPopupType::MaxStock, 0, kMaxStockPopupDuration);
+            }
+        }
+        PlayRightHandGravityPulse();
         return; // ボスから奪った場合はフリーガレキは吸わない
     }
 
+    bool pulledDebris = false;
     if (auto debrisManagerObj = debrisManagerObj_.lock()) {
         if (auto debrisManager = debrisManagerObj->GetComponent<DebrisManagerComponent>()) {
-            auto debrisObj = debrisManager->ExtractNearestIdleDebris(transform->GetWorldPosition(), pullRadius_);
+            // SSOT選定関数（視界内・中央寄り・手前優先）により、ガイド表示と100%同一のガレキを抽出
+            PullCandidateInfo candidate =
+                debrisManager->SelectBestPullCandidate(transform->GetWorldPosition(), pullRadius_);
+            auto debrisObj =
+                candidate.isValid ? debrisManager->ExtractCandidate(candidate, transform->GetWorldPosition()) : nullptr;
 
             // 【ゼロ弾薬フェイルセーフ (Failsafe Fallback)】
             // 周囲に浮遊ガレキが無く、自機の所持弾数もゼロの場合、自機前方に緊急ガレキを生成して即座に引き寄せる
             if (!debrisObj && orbitingDebris_.empty()) {
-                constexpr float kEmergencyForwardDistance = 15.0f;
-                constexpr float kEmergencyClusterRadius = 1.5f;
+                constexpr float kEmergencyForwardDistance = 18.0f;
                 constexpr float kEmergencySearchRadiusBonus = 20.0f;
 
                 Irufemi::Vector3 forward = transform->GetWorldForward();
                 Irufemi::Vector3 emergencyPos = transform->GetWorldPosition() + forward * kEmergencyForwardDistance;
-                debrisManager->SpawnDebrisCluster(emergencyPos, 1, kEmergencyClusterRadius);
-                debrisObj = debrisManager->ExtractNearestIdleDebris(transform->GetWorldPosition(),
-                                                                    pullRadius_ + kEmergencySearchRadiusBonus);
+                debrisManager->SpawnDebrisAt(emergencyPos, 1.0f);
+                PullCandidateInfo emergencyCandidate = debrisManager->SelectBestPullCandidate(
+                    transform->GetWorldPosition(), pullRadius_ + kEmergencySearchRadiusBonus);
+                debrisObj = emergencyCandidate.isValid
+                                ? debrisManager->ExtractCandidate(emergencyCandidate, transform->GetWorldPosition())
+                                : nullptr;
             }
 
             if (debrisObj) {
@@ -258,6 +340,7 @@ void GravityPlayerComponent::ExecutePullAction() {
                     debrisComp->SetOrbitParams(Irufemi::Random::GeneratorFloat(0.0f, orbitAngleRandomMax_),
                                                Irufemi::Random::GeneratorFloat(orbitRadiusMin_, orbitRadiusMax_));
                     orbitingDebris_.push_back(debrisObj);
+                    pulledDebris = true;
 
                     // 【Juice】最大保持数に達した瞬間に MAX STOCK! 通知
                     if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
@@ -271,16 +354,18 @@ void GravityPlayerComponent::ExecutePullAction() {
         }
     }
 
-    // 重力波ディストーション（空間波紋＋色収差）を発火！
-    if (auto engine = GetEngine()) {
-        if (auto ppManager = engine->GetPostProcessManager()) {
-            ppManager->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.55f), 0.10f, 0.45f, 1.1f, 0.025f);
+    // 引き寄せ成功時のコールバック ＆ 右手パルスを発火（局所重力歪曲波紋は回収完了時にガレキ位置で発火）
+    if (pulledDebris) {
+        // TODO: ガレキ引き寄せ専用の短尺SEアセット（se_gravity_pull.mp3 等、0.25s前後）を用意して接続する
+        if (onPullSucceededCallback_) {
+            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
         }
+        PlayRightHandGravityPulse();
     }
 }
 
 void GravityPlayerComponent::HandleMarkInput() {
-    if (!targetingComp_) {
+    if (!isMarkEnabled_ || !targetingComp_) {
         return;
     }
     auto engine = GetEngine();
@@ -289,9 +374,9 @@ void GravityPlayerComponent::HandleMarkInput() {
         return;
     }
 
-    // ロックオン解除アクション
+    // ロックオン解除アクション（手動解除時のみキャンセルSEを再生）
     if (InputHelper::IsActionDown(input, GameAction::ClearLock)) {
-        targetingComp_->ClearTargets();
+        targetingComp_->ClearTargets(true);
     }
 
     // ロックオンマーキング入力検知 ➔ Command オブジェクトをディスパッチ
@@ -313,6 +398,9 @@ void GravityPlayerComponent::ExecuteMarkAction() {
 }
 
 void GravityPlayerComponent::HandleThrowInput() {
+    if (!isThrowEnabled_) {
+        return;
+    }
     auto engine = GetEngine();
     auto input = engine ? engine->GetInputManager() : nullptr;
     if (!input) {
@@ -333,6 +421,12 @@ void GravityPlayerComponent::ExecuteThrowAction() {
             scoreMgr->TriggerPopup(CombatPopupType::NoDebris, 0, 0.55f);
         }
         SoundHelper::Play(GameSE::HudSnap);
+
+        // ガレキ未保持の空撃ち時でも、入力リアクションとして右腕を素早く払うジェスチャーを再生
+        if (animatorComp_ && !animatorComp_->IsLayerPlaying(1)) {
+            animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                                     0.05f, 0.60f, 1.4f);
+        }
         return;
     }
 
@@ -347,7 +441,18 @@ void GravityPlayerComponent::ExecuteThrowAction() {
     }
 
     isThrowing_ = true;
+    isFirstThrowShot_ = true;
     throwTimer_ = throwInterval_; // 即座に1発目を撃つため
+    if (onThrowStartedCallback_) {
+        onThrowStartedCallback_(static_cast<int>(lockonCount), throwRemainingCount_);
+    }
+
+    // 人型アニメーション連動: 胸と右腕を前方に力強く突き出す投擲キメポーズをレイヤー1でオーバーレイ再生
+    // 振り出し（0.60秒）から適正速度（1.2倍速）で再生し、突き出しインパクトポーズをプレイヤーに確実に視認させる
+    if (animatorComp_) {
+        animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f,
+                                 0.60f, 1.2f);
+    }
 }
 
 void GravityPlayerComponent::UpdateThrowing() {
@@ -381,6 +486,17 @@ void GravityPlayerComponent::UpdateThrowing() {
 
                 comp->SetOwnerObject(gameObject_->shared_from_this());
                 comp->SetState(DebrisState::Thrown);
+                // TODO: 瓦礫射出専用の短尺SEを用意できたら再生を追加する
+
+                // 【Juice】右手ボーンソケットからの重力パルス放出・軽快リコイルシェイク・連射モーション再同期
+                PlayRightHandGravityPulse();
+                TriggerThrowRecoilShake();
+                if (!isFirstThrowShot_ && animatorComp_) {
+                    animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf",
+                                             false, 0.04f, 0.65f, 1.35f);
+                }
+                isFirstThrowShot_ = false;
+
                 Irufemi::Vector3 debrisPos = debris->GetComponent<Irufemi::TransformComponent>()->GetWorldPosition();
 
                 if (throwTarget && throwTarget->GetIsActive()) {
@@ -414,6 +530,153 @@ void GravityPlayerComponent::UpdateThrowing() {
                     }
                 }
             }
+        }
+    }
+}
+
+Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
+    constexpr Irufemi::Vector2 kFallbackUV{0.5f, 0.55f};
+    auto engine = GetEngine();
+    if (!engine || !gameObject_) {
+        return kFallbackUV;
+    }
+
+    auto* cameraManager = engine->GetCameraManager();
+    auto* camera = cameraManager ? cameraManager->GetActiveCamera() : nullptr;
+    if (!camera) {
+        return kFallbackUV;
+    }
+
+    // 右手ボーンソケットが取得できれば右手座標、未取得時は自機ワールド座標を歪み中心にする
+    Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};
+    bool hasPos = false;
+    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+        if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+            worldPos = *handPos;
+            hasPos = true;
+        }
+    }
+    if (!hasPos) {
+        if (auto transform = GetTransform()) {
+            worldPos = transform->GetWorldPosition();
+            hasPos = true;
+        }
+    }
+    if (!hasPos) {
+        return kFallbackUV;
+    }
+
+    const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
+    constexpr float kMinProjectionW = 0.001f;
+    const float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
+                    viewProj.m[3][3];
+    if (w <= kMinProjectionW) {
+        return kFallbackUV;
+    }
+
+    const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
+    const float u = std::clamp((clipPos.x + 1.0f) * 0.5f, 0.05f, 0.95f);
+    const float v = std::clamp((1.0f - clipPos.y) * 0.5f, 0.05f, 0.95f);
+    return {u, v};
+}
+
+void GravityPlayerComponent::PlayRightHandGravityPulse() const {
+    if (!gameObject_) {
+        return;
+    }
+
+    // 1. まずPlayer配下（PlayerVFXRoot ->
+    // GravityCastPulseRoot）に事前アタッチされた常駐VFXリグを探索（ゼロアロケーション再生）
+    std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = nullptr;
+    std::function<void(const Irufemi::GameObject&)> findPulseRoot = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (child->GetName() == "GravityCastPulseRoot" ||
+                child->GetSourcePrefabPath().find("player_gravity_cast_pulse") != std::string::npos) {
+                attachedPulseRoot = child;
+                return;
+            }
+            findPulseRoot(*child);
+            if (attachedPulseRoot) {
+                return;
+            }
+        }
+    };
+    findPulseRoot(*gameObject_);
+
+    auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>();
+    std::optional<Irufemi::Vector3> handWorldPos =
+        skinned ? skinned->GetBoneWorldPosition("mixamorig:RightHand") : std::nullopt;
+
+    if (attachedPulseRoot) {
+        if (handWorldPos) {
+            if (auto* pulseTransform = attachedPulseRoot->GetTransform()) {
+                Irufemi::Vector3 localPos = *handWorldPos;
+                if (auto parentObj = attachedPulseRoot->GetParent()) {
+                    if (auto* parentTransform = parentObj->GetTransform()) {
+                        Irufemi::Matrix4x4 invParentWorld = Irufemi::Math::Inverse(parentTransform->GetWorldMatrix());
+                        localPos = Irufemi::Math::Transform(*handWorldPos, invParentWorld);
+                    }
+                }
+                pulseTransform->SetPosition(localPos);
+                pulseTransform->CheckAndComputeMatrix();
+            }
+        }
+        attachedPulseRoot->SetIsActive(true);
+        for (auto* pe : attachedPulseRoot->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+            if (pe) {
+                pe->Restart(false);
+            }
+        }
+        return;
+    }
+
+    // 2. 事前アタッチが無いシーン用フォールバック：EffectManager経由で動的生成し、寿命コンポーネントを補完
+    auto* fxMgr = EffectManagerComponent::GetInstance();
+    if (!fxMgr) {
+        return;
+    }
+
+    Irufemi::Vector3 localOffset{0.0f, 0.0f, 0.0f};
+    if (handWorldPos) {
+        if (auto* transform = GetTransform()) {
+            Irufemi::Matrix4x4 invParentWorld = Irufemi::Math::Inverse(transform->GetWorldMatrix());
+            localOffset = Irufemi::Math::Transform(*handWorldPos, invParentWorld);
+        }
+    }
+    auto spawned = fxMgr->PlayAttachedEffect("GravityCastPulse", gameObject_->shared_from_this(), localOffset);
+
+    if (spawned) {
+        if (!spawned->GetComponent<Irufemi::LifetimeComponent>()) {
+            auto lifetime = spawned->AddComponent<Irufemi::LifetimeComponent>();
+            if (lifetime) {
+                lifetime->SetLifeTime(0.35f);
+            }
+        }
+        for (auto* pe : spawned->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+            if (pe) {
+                pe->Restart(false);
+            }
+        }
+    }
+}
+
+void GravityPlayerComponent::TriggerThrowRecoilShake() {
+    auto camObj = mainCameraObj_.lock();
+    if (!camObj && gameObject_) {
+        if (auto scene = gameObject_->GetScene()) {
+            camObj = scene->FindGameObject("MainCamera");
+            mainCameraObj_ = camObj;
+        }
+    }
+    if (camObj) {
+        if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
+            constexpr float kRecoilShakeIntensity = 0.08f;
+            constexpr int kRecoilShakeFrames = 4;
+            constexpr float kRecoilShakeFrequency = 24.0f;
+            shake->PlayShake(kRecoilShakeIntensity, kRecoilShakeFrames, kRecoilShakeFrequency);
         }
     }
 }

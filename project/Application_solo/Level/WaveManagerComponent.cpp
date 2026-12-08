@@ -23,6 +23,7 @@ WaveManagerComponent::WaveManagerComponent() {
     // デフォルトハンドラの登録（コンポーネント自身のストラテジーとして自己完結カプセル化）
     RegisterHandler("SpawnEnemy", std::make_shared<SpawnEnemyHandler>());
     RegisterHandler("PlayBGM", std::make_shared<PlayBGMHandler>());
+    RegisterHandler("SpawnBoss", std::make_shared<SpawnBossHandler>());
 }
 
 void WaveManagerComponent::OnRegisterProperties() {
@@ -43,6 +44,7 @@ void WaveManagerComponent::Initialize() {
     if (handlers_.empty()) {
         RegisterHandler("SpawnEnemy", std::make_shared<SpawnEnemyHandler>());
         RegisterHandler("PlayBGM", std::make_shared<PlayBGMHandler>());
+        RegisterHandler("SpawnBoss", std::make_shared<SpawnBossHandler>());
     }
 
     ReloadLevelData();
@@ -64,7 +66,7 @@ void WaveManagerComponent::PreloadWaveAssets() {
     for (const auto& ev : allEvents_) {
         // 1. PlayBGM イベントの先行ロード（戦闘中のファイル探索・デコードを完全排除）
         if (ev.eventType == "PlayBGM" && audioManager) {
-            std::string track = ev.parameters.value("track", "");
+            std::string track = ev.parameters.value("Track", ev.parameters.value("track", ""));
             if (!track.empty()) {
                 namespace fs = std::filesystem;
                 const std::vector<std::string> searchDirs = {"resources/audio/BGM/", "resources/audio/",
@@ -192,7 +194,7 @@ void WaveManagerComponent::Draw() {
             };
 
             if (selectedEventIndex_ >= 0 && selectedEventIndex_ < (int)allEvents_.size()) {
-                // タイムラインで選択中のイベントのみを単独プレビュー！
+                // タイムラインで選択中のイベントのみを単独プレビュー
                 drawEvent(allEvents_[selectedEventIndex_]);
             } else {
                 // 未選択時は、プレイヘッド距離に最も近い直近の1イベントのみプレビュー

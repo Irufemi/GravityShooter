@@ -35,6 +35,11 @@ public:
      */
     void Update() override;
     /**
+     * @brief 非アクティブ化（プール返却等）時のスロット解放を行います
+     */
+    void OnDisable() override;
+
+    /**
      * @brief 破棄時のスロット解放を行います
      */
     void OnDestroy() override;

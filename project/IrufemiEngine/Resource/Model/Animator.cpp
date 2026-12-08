@@ -121,6 +121,66 @@ void Animator::Update(SkeletonPose& targetPose) {
         AnimationManager::ApplyAnimation(targetPose, *currentAnimation_, animationTime_, false);
     }
 
+    // --- 2. レイヤードアニメーションの評価（Layer 1以上: UE5 Layered blend per bone 準拠） ---
+    for (size_t i = 1; i < layers_.size(); ++i) {
+        auto& layer = layers_[i];
+        if (!layer.isPlaying && !layer.isBlending) {
+            continue;
+        }
+
+        if (layer.animation && layer.animation->duration > 0.0f) {
+            float layerDeltaTime = deltaTime * layer.playbackSpeed;
+            layer.time += layerDeltaTime;
+            if (layer.isLooping) {
+                if (layer.time >= layer.animation->duration) {
+                    layer.time = std::fmod(layer.time, layer.animation->duration);
+                }
+            } else if (layer.time >= layer.animation->duration) {
+                layer.time = layer.animation->duration;
+                layer.isPlaying = false;
+            }
+        }
+
+        float currentLayerWeight = layer.weight;
+        if (layer.isBlending) {
+            layer.fadeTimer += engine_->GetGameDeltaTime();
+            float blendRatio = layer.fadeDuration > 0.0f ? (layer.fadeTimer / layer.fadeDuration) : 1.0f;
+            if (blendRatio >= 1.0f) {
+                layer.isBlending = false;
+                layer.previousAnimation.reset();
+            } else if (layer.previousAnimation) {
+                if (!layer.animation) {
+                    currentLayerWeight *= (1.0f - blendRatio);
+                }
+            }
+        }
+
+        const Animation* activeAnim = layer.animation ? layer.animation.get() : layer.previousAnimation.get();
+        float activeTime = layer.animation ? layer.time : layer.previousTime;
+        if (activeAnim) {
+            if (layer.blendMode == LayerBlendMode::Additive) {
+                const BoneMask* maskPtr = layer.mask.IsValid() ? &layer.mask : nullptr;
+                AnimationManager::ApplyAdditiveAnimation(targetPose, *activeAnim, activeTime, maskPtr,
+                                                         currentLayerWeight, false);
+            } else if (layer.mask.IsValid()) {
+                AnimationManager::ApplyMaskedAnimation(targetPose, *activeAnim, activeTime, layer.mask,
+                                                       currentLayerWeight, false);
+            } else {
+                AnimationManager::ApplyAnimation(targetPose, *activeAnim, activeTime, false);
+            }
+        }
+    }
+
+    // --- 3. プロシージャル・ボーンオフセットの適用（Aim Offset / 前傾チルト用） ---
+    if (targetPose.data) {
+        for (const auto& [boneName, rotOffset] : boneRotationOffsets_) {
+            auto it = targetPose.data->jointMap.find(boneName);
+            if (it != targetPose.data->jointMap.end()) {
+                AnimationManager::ApplyBoneRotationOffset(targetPose, it->second, rotOffset);
+            }
+        }
+    }
+
     AnimationManager::SkeletonUpdate(targetPose);
 }
 
@@ -181,4 +241,123 @@ void Animator::Debug([[maybe_unused]] const char* objName) {
         ImGui::TreePop();
     }
 #endif
+}
+
+void Animator::PlayLayer(LayerIndex layerIndex, const std::string& filename, bool loop, float fadeDuration,
+                         float startTime, float playbackSpeed) {
+    if (layerIndex == 0) {
+        Play(filename, loop, fadeDuration);
+        return;
+    }
+
+    if (!engine_ || !engine_->GetAnimationManager()) {
+        return;
+    }
+
+    auto newAnim = engine_->GetAnimationManager()->LoadAnimationFile(filename);
+    if (!newAnim) {
+        return;
+    }
+
+    if (layers_.size() <= layerIndex) {
+        layers_.resize(layerIndex + 1);
+    }
+
+    auto& layer = layers_[layerIndex];
+    if (layer.animation && fadeDuration > 0.0f && layer.animationName != filename) {
+        layer.previousAnimation = layer.animation;
+        layer.previousTime = layer.time;
+        layer.previousIsLooping = layer.isLooping;
+        layer.fadeTimer = 0.0f;
+        layer.fadeDuration = fadeDuration;
+        layer.isBlending = true;
+    } else {
+        layer.isBlending = false;
+        layer.previousAnimation.reset();
+        layer.previousIsLooping = false;
+    }
+
+    layer.animation = newAnim;
+    layer.animationName = filename;
+    layer.time = (startTime >= 0.0f) ? startTime : 0.0f;
+    layer.weight = 1.0f;
+    layer.playbackSpeed = (playbackSpeed > 0.0f) ? playbackSpeed : 1.0f;
+    layer.isLooping = loop;
+    layer.isPlaying = true;
+}
+
+void Animator::StopLayer(LayerIndex layerIndex, float fadeDuration) {
+    if (layerIndex == 0) {
+        currentAnimation_.reset();
+        currentAnimationName_.clear();
+        return;
+    }
+
+    if (layerIndex < layers_.size()) {
+        auto& layer = layers_[layerIndex];
+        if (fadeDuration <= 0.0f) {
+            layer.isPlaying = false;
+            layer.animation.reset();
+            layer.animationName.clear();
+        } else {
+            layer.previousAnimation = layer.animation;
+            layer.previousTime = layer.time;
+            layer.previousIsLooping = layer.isLooping;
+            layer.fadeTimer = 0.0f;
+            layer.fadeDuration = fadeDuration;
+            layer.isBlending = true;
+            layer.animation.reset();
+            layer.animationName.clear();
+        }
+    }
+}
+
+void Animator::SetLayerMask(LayerIndex layerIndex, const BoneMask& mask) {
+    if (layers_.size() <= layerIndex) {
+        layers_.resize(layerIndex + 1);
+    }
+    layers_[layerIndex].mask = mask;
+}
+
+void Animator::SetLayerWeight(LayerIndex layerIndex, float weight) {
+    if (layers_.size() <= layerIndex) {
+        layers_.resize(layerIndex + 1);
+    }
+    layers_[layerIndex].weight = std::clamp(weight, 0.0f, 1.0f);
+}
+
+void Animator::SetLayerBlendMode(LayerIndex layerIndex, LayerBlendMode mode) {
+    if (layers_.size() <= layerIndex) {
+        layers_.resize(layerIndex + 1);
+    }
+    layers_[layerIndex].blendMode = mode;
+}
+
+Animator::LayerBlendMode Animator::GetLayerBlendMode(LayerIndex layerIndex) const {
+    if (layerIndex < layers_.size()) {
+        return layers_[layerIndex].blendMode;
+    }
+    return LayerBlendMode::Override;
+}
+
+bool Animator::IsLayerPlaying(LayerIndex layerIndex) const {
+    if (layerIndex == 0) {
+        return currentAnimation_ != nullptr;
+    }
+    if (layerIndex < layers_.size()) {
+        return layers_[layerIndex].isPlaying && layers_[layerIndex].animation != nullptr;
+    }
+    return false;
+}
+
+void Animator::SetBoneRotationOffset(const std::string& boneName, const Quaternion& offsetRotation) {
+    boneRotationOffsets_[boneName] = offsetRotation;
+}
+
+void Animator::ClearBoneRotationOffset(const std::string& boneName) {
+    boneRotationOffsets_.erase(boneName);
+}
+
+void Animator::ClearAllBoneRotationOffsets() {
+    boneRotationOffsets_.clear();
 }

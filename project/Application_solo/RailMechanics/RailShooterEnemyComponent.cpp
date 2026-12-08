@@ -19,6 +19,9 @@
 #include "Physics/CollisionManager.h"
 #include "Core/Math/MathFunction.h"
 #include "Environment/DebrisComponent.h"
+#include "Environment/DebrisManagerComponent.h"
+#include "Core/GameLoopManagerComponent.h"
+#include "Audio/SoundHelper.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Renderer/Pipeline/PSOManager.h"
 #include "RHI/DirectX12/DirectXCommon.h"
@@ -48,6 +51,8 @@ void RailShooterEnemyComponent::OnRegisterProperties() {
     RegisterProperty("SniperLaserRadius", &sniperLaserRadius_);
     RegisterProperty("SniperLaserLength", &sniperLaserLength_);
     RegisterProperty("SniperLaserColor", &sniperLaserColor_);
+    RegisterProperty("ShieldCount", &shieldCount_);
+    RegisterProperty("ShieldRadius", &shieldRadius_);
 }
 
 void RailShooterEnemyComponent::Initialize() {
@@ -69,6 +74,8 @@ void RailShooterEnemyComponent::Initialize() {
     isAimLocked_ = false;
     lockedAimDir_ = {0.0f, 0.0f, -1.0f};
     lockedTargetPos_ = {0.0f, 0.0f, 0.0f};
+    ReleaseAllShields();
+    hasNotifiedShieldEncounter_ = false;
 
     auto targetable = gameObject_->GetComponent<TargetableComponent>();
     if (!targetable) {
@@ -241,6 +248,23 @@ void RailShooterEnemyComponent::Update() {
     float pitch = std::asin(std::clamp(-lookDir.y, -1.0f, 1.0f));
     float currentRoll = (GetStateType() == EnemyAIState::Dive) ? diveRollAngle_ : 0.0f;
     transform->SetWorldRotation(Irufemi::Vector3{pitch, yaw, currentRoll});
+
+    // 初回シールド持ち敵が交戦距離付近へ入った瞬間（最新座標反映後）に戦術スポットライト演出を即時通知
+    if (!hasNotifiedShieldEncounter_ && HasActiveShield() &&
+        (GetStateType() == EnemyAIState::Combat || currentDistanceOffset_ <= targetDistance_ + 8.0f)) {
+        hasNotifiedShieldEncounter_ = true;
+        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+            for (const auto& obj : scene->GetGameObjects()) {
+                if (!obj) {
+                    continue;
+                }
+                if (auto loopMgr = obj->GetComponent<GameLoopManagerComponent>()) {
+                    loopMgr->TryTriggerFirstShieldEncounter(gameObject_->shared_from_this(), GetActiveShields());
+                    break;
+                }
+            }
+        }
+    }
 }
 
 void RailShooterEnemyComponent::EnsureTelegraphResources() {
@@ -277,6 +301,117 @@ void RailShooterEnemyComponent::ResetTelegraph() {
 
 void RailShooterEnemyComponent::OnDisable() {
     ResetTelegraph();
+    ReleaseAllShields();
+    hasNotifiedShieldEncounter_ = false;
+}
+
+void RailShooterEnemyComponent::DeployShields(int count, float radius) {
+    ReleaseAllShields();
+    hasNotifiedShieldEncounter_ = false;
+    shieldCount_ = count;
+    shieldRadius_ = radius;
+    if (count <= 0 || !gameObject_) {
+        return;
+    }
+
+    auto scene = gameObject_->GetScene();
+    if (!scene) {
+        return;
+    }
+
+    DebrisManagerComponent* debrisMgr = nullptr;
+    if (auto dmObj = scene->FindGameObject("DebrisManager")) {
+        debrisMgr = dmObj->GetComponent<DebrisManagerComponent>();
+    }
+    if (!debrisMgr) {
+        return;
+    }
+
+    constexpr float kTwoPi = 6.28318530718f;
+    for (int i = 0; i < count; ++i) {
+        auto debrisObj = debrisMgr->GetDebris();
+        if (!debrisObj) {
+            continue;
+        }
+        if (auto debrisComp = debrisObj->GetComponent<DebrisComponent>()) {
+            float angle = (kTwoPi * static_cast<float>(i)) / static_cast<float>(count);
+            debrisComp->SetTarget(gameObject_->shared_from_this());
+            debrisComp->SetOrbitParams(angle, radius);
+            debrisComp->SetBossOrbitRadiusOverride(radius);
+            debrisComp->SetState(DebrisState::BossOrbiting);
+        }
+        shields_.push_back(debrisObj);
+    }
+}
+
+void RailShooterEnemyComponent::ReleaseAllShields() {
+    for (auto& w : shields_) {
+        if (auto debris = w.lock()) {
+            if (auto debrisComp = debris->GetComponent<DebrisComponent>()) {
+                if (debrisComp->GetState() == DebrisState::BossOrbiting) {
+                    debrisComp->SetState(DebrisState::Idle);
+                }
+            }
+        }
+    }
+    shields_.clear();
+}
+
+void RailShooterEnemyComponent::RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) {
+    if (!shield) {
+        return;
+    }
+    std::erase_if(shields_, [&shield](const std::weak_ptr<Irufemi::GameObject>& w) {
+        auto s = w.lock();
+        return !s || s == shield;
+    });
+}
+
+bool RailShooterEnemyComponent::HasActiveShield() const {
+    for (const auto& w : shields_) {
+        if (auto s = w.lock()) {
+            if (s->GetIsActive() && !s->IsDestroyed()) {
+                if (auto dc = s->GetComponent<DebrisComponent>()) {
+                    if (dc->GetState() == DebrisState::BossOrbiting) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+std::shared_ptr<Irufemi::GameObject> RailShooterEnemyComponent::GetFirstActiveShield() const {
+    for (const auto& w : shields_) {
+        if (auto s = w.lock()) {
+            if (s->GetIsActive() && !s->IsDestroyed()) {
+                if (auto dc = s->GetComponent<DebrisComponent>()) {
+                    if (dc->GetState() == DebrisState::BossOrbiting) {
+                        return s;
+                    }
+                }
+            }
+        }
+    }
+    return nullptr;
+}
+
+std::vector<std::shared_ptr<Irufemi::GameObject>> RailShooterEnemyComponent::GetActiveShields() const {
+    std::vector<std::shared_ptr<Irufemi::GameObject>> activeList;
+    activeList.reserve(shields_.size());
+    for (const auto& w : shields_) {
+        if (auto s = w.lock()) {
+            if (s->GetIsActive() && !s->IsDestroyed()) {
+                if (auto dc = s->GetComponent<DebrisComponent>()) {
+                    if (dc->GetState() == DebrisState::BossOrbiting) {
+                        activeList.push_back(s);
+                    }
+                }
+            }
+        }
+    }
+    return activeList;
 }
 
 void RailShooterEnemyComponent::Draw() {
@@ -458,6 +593,22 @@ void RailShooterEnemyComponent::TakeDamage(int damage) {
         return;
     }
 
+    // シールド展開中は本体へのダメージを弾き、「まずシールドを剥がす・奪う」ことを明確にフィードバック
+    if (HasActiveShield()) {
+        // TODO: シールド防御弾き専用のSEアセット（se_shield_deflect.mp3 等）を用意して接続する
+        if (auto maskComp = gameObject_->GetComponent<Irufemi::EffectMaskComponent>()) {
+            if (!hasCachedOriginalOutline_) {
+                originalOutlineColor_ = maskComp->GetCustomParams().color1;
+                hasCachedOriginalOutline_ = true;
+            }
+            auto params = maskComp->GetCustomParams();
+            params.color1 = Irufemi::Vector4{0.35f, 1.8f, 2.5f, 1.0f}; // シアン防御フラッシュ
+            maskComp->SetCustomParams(params);
+            hitFlashTimer_ = 0.08f;
+        }
+        return;
+    }
+
     hp_ -= damage;
 
     // 被弾時の白熱ヒットフラッシュ演出 (Juice)
@@ -482,6 +633,8 @@ void RailShooterEnemyComponent::TakeDamage(int damage) {
 void RailShooterEnemyComponent::NotifyDespawn(DespawnReason reason) {
     isActive_ = false;
     ResetTelegraph();
+    ReleaseAllShields();
+    hasNotifiedShieldEncounter_ = false;
     if (onDespawnListener_) {
         onDespawnListener_(gameObject_, reason);
     } else if (onDeathCallback_ &&

@@ -1,17 +1,19 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
+#include "Core/Math/Vector4.h"
 #include <memory>
+#include <mutex>
 #include <vector>
 #include <queue>
 #include <string>
 
 namespace Irufemi {
 class GameObject;
-}
-namespace Irufemi {
 class VirtualEntityManagerComponent;
-}
+class EffectMaskComponent;
+} // namespace Irufemi
 class DebrisComponent;
 enum class DebrisState;
 
@@ -19,6 +21,20 @@ enum class DebrisState;
 struct DebrisAnimData {
     float baseIdleY = 0.0f;
     float idleTimeY = 0.0f;
+};
+
+/**
+ * @struct PullCandidateInfo
+ * @brief 引き寄せ対象（SSOT）の選定結果。実引き寄せ・ARガイド・スポットライトで共有する
+ */
+struct PullCandidateInfo {
+    bool isValid = false;
+    std::weak_ptr<Irufemi::GameObject> activeObj; ///< 実体化済み Idle ガレキ
+    int virtualId = -1;                           ///< 未実体化の仮想インスタンスID
+    int variationIndex = -1;                      ///< バリエーション番号
+    Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};  ///< ワールド座標
+    Irufemi::Vector2 uiPos{0.0f, 0.0f};           ///< 投影済みUI論理座標
+    bool isInScreen = false;                      ///< カメラ視野内か
 };
 
 /**
@@ -81,6 +97,32 @@ public:
      * @return 降格に成功した場合は true
      */
     bool DemoteFarthestIdleDebris(const Irufemi::Vector3& fromPos);
+
+    /**
+     * @brief カメラ視界内・中央寄り・手前優先で最良の引き寄せ候補1個を選出する（SSOT）
+     * @param playerPos プレイヤーのワールド座標
+     * @param maxRadius 最大引き寄せ半径
+     * @return 選出結果（見つからない場合は isValid = false）
+     */
+    PullCandidateInfo SelectBestPullCandidate(const Irufemi::Vector3& playerPos, float maxRadius) const;
+
+    /**
+     * @brief SelectBestPullCandidate で選出したまさにその1個を抽出（必要時Promote）して返す
+     * @param candidate 選出済み候補
+     * @param fromPos プレイヤー位置（プール満杯時の最遠Demote基準）
+     * @return 抽出された GameObject（失敗時は nullptr）
+     */
+    std::shared_ptr<Irufemi::GameObject> ExtractCandidate(const PullCandidateInfo& candidate,
+                                                          const Irufemi::Vector3& fromPos);
+
+    /**
+     * @brief 指定ワールド座標へ有機的姿勢・指定スケール倍率でガレキを1個配置する
+     * @param worldPos 配置するワールド座標
+     * @param scaleMultiplier 基本スケールに対する倍率（大小揺らぎ演出用）
+     * @param specificVariationId 特定バリエーションID（空なら重み付きランダム）
+     */
+    void SpawnDebrisAt(const Irufemi::Vector3& worldPos, float scaleMultiplier = 1.0f,
+                       const std::string& specificVariationId = "");
 
     /**
      * @brief 指定座標の周辺にガレキ（破片）をまとめてスポーンする（敵撃破時・ボス被弾時用）
@@ -173,6 +215,57 @@ public:
         return maxThrowDistance_ * maxThrowDistance_;
     }
 
+    // --- 重力圧縮スケーリング・オーラ・楕円軌道パラメータゲッター ---
+    float GetOrbitScaleMultiplier() const {
+        return orbitScaleMultiplier_;
+    }
+    float GetThrownScaleMultiplier() const {
+        return thrownScaleMultiplier_;
+    }
+    float GetOrbitAuraScaleRatio() const {
+        return orbitAuraScaleRatio_;
+    }
+    float GetPullAuraScaleRatio() const {
+        return pullAuraScaleRatio_;
+    }
+    float GetThrownAuraScaleRatio() const {
+        return thrownAuraScaleRatio_;
+    }
+    float GetOrbitSideXScale() const {
+        return orbitSideXScale_;
+    }
+    float GetOrbitFrontZScale() const {
+        return orbitFrontZScale_;
+    }
+    float GetOrbitBackZScale() const {
+        return orbitBackZScale_;
+    }
+
+    /**
+     * @brief 前方ガレキ自動補充の有効/無効を設定する
+     */
+    void SetAutoSupplyEnabled(bool enabled) {
+        autoSupplyEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 前方ガレキ自動補充が有効かどうかを取得する
+     */
+    bool IsAutoSupplyEnabled() const {
+        return autoSupplyEnabled_;
+    }
+
+    /**
+     * @brief 指定位置から最寄りの未回収（Idle）ガレキのワールド座標を検索する（スポットライト誘導用）
+     * @param pos 検索基準座標
+     * @param radius 最大検索半径
+     * @param outPos 見つかったガレキのワールド座標出力先
+     * @param forwardFilter 非nullの場合、この前方ベクトルに対して正の方向にあるガレキを優先検索
+     * @return 見つかった場合 true
+     */
+    bool FindNearestIdleDebrisPosition(const Irufemi::Vector3& pos, float radius, Irufemi::Vector3& outPos,
+                                       const Irufemi::Vector3* forwardFilter = nullptr) const;
+
 private:
     // --- Data-Driven Variations ---
     struct DebrisVariation {
@@ -204,28 +297,79 @@ private:
     float catchDistanceSq_ = 25.0f; ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
     float bossShieldRadius_ = 8.0f;
 
-    Irufemi::Vector3 debrisBaseScale_ = {0.5f, 0.5f, 0.5f};
-    float colliderRadius_ = 0.5f;
+    Irufemi::Vector3 debrisBaseScale_ = {0.85f, 0.85f, 0.85f};
+    float colliderRadius_ = 0.65f;
     Irufemi::Vector3 auraScale_ = {2.2f, 2.2f, 2.2f};
     float maxThrowDistance_ = 1500.0f;
 
-    // --- Auto Supply Settings ---
-    bool autoSupplyEnabled_ = true;       ///< 前方ガレキの自動補充を有効にするか
-    int targetFieldCount_ = 30;           ///< 自機前方に維持する目標ガレキ数
-    float supplyCheckInterval_ = 0.5f;    ///< 補充チェック間隔（秒）
-    float supplyTimer_ = 0.0f;            ///< 補充タイマー
-    float recycleBehindDistance_ = 25.0f; ///< 自機後方何メートルで回収するか
+    // --- Gravitational Compression & 3C Orbit Framing Settings ---
+    float orbitScaleMultiplier_ = 0.45f;  ///< 自機周回時の重力圧縮スケール倍率（Idle=1.0x維持）
+    float thrownScaleMultiplier_ = 1.05f; ///< 投擲射出時のエネルギー解放スケール倍率
+    float orbitAuraScaleRatio_ = 0.58f;   ///< 自機周回時のオーラ球タイト化倍率
+    float pullAuraScaleRatio_ = 0.62f;    ///< 引き寄せ中のオーラ球倍率
+    float thrownAuraScaleRatio_ = 0.72f;  ///< 投擲中のオーラ球倍率
+    float orbitSideXScale_ = 1.08f;       ///< 周回楕円の左右（X）拡張係数
+    float orbitFrontZScale_ = 0.85f;      ///< 周回楕円の前方（+Z）係数
+    float orbitBackZScale_ = 0.55f;       ///< 周回楕円のカメラ側背面（-Z）扁平圧縮係数
+
+    // --- Capture Ripple (3D Billboard Plane + EffectMask) Pool ---
+    struct CaptureRippleInstance {
+        std::shared_ptr<Irufemi::GameObject> obj;
+        Irufemi::EffectMaskComponent* maskComp = nullptr;
+        Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};
+        bool isActive = false;
+        float elapsed = 0.0f;
+        float duration = 0.34f;
+    };
+    std::vector<CaptureRippleInstance> captureRipplePool_;
+    float captureRippleWorldRadius_ = 1.8f; ///< 局所重力波紋Planeのワールド半径 (m)
+    float captureRippleDuration_ = 0.34f;   ///< 局所重力波紋の再生時間 (秒)
+    float captureRippleIntensity_ = 0.095f; ///< 局所重力波紋の歪曲強度
+    float captureRippleChromatic_ = 0.028f; ///< 局所重力波紋の色収差強度
+
+    /**
+     * @brief 引き寄せ中のガレキへ空いている最適な周回Haloスロット（相対位相・段）を割り当てる
+     * @param debris 割り当て対象のガレキコンポーネント
+     */
+    void AssignHaloSlotForPull(DebrisComponent* debris);
+
+    /**
+     * @brief 共有公転基準位相を取得する
+     */
+    float GetSharedOrbitPhase() const {
+        return sharedOrbitPhase_;
+    }
+
+    // --- Auto Supply Settings (スプライン基準・補給クラスター方式) ---
+    bool autoSupplyEnabled_ = true;         ///< 前方ガレキの補給クラスター配置を有効にするか
+    int targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
+    float supplyCheckInterval_ = 0.5f;      ///< 補充・リサイクルチェック間隔（秒）
+    float supplyTimer_ = 0.0f;              ///< チェックタイマー
+    float recycleBehindDistance_ = 25.0f;   ///< 自機後方何メートルで回収するか
+    float clusterSpawnInterval_ = 150.0f;   ///< 補給クラスターを配置するレール進行距離間隔 (m)
+    float nextClusterSpawnDist_ = 0.0f;     ///< 次回クラスター配置トリガー距離 (m)
+    bool hasInitialClusterSpawned_ = false; ///< 開幕初期クラスター配置済みフラグ
+
+    // --- Shared Halo Orbit State (GRAVITY DAZE 風 動的等間隔リング管理) ---
+    float sharedOrbitPhase_ = 0.0f;                          ///< 自機周囲Haloリングの共通公転位相（ラジアン）
+    Irufemi::Vector3 prevCartWorldPos_ = {0.0f, 0.0f, 0.0f}; ///< PlayerCart前フレームワールド座標（レール前進同期用）
+    bool hasPrevCartWorldPos_ = false;                       ///< PlayerCart前フレーム座標の有効フラグ
 
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
     std::vector<std::pair<int, int>> pendingDestroys_;
 
     void UpdatePulledDebris(float deltaTime);
-    void UpdateOrbitingDebris(float deltaTime);
+    void UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta);
     void UpdateBossOrbitingDebris(float deltaTime);
     void UpdateThrownDebris(float deltaTime);
+    void InitializeCaptureRipplePool();
+    void SpawnCaptureRipple(const Irufemi::Vector3& worldPos);
+    void UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta);
+    void ResetAllCaptureRipples();
     void TrimExcessVirtualInstances(DebrisVariation& var);
     std::vector<DebrisComponent*>* GetDebrisList(DebrisState state);
 
+    mutable std::mutex debrisListsMutex_; ///< BaseSceneの並列Update下でのリスト競合防止用ミューテックス
     std::vector<DebrisComponent*> pulledDebris_;
     std::vector<DebrisComponent*> orbitingDebris_;
     std::vector<DebrisComponent*> bossOrbitingDebris_;

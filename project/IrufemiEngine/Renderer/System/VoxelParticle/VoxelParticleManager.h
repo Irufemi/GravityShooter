@@ -3,6 +3,7 @@
 #include "Renderer/System/VoxelParticle/VoxelParticleSystem.h"
 #include <vector>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include "Core/Math/Vector3Int.h"
@@ -34,6 +35,11 @@ public:
      * @brief Clear を実行する。
      */
     void Clear();
+
+    /**
+     * @brief 終了処理（全ボクセルシステムの非同期タスク完了待機と安全破棄）
+     */
+    void Finalize();
 
     /**
      * @brief シーン開始前に基本モデルやComputeパイプラインを事前ウォームアップする
@@ -108,9 +114,11 @@ public:
                        const Irufemi::Vector3Int& resolution);
 
     uint32_t GetActiveSystemCount() const {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         return static_cast<uint32_t>(systems_.size());
     }
     uint32_t GetTotalEmittersUsed() const {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
         uint32_t count = 0;
         for (const auto& pair : systems_) {
             count += pair.second.nextIndex - static_cast<uint32_t>(pair.second.freeIndices.size());
@@ -161,6 +169,7 @@ private:
         uint32_t nextIndex = 0;
     };
 
+    mutable std::recursive_mutex mutex_;
     std::unordered_map<SystemKey, SystemContext, SystemKeyHasher> systems_;
     /**
      * @brief システムIDからシステムコンテキストへの高速逆引きマップ (O(1) 解除・更新用)

@@ -297,6 +297,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Core\Profiler\TelemetrySender.cpp" />
     <ClCompile Include="Core\Profiler\TelemetryGatherer.cpp" />
     <ClCompile Include="Core\Profiler\GpuProfiler.cpp" />
+    <ClCompile Include="Core\Profiler\CpuProfiler.cpp" />
+    <ClCompile Include="Core\Profiler\BenchmarkRunner.cpp" />
     <ClCompile Include="Physics\CollisionManager.cpp" />
     <ClCompile Include="Framework\UI\DebugUI.cpp" />
     <ClCompile Include="Renderer\DrawManager.cpp" />
@@ -388,6 +390,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Audio\AudioPlayer.cpp" />
     <ClCompile Include="Audio\Sound.cpp" />
     <ClCompile Include="Resource\Model\AnimationManager.cpp" />
+    <ClCompile Include="Resource\Model\Data\BoneMask.cpp" />
+    <ClCompile Include="Resource\Model\Data\MeshSamplingFilter.cpp" />
     <ClCompile Include="Resource\Model\ModelManager.cpp" />
     <ClCompile Include="Resource\Model\ModelImporter.cpp" />
     <ClCompile Include="Resource\Model\ModelSerializer.cpp" />
@@ -412,6 +416,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Core\Profiler\TelemetryReceiver.h" />
     <ClInclude Include="Core\Profiler\TelemetryGatherer.h" />
     <ClInclude Include="Core\Profiler\GpuProfiler.h" />
+    <ClInclude Include="Core\Profiler\CpuProfiler.h" />
+    <ClInclude Include="Core\Profiler\BenchmarkTypes.h" />
+    <ClInclude Include="Core\Profiler\IBenchmarkCase.h" />
+    <ClInclude Include="Core\Profiler\BenchmarkRunner.h" />
     <ClInclude Include="Core\Math\Math.h" />
     <ClInclude Include="Core\Math\MathFunction.h" />
     <ClInclude Include="Core\Math\Matrix3x3.h" />
@@ -637,6 +645,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Resource\Model\Data\Animation.h" />
     <ClInclude Include="Resource\Model\Data\AnimationTransform.h" />
     <ClInclude Include="Resource\Model\Data\Joint.h" />
+    <ClInclude Include="Resource\Model\Data\BoneMask.h" />
+    <ClInclude Include="Resource\Model\Data\MeshSamplingFilter.h" />
     <ClInclude Include="Resource\Model\Data\JointWeightData.h" />
     <ClInclude Include="Resource\Model\Data\Keyframe.h" />
     <ClInclude Include="Resource\Model\Data\MaterialData.h" />

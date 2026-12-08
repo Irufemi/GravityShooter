@@ -11,6 +11,7 @@ namespace GameScenes {
 inline constexpr std::string_view Title = "Title";
 inline constexpr std::string_view Select = "Select";
 inline constexpr std::string_view InGame = "InGame";
+inline constexpr std::string_view Tutorial = "Tutorial";
 inline constexpr std::string_view ParticleShowcase = "ParticleShowcase";
 inline constexpr std::string_view Pause = "Pause";
 inline constexpr std::string_view TL1 = "TL1";
@@ -20,6 +21,7 @@ inline constexpr std::string_view Debug = "Debug";
 #endif
 inline constexpr std::string_view Options = "OptionsScene";
 inline constexpr std::string_view HowToPlay = "HowToPlayScene";
+inline constexpr std::string_view Benchmark = "Benchmark";
 } // namespace GameScenes
 
 /**

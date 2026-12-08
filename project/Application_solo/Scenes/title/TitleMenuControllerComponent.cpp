@@ -42,8 +42,9 @@ void TitleMenuControllerComponent::Initialize() {
 
     virtualCursorObj_.reset();
 
-    currentScales_ = {1.15f, 1.0f, 1.0f, 1.0f};
-    targetScales_ = {1.15f, 0.95f, 0.95f, 0.95f};
+    currentScales_ = {1.15f, 1.0f, 1.0f, 1.0f, 1.0f};
+    targetScales_ = {1.15f, 0.95f, 0.95f, 0.95f, 0.95f};
+    pendingLaunchSceneName_ = std::string(GameScenes::InGame);
 
     nav_.SetItemCount(static_cast<int>(buttonNames_.size()));
     nav_.SetSelectedIndex(0, false);
@@ -207,9 +208,13 @@ void TitleMenuControllerComponent::HideVirtualCursor() {
 }
 
 void TitleMenuControllerComponent::TriggerLaunchSequence() {
+    const std::string targetScene =
+        pendingLaunchSceneName_.empty() ? std::string(GameScenes::InGame) : pendingLaunchSceneName_;
+
     if (auto scene = GetScene()) {
         if (auto menuMgr = scene->FindGameObject("MenuManager")) {
             if (auto director = menuMgr->GetComponent<TitleSceneDirectorComponent>()) {
+                director->SetNextSceneName(targetScene);
                 director->StartLaunchSequence();
                 return;
             }
@@ -217,7 +222,7 @@ void TitleMenuControllerComponent::TriggerLaunchSequence() {
     }
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
-            sm->TransitionTo(GameScenes::InGame, Irufemi::SceneTransition::Type::Fade, 0.9f);
+            sm->TransitionTo(targetScene, Irufemi::SceneTransition::Type::Fade, 0.9f);
         }
     }
 }
@@ -277,7 +282,7 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
         }
     }
 
-    // 2. アニメーション完了時に Suspended 状態へ遷移（ExitStateでPushSceneが発火！）
+    // 2. アニメーション完了時に Suspended 状態へ遷移（ExitStateでPushSceneを実行）
     if (progress >= 1.0f) {
         ChangeState(MenuState::Suspended);
     }
@@ -324,18 +329,32 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
     }
 
     // --- 統合仮想カーソル（マウス / ゲームパッド左スティック）によるホバー検出 ---
+    // 隣接ボタンとの境界付近で先頭ボタンへ誤吸い付きしないよう、ヒットした中でY距離が最小のボタンを採用
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
+    int bestHoveredIndex = -1;
+    float bestDistY = 1e9f;
     for (size_t i = 0; i < buttonNames_.size(); ++i) {
         if (IsCursorOverButton(static_cast<int>(i), cursorPos)) {
-            // 静止マウスの時はパッド/キーによる選択の上書きをブロック
-            if (nav_.TrySetHoveredIndex(static_cast<int>(i), inputManager)) {
-                currentIndex_ = nav_.GetSelectedIndex();
-                UISound::PlayCursor();
-                for (size_t k = 0; k < targetScales_.size(); ++k) {
-                    targetScales_[k] = (static_cast<int>(k) == currentIndex_) ? 1.15f : 0.95f;
+            float distY = 0.0f;
+            if (auto btnObj = GetButtonObject(i)) {
+                if (auto t = btnObj->GetTransform()) {
+                    distY = std::abs(cursorPos.y - t->GetPosition().y);
                 }
             }
-            break;
+            if (distY < bestDistY) {
+                bestDistY = distY;
+                bestHoveredIndex = static_cast<int>(i);
+            }
+        }
+    }
+    if (bestHoveredIndex >= 0) {
+        // 静止マウスの時はパッド/キーによる選択の上書きをブロック
+        if (nav_.TrySetHoveredIndex(bestHoveredIndex, inputManager)) {
+            currentIndex_ = nav_.GetSelectedIndex();
+            UISound::PlayCursor();
+            for (size_t k = 0; k < targetScales_.size(); ++k) {
+                targetScales_[k] = (static_cast<int>(k) == currentIndex_) ? 1.15f : 0.95f;
+            }
         }
     }
 }
@@ -365,21 +384,40 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
         isSubmit = InputHelper::IsActionPressed(inputManager, GameAction::UI_Submit);
     }
 
+    // キーボード / パッドのフォーカス決定が成立した場合は、カーソル位置で currentIndex_ を上書きせず即実行
+    if (isSubmit) {
+        ExecuteSelection();
+        return;
+    }
+
     // 2. マウス / 仮想カーソルによるボタン内クリック決定
     bool isCursorSubmit = false;
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
 
-    // 押下瞬間の検知（ボタン上で押下されたか追跡）
+    // 押下瞬間の検知（ボタン上で押下されたか追跡・Y距離最小を優先）
     if (inputManager->IsCursorActionPressed()) {
         pressedButtonIndex_ = -1;
+        int bestIdx = -1;
+        float bestDistY = 1e9f;
         for (size_t i = 0; i < buttonNames_.size(); ++i) {
             if (IsCursorOverButton(static_cast<int>(i), cursorPos)) {
-                pressedButtonIndex_ = static_cast<int>(i);
-                currentIndex_ = static_cast<int>(i);
-                nav_.SetSelectedIndex(currentIndex_);
-                isCursorSubmit = true; // 押下即時レスポンスを確保
-                break;
+                float distY = 0.0f;
+                if (auto btnObj = GetButtonObject(i)) {
+                    if (auto t = btnObj->GetTransform()) {
+                        distY = std::abs(cursorPos.y - t->GetPosition().y);
+                    }
+                }
+                if (distY < bestDistY) {
+                    bestDistY = distY;
+                    bestIdx = static_cast<int>(i);
+                }
             }
+        }
+        if (bestIdx >= 0) {
+            pressedButtonIndex_ = bestIdx;
+            currentIndex_ = bestIdx;
+            nav_.SetSelectedIndex(currentIndex_);
+            isCursorSubmit = true; // 押下即時レスポンスを確保
         }
     }
 
@@ -402,24 +440,32 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
 
 void TitleMenuControllerComponent::ExecuteSelection() {
     using MenuAction = void (*)(TitleMenuControllerComponent*);
-    static const std::array<MenuAction, 4> kMenuActions = {
-        [](TitleMenuControllerComponent* self) { self->ChangeState(MenuState::Launching); },
-        [](TitleMenuControllerComponent* self) {
-            self->pendingModalSceneName_ = GameScenes::HowToPlay;
-            self->ChangeState(MenuState::OpeningModal);
-        },
-        [](TitleMenuControllerComponent* self) {
-            self->pendingModalSceneName_ = GameScenes::Options;
-            self->ChangeState(MenuState::OpeningModal);
-        },
-        [](TitleMenuControllerComponent* self) {
-            UISound::PlayDecide();
-            if (auto engine = self->GetEngine()) {
-                engine->RequestQuit();
-            } else {
-                PostQuitMessage(0);
-            }
-        }};
+    static const std::array<MenuAction, 5> kMenuActions = {[](TitleMenuControllerComponent* self) {
+                                                               self->pendingLaunchSceneName_ =
+                                                                   std::string(GameScenes::InGame);
+                                                               self->ChangeState(MenuState::Launching);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingLaunchSceneName_ =
+                                                                   std::string(GameScenes::Tutorial);
+                                                               self->ChangeState(MenuState::Launching);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingModalSceneName_ = GameScenes::HowToPlay;
+                                                               self->ChangeState(MenuState::OpeningModal);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               self->pendingModalSceneName_ = GameScenes::Options;
+                                                               self->ChangeState(MenuState::OpeningModal);
+                                                           },
+                                                           [](TitleMenuControllerComponent* self) {
+                                                               UISound::PlayDecide();
+                                                               if (auto engine = self->GetEngine()) {
+                                                                   engine->RequestQuit();
+                                                               } else {
+                                                                   PostQuitMessage(0);
+                                                               }
+                                                           }};
 
     if (currentIndex_ >= 0 && static_cast<size_t>(currentIndex_) < kMenuActions.size()) {
         kMenuActions[static_cast<size_t>(currentIndex_)](this);
@@ -833,10 +879,9 @@ bool TitleMenuControllerComponent::IsCursorOverButton(int index, const Irufemi::
 
         // テキストバウンディングボックスが正常に算出されている場合
         if (minB.x != maxB.x && minB.y != maxB.y) {
-            // 操作感を快適にするためのパディング（UX Hitbox Padding）
-            // 拡大時（1.15倍）にも自然に吸い付き、クリックが外れにくくなるよう余裕を付与
+            // 操作感を快適にするためのパディング（隣接ボタンと縦方向に干渉しないようYパディングを適正化）
             const float kPaddingX = 24.0f;
-            const float kPaddingY = 12.0f;
+            const float kPaddingY = 4.0f;
 
             float left = pos.x + (minB.x - kPaddingX) * scale.x;
             float right = pos.x + (maxB.x + kPaddingX) * scale.x;
@@ -849,11 +894,12 @@ bool TitleMenuControllerComponent::IsCursorOverButton(int index, const Irufemi::
 
     // 2. フォールバック（文字サイズ未計算またはスプライトのみの場合）
     // ボタンの文字長に応じた基準半幅 × 現在のスケール
-    constexpr std::array<float, 4> kBaseHalfWidths = {
+    constexpr std::array<float, 5> kBaseHalfWidths = {
         120.0f, // 0: START
-        210.0f, // 1: HOW TO PLAY
-        160.0f, // 2: OPTIONS
-        100.0f  // 3: QUIT
+        120.0f, // 1: TUTORIAL
+        210.0f, // 2: HOW TO PLAY
+        160.0f, // 3: OPTIONS
+        100.0f  // 4: QUIT
     };
     float baseHalfW = 160.0f;
     if (index >= 0 && static_cast<size_t>(index) < kBaseHalfWidths.size()) {

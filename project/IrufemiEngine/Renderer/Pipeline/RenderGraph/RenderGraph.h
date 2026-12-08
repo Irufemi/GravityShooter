@@ -18,6 +18,17 @@ class DirectXCommon;
 class RenderTexture;
 
 /**
+ * @struct RenderGraphFrameStats
+ * @brief RenderGraph の1フレーム実行統計（読み取り専用・ベンチマークおよび診断用）
+ */
+struct RenderGraphFrameStats {
+    uint32_t executedPassCount = 0;      ///< 実行されたレンダーパス数
+    uint32_t transitionBarrierCount = 0; ///< 自動発行された TransitionBarrier の総数
+    uint32_t aliasingBarrierCount = 0;   ///< 自動発行された AliasingBarrier の総数
+    TransientMemoryStats memoryStats{};  ///< 一時リソースヒープのエイリアシングメモリ統計
+};
+
+/**
  * @class RenderGraph
  * @brief 描画パス（RenderPass）を管理し、順次実行するクラス
  * @details 各パスの Setup を通じてリソースの使用状態を記録し、Execute
@@ -148,25 +159,43 @@ public:
     void SetFinalResourceState(ID3D12Resource* resource, D3D12_RESOURCE_STATES state);
 
     /**
+     * @struct TrackedResource
+     * @brief RenderGraph が自動バリア解決のために内部追跡するリソース情報
+     */
+    struct TrackedResource {
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
+        bool isBuffer = false;
+    };
+
+    /**
      * @brief リソースの現在の追跡ステートを取得する
      */
     D3D12_RESOURCE_STATES GetResourceState(ID3D12Resource* resource) const {
         auto it = resourceStates_.find(resource);
         if (it != resourceStates_.end()) {
-            return it->second;
+            return it->second.state;
         }
         return D3D12_RESOURCE_STATE_COMMON; // 未追跡の場合はデフォルトを返す
+    }
+
+    /**
+     * @brief 直近フレームの RenderGraph 実行・メモリエイリアシング統計を取得する（読み取り専用）
+     * @return 直近フレーム統計
+     */
+    const RenderGraphFrameStats& GetLastFrameStats() const {
+        return lastFrameStats_;
     }
 
 private:
     RenderGraphBuilder builder_;
     std::vector<std::unique_ptr<IRenderPass>> passes_;
-    std::unordered_map<ID3D12Resource*, D3D12_RESOURCE_STATES> resourceStates_;
+    std::unordered_map<ID3D12Resource*, TrackedResource> resourceStates_;
     std::unordered_map<ID3D12Resource*, D3D12_RESOURCE_STATES> finalResourceStates_;
 
     std::unique_ptr<TransientResourceManager> transientResourceManager_;
     std::vector<ID3D12Resource*> transientPhysicalResources_;
     std::vector<std::unique_ptr<Irufemi::RenderTexture>> transientRenderTextures_;
+    RenderGraphFrameStats lastFrameStats_{};
 };
 
 } // namespace Irufemi

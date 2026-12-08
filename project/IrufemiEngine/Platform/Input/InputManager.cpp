@@ -814,7 +814,7 @@ void InputManager::UpdateVirtualCursor(float deltaTime, float speedMultiplier) {
             // 円形デッドゾーンを正規化 (0.0f ~ 1.0f)
             float normalizedMag = std::clamp((rawMag - kDeadZone) / (1.0f - kDeadZone), 0.0f, 1.0f);
 
-            // AAA水準のレスポンス曲線（Apex/Destiny調の指数カーブ: x^1.4）
+            // 指数レスポンス曲線（x^1.4）を適用
             // 微小入力では精密に、深く倒した時は素早く移動
             float curvedMag = std::pow(normalizedMag, 1.4f);
 

@@ -61,10 +61,11 @@ private:
     // エディタから設定する、代表的なエフェクトのPrefabパス
     std::string hitEffectPath_ = "resources/prefabs/normal_attack_hit_effect.json";
     std::string dustEffectPath_ = "resources/prefabs/debris_dust_effect.json";
-    std::string thrusterEffectPath_ = "resources/prefabs/player_thruster_effect.json";
+    std::string thrusterEffectPath_ = "resources/prefabs/player_gravity_aura_effect.json";
     std::string bossExplosionEffectPath_ = "resources/prefabs/boss_explosion_effect.json";
     std::string enemyExplosionEffectPath_ = "resources/prefabs/enemy_explosion_effect.json";
     std::string debrisTrailEffectPath_ = "resources/prefabs/debris_trail_effect.json";
+    std::string gravityCastPulseEffectPath_ = "resources/prefabs/player_gravity_cast_pulse.json";
 
     // 内部的にキーからパスを引くための辞書
     std::unordered_map<std::string, std::string> effectDictionary_;

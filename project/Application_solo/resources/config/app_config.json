@@ -1,6 +1,6 @@
 {
   "window": {
-    "title": "Application_solo",
+    "title": "GRAVITY SHOOTER",
     "width": 1280,
     "height": 720,
     "clearColor": [0.08, 0.03, 0.02, 1.0]
@@ -9,8 +9,8 @@
     "initialScene": "Title"
   },
   "demo": {
-    "enabledOnStart": true,
+    "enabledOnStart": false,
     "defaultMode": "ParticleShowcase",
-    "enableDevHotkeys": true
+    "enableDevHotkeys": false
   }
 }

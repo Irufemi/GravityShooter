@@ -83,4 +83,27 @@ void ComponentEditorRegistry::DrawComponent(Component* component, EditorActionMa
     ImGui::PopID();
 }
 
+void ComponentEditorRegistry::DrawComponentGizmos(Component* component, IrufemiEngine* engine) {
+    if (!component || !engine) {
+        return;
+    }
+    auto it = editors_.find(typeid(*component));
+    if (it != editors_.end()) {
+        it->second->OnDrawGizmos(component, engine);
+    }
+}
+
+bool ComponentEditorRegistry::DrawComponentSceneViewGUI(Component* component, IrufemiEngine* engine,
+                                                        EditorActionManager* actionManager,
+                                                        const SceneViewGUIContext& ctx) {
+    if (!component || !engine) {
+        return false;
+    }
+    auto it = editors_.find(typeid(*component));
+    if (it != editors_.end()) {
+        return it->second->OnSceneViewGUI(component, engine, actionManager, ctx);
+    }
+    return false;
+}
+
 #endif // EditorMode

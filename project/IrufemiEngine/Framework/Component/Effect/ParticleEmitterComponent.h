@@ -7,6 +7,7 @@
 namespace Irufemi {
 
 class TransformComponent;
+class SkinnedMeshRendererComponent;
 
 /**
  * @class ParticleEmitterComponent
@@ -115,8 +116,20 @@ public:
         return particleObj_.get();
     }
 
+    /**
+     * @brief 追従対象の SkinnedMeshRendererComponent を明示指定する（nullptr で親階層自動探索に戻す）
+     * @details 親子関係にないキャラクターへのバインドや、プレビュー環境からの外部バインドに使用します。
+     */
+    void SetTargetSkinnedMesh(Irufemi::SkinnedMeshRendererComponent* target) {
+        overrideTargetSkinnedMesh_ = target;
+    }
+    Irufemi::SkinnedMeshRendererComponent* GetTargetSkinnedMesh() const {
+        return overrideTargetSkinnedMesh_;
+    }
+
 private:
     std::unique_ptr<Irufemi::ParticleObject> particleObj_;
+    Irufemi::SkinnedMeshRendererComponent* overrideTargetSkinnedMesh_ = nullptr;
 };
 
 } // namespace Irufemi

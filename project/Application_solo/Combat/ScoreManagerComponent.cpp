@@ -123,7 +123,7 @@ void ScoreManagerComponent::NotifyEnemyKilled(int baseScore, bool isMultiLock, i
     // 集計ウィンドウをリセット（連鎖中キープ）
     multiKillWindowTimer_ = multiKillWindowDuration_;
 
-    // GDD仕様上の最大所持数5機に達した場合は即座にバッチ確定！
+    // 最大所持数（5機）に達した場合は即座にバッチ確定
     if (pendingBatchKills_ >= 5) {
         FinalizeMultiKillBatch();
     } else {

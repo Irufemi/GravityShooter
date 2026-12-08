@@ -54,8 +54,12 @@
 ※これらの実装には、事前にエンジン側(IrufemiEngine)の機能拡張（Phase 4）が必要となります。
 - [ ] **2D Blend Tree を用いた姿勢制御**
   - [ ] 左スティックの入力 (X, Y) をエンジンに渡し、待機（ホバー）と前後左右への傾き・スラスター移動モーションを滑らかに無段階ブレンドする処理。
-- [ ] **ボーンマスク（上半身/下半身分離）によるアクションの掛け算**
-  - [ ] 移動や緊急回避（下半身・ベース部分）のアニメーションを維持したまま、ガレキの引き寄せや投擲アクション（上半身・腕）を上書きブレンドして再生する。
+- [x] **ボーンマスク（上半身/下半身分離）によるアクションの掛け算**
+  - [x] 飛行アニメーション（ベースレイヤー）を維持したまま、ガレキの引き寄せや投擲アクション（上半身・腕）および加算被弾リアクションをレイヤー合成して再生する。
+- [x] **スキニングメッシュ部位指定 GPU パーティクルと統合 VFX リグの適用**
+  - [x] Compute Skinning 済み頂点からの O(1) 部位サンプリングにより、後ろ半身反重力オーラ（`player_gravity_aura_effect.json`）と右手・指先スパーク（`player_gravity_cast_pulse.json`）を統合 Nested Prefab（`player_vfx_suite.json`）として全本番・チュートリアル・ショーケース・タイトルへ適用。
+- [x] **タイトル画面の人型キャラクター刷新と世界観統一**
+  - [x] `Standing Idle.gltf` ＋プロシージャル足首オフセットによる無重力浮遊立ち、出撃時クォータニオン SLERP 180° 旋回＆`Flying.gltf` クロスフェード、UI 文言（飛行移動）およびメニュー・キャラ非重複レイアウトを実装。
 - [ ] **加算ブレンド（Additive Blending）を用いた緊急回避**
   - [ ] 現在の飛行姿勢（前傾や横傾き）をベース姿勢とし、緊急回避（バレルロールなど）のモーション差分のみを加算することで、いかなる状態からでも破綻なく回避行動を行う。
 - [ ] **Look-At IK / Hand IK による視覚的説得力の向上**
@@ -218,7 +222,8 @@
 - [x] **HUD・レティクル展開アニメーション（ReticleUIComponent）**
   - [x] FCSオンライン時のスプリング展開アニメーション（初期スケール 2.2x $\to$ 1.0x 収縮・オーバーシュート）
   - [x] 起動エミッシブ閃光パルス同期
-
+
+
 
 ## 13. スコア・リワード＆リザルト評価システム
 - [x] **マルチロック一斉殲滅特化型スコア基盤 (ScoreManagerComponent)**
@@ -301,3 +306,22 @@
   - **設計仕様**:
     - 引き寄せ射程内のガレキに対し、3D空間上の薄いサイバーコーナーブラケット（`[ 4.8t ]` 等の質量テキスト付き）を半透明オーバーレイ描画。
     - 3Dモデル側には一切手を加えず、純粋なコックピットUIセンサーとして機能させる。
+
+---
+
+## 15. サウンド（専用SEアセット追加・差し替えTODO）
+既存UI音や長尺SEの無理な流用を排除し、評価・サウンド実装時に漏れなく専用アセットを接続するための管理リスト。
+
+### 15.1 最優先（現在無音＋コード内TODO残置）
+- [ ] **`se_gravity_pull.mp3`（ガレキ引き寄せ・重力捕縛）**: `Player/GravityPlayerComponent.cpp`（0.25s前後のキレのある短尺吸引音。`0.22s` 連続捕縛でも濁らない設計）
+- [ ] **`se_debris_throw.mp3`（ガレキ射出・投擲）**: `Player/GravityPlayerComponent.cpp`（風切り＋重力加速の射出音）
+- [ ] **`se_shield_steal.mp3`（敵・ボスからのシールド強奪）**: `Player/GravityPlayerComponent.cpp`（シールド剥ぎ取り＋重力吸引のインパクト音）
+- [ ] **`se_shield_deflect.mp3`（シールド展開中の敵本体ダメージ弾き）**: `RailMechanics/RailShooterEnemyComponent.cpp`（硬質エネルギー防御リフレクト音）
+- [ ] **`se_player_hit.mp3`（自機通常被弾）**: `Player/PlayerDamageVisualizerComponent.cpp`（装甲被弾衝撃＋軽い警告音）
+- [ ] **`se_boss_warning.mp3`（ボス終盤出現警告）**: `Combat/Boss/BossComponent.cpp`（低音アラーム／重力異常警報サイレン）
+
+### 15.2 優先度中（既存UI/演出音の流用 → 将来的に専用音化）
+- [ ] **ボスコア露出専用SE**: `Combat/Boss/BossStateCoreExposed.cpp`（現在 `GameSE::HudSnap` を流用）
+- [ ] **チュートリアル完了専用SE**: `Level/TutorialDirectorComponent.cpp`（現在 `GameSE::RankStamp` を流用）
+- [ ] **自機撃破特異点収束専用SE**: `Player/PlayerDeathStates.cpp`（現在 `GameSE::LaunchCharge` を流用）
+- [ ] **ロックオン確定／解除専用SE**: `Player/PlayerTargetingComponent.cpp`（現在 `GameSE::HudSnap` / `GameSE::MenuCancel` を流用）

@@ -1,7 +1,9 @@
 #pragma once
 #include "Framework/Component/Component.h"
 #include "Combat/IDamageable.h"
+#include "Combat/IShieldHolder.h"
 #include "Core/Math/Vector2.h"
+#include <vector>
 #include "Renderer/Data/AOEParams.h"
 #include "RHI/DirectX12/ConstantBuffer.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
@@ -47,7 +49,7 @@ using EnemyDespawnListener = std::function<void(Irufemi::GameObject*, DespawnRea
  * @class RailShooterEnemyComponent
  * @brief レールシューティング用の敵キャラクター制御コンポーネント（AIステートマシン・自機狙い射撃対応）
  */
-class RailShooterEnemyComponent : public Irufemi::Component, public IDamageable {
+class RailShooterEnemyComponent : public Irufemi::Component, public IDamageable, public IShieldHolder {
 public:
     RailShooterEnemyComponent();
     ~RailShooterEnemyComponent() override;
@@ -66,6 +68,38 @@ public:
 
     void TakeDamage(float damage) override;
     void TakeDamage(int damage);
+
+    /**
+     * @brief 指定枚数の瓦礫シールドを自機周囲へ展開する
+     * @param count シールド枚数
+     * @param radius 公転半径 (m)
+     */
+    void DeployShields(int count, float radius = 3.5f);
+
+    /**
+     * @brief 保持中の全シールドを安全に解放する（死亡・離脱・プール返却時のクリーンアップ）
+     */
+    void ReleaseAllShields();
+
+    /**
+     * @brief 指定されたシールドを保持リストから除去する（強奪・破壊時）
+     */
+    void RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) override;
+
+    /**
+     * @brief 現在有効なシールドが1枚以上残っているか
+     */
+    bool HasActiveShield() const override;
+
+    /**
+     * @brief 現在有効な最初のシールドオブジェクトを取得する（初回遭遇スポットライト演出用）
+     */
+    std::shared_ptr<Irufemi::GameObject> GetFirstActiveShield() const;
+
+    /**
+     * @brief 現在有効な全シールドオブジェクトのリストを取得する（Multi-Spot SDF演出用）
+     */
+    std::vector<std::shared_ptr<Irufemi::GameObject>> GetActiveShields() const;
 
     DamageableType GetDamageableType() const override {
         return DamageableType::Enemy;
@@ -381,4 +415,10 @@ private:
     float hitFlashTimer_ = 0.0f;                                       //!< ヒットフラッシュの残り時間（秒）
     Irufemi::Vector4 originalOutlineColor_ = {1.0f, 0.2f, 0.1f, 1.0f}; //!< 通常時のアウトライン色
     bool hasCachedOriginalOutline_ = false;                            //!< 初期アウトライン色のキャッシュ完了フラグ
+
+    // 周囲瓦礫シールド（IShieldHolder）
+    int shieldCount_ = 0;                                     //!< 展開予定シールド枚数
+    float shieldRadius_ = 3.5f;                               //!< シールド公転半径 (m)
+    std::vector<std::weak_ptr<Irufemi::GameObject>> shields_; //!< 展開中シールドの弱参照リスト
+    bool hasNotifiedShieldEncounter_ = false;                 //!< 初回シールド遭遇演出の通知済みフラグ
 };

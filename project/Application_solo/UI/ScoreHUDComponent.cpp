@@ -102,7 +102,7 @@ void ScoreHUDComponent::EnsureUIElements() {
     killsText_->SetText(L"KILLS: 00");
     killsObj_->Initialize();
 
-    // --- 2. 照準周辺ポップアップ（普段は完全非表示！） ---
+    // --- 2. 照準周辺ポップアップ（通常時は非表示） ---
     popObj_ = std::make_shared<Irufemi::GameObject>("HUD_HitPopText");
     popObj_->SetIsSerializable(false);
     scene->AddGameObject(popObj_);
@@ -298,7 +298,7 @@ void ScoreHUDComponent::Update() {
                 popText_->SetColor({1.0f, 0.35f, 0.2f, alpha}); // オレンジレッド
             }
             if (popScoreText_) {
-                popScoreText_->SetText(L"PULL [R-CLICK]");
+                popScoreText_->SetText(L"PULL [E / LT]");
                 popScoreText_->SetBaseScale(14.0f);
                 popScoreText_->SetColor({1.0f, 0.9f, 0.5f, alpha});
             }

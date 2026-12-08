@@ -265,9 +265,10 @@ bool DrawOpenPrefabButton(const std::string& prefabPath, const char* label = nul
 /**
  * @brief インスペクター最上部に配置する標準Prefabインスタンスヘッダーを描画する
  * @param prefabPath 参照元のプレハブパス (GameObject::GetSourcePrefabPath())
+ * @param prefabRoot PrefabルートGameObject（指定時は「Apply」ボタンを表示し、その場の変更を元Prefabへ即上書き保存可能）
  * @return PrefabModeへ遷移した場合 true
  */
-bool DrawPrefabHeaderBanner(const std::string& prefabPath);
+bool DrawPrefabHeaderBanner(const std::string& prefabPath, std::shared_ptr<GameObject> prefabRoot = nullptr);
 
 /**
  * @brief コンポーネントヘッダー用の標準右クリックコンテキストメニュー（Remove Component等）を描画する

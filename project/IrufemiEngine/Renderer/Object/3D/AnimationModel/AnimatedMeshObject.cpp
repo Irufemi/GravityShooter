@@ -11,6 +11,7 @@
 #include "Resource/Model/ModelManager.h"
 #include "Resource/Model/AnimationManager.h"
 #include "Resource/Model/Data/ObjModel.h"
+#include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Object/Batch/PrimitiveBatch.h"
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/Camera/CameraManager.h"
@@ -24,6 +25,9 @@ AnimatedMeshObject::~AnimatedMeshObject() {}
 
 void AnimatedMeshObject::Initialize(const std::string& filename) {
     filename_ = filename;
+    isResourceInitialized_ = false;
+    localMatrix_ = Irufemi::Math::MakeIdentity4x4();
+    worldMatrix_ = Irufemi::Math::MakeIdentity4x4();
 
     IRUFEMI_ASSERT(engine_ && "AnimatedMeshObject::Initialize: ModelManager is not set.");
     modelHandle_ = engine_->GetObjModelManager()->LoadModel(filename);
@@ -39,6 +43,10 @@ void AnimatedMeshObject::Initialize(const std::string& filename) {
 }
 
 void AnimatedMeshObject::InitializeResources() {
+    isResourceInitialized_ = true;
+    samplingRegionCache_.clear();
+    fallbackCombinedVertexResource_.Reset();
+    fallbackCombinedVertexCount_ = 0;
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
     if (!m || !m->cpuModel) {
         return;
@@ -67,6 +75,9 @@ void AnimatedMeshObject::InitializeResources() {
         meshResources_.push_back(std::move(res));
     }
 
+    // 非同期ロード完了前に指定されていたカスタム PSO / CBV 設定を適用
+    ApplyCustomRenderStateToMeshes();
+
     if (m && m->cpuModel) {
         skeletonData_ = AnimationManager::CreateSkeletonData(m->cpuModel->rootNode);
         internalPose_ = AnimationManager::CreateSkeletonPose(&skeletonData_);
@@ -76,8 +87,6 @@ void AnimatedMeshObject::InitializeResources() {
             skinCluster_ = engine_->GetAnimationManager()->CreateSkinCluster(skeletonData_, *m->cpuModel);
         }
     }
-
-    Update();
 }
 
 void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
@@ -95,7 +104,7 @@ void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
         return;
     }
 
-    if (meshResources_.empty()) {
+    if (!isResourceInitialized_) {
         InitializeResources();
     }
     if (meshResources_.empty()) {
@@ -153,6 +162,18 @@ void AnimatedMeshObject::SyncBeforeDraw() {
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
     if (m && m->cpuModel && !m->cpuModel->skinClusterData.empty() && currentPose_) {
         AnimationManager::SkinClusterUpdate(skinCluster_, *currentPose_, frameIndex);
+    }
+}
+
+void AnimatedMeshObject::Setup(RenderGraphBuilder& builder) {
+    auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
+    if (!m || !m->cpuModel || m->cpuModel->skinClusterData.empty() || !engine_) {
+        return;
+    }
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    if (skinCluster_.skinnedVertexResource[frameIndex]) {
+        builder.RequireState(skinCluster_.skinnedVertexResource[frameIndex].Get(),
+                             D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     }
 }
 
@@ -288,6 +309,67 @@ const SkeletonData* AnimatedMeshObject::GetSkeletonData() const {
 
 SkeletonPose* AnimatedMeshObject::GetInternalSkeletonPose() {
     return &internalPose_;
+}
+
+std::shared_ptr<MeshSamplingRegion> AnimatedMeshObject::GetOrCreateSamplingRegion(const MeshSamplingFilter& filter) {
+    auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
+    if (!m || m->status.load() != ManagedModel::LoadingStatus::Loaded || !m->cpuModel) {
+        return nullptr;
+    }
+    if (!isResourceInitialized_) {
+        InitializeResources();
+    }
+
+    const uint64_t key = filter.ComputeHash();
+    auto it = samplingRegionCache_.find(key);
+    if (it != samplingRegionCache_.end()) {
+        return it->second;
+    }
+
+    auto* dxCommon = engine_->GetDirectXCommon();
+    const SkeletonData* skel = m->cpuModel->skinClusterData.empty() ? nullptr : &skeletonData_;
+    auto region = CreateMeshSamplingRegion(dxCommon, *m->cpuModel, skel, filter);
+    samplingRegionCache_.emplace(key, region);
+    return region;
+}
+
+bool AnimatedMeshObject::GetEmitterVertexBufferInfo(ID3D12Resource*& outResource,
+                                                    D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                                    uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const {
+    outResource = nullptr;
+    outGpuAddress = 0;
+    outTotalVertices = 0;
+    outIsSkinnedUAV = false;
+
+    auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
+    if (!m || m->status.load() != ManagedModel::LoadingStatus::Loaded || !m->cpuModel || !isResourceInitialized_) {
+        return false;
+    }
+
+    if (!m->cpuModel->skinClusterData.empty() && skinCluster_.mappedSkinningInformation &&
+        skinCluster_.mappedSkinningInformation->numVertices > 0) {
+        uint32_t frameIndex = (engine_->GetDrawManager() && engine_->GetDrawManager()->GetDxCommon())
+                                  ? engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex()
+                                  : lastSkinnedFrameIndex_;
+        if (skinCluster_.skinnedVertexResource[frameIndex]) {
+            outResource = skinCluster_.skinnedVertexResource[frameIndex].Get();
+            outGpuAddress = outResource->GetGPUVirtualAddress();
+            outTotalVertices = skinCluster_.mappedSkinningInformation->numVertices;
+            outIsSkinnedUAV = true;
+            return true;
+        }
+    }
+
+    // スキンがない場合はバインドポーズの頂点バッファへフォールバック
+    if (!m->gpuMeshes.empty() && m->gpuMeshes.size() == 1 && m->gpuMeshes[0] && m->gpuMeshes[0]->vertexResource) {
+        outResource = m->gpuMeshes[0]->vertexResource.Get();
+        outGpuAddress = outResource->GetGPUVirtualAddress();
+        outTotalVertices = static_cast<uint32_t>(m->cpuModel->meshes[0].vertices.size());
+        outIsSkinnedUAV = false;
+        return outTotalVertices > 0;
+    }
+
+    return false;
 }
 
 } // namespace Irufemi

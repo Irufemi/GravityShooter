@@ -3,6 +3,7 @@
 
 #include "Framework/Component/Component.h"
 #include "Core/Math/Vector3.h"
+#include "Core/Math/Quaternion.h"
 #include "Scenes/title/State/ITitleLaunchState.h"
 #include <memory>
 #include <span>
@@ -70,13 +71,13 @@ public:
         return nextSceneName_;
     }
 
-    // 出撃シーケンスのステージ分割定数（スラスター遠ざかり音3.55秒のドップラー減衰に完全同期）
-    static constexpr float kDurationCharge_ = 0.50f;     ///< [Phase 1: 蓄勢] タメ・重力収束
+    // 出撃シーケンスのステージ分割定数（Accelerate以降の3.55秒がスラスター遠ざかり音と完全同期）
+    static constexpr float kDurationCharge_ = 0.95f;     ///< [Phase 1: 蓄勢] 振り返り旋回・飛行フォーム移行・タメ
     static constexpr float kDurationAccelerate_ = 1.80f; ///< [Phase 2: 咆哮] アフターバーナー急加速
     static constexpr float kDurationBreak_ = 1.30f;      ///< [Phase 3: 重力の壁突入] 正面壁激突・深層潜行
     static constexpr float kDurationAfterglow_ = 0.45f;  ///< [Phase 4: 余韻] 事象の地平線突破・暗転完了
     static constexpr float kDurationFreeze_ = 0.15f;     ///< 臨界蓄圧（マイクロフリーズ・真空の静寂）時間 (約9フレーム)
-    static constexpr float kTotalLaunchDuration_ = 4.05f; ///< 全体演出長 (秒: ドップラー音響と完全同期)
+    static constexpr float kTotalLaunchDuration_ = 4.50f; ///< 全体演出長 (秒)
 
     /**
      * @enum LaunchState
@@ -164,6 +165,15 @@ public:
     void SetLaunchStartRot(const Irufemi::Vector3& rot) {
         launchStartRot_ = rot;
     }
+    const Irufemi::Quaternion& GetInitialShipRotQuat() const {
+        return initialShipRotQuat_;
+    }
+    const Irufemi::Quaternion& GetLaunchStartRotQuat() const {
+        return launchStartRotQuat_;
+    }
+    void SetLaunchStartRotQuat(const Irufemi::Quaternion& rot) {
+        launchStartRotQuat_ = rot;
+    }
     const Irufemi::Vector3& GetInitialCameraPos() const {
         return initialCameraPos_;
     }
@@ -210,6 +220,29 @@ public:
     void SetTargetThrusterScaleZ(float scale) {
         targetThrusterScaleZ_ = scale;
     }
+
+    /**
+     * @brief 待機時の無重力浮遊ポーズ用・足首/つま先プロシージャル回転オフセットの適用重みを設定する
+     * @param[in] weight 0.0f（解除）〜 1.0f（完全適用）
+     */
+    void SetIdleFootFloatWeight(float weight);
+
+    /**
+     * @brief 待機アニメーションから出撃用の飛行アニメーション（Flying.gltf）へクロスフェード遷移する
+     * @param[in] fadeDuration クロスフェード時間（秒）
+     */
+    void TransitionToLaunchPose(float fadeDuration = 0.70f);
+
+    /**
+     * @brief 飛行ポーズ時のルートボーン(mixamorig:Hips)前傾オフセットの適用重みを滑らかに設定する
+     * @param[in] weight 0.0f（直立）〜 1.0f（launchAnimOffsetRotation_完全適用）
+     */
+    void SetLaunchPitchWeight(float weight);
+
+    /**
+     * @brief 常駐リグの右手重力パルス（GravityCastPulseRoot）を右手ボーン位置で発火する
+     */
+    void TriggerShipGravityPulse();
     float GetInitialBgmVolume() const {
         return initialBgmVolume_;
     }
@@ -325,12 +358,23 @@ private: // メンバ変数
     std::vector<AsteroidInstanceData> asteroidInstances_; ///< プロシージャル生成した42基のアステロイド群
     std::weak_ptr<Irufemi::GameObject> nebulaObj_;
 
-    // 自機スラスター演出（GameScene完全準拠のTransform Scale制御）
+    // 自機VFXリグ演出（常駐Nested Prefab優先検出・未配置時フォールバック生成）
     std::weak_ptr<Irufemi::GameObject> thrusterObj_;
-    Irufemi::Vector3 nozzleOffset_{0.0f, 0.0f, -0.48f};
-    std::string thrusterEffectPrefabPath_ = "resources/prefabs/player_thruster_effect.json";
+    std::weak_ptr<Irufemi::GameObject> gravityPulseObj_;
+    Irufemi::Vector3 nozzleOffset_{0.0f, 0.0f, 0.0f};
+    std::string thrusterEffectPrefabPath_ = "resources/prefabs/player_gravity_aura_effect.json";
     float currentThrusterScaleZ_ = 0.85f;
     float targetThrusterScaleZ_ = 0.85f;
+
+    // 人型キャラクター待機・出撃アニメーション制御（データ駆動）
+    std::string idleAnimationPath_ = "resources/model/PlayerCharacter/Standing Idle.gltf";
+    std::string launchAnimationPath_ = "resources/model/PlayerCharacter/Flying.gltf";
+    Irufemi::Vector3 launchAnimOffsetRotation_{0.45f, 0.0f, 0.0f};
+    Irufemi::Vector3 idleFootOffset_{0.55f, 0.0f, 0.0f}; ///< 無重力浮遊立ち用の足首つま先下げオフセット (rad)
+    Irufemi::Vector3 idleToeOffset_{0.20f, 0.0f, 0.0f};  ///< 無重力浮遊立ち用のつま先追従オフセット (rad)
+    float currentFootFloatWeight_ = 1.0f;
+    bool hasTransitionedToLaunchPose_ = false;
+    bool hasConfiguredAnimator_ = false;
 
     // 出撃シークエンス演出用SEプロパティ（完全データ駆動化・ハードコード排除）
     std::string chargeSePath_;
@@ -345,6 +389,8 @@ private: // メンバ変数
     Irufemi::Vector3 initialShipPos_{0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 initialShipRot_{0.08f, -0.25f, 0.05f};
     Irufemi::Vector3 launchStartRot_{0.08f, -0.25f, 0.05f};
+    Irufemi::Quaternion initialShipRotQuat_{0.0f, 0.0f, 0.0f, 1.0f};
+    Irufemi::Quaternion launchStartRotQuat_{0.0f, 0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 initialCameraPos_{0.0f, 0.5f, -5.0f};
     float initialCameraFov_{0.785398f}; ///< 初期視野角 (約45度)
 

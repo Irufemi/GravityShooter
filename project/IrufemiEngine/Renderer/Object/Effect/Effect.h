@@ -26,7 +26,7 @@ class Primitive3DObject;
  */
 enum class EffectType {
     kHit,       // ヒットエフェクト（星型に広がる斬撃など）
-    kImpact,    // スライドの表現（PlaneとRingの複合ヒットエフェクト）
+    kImpact,    // 衝撃波エフェクト（PlaneとRingの複合ヒットエフェクト）
     kAura,      // オーラエフェクト
     kSwing,     // スイングエフェクト（風切りエフェクト）
     kExplosion, //!< 3D爆発エフェクト（球体膨張＋パーティクル＋衝撃波）
@@ -147,9 +147,9 @@ public:
     struct AuraConfig {
         Irufemi::Vector3 scale = {1.0f, 1.0f, 1.0f};
         Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
-        Irufemi::Vector2 uvScrollSpeed = {-0.1f, 0.0f}; // 横にゆっくり流れるように変更
+        Irufemi::Vector2 uvScrollSpeed = {-0.1f, 0.0f}; ///< UVスクロール速度
         bool flipV = true;
-        bool useClamp = true; // 新規追加したサンプラー(U:Wrap, V:Clamp)が適用されるためtrueをデフォルトに
+        bool useClamp = true; ///< U:Wrap / V:Clamp サンプラーを使用する
         std::string texture = "resources/gradationLine.png";
     };
 

@@ -9,6 +9,7 @@
 #include "BasePassVertexOutput.hlsli"
 #include "PerFrame.hlsli"
 #include "Bindless.hlsli"
+#include "GravityWarp.hlsli"
 
 ConstantBuffer<PerFrameData> gPerFrame : register(b2);
 
@@ -39,27 +40,19 @@ float4 main(VertexShaderOutput input) : SV_Target {
         discard;
     }
 
-    // 3. 局所屈折オフセットの計算
+    // 3. 局所屈折オフセットの計算（GravityWarp.hlsli 共通プリミティブを使用）
     // [A] 中心への重力爆縮引き込み（ピンチ歪み）
-    float pinchEnvelope = 1.0f - smoothstep(0.0f, 0.42f, localDist);
-    pinchEnvelope = pinchEnvelope * pinchEnvelope;
+    float pinchEnvelope = EvaluateGravityPinchProfile(localDist, 0.42f);
     float2 pinchOffset = localDir * (pinchEnvelope * gDistortionParams.pinchIntensity * gDistortionParams.distortionIntensity);
 
     // [B] 超音速で外周へ広がる衝撃波リング
     float ringOffset = 0.0f;
     float ringGlow = 0.0f;
     if (gDistortionParams.waveRadius > 0.001f && gDistortionParams.waveWidth > 0.001f) {
-        float dRing = abs(localDist - gDistortionParams.waveRadius);
-        if (dRing < gDistortionParams.waveWidth) {
-            float normD = dRing / gDistortionParams.waveWidth;
-            float ringEnv = 1.0f - normD * normD;
-            ringEnv = ringEnv * ringEnv;
-
-            // 正弦波の屈折波紋（波頭で強く曲げる）
-            ringOffset = sin((localDist - gDistortionParams.waveRadius) / gDistortionParams.waveWidth * 3.14159265f)
-                         * ringEnv * gDistortionParams.distortionIntensity * 1.5f;
-
-            // 白熱発光エッジ
+        float ringEnv = 0.0f;
+        float signedWave = 0.0f;
+        if (EvaluateGravityRingProfile(localDist, gDistortionParams.waveRadius, gDistortionParams.waveWidth, ringEnv, signedWave)) {
+            ringOffset = signedWave * gDistortionParams.distortionIntensity * 1.5f;
             ringGlow = pow(ringEnv, 2.0f) * 1.8f;
         }
     }

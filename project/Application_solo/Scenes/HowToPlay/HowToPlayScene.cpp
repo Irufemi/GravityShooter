@@ -64,7 +64,7 @@ void HowToPlayScene::Update() {
         return;
     }
 
-    float dt = engine_->GetDeltaTime();
+    float dt = engine_->GetRealDeltaTime();
 
     if (!uiAnimator_.IsCached()) {
         CacheUIElements();

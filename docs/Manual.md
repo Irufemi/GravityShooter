@@ -70,6 +70,7 @@
   - [9.5 ビルド・提出パッケージングパイプライン](#95-ビルド提出パッケージングパイプライン)
   - [9.6 統合テスト環境 (DebugScene) の利用ルール](#96-統合テスト環境-debugscene-の利用ルール)
   - [9.7 トラブルシューティングと既知の不具合対応履歴](#97-トラブルシューティングと既知の不具合対応履歴)
+  - [9.8 体系化 CPU プロファイラ (CpuProfiler) と隔離ベンチマーク基盤 (BenchmarkRunner)](#98-体系化-cpu-プロファイラ-cpuprofiler-と隔離ベンチマーク基盤-benchmarkrunner)
 
 ---
 
@@ -1313,11 +1314,14 @@ public:
 
     void Update() override {
         // ポーズ中も呼ばれる。
-        // ※この中で GetGameDeltaTime() を使うと 0 になるため、
-        //   ポーズ中も動かしたい場合は GetRealDeltaTime() など実時間を使う必要があります。
+        // ※GetDeltaTime() / GetGameDeltaTime() は TimeScale == 0.0f で 0.0f になるため、
+        //   ポーズ中も動かすタイマーやUI演出には必ず GetRealDeltaTime()（実時間）を使用すること。
     }
 };
 ```
+
+> **💡 ポーズ中UI描画・インタラクティブ・ポーズ（`TimeScale == 0.0f`）の標準仕様**
+> エンジン標準のUI系コンポーネント（`SpriteRendererComponent`, `TextRendererComponent`, `ButtonComponent`, `SliderComponent`）は標準で `CanUpdateWhenPaused() == true` になっており、`TimeScale == 0.0f` でゲーム世界を完全停止させた状態でもUIのテキスト書き換え・フェード・ボタン／スライダー操作が正常に機能します。チュートリアルや戦術アラート等で時間停止中に入力待機を行うディレクターコンポーネントを作成する場合は、`CanUpdateWhenPaused() == true` を実装した上で `GetRealDeltaTime()` を使用してください。
 
 #### 動的生成 (Instantiate)
 弾を撃つ、敵を出現させるといった「ゲームプレイ中にオブジェクトを生み出す」処理は、あらかじめ作成したプレハブ（JSON）を指定して呼び出します。
@@ -1525,7 +1529,33 @@ Unreal Engine の PostProcessVolume に相当するコンポーネントです�
 - **VoxelParticleComponent**: 敵やオブジェクト破壊時にブロック状のキューブ破片を四方へ飛散（事前プール32体、寿命・初速動的制御対応）。
 
 #### 5. EffectMaskComponent (個別オブジェクトマスク)
-特定オブジェクトに対してのみアウトラインやシルエット発光を適用するためのマスクバッファ登録コンポーネントです。
+特定オブジェクトに対してのみアウトラインやシルエット発光、局所的な空間歪曲（3Dビルボード Plane 等）を適用するためのマスクバッファ登録コンポーネントです。
+- **プール再利用・スロット枯渇防止（自動解放）**: `PostProcessManager` のカスタムエフェクトスロット（最大255）を浪費しないよう、**`OnDisable()` および `SetEnableEffectMask(false)` の呼び出し時に割り当て済みスロットを即時解放（`UnregisterCustomEffectParams`）**します。オブジェクトプールで使い回すエンティティにも安全にアタッチできます。
+- **個別 3D 局所重力歪曲 (`customEffectType = 29: kPostProcessMode_GravityDistortion`)**:
+  - 重力波紋・プリズム分光の共通数式は `GravityWarp.hlsli`（`EvaluateGravityRippleWave` / `EvaluateScreenGravityRipple` / `EvaluateLocalGravityRipple`）に体系化されており、既存の全画面 `ApplyGravityDistortion()` の表現には一切影響を与えません。
+  - 透明な `PrimitiveType::Plane`（`enableLighting = false`, `color.a = 0.0f`, `isTransparent = true`）に `EffectMaskComponent`（`customEffectType = 29`）を付与することで、画面全体ではなく **3D 空間上の任意位置に複数同時発火できる真円（アスペクト補正済み）の局所重力波紋** を描画できます。
+  - `PostProcess.PS.hlsl` のマスクアウトライン処理は `customEffectType == 29 && param3 > 0.0f` の局所歪曲 Plane のみをピンポイントで除外するため、他の既存マスクエフェクトに影響せず透明 Plane の四隅への誤アウトライン描画を防ぎます。
+  - `CustomEffectParams` に `param3 > 0.0f` を設定すると、グローバル設定ではなくインスタンス個別パラメータとして評価されます：
+    - `color1.x / color1.y`: 捕縛中心のスクリーン UV `[0..1]`
+    - `color1.z`: 再生進捗 `progress [0..1]`（前半で内向き収束、後半で脈動解放）
+    - `color1.w`: ノイズ位相シード `seed`（複数同時発火時のうねり差別化）
+    - `param1`: 歪曲強度 (`intensity`)
+    - `param2`: Plane 内に収まる等方 UV 最大半径 (`maxRadiusUV`)
+    - `param3`: 個別 3D 局所モード有効フラグ（`> 0.0f` で有効）
+    - `param4`: RGB 色収差ズレ量 (`chromaticRatio`)
+  ```cpp
+  auto maskComp = ripplePlane->AddComponent<Irufemi::EffectMaskComponent>();
+  maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+  maskComp->SetEnableEffectMask(true);
+
+  PostProcessManager::CustomEffectParams cParams{};
+  cParams.color1 = { centerU, centerV, progress, seed };
+  cParams.param1 = intensity;
+  cParams.param2 = maxRadiusUV;
+  cParams.param3 = 1.0f; // > 0 で個別3D局所重力異常モード有効
+  cParams.param4 = chromaticRatio;
+  maskComp->SetCustomParams(cParams);
+  ```
 
 ---
 
@@ -1723,9 +1753,12 @@ for (const auto& vi : instances) {
 }
 ```
 
-4. **昇格 (Promote) と 降格 (Demote)**:
-   プレイヤーが近づいた、攻撃を当てた等のタイミングで、IDを指定して本物の `GameObject` に昇格させます。
+4. **昇格 (Promote) と 降格 (Demote) ／ プール事前確保 (`PrewarmPool`)**:
+   プレイヤーが近づいた、攻撃を当てた等のタイミングで、IDを指定して本物の `GameObject` に昇格させます。プレイ中の初回 `Promote()` スパイクを防ぎたい場合は、シーン遷移の `LoadingWait`（`Start()` / `StepPriming`）中に `PrewarmPool(count)` で必要個数だけ事前生成しておけます。
 ```cpp
+// LoadingWait 中に実体プールを必要分だけ事前確保（プレイ中の初回アロケーションを防止）
+virtualManager->PrewarmPool(8);
+
 // id を指定してGameObjectをプールから取得し、仮想インスタンスの座標を同期する
 auto realObj = virtualManager->Promote(id);
 if (realObj) {
@@ -1734,6 +1767,25 @@ if (realObj) {
 
 // 用済みになったらデータに戻す
 virtualManager->Demote(id);
+```
+
+5. **実体化インスタンスの個別エフェクト上書き (Per-Instance `EffectMaskComponent` Override)**:
+   GPU Instancing（1ドローコール）のバッチ描画を維持したまま、昇格（Promote）済みの特定オブジェクトだけアウトライン色やカスタムエフェクトを個別に切り替えられます。`VirtualEntityManagerComponent::Draw()` は、子オブジェクトに有効な `EffectMaskComponent`（`GetEnableEffectMask() && GetCustomEffectType() > 0`）が付いている場合のみその `customEffectType` / `cachedEffectParam` を優先適用し、無効・未設定時はゼロコストでバッチ既定値（`SetDefaultEffectAttributes`）へフォールバックします。
+```cpp
+// ファクトリ生成時に EffectMaskComponent を付与（通常時は無効でスロット非消費・既定値を使用）
+auto mask = obj->AddComponent<Irufemi::EffectMaskComponent>();
+mask->SetCustomEffectType(31); // カラーアウトライン
+mask->SetEnableEffectMask(false);
+
+// 状態変化時（例：敵シールド化）のみ有効化して個別カラーを上書き
+mask->SetEnableEffectMask(true);
+auto params = mask->GetCustomParams();
+params.color1 = {1.80f, 0.22f, 1.35f, 1.0f}; // 高輝度マゼンタ
+params.param1 = 2.6f;                        // アウトライン太さ
+mask->SetCustomParams(params);
+
+// 通常状態へ戻す／プール返却時は無効化するだけでスロット自動解放＆バッチ既定値へ復帰
+mask->SetEnableEffectMask(false);
 ```
 
 このシステムと前述の「GPU Culling」を組み合わせることで、数万個のオブジェクトがあっても 60FPS を余裕で維持できるパフォーマンスを実現できます。
@@ -1998,6 +2050,60 @@ if (auto* rawAnim = animator->GetRawAnimator()) {
 }
 ```
 ※エディタの Inspector からも `Playback Speed` プロパティをリアルタイムに変更可能です。
+
+#### マルチレイヤー合成 ＆ Additive（加算）アニメーション
+`AnimatorComponent` は複数レイヤーの重ね合わせ（`PlayLayer`）および部位別マスク（`BoneMask`）に加え、UE5 準拠の **Additive 合成モード（`LayerBlendMode::Additive`）** に対応しています。
+- **`LayerBlendMode::Override`（デフォルト）**: ベース姿勢を指定ウェイトで上書き補間します（例: 飛行中に上半身だけ投擲ポーズへ差し替え）。
+- **`LayerBlendMode::Additive`**: 対象クリップの基準フレーム（`t = 0`）からの差分回転・移動を抽出し、ベース姿勢を壊さずに加算します（例: 飛行・攻撃ポーズを維持したまま被弾リアクションを重ねる）。
+
+```cpp
+// Layer 2 に Additive モードと上半身ボーンマスクを設定して加算再生
+animator->SetLayerBlendMode(2, Irufemi::Animator::LayerBlendMode::Additive);
+if (const auto* skeleton = skinnedRenderer->GetRawObject()->GetSkeletonData()) {
+    auto upperMask = Irufemi::BoneMask::CreateBranchMask(*skeleton, "mixamorig:Spine1", 1.0f);
+    animator->SetLayerMask(2, upperMask);
+}
+animator->PlayLayer(2, "character/hit_reaction.gltf", false, 0.04f, 0.0f, 1.2f);
+```
+
+#### ボーンソケット（ワールド座標・行列のリアルタイム取得）
+`SkinnedMeshRendererComponent` は、現在のスケルトン姿勢（`skeletonSpaceMatrix`）とモデルのワールド行列・ローカルオフセットを合成した任意ボーンのワールド座標・行列を取得できます。手のひらからのエフェクト発生や武器アタッチに活用してください。
+```cpp
+if (auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+    if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+        fxMgr->PlayEffect("GravityCastPulse", *handPos);
+    }
+    if (auto handMat = skinned->GetBoneWorldMatrix("mixamorig:RightHand")) {
+        // 回転込みで装備やエフェクトを追従させる場合に使用
+    }
+}
+```
+
+#### スキニングメッシュ部位指定 GPU パーティクル（Sampling Region & PrefabMode 編集）
+GPU パーティクルの `Emit Shape = 6 (Mesh / SkinnedMesh)` は、Compute Skinning（`Skinning.CS`）の出力頂点バッファを CPU リードバックなしで直接参照し、アニメーション変形中のキャラクター表面からパーティクルを放出できます。
+さらに、UE5 Niagara の `Sampling Regions` / `Filtered Bones` に準拠した **事前インデックス化（`MeshSamplingFilter` / `StructuredBuffer<uint>`）** により、GPU 上での棄却ループなし（O(1)・分岐ゼロ）で「後ろ半身だけ」「右手のひらだけ」といった部位指定放出が可能です。
+
+- **ランタイム追従とエディタ専用プレビュー環境の責務分離**:
+  - **ランタイム（`IrufemiEngine`）**: `MeshBindingMode::AutoParentOrSelf`（既定）時は自身・親階層の `SkinnedMeshRendererComponent`（または `ParticleEmitterComponent::SetTargetSkinnedMesh()` で明示指定した対象）のみを参照し、プレビュー用アセットやエディタ用データは一切保持しません。
+  - **エディタ（`IrufemiEditor` / PrefabMode）**: Prefab 単体編集時は、Inspector 内の `Prefab Preview Actor (Editor Only / Not Saved)` から非保存のプレビューキャラクター（モデル・アニメーション再生 ON/OFF）を配置でき、実際のアニメーション姿勢を動かしながらボーンチェックリスト・法線方向・ローカル範囲・エディタ専用ガイド（緑点群）で発生部位を調整して `Ctrl+S` で純粋なランタイム設定のみ保存できます。
+- **C++ からの設定例**:
+```cpp
+if (auto* pe = effectObj->GetComponent<Irufemi::ParticleEmitterComponent>()) {
+    auto* po = pe->GetParticleObject();
+    po->SetEmitType(6);
+    po->SetMeshBindingMode(Irufemi::MeshBindingMode::AutoParentOrSelf);
+    po->SetMeshNormalVelocityMode(Irufemi::MeshNormalVelocityMode::DirectionOnly);
+    po->SetMeshSurfaceOffset(0.03f);
+
+    Irufemi::MeshSamplingFilter filter;
+    filter.boneNames = {"mixamorig:RightHand"};
+    filter.includeChildBones = true;   // 指先ボーンも自動包含
+    filter.useNormalFilter = true;
+    filter.normalDirection = {0.0f, 0.0f, -1.0f};
+    filter.minNormalDot = 0.15f;
+    po->SetMeshSamplingFilter(filter);
+}
+```
 
 #### 足滑りを防ぐ Root Motion (ルートモーション)
 
@@ -2559,6 +2665,53 @@ float4 main(VertexShaderOutput input) : SV_TARGET {
 }
 ```
 ※このように書くことで、C++ 側でマテリアルにテクスチャパスを指定するだけで、自動的に適切なインデックスがシェーダーに渡るようになります。
+
+#### 6.8.6 既存パイプラインへのカスタムピクセルシェーダー上書き登録と適用
+既存の頂点シェーダー（`Object3d.VS.hlsl` / `SpriteBatch.VS.hlsl` 等）や MRT（G-Buffer）・DSV 設定を維持したまま、ピクセルシェーダー（PS）のみを差し替えて描画したい場合は、以下の公式パターンを使用してください。
+
+1. **アプリケーション起動時のシェーダー登録（`SetShaderRegistrar` ＋ `RegisterShaderWithPSOverride`）**
+   - `engine->Initialize(...)` の前に `engine->SetShaderRegistrar(RegisterShaders)` を設定しておくことで、エンジン標準シェーダー登録直後かつ `PreWarmCommonPSOs()` の直前（および開発時の自動ホットリロード時）に一括登録されます。
+   - `PSOManager::RegisterShaderWithPSOverride(name, baseShaderName, psBlob)` を使うことで、ベース側（`"Object3D"`, `"SpriteBatch"`, `"Batch"` 等）の VS・MRT 5面フォーマット・DSV 設定を自動継承でき、設定漏れを防げます。
+
+```cpp
+void RegisterShaders(IrufemiEngine& engine) {
+    Irufemi::ShaderCompileOptions options;
+#if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
+    options.isDebug = true;
+#endif
+    auto* shaderManager = engine.GetDirectXCommon()->GetShaderManager();
+    auto* psoManager = engine.GetPSOManager();
+
+    // "Object3D" (Object3d.VS.hlsl + 5面MRT) を継承し、PS のみ差し替える
+    auto psCustom = shaderManager->GetOrCompile(L"MyEffect.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("MyEffect", "Object3D", psCustom);
+}
+
+// Application の Run() 内（Initialize より前に登録）
+engine->SetShaderRegistrar(RegisterShaders);
+engine->Initialize(title, clientWidth, clientHeight, clearColor);
+```
+
+2. **レンダラーコンポーネントからの適用・解除と固有パラメータ（`register(b6)`）**
+   - `MeshRendererComponent` / `SkinnedMeshRendererComponent` / `PrimitiveRendererComponent` / `SpriteRendererComponent` のいずれでも同一の API でカスタム PSO を適用・解除できます（非同期モデルロード完了前に設定した場合も自動適用されます）。
+   - カスタム PS 固有の定数バッファは `SetCustomCBVAddress(gpuAddr)` で渡すと、HLSL 側の `RootSlot::Special`（`register(b6)`）に自動バインドされます。
+   - ホットリロードや再登録時には `PSOManager` のキャッシュ世代番号（`GetCacheRevision()`）の変化を検知して、各リソースが自動で最新 PSO を再解決します。
+
+```cpp
+// 適用（名前指定 + Blend / Depth / Cull）
+meshRenderer->SetCustomPSO("MyEffect", Irufemi::BlendMode::kBlendModeNormal,
+                           Irufemi::PSOManager::DepthWrite::Enable,
+                           Irufemi::PSOManager::CullMode::Back);
+meshRenderer->SetCustomCBVAddress(myParamsBuffer.GetGPUVirtualAddress(frameIndex));
+
+// 解除（通常の標準パイプラインへ復帰）
+meshRenderer->ClearCustomPSO();
+```
+
+> [!NOTE]
+> **HLSL 側の出力契約（MRT）**:
+> - 不透明 3D パス（`MainOpaquePass`）で描画されるカスタム PS は、エンジン標準の `#include "BasePassPixelOutput.hlsli"`（5面 MRT: `color` / `mask` / `normal` / `material` / `velocity`）を出力してください。
+> - 専用 VS を必要とするシェーダー（星雲背景など）は従来通り `PSOManager::RegisterShader(name, desc)` を使用してください。
 
 ---
 
@@ -3882,6 +4035,62 @@ public:
 
 ---
 
+### 9.8 体系化 CPU プロファイラ (CpuProfiler) と隔離ベンチマーク基盤 (BenchmarkRunner)
+
+本エンジンでは、読み込み遅延やフレーム内ボトルネックの原因特定と、本番ゲームコードを汚染しない Release 実稼働 A/B 比較を体系的に行うため、共通プロファイリング基盤（`Core/Profiler/`）を提供しています。
+
+#### 9.8.1 汎用階層 CPU プロファイラ (`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE`)
+- **ヘッダー**: `#include "Core/Profiler/CpuProfiler.h"`
+- **設計特徴**:
+  - **非計測時の低オーバーヘッド**: セッション非アクティブ時は `std::atomic<bool>` 1回の参照のみで即リターンするため、Release ビルドのコード中に残してもパフォーマンスへの影響を最小限に抑えられます。
+  - **マルチスレッド完全対応**: 各スレッドの `thread_local` バッファへ記録し、セッション終了時に `Synchronized<std::vector<ProfileEvent>, std::mutex>` へ一括ドレインするため、`ThreadPool` ワーカースレッド上の非同期ロード解析にもそのまま使用できます。
+  - **Perfetto 互換出力**: セッション終了時に `FileSystem::GetLogPath()`（`Logs/`）配下へ **Chrome Tracing / Perfetto 互換 JSON（`trace_<name>.json`）** と **ボトルネック降順 Markdown サマリー（`profile_summary_<name>.md`）** を自動生成します。JSON を [https://ui.perfetto.dev/](https://ui.perfetto.dev/) へドロップすることで全スレッド並列タイムラインを可視化できます。
+
+```cpp
+#include "Core/Profiler/CpuProfiler.h"
+
+void LoadHeavyAssets(const std::string& modelPath) {
+    // RAII スコープ計測（静的文字列または動的文字列に対応）
+    IRUFEMI_PROFILE_CATEGORY("Load", "LoadHeavyAssets");
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", std::string("Model::Load ") + modelPath);
+        // ... 重いロード処理 ...
+    }
+}
+
+// プログラムからセッションを明示制御する場合
+Irufemi::CpuProfiler::GetInstance().BeginSession("SceneLoad");
+LoadHeavyAssets("resources/model/enemy.obj");
+Irufemi::CpuProfiler::GetInstance().EndSession();
+```
+
+- **インゲームコンソール（`F1`） / `TelemetryMonitor` からの操作**:
+  - `profile_start [sessionName]` : CPU プロファイルセッションを開始します。
+  - `profile_stop` : セッションを終了し、`Logs/trace_<name>.json` と `Logs/profile_summary_<name>.md` を書き出します。
+
+#### 9.8.2 本番無汚染 A/B 自動ベンチマーク基盤 (`BenchmarkRunner` / `IBenchmarkCase`)
+- **ヘッダー**: `#include "Core/Profiler/BenchmarkRunner.h"` / `#include "Core/Profiler/IBenchmarkCase.h"`
+- **設計原則**: 本番のゲームシーンやコンポーネントに比較計測用の `if` 分岐を混入させず、旧実装（Baseline）と現行実装（Optimized）を `IBenchmarkCase` の派生クラスとして隔離シーン（例：`Application_solo/Scenes/Benchmark/BenchmarkScene`）へ分離します。
+- **主な機能**:
+  - **決定論的・無人自動計測**: ウォームアップ除外（既定 60f）→ 本計測（既定 300f / 最大 10s タイムバジェット）を自動進行し、ケース切替時に必ず `DirectXCommon::WaitForGPU()` と `ClearPendingResources()` で GPU 同期を完了します。
+  - **Uncapped 切替と CVar 非汚染**: `config.uncapped = true` の場合、ユーザー設定 CVar（`r.VSync`）を書き換えず、`engine->SetVSync(false)` と `FrameRateController::SetEnabled(false)` を一時適用し、終了時に `DrawManager::IsVSyncEnabled()` 等から退避した元の設定へ確実に復元します。
+  - **統計・ハードウェア環境自動刻印**: Avg / Median / P95 / P99（1% Low FPS 相当）/ Max、CPU/GPU/VRAM メタデータ（`__cpuid` + `DirectXCommon::GetGpuAdapterName()` / `GetDedicatedVideoMemoryMB()`）、および `RenderGraph::GetLastFrameStats()`（実行パス数・バリア数・`TransientResourceManager::GetCurrentFrameStats()` エイリアシング削減率）を `Logs/benchmark_report.md` と `Logs/benchmark_result.csv` へ自動出力します。
+
+```powershell
+# Release ビルド後、デバッガなしの実稼働環境で無人自動計測する例（Application_solo）
+cd project\Application_solo
+..\..\generated\outputs\Release\Application_solo.exe --benchmark --benchmark-uncapped --benchmark-exit
+```
+
+- **主な起動オプション・コマンド（Application_solo）**:
+  - `--benchmark` : 隔離ベンチマークシーンへ直行（`AttractDemoManager` は自動無効化）
+  - `--benchmark-uncapped` / `--benchmark-capped` : 上限性能計測（既定）または 60FPS 実運用計測を選択
+  - `--benchmark-exit` : 全ケース完了・レポート書き出し後に `RequestQuit()` で自動終了
+  - `--benchmark-trace` : 各ケース計測中の Perfetto JSON トレースも同時出力
+  - `run_benchmark [uncapped|capped]` : 起動中ゲームの `F1` コンソールまたは `TelemetryMonitor` から対話実行
+
+---
+
 > **ドキュメント更新履歴**
 > - 2026/05: RenderGraph / パケット分離対応を反映、Phase 1~3 および 便利機能（カメラ、ディレクトリ構造、UISelectionGroup）を追記
 > - 2026/05: エディタ機能（Project Browserの2ペイン化、FontAwesome対応、ドラッグ＆ドロップ機能）の解説を追記
@@ -3914,5 +4123,7 @@ public:
 > - 2026/11: 深層アーキテクチャ監査に基づくレンダリング・メモリ・カメラ基盤の完全網羅。第5章に `OrbitCameraController::Frame` の水平視野角（FOV X）考慮フレーミング、および `Camera::GetAspectRatio()` を追記。第6章に `BaseBatch` のマルチフレーム同期カウントダウン（`dirtyFramesLeft_`）とワールド行列指定インスタンスのCPU視錐台カリング、`ModelBatch` の単一メッシュ制約と警告通知、および `DynamicConstantBuffer`（GPUフェンス遅延回収、80%高負荷警告、上限超過フォールバック、診断API）の仕様を完全追記。第8章に `InputManager` / `Keyboard` の修飾キー判定API（`IsShiftDown` / `IsCtrlDown` / `IsAltDown`）を反映。
 > - 2026/11: 深層アーキテクチャ監査に基づくアニメーションおよびモデルリソース管理の拡充。第3.3節に `AnimatorComponent` のクロスフェード時間プロパティ（`SetDefaultFadeDuration` / `GetDefaultFadeDuration`）および Inspector からの編集対応、`Play` メソッドのデフォルト引数連動を追記。第3.4節および第6章に `ModelManager` のメモリ予算動的制御API（`SetMemoryBudget` / `GetMemoryBudget` / `GetCurrentMemoryUsage`）とスレッドセーフな運用仕様を反映。
 > - 2026/11: 統合入力基盤の業界標準Enhanced Input化。第8.1節に優先度付き入力コンテキストスタック（`InputManager::AddMappingContext` / `RemoveMappingContext` / `FindContext`）および `input_actions.json` の階層的SSOT仕様、コンテキスト別の動的切り替え・マスク評価コード例を追記。
+> - 2026/12: 第9.8節に体系化 CPU プロファイラ（`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE` / Perfetto 互換トレース・`profile_start`/`profile_stop` コマンド）および本番無汚染 A/B 自動ベンチマーク基盤（`BenchmarkRunner` / `IBenchmarkCase` / `RenderGraph::GetLastFrameStats` / `FrameRateController::SetEnabled`）の仕様・利用手順を追記。
+> - 2026/12: 第6.8.6節に既存パイプラインへのカスタムピクセルシェーダー上書き登録（`IrufemiEngine::SetShaderRegistrar` / `PSOManager::RegisterShaderWithPSOverride` / キャッシュ世代管理）および全レンダラーコンポーネント統一API（`SetCustomPSO` / `ClearCustomPSO` / `SetCustomCBVAddress`）の仕様・コード例を追記。
 
 

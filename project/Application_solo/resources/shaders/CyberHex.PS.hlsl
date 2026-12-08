@@ -11,7 +11,7 @@
  *    - 元の `fragCoord.xy / iResolution.y` (画面座標) ではなく、`input.worldPosition` を使用。
  *    - `input.normal` を元にXY, XZ, ZY平面を自動判定し、PlaneのScaleに依存せず常に均一な密度で六角形を描画するように変更。
  * 
- * 2. C++側からのパラメータ制御 (`gMaterial.uvTransform` のハック)
+ * 2. C++側からのパラメータ制御 (`gMaterial.uvTransform` の流用)
  *    - `gMaterial.uvTransform[0][0]` をヘキサゴンの「密度（スケール）」パラメータとして利用。
  *    - `gMaterial.uvTransform[1][1]` をアニメーションの「進行速度」パラメータとして利用。
  * 

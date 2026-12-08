@@ -300,7 +300,7 @@ public:
         float currentFov = std::lerp(0.65f, kCinematicZoomFov, smoothProgress);
         SetCinematicCameraFov(visualizer, boss, currentFov);
 
-        // 2. 【物理ドリーイン ＆ アイレベル降下】レール追従距離を 80m ➔ 14m、高さを 10m ➔ 2.4m（カメラ正面）へ急接近！
+        // 2. ドリーインおよびアイレベル降下（レール追従距離 80m -> 14m、高さ 10m -> 2.4m）
         float currentDist = std::lerp(kDefaultBossDistance, kCinematicBossDistance, smoothProgress);
         SetBossDistanceOffset(boss, currentDist);
 
@@ -465,7 +465,7 @@ public:
                 emitterParams_.scale = {0.95f, 0.95f, 0.95f}; // 超高密度分割（数千個）による緻密な造形美
                 emitterParams_.lifeTime = 3.0f;
                 emitterParams_.dispersion = 0.5f;
-                emitterParams_.convergence = 55.0f; // 中心点へ向かって猛烈に吸い込まれる立体爆縮！
+                emitterParams_.convergence = 55.0f; // 中心点へ収束させる爆縮パラメータ
                 emitterParams_.gravity = 0.0f;
                 emitterParams_.startColor = Irufemi::Vector4{voxelColor.x * 0.7f, voxelColor.y * 0.7f,
                                                              voxelColor.z * 0.7f, 1.0f}; // ボス固有のヴォイドマゼンタ
@@ -501,7 +501,7 @@ public:
             Irufemi::Vector4 voxelColor =
                 visualizer ? visualizer->GetDeathVoxelColor() : Irufemi::Vector4{9.5f, 2.0f, 8.0f, 1.0f};
 
-            // 数千個のボクセルが convergence = 55.0 -> 110.0 によって中心に向かって立体的に吸い込まれる！
+            // convergence を 55.0 -> 110.0 へ引き上げ、ボクセルを中心へ収束させる
             if (staticHandle_.IsValid()) {
                 if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
                     emitterParams_.convergence = std::lerp(55.0f, 110.0f, progress);
@@ -592,7 +592,7 @@ public:
 
         deadPos_ = boss->GetGameObject()->GetTransform()->GetWorldPosition();
 
-        // 1. 【第1連鎖誘爆】左翼装甲で先行爆裂！
+        // 1. 第1連鎖誘爆（左翼装甲）
         PlaySubExplosion({-2.6f, 1.2f, 0.5f}, GameSE::DebrisShatter, 0.85f, 1.40f);
     }
 
@@ -609,7 +609,7 @@ public:
             return;
         }
 
-        // 0. 爆縮タメから一気に通常速度（1.0f）へ解放！起爆の瞬発力とカタルシスを最大化！
+        // 0. 爆縮スローから通常速度（1.0f）へ復帰し、起爆の緩急をつける
         boss->GetEngine()->SetTimeScale(1.0f);
 
         // 1. 特大カメラシェイク発火
@@ -617,12 +617,12 @@ public:
             visualizer->TriggerDeathShake();
         }
 
-        // 2. 3D空間多層爆発エフェクト（大火球・高密度スパーク・立ち昇る噴煙・3Dリング）を爆心地に炸裂！
+        // 2. 爆心地へ3D多層爆発エフェクト（火球・スパーク・噴煙・リング）を発生
         if (auto effectMgr = EffectManagerComponent::GetInstance()) {
             effectMgr->PlayEffect("BossExplosion", deadPos_);
         }
 
-        // 3. 超高密度（20x20x20、数千個）ボクセルの3D全方位大爆散（白熱マゼンタから金属煤へと冷えながら飛散）！
+        // 3. 高密度（20x20x20）ボクセルの全方位飛散（マゼンタから暗色へ減衰）
         if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
             Irufemi::Vector4 voxelColor =
                 visualizer ? visualizer->GetDeathVoxelColor() : Irufemi::Vector4{9.5f, 2.0f, 8.0f, 1.0f};
@@ -630,7 +630,7 @@ public:
             Irufemi::VoxelEmitter p{};
             p.lifeTime = 3.2f;
             p.gravity = 1.2f;
-            p.dispersion = 75.0f; // カメラ手前・奥・全方位へ圧倒的な3D深度で超高速大爆散！
+            p.dispersion = 75.0f; // 全方位へ高速拡散
             p.particleType = 5;   // DebrisExplosive
             p.scale = {1.1f, 1.1f, 1.1f};
             p.startColor = voxelColor;                // ボス固有の暴走マゼンタプラズマ
@@ -651,7 +651,7 @@ public:
         if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
             auto& lc = ppm->GetLightningCataclysmParams();
             lc.center = CalculateWorldScreenUV(boss->GetEngine(), deadPos_);
-            lc.plasmaFlashIntensity = 0.50f; // ドカンと炸裂する瞬間閃光
+            lc.plasmaFlashIntensity = 0.50f; // 瞬間的なプラズマ閃光
             lc.arcIntensity = 6.5f;
             lc.empWaveRadius = 0.05f;    // 局所衝撃波リングの起点
             lc.empWaveIntensity = 0.40f; // 全画面ではなくボスの周囲のみを歪ませる適度な強度
@@ -674,7 +674,7 @@ public:
             return;
         }
 
-        // --- 多段連鎖爆発シークエンス（ドカン！ ➔ ドカン！ ➔ ドカン！ ➔ ドッカァァァン！！） ---
+        // --- 多段連鎖爆発シークエンス（3段階の先行誘爆 -> 最終本爆発） ---
         while (chainStep_ < static_cast<int>(kSubExplosions.size()) &&
                elapsedTime_ >= kSubExplosions[chainStep_].triggerTime) {
             const auto& step = kSubExplosions[chainStep_];

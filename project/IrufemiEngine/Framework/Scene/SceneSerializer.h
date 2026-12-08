@@ -48,8 +48,11 @@ public:
      * @brief 特定の GameObject をプレハブとして保存する
      * @param obj 保存対象の GameObject
      * @param filepath 保存先のパス (例: resources/prefabs/MyObject.json)
+     * @param saveNestedPrefabs true の場合、配下に Nested Prefab（sourcePrefabPath_ を持つ子孫）があれば
+     *                          それぞれの元ファイルにも再帰的に保存する
      */
-    static bool SavePrefab(const std::shared_ptr<GameObject>& obj, const std::string& filepath);
+    static bool SavePrefab(const std::shared_ptr<GameObject>& obj, const std::string& filepath,
+                           bool saveNestedPrefabs = false);
 
     /**
      * @brief プレハブファイルから GameObject を復元・生成する

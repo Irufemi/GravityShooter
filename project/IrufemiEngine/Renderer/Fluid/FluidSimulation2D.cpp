@@ -9,6 +9,7 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/Log.h"
 #include <algorithm>
+#include <functional>
 
 using namespace Irufemi;
 
@@ -32,53 +33,71 @@ Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVTexture(ID3D12Device* device, ui
     desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-    HRESULT hr =
-        device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                        nullptr, IID_PPV_ARGS(resource.GetAddressOf()));
+    HRESULT hr = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON,
+                                                 nullptr, IID_PPV_ARGS(resource.GetAddressOf()));
     ASSERT_IF_FAILED_MSG(hr, "Failed to create Fluid UAV Texture.");
     return resource;
 }
 } // namespace
 
 FluidSimulation2D::~FluidSimulation2D() {
-    if (globalParamsCB_ && mappedGlobalParams_) {
-        globalParamsCB_->Unmap(0, nullptr);
-        mappedGlobalParams_ = nullptr;
-    }
-    if (injectParamsCB_ && mappedInjectParams_) {
-        injectParamsCB_->Unmap(0, nullptr);
-        mappedInjectParams_ = nullptr;
+    for (uint32_t f = 0; f < kMaxFramesInFlight; ++f) {
+        if (injectParamsCB_[f] && mappedInjectParams_[f]) {
+            injectParamsCB_[f]->Unmap(0, nullptr);
+            mappedInjectParams_[f] = nullptr;
+        }
     }
 
-    // エンジンの DescriptorPool から確保した全ディスクリプタを解放
+    // エンジンの Deferred Deletion Queue / DescriptorPool 経由で GPU 完了後に安全解放
     if (dxCommon_) {
+        const uint64_t fv = dxCommon_->GetCurrentFrameFenceValue();
+        for (uint32_t f = 0; f < kMaxFramesInFlight; ++f) {
+            if (injectParamsCB_[f]) {
+                dxCommon_->ReleaseAfterFence(std::move(injectParamsCB_[f]));
+            }
+        }
+        for (int i = 0; i < 2; ++i) {
+            if (velocityTex_[i]) {
+                dxCommon_->ReleaseAfterFence(std::move(velocityTex_[i]));
+            }
+            if (densityTex_[i]) {
+                dxCommon_->ReleaseAfterFence(std::move(densityTex_[i]));
+            }
+            if (pressureTex_[i]) {
+                dxCommon_->ReleaseAfterFence(std::move(pressureTex_[i]));
+            }
+        }
+        if (divergenceTex_) {
+            dxCommon_->ReleaseAfterFence(std::move(divergenceTex_));
+        }
+
         auto* pool = dxCommon_->GetSrvPool();
         if (pool) {
             for (int i = 0; i < 2; ++i) {
                 if (velocitySrvIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(velocitySrvIndices_[i]);
+                    pool->FreeAfterFence(velocitySrvIndices_[i], fv);
                 }
                 if (densitySrvIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(densitySrvIndices_[i]);
+                    pool->FreeAfterFence(densitySrvIndices_[i], fv);
                 }
                 if (pressureSrvIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(pressureSrvIndices_[i]);
+                    pool->FreeAfterFence(pressureSrvIndices_[i], fv);
                 }
                 if (velocityUavIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(velocityUavIndices_[i]);
+                    pool->FreeAfterFence(velocityUavIndices_[i], fv);
                 }
                 if (densityUavIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(densityUavIndices_[i]);
+                    pool->FreeAfterFence(densityUavIndices_[i], fv);
                 }
                 if (pressureUavIndices_[i] != DescriptorPool::kInvalid) {
-                    pool->Free(pressureUavIndices_[i]);
+                    pool->FreeAfterFence(pressureUavIndices_[i], fv);
                 }
             }
             if (divergenceSrvIndex_ != DescriptorPool::kInvalid) {
-                pool->Free(divergenceSrvIndex_);
+                pool->FreeAfterFence(divergenceSrvIndex_, fv);
             }
             if (divergenceUavIndex_ != DescriptorPool::kInvalid) {
-                pool->Free(divergenceUavIndex_);
+                pool->FreeAfterFence(divergenceUavIndex_, fv);
             }
         }
     }
@@ -115,15 +134,23 @@ void FluidSimulation2D::CreateTextures() {
     // 発散場: R16F
     divergenceTex_ = CreateUAVTexture(device, width_, height_, DXGI_FORMAT_R16_FLOAT);
 
-    // 定数バッファ生成
-    globalParamsCB_ = dxCommon_->CreateBufferResource(sizeof(SimulationParams));
-    if (globalParamsCB_) {
-        globalParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedGlobalParams_));
-    }
+    // 定数バッファ生成（Frames-in-Flight マルチバッファリング対応）
+    globalParams_.resolution = {static_cast<float>(width_), static_cast<float>(height_)};
+    globalParams_.invResolution = {1.0f / static_cast<float>(width_), 1.0f / static_cast<float>(height_)};
+    globalParams_.deltaTime = deltaTime_;
+    globalParams_.dissipationVel = dissipationVel_;
+    globalParams_.dissipationDen = dissipationDen_;
+    globalParams_.vorticityScale = vorticityScale_;
 
-    injectParamsCB_ = dxCommon_->CreateBufferResource(sizeof(InjectionParamsCB) * kMaxInjectionsPerFrame);
-    if (injectParamsCB_) {
-        injectParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedInjectParams_));
+    globalParamsCB_.Initialize(dxCommon_);
+    globalParamsCB_.UpdateAll(globalParams_);
+
+    for (uint32_t f = 0; f < kMaxFramesInFlight; ++f) {
+        injectParamsCB_[f] = dxCommon_->CreateBufferResource(sizeof(InjectionParamsCB) * kMaxInjectionsPerFrame);
+        if (injectParamsCB_[f]) {
+            HRESULT hr = injectParamsCB_[f]->Map(0, nullptr, reinterpret_cast<void**>(&mappedInjectParams_[f]));
+            ASSERT_IF_FAILED_MSG(hr, "Failed to map Fluid injectParamsCB.");
+        }
     }
 }
 
@@ -207,14 +234,13 @@ void FluidSimulation2D::CreatePipelines() {
 void FluidSimulation2D::Update(float deltaTime) {
     deltaTime_ = (deltaTime > 0.0001f) ? deltaTime : (1.0f / 60.0f);
 
-    if (mappedGlobalParams_) {
-        mappedGlobalParams_->resolution = {static_cast<float>(width_), static_cast<float>(height_)};
-        mappedGlobalParams_->invResolution = {1.0f / width_, 1.0f / height_};
-        mappedGlobalParams_->deltaTime = deltaTime_;
-        mappedGlobalParams_->dissipationVel = dissipationVel_;
-        mappedGlobalParams_->dissipationDen = dissipationDen_;
-        mappedGlobalParams_->vorticityScale = vorticityScale_;
-    }
+    // CPU側キャッシュのみ更新し、GPU定数バッファへの書き込みは PreDraw 完了後の DispatchCompute() で安全に実行
+    globalParams_.resolution = {static_cast<float>(width_), static_cast<float>(height_)};
+    globalParams_.invResolution = {1.0f / static_cast<float>(width_), 1.0f / static_cast<float>(height_)};
+    globalParams_.deltaTime = deltaTime_;
+    globalParams_.dissipationVel = dissipationVel_;
+    globalParams_.dissipationDen = dissipationDen_;
+    globalParams_.vorticityScale = vorticityScale_;
 }
 
 void FluidSimulation2D::AddForce(const Irufemi::Vector2& uv, const Irufemi::Vector2& velocity, float radius) {
@@ -223,6 +249,7 @@ void FluidSimulation2D::AddForce(const Irufemi::Vector2& uv, const Irufemi::Vect
     req.velocity = velocity;
     req.radius = radius;
     req.type = 0.0f; // Force
+    std::lock_guard<std::mutex> lock(queueMutex_);
     injectionQueue_.push_back(req);
 }
 
@@ -232,6 +259,7 @@ void FluidSimulation2D::AddDensity(const Irufemi::Vector2& uv, const Irufemi::Ve
     req.color = color;
     req.radius = radius;
     req.type = 1.0f; // Density
+    std::lock_guard<std::mutex> lock(queueMutex_);
     injectionQueue_.push_back(req);
 }
 
@@ -243,10 +271,12 @@ void FluidSimulation2D::AddGravityVortex(const Irufemi::Vector2& uv, float pullS
     req.vortexStrength = swirlStrength;
     req.radius = radius;
     req.type = 2.0f; // Singularity
+    std::lock_guard<std::mutex> lock(queueMutex_);
     injectionQueue_.push_back(req);
 }
 
 void FluidSimulation2D::Reset() {
+    std::lock_guard<std::mutex> lock(queueMutex_);
     injectionQueue_.clear();
     needsReset_ = true;
 }
@@ -316,45 +346,151 @@ void FluidSimulation2D::DispatchCompute() {
         return;
     }
 
-    uint32_t dispatchX = (width_ + 15) / 16;
-    uint32_t dispatchY = (height_ + 15) / 16;
+    const uint32_t frameIndex = dxCommon_->GetFrameIndex();
+    globalParamsCB_.Update(globalParams_, frameIndex);
+
+    // スレッドセーフにリセット要求・注入キューを取り出す
+    bool localNeedsReset = false;
+    std::vector<InjectionRequest> localInjections;
+    {
+        std::lock_guard<std::mutex> lock(queueMutex_);
+        localNeedsReset = needsReset_;
+        needsReset_ = false;
+        if (localNeedsReset) {
+            injectionQueue_.clear();
+        } else {
+            localInjections.swap(injectionQueue_);
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // RenderGraph とのステート契約:
+    //   ComputePass::Setup() により全7テクスチャは UNORDERED_ACCESS 状態で突入する。
+    //   各ディスパッチでは D3D12 仕様に従い SRV 読み取り面を NON_PIXEL_SHADER_RESOURCE、
+    //   UAV 書き込み面を UNORDERED_ACCESS へ正確に遷移させ、終了時に全テクスチャを
+    //   UNORDERED_ACCESS へ復帰させて RenderGraph の追跡ステートと 100% 一致させる。
+    // ------------------------------------------------------------------------
+    D3D12_RESOURCE_STATES velState[2] = {D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
+    D3D12_RESOURCE_STATES denState[2] = {D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
+    D3D12_RESOURCE_STATES pressState[2] = {D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                           D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
+    D3D12_RESOURCE_STATES divState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+
+    std::array<D3D12_RESOURCE_BARRIER, 8> pendingBarriers{};
+    UINT pendingBarrierCount = 0;
+
+    auto queueTransition = [&](ID3D12Resource* res, D3D12_RESOURCE_STATES& currentState,
+                               D3D12_RESOURCE_STATES targetState) {
+        if (!res || currentState == targetState) {
+            return;
+        }
+        D3D12_RESOURCE_BARRIER& b = pendingBarriers[pendingBarrierCount++];
+        b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        b.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+        b.Transition.pResource = res;
+        b.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        b.Transition.StateBefore = currentState;
+        b.Transition.StateAfter = targetState;
+        currentState = targetState;
+    };
+
+    auto flushBarriers = [&]() {
+        if (pendingBarrierCount > 0) {
+            commandList->ResourceBarrier(pendingBarrierCount, pendingBarriers.data());
+            pendingBarrierCount = 0;
+        }
+    };
+
+    // いかなる終了経路でも RenderGraph の宣言ステート (UNORDERED_ACCESS) へ確実に復帰させる RAII ガード
+    struct RestoreStateGuard {
+        std::function<void()> restore;
+        ~RestoreStateGuard() {
+            if (restore) {
+                restore();
+            }
+        }
+    } restoreGuard{[&]() {
+        for (int i = 0; i < 2; ++i) {
+            queueTransition(velocityTex_[i].Get(), velState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            queueTransition(densityTex_[i].Get(), denState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            queueTransition(pressureTex_[i].Get(), pressState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        }
+        queueTransition(divergenceTex_.Get(), divState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        flushBarriers();
+    }};
+
+    const uint32_t dispatchX = (width_ + 15) / 16;
+    const uint32_t dispatchY = (height_ + 15) / 16;
 
     // エンジン統一の ComputeRootSignature を設定 (SetDescriptorHeapsの切り替えは一切不要)
     commandList->SetComputeRootSignature(dxCommon_->GetComputeRootSignature());
 
     // 共通シミュレーション定数バッファ (CBV_b0: 解像度・デルタタイム等) はリセットパスを含め全パス共通で先行バインド
     commandList->SetComputeRootConstantBufferView((UINT)ComputeRootSlot::CBV_b0,
-                                                  globalParamsCB_->GetGPUVirtualAddress());
+                                                  globalParamsCB_.GetGPUVirtualAddress(frameIndex));
 
-    // ゼロクリア（Reset）リクエスト処理: GPU上で両面（Ping-Pong）の速度・濃度・圧力を完全にゼロ化
-    if (needsReset_) {
-        needsReset_ = false;
-        injectionQueue_.clear();
+    auto* injectCB = injectParamsCB_[frameIndex].Get();
+    auto* mappedInject = mappedInjectParams_[frameIndex];
+
+    // ゼロクリア（Reset）リクエスト処理: GPU上で両面（Ping-Pong）の速度・濃度・圧力・発散を完全にゼロ化
+    if (localNeedsReset) {
         velocityPingPong_ = 0;
         densityPingPong_ = 0;
         pressurePingPong_ = 0;
-        if (psoInject_ && mappedInjectParams_) {
+
+        if (psoInject_ && injectCB && mappedInject) {
             commandList->SetPipelineState(psoInject_.Get());
-            mappedInjectParams_[0].injectType = 3.0f; // Clear mode
+            mappedInject[0].injectType = 3.0f; // Clear mode
             commandList->SetComputeRootConstantBufferView((UINT)ComputeRootSlot::CBV_b1,
-                                                          injectParamsCB_->GetGPUVirtualAddress());
+                                                          injectCB->GetGPUVirtualAddress());
 
             for (int i = 0; i < 2; ++i) {
-                // SRV側には逆面 (1 - i) をバインドし、同一リソースの SRV/UAV 同時バインド(Hazard)を完全回避
+                const int srvIdx = 1 - i;
+                // SRV側を NON_PIXEL_SHADER_RESOURCE、UAV側を UNORDERED_ACCESS へ正確に遷移
+                queueTransition(velocityTex_[srvIdx].Get(), velState[srvIdx],
+                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                queueTransition(densityTex_[srvIdx].Get(), denState[srvIdx],
+                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                queueTransition(velocityTex_[i].Get(), velState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                queueTransition(densityTex_[i].Get(), denState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                flushBarriers();
+
                 commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
-                                                           pool->GetGPUHandle(velocitySrvIndices_[1 - i]));
+                                                           pool->GetGPUHandle(velocitySrvIndices_[srvIdx]));
                 commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t1,
-                                                           pool->GetGPUHandle(densitySrvIndices_[1 - i]));
+                                                           pool->GetGPUHandle(densitySrvIndices_[srvIdx]));
                 commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
                                                            pool->GetGPUHandle(velocityUavIndices_[i]));
                 commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u1,
                                                            pool->GetGPUHandle(densityUavIndices_[i]));
                 commandList->Dispatch(dispatchX, dispatchY, 1);
-                DirectXUtils::UAVBarrier(commandList, velocityTex_[i].Get());
-                DirectXUtils::UAVBarrier(commandList, densityTex_[i].Get());
             }
         }
-        return; // リセットフレームは移流・解法処理をスキップして即座に静寂状態を確立
+
+        // ゼロ化された velocityTex_[0] を入力として R16_FLOAT の発散場・圧力場両面も確実に 0.0f へ初期化
+        if (psoDivergence_) {
+            queueTransition(velocityTex_[0].Get(), velState[0], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            queueTransition(divergenceTex_.Get(), divState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            queueTransition(pressureTex_[0].Get(), pressState[0], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            queueTransition(pressureTex_[1].Get(), pressState[1], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            flushBarriers();
+
+            commandList->SetPipelineState(psoDivergence_.Get());
+            commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
+                                                       pool->GetGPUHandle(velocitySrvIndices_[0]));
+
+            commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
+                                                       pool->GetGPUHandle(divergenceUavIndex_));
+            commandList->Dispatch(dispatchX, dispatchY, 1);
+
+            for (int i = 0; i < 2; ++i) {
+                commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
+                                                           pool->GetGPUHandle(pressureUavIndices_[i]));
+                commandList->Dispatch(dispatchX, dispatchY, 1);
+            }
+        }
+
+        return; // リセットフレームは移流・解法処理をスキップ（restoreGuard により全テクスチャ UAV 復帰）
     }
 
     // ------------------------------------------------------------------------
@@ -365,6 +501,12 @@ void FluidSimulation2D::DispatchCompute() {
     uint32_t writeVel = 1 - velocityPingPong_;
     uint32_t readDen = densityPingPong_;
     uint32_t writeDen = 1 - densityPingPong_;
+
+    queueTransition(velocityTex_[readVel].Get(), velState[readVel], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    queueTransition(densityTex_[readDen].Get(), denState[readDen], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    queueTransition(velocityTex_[writeVel].Get(), velState[writeVel], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    queueTransition(densityTex_[writeDen].Get(), denState[writeDen], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    flushBarriers();
 
     commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                pool->GetGPUHandle(velocitySrvIndices_[readVel]));
@@ -379,40 +521,43 @@ void FluidSimulation2D::DispatchCompute() {
     velocityPingPong_ = writeVel;
     densityPingPong_ = writeDen;
 
-    DirectXUtils::UAVBarrier(commandList, velocityTex_[velocityPingPong_].Get());
-    DirectXUtils::UAVBarrier(commandList, densityTex_[densityPingPong_].Get());
-
     // ------------------------------------------------------------------------
     // 2. 外力・染料の注入 (Injection Queue)
     // ------------------------------------------------------------------------
-    if (psoInject_ && !injectionQueue_.empty()) {
+    if (psoInject_ && injectCB && mappedInject && !localInjections.empty()) {
         commandList->SetPipelineState(psoInject_.Get());
 
         uint32_t injectIndex = 0;
-        for (const auto& req : injectionQueue_) {
+        for (const auto& req : localInjections) {
             if (injectIndex >= kMaxInjectionsPerFrame) {
                 IRUFEMI_ASSERT_MSG(false, "FluidSimulation2D: Max injections per frame exceeded (limit: 64).");
                 break;
             }
 
-            if (mappedInjectParams_) {
-                mappedInjectParams_[injectIndex].injectPosUV = req.posUV;
-                mappedInjectParams_[injectIndex].injectVelocity = req.velocity;
-                mappedInjectParams_[injectIndex].injectColor = req.color;
-                mappedInjectParams_[injectIndex].injectRadius = req.radius;
-                mappedInjectParams_[injectIndex].vortexStrength = req.vortexStrength;
-                mappedInjectParams_[injectIndex].pullStrength = req.pullStrength;
-                mappedInjectParams_[injectIndex].injectType = req.type;
-            }
+            mappedInject[injectIndex].injectPosUV = req.posUV;
+            mappedInject[injectIndex].injectVelocity = req.velocity;
+            mappedInject[injectIndex].injectColor = req.color;
+            mappedInject[injectIndex].injectRadius = req.radius;
+            mappedInject[injectIndex].vortexStrength = req.vortexStrength;
+            mappedInject[injectIndex].pullStrength = req.pullStrength;
+            mappedInject[injectIndex].injectType = req.type;
 
             D3D12_GPU_VIRTUAL_ADDRESS cbvAddress =
-                injectParamsCB_->GetGPUVirtualAddress() + injectIndex * sizeof(InjectionParamsCB);
+                injectCB->GetGPUVirtualAddress() + injectIndex * sizeof(InjectionParamsCB);
             commandList->SetComputeRootConstantBufferView((UINT)ComputeRootSlot::CBV_b1, cbvAddress);
 
             readVel = velocityPingPong_;
             writeVel = 1 - velocityPingPong_;
             readDen = densityPingPong_;
             writeDen = 1 - densityPingPong_;
+
+            queueTransition(velocityTex_[readVel].Get(), velState[readVel],
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            queueTransition(densityTex_[readDen].Get(), denState[readDen],
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            queueTransition(velocityTex_[writeVel].Get(), velState[writeVel], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            queueTransition(densityTex_[writeDen].Get(), denState[writeDen], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            flushBarriers();
 
             commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                        pool->GetGPUHandle(velocitySrvIndices_[readVel]));
@@ -427,12 +572,8 @@ void FluidSimulation2D::DispatchCompute() {
             velocityPingPong_ = writeVel;
             densityPingPong_ = writeDen;
 
-            DirectXUtils::UAVBarrier(commandList, velocityTex_[velocityPingPong_].Get());
-            DirectXUtils::UAVBarrier(commandList, densityTex_[densityPingPong_].Get());
-
             ++injectIndex;
         }
-        injectionQueue_.clear();
     }
 
     // ------------------------------------------------------------------------
@@ -443,6 +584,10 @@ void FluidSimulation2D::DispatchCompute() {
         readVel = velocityPingPong_;
         writeVel = 1 - velocityPingPong_;
 
+        queueTransition(velocityTex_[readVel].Get(), velState[readVel], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        queueTransition(velocityTex_[writeVel].Get(), velState[writeVel], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        flushBarriers();
+
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                    pool->GetGPUHandle(velocitySrvIndices_[readVel]));
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
@@ -450,7 +595,6 @@ void FluidSimulation2D::DispatchCompute() {
         commandList->Dispatch(dispatchX, dispatchY, 1);
 
         velocityPingPong_ = writeVel;
-        DirectXUtils::UAVBarrier(commandList, velocityTex_[velocityPingPong_].Get());
     }
 
     // ------------------------------------------------------------------------
@@ -458,13 +602,16 @@ void FluidSimulation2D::DispatchCompute() {
     // ------------------------------------------------------------------------
     if (psoDivergence_) {
         commandList->SetPipelineState(psoDivergence_.Get());
+        queueTransition(velocityTex_[velocityPingPong_].Get(), velState[velocityPingPong_],
+                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        queueTransition(divergenceTex_.Get(), divState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        flushBarriers();
+
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                    pool->GetGPUHandle(velocitySrvIndices_[velocityPingPong_]));
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
                                                    pool->GetGPUHandle(divergenceUavIndex_));
         commandList->Dispatch(dispatchX, dispatchY, 1);
-
-        DirectXUtils::UAVBarrier(commandList, divergenceTex_.Get());
     }
 
     // ------------------------------------------------------------------------
@@ -473,12 +620,21 @@ void FluidSimulation2D::DispatchCompute() {
     if (psoJacobi_) {
         commandList->SetPipelineState(psoJacobi_.Get());
         // gInDivergence は反復中不変 (register t1)
+        queueTransition(divergenceTex_.Get(), divState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        flushBarriers();
+
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t1,
                                                    pool->GetGPUHandle(divergenceSrvIndex_));
 
         for (uint32_t iter = 0; iter < jacobiIterations_; ++iter) {
             uint32_t readPress = pressurePingPong_;
             uint32_t writePress = 1 - pressurePingPong_;
+
+            queueTransition(pressureTex_[readPress].Get(), pressState[readPress],
+                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            queueTransition(pressureTex_[writePress].Get(), pressState[writePress],
+                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            flushBarriers();
 
             commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                        pool->GetGPUHandle(pressureSrvIndices_[readPress]));
@@ -487,7 +643,6 @@ void FluidSimulation2D::DispatchCompute() {
             commandList->Dispatch(dispatchX, dispatchY, 1);
 
             pressurePingPong_ = writePress;
-            DirectXUtils::UAVBarrier(commandList, pressureTex_[pressurePingPong_].Get());
         }
     }
 
@@ -499,6 +654,12 @@ void FluidSimulation2D::DispatchCompute() {
         readVel = velocityPingPong_;
         writeVel = 1 - velocityPingPong_;
 
+        queueTransition(velocityTex_[readVel].Get(), velState[readVel], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        queueTransition(pressureTex_[pressurePingPong_].Get(), pressState[pressurePingPong_],
+                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        queueTransition(velocityTex_[writeVel].Get(), velState[writeVel], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        flushBarriers();
+
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t0,
                                                    pool->GetGPUHandle(velocitySrvIndices_[readVel]));
         commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::SRV_t1,
@@ -508,6 +669,5 @@ void FluidSimulation2D::DispatchCompute() {
         commandList->Dispatch(dispatchX, dispatchY, 1);
 
         velocityPingPong_ = writeVel;
-        DirectXUtils::UAVBarrier(commandList, velocityTex_[velocityPingPong_].Get());
     }
 }

@@ -43,6 +43,7 @@ enum class ComputeRootSlot : UINT {
     UAV_u3 = 8,       ///< register(u3) - UAV DescriptorTable (Num: 1)
     Constants_b2 = 9, ///< register(b2) - 32-bit Constants (Num: 2)
     SRV_t3 = 10,      ///< register(t3) - Root SRV (Buffer)
+    SRV_t4 = 11,      ///< register(t4) - Root SRV (Buffer: Mesh Sampling Indices)
 };
 
 } // namespace Irufemi

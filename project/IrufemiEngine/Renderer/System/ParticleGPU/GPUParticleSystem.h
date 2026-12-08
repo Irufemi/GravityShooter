@@ -156,9 +156,34 @@ struct GPUParticleEmitter {
     float prevTranslateX = 0, prevTranslateY = 0, prevTranslateZ = 0;
     /// @brief メモリ整列用パディング
     float pad10 = 0;
+
+    // float4 x 24..27
+    /// @brief Mesh / SkinnedMesh エミッター用のワールド変換行列
+    Matrix4x4 meshWorldMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+    // float4 x 28
+    /// @brief サンプリング対象頂点数（リージョン有効時はインデックス数）
+    uint32_t meshSampleCount = 0;
+    /// @brief 0: 全頂点直接参照, 1: gMeshSampleIndices (t4) 経由でO(1)部位参照
+    uint32_t useMeshSampleIndices = 0;
+    /// @brief 0: 法線方向, 1: Hybrid, 2: DirectionOnly
+    uint32_t meshNormalVelMode = 0;
+    /// @brief 表面から法線方向への微小オフセット
+    float meshSurfaceOffset = 0.0f;
 };
 static_assert(sizeof(GPUParticleEmitter) % 16 == 0, "GPUParticleEmitter must be 16-byte aligned.");
-static_assert(sizeof(GPUParticleEmitter) == 368, "GPUParticleEmitter size mismatch with HLSL cbuffer.");
+static_assert(sizeof(GPUParticleEmitter) == 448, "GPUParticleEmitter size mismatch with HLSL cbuffer.");
+
+/**
+ * @struct MeshEmitterSource
+ * @brief Mesh / SkinnedMesh エミッターが参照するGPUバッファおよびバリア情報
+ */
+struct MeshEmitterSource {
+    ID3D12Resource* vertexResource = nullptr;           ///< バリア遷移用頂点リソース（isSkinnedUAV時必須）
+    D3D12_GPU_VIRTUAL_ADDRESS vertexAddress = 0;        ///< Root SRV (t3) 用頂点バッファアドレス
+    D3D12_GPU_VIRTUAL_ADDRESS sampleIndicesAddress = 0; ///< Root SRV (t4) 用部位インデックスバッファアドレス
+    bool isSkinnedUAV = false;                          ///< Compute Skinning出力UAVか（Emit前後で状態遷移）
+};
 
 /**
  * @struct ParticleField
@@ -207,6 +232,9 @@ public:
     ///@{
     void DispatchCompute() override;
     void Setup(RenderGraphBuilder& builder) override;
+    ComputePhase GetComputePhase() const override {
+        return ComputePhase::Particle;
+    }
     /**
      * @brief Initialize を実行する。
      */
@@ -670,7 +698,7 @@ private:
     /** @name エミッターリソース */
     ///@{
     std::vector<GPUParticleEmitter> emittersData_;
-    std::vector<D3D12_GPU_VIRTUAL_ADDRESS> meshVertexBuffers_;
+    std::vector<MeshEmitterSource> meshEmitterSources_;
 
     // CPU-GPU共有用バッファ（kMaxFramesInFlight個）
     Microsoft::WRL::ComPtr<ID3D12Resource> emittersResource_[kMaxFramesInFlight];

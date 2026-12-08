@@ -8,7 +8,9 @@
 #include "Core/Math/Random/Random.h"
 #include "Core/Profiler/TelemetrySender.h"
 #include "Core/Profiler/GpuProfiler.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "Framework/Utility/CVar.h"
+#include "Framework/Utility/ConsoleCommandSystem.h"
 
 // 標準 / OS ライブラリ
 #include <algorithm>
@@ -24,7 +26,9 @@
 #pragma comment(lib, "Dbghelp.lib")
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
+#if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 #pragma comment(lib, "dxcompiler.lib")
+#endif
 #pragma comment(lib, "winmm.lib")
 
 // プラットフォーム & RHI
@@ -294,6 +298,7 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     gpuParticleManager_->Initialize();
     ParticleObject::SetGPUParticleManager(gpuParticleManager_.get());
     ParticleObject::SetModelManager(modelManager_.get());
+    ParticleObject::SetDirectXCommon(dxCommon_.get());
 
     // 描画
     drawManager_ = std::make_unique<DrawManager>();
@@ -421,6 +426,11 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // WinAppに自身(Engine)のポインタを設定
     winApp_->SetEngine(this);
 
+    // アプリケーション固有シェーダーの登録（PSOプリウォーム前に実行してマニフェスト駆動に統合）
+    if (shaderRegistrar_) {
+        shaderRegistrar_(*this);
+    }
+
     // PSO（パイプラインステート）の事前コンパイルを実行し、実行中のヒッチ（カクつき）を防止（ThreadPoolによる並列コンパイル）
     if (GetPSOManager()) {
         GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
@@ -496,6 +506,23 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
 
     // In-game Developer Console の初期化
     debugConsole_ = std::make_unique<Irufemi::DebugConsole>();
+
+    // 汎用CPUプロファイラ操作コマンドの登録（将来のロード遅延・ボトルネック調査用）
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "profile_start", "CPUプロファイルセッションを開始します。使用法: profile_start [sessionName]",
+        [](const std::vector<std::string>& args) {
+            const std::string name = args.empty() ? "manual" : args[0];
+            Irufemi::CpuProfiler::GetInstance().BeginSession(name);
+        });
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "profile_stop", "CPUプロファイルセッションを終了し、Perfetto JSONとサマリーMDを出力します。",
+        [](const std::vector<std::string>& /*args*/) {
+            if (Irufemi::CpuProfiler::GetInstance().IsSessionActive()) {
+                Irufemi::CpuProfiler::GetInstance().EndSession();
+            } else {
+                Irufemi::Log::OutPutLog(std::cout, "[CpuProfiler] Active session not found.\n");
+            }
+        });
 }
 
 // クリアカラーをfloat配列で持つ初期化
@@ -525,6 +552,13 @@ void IrufemiEngine::Finalize() {
     if (isFinalized_) {
         return;
     }
+
+    // 未終了のCPUプロファイルセッションがあれば安全にフラッシュ・書き出しを行う
+    if (Irufemi::CpuProfiler::GetInstance().IsSessionActive()) {
+        Irufemi::CpuProfiler::GetInstance().EndSession();
+    }
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("profile_start");
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("profile_stop");
 
     // 終了シグナル受信時、全オーディオ再生を即時フラッシュ・停止（XAudio2ハードウェアスレッドの待機ブロック根絶）
     if (audioManager_) {
@@ -601,6 +635,12 @@ void IrufemiEngine::Finalize() {
     }
     if (fluidSimulation_) {
         fluidSimulation_.reset();
+    }
+
+    // ボクセル化非同期タスクは ModelManager を参照するため、ModelManager 破棄前に確実に完了・解放する
+    if (voxelParticleManager_) {
+        voxelParticleManager_->Finalize();
+        voxelParticleManager_.reset();
     }
 
     // 3. アニメーション・モデル・テクスチャ (リソースの実体を保持)
@@ -889,7 +929,9 @@ void IrufemiEngine::Execute() {
         }
 
         // 5) 2D GPU流体シミュレーションの更新 & コンピュートタスク登録
-        if (fluidSimulation_ && !isSimPaused) {
+        // シーンロード中は流体更新・コンピュート登録を一時停止し、遷移時のリセット競合や不要計算を遮断
+        bool isSceneLoading = sceneManager_ && sceneManager_->IsLoading();
+        if (fluidSimulation_ && !isSimPaused && !isSceneLoading) {
             fluidSimulation_->Update(gameDeltaTime_);
             if (drawManager_) {
                 drawManager_->RegisterComputeTask(fluidSimulation_.get());
@@ -990,8 +1032,11 @@ void IrufemiEngine::StartFrame() {
             dxCommon_->GetPSOManager()->ClearCache();
             dxCommon_->GetShaderManager()->ClearCache();
 
-            // 再コンパイル
+            // 再コンパイル（エンジン標準 ＋ アプリ固有シェーダー）
             dxCommon_->RegisterAllShaders();
+            if (shaderRegistrar_) {
+                shaderRegistrar_(*this);
+            }
             dxCommon_->GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
 
             if (log_) {

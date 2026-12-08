@@ -46,6 +46,9 @@
     <Filter Include="Scenes\TL1">
       <UniqueIdentifier>{d4a2628a-108d-e1f7-1822-77ddb8f42530}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scenes\Benchmark">
+      <UniqueIdentifier>{7b4e1a2c-9d3f-48b1-a5c2-6e8f01234567}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scenes\inGame">
       <UniqueIdentifier>{70cf6b71-bc0b-24a1-7757-108f03c67d4a}</UniqueIdentifier>
     </Filter>
@@ -92,6 +95,21 @@
     </ClCompile>
     <ClCompile Include="Scenes\TL1\TL1Scene.cpp">
       <Filter>Scenes\TL1</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.cpp">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.cpp">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.cpp">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.cpp">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\Benchmark\BenchmarkScene.cpp">
+      <Filter>Scenes\Benchmark</Filter>
     </ClCompile>
     <ClCompile Include="Scenes\TL1\TL1LevelLoader.cpp">
       <Filter>Scenes\TL1</Filter>
@@ -225,6 +243,9 @@
     <ClCompile Include="Combat\DroneManagerComponent.cpp">
       <Filter>Combat</Filter>
     </ClCompile>
+    <ClCompile Include="Combat\Boss\BossDroneComponent.cpp">
+      <Filter>Combat\Boss</Filter>
+    </ClCompile>
     <ClCompile Include="Environment\DebrisComponent.cpp">
       <Filter>Environment</Filter>
     </ClCompile>
@@ -288,8 +309,23 @@
     <ClCompile Include="UI\PlayerStatusHUDComponent.cpp">
       <Filter>UI</Filter>
     </ClCompile>
+    <ClCompile Include="UI\BossStatusHUDComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
     <ClCompile Include="UI\ControlGuideHUDComponent.cpp">
       <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\SpotlightFocusUIComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\TutorialHUDComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\DebrisPullHintUIComponent.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Level\TutorialDirectorComponent.cpp">
+      <Filter>Level</Filter>
     </ClCompile>
     <ClCompile Include="Combat\EnemyBeamComponent.cpp">
       <Filter>Combat</Filter>
@@ -335,6 +371,24 @@
     </ClInclude>
     <ClInclude Include="Scenes\TL1\TL1Scene.h">
       <Filter>Scenes\TL1</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\BenchmarkDebrisLayout.h">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.h">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.h">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.h">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.h">
+      <Filter>Scenes\Benchmark</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Benchmark\BenchmarkScene.h">
+      <Filter>Scenes\Benchmark</Filter>
     </ClInclude>
     <ClInclude Include="Scenes\TL1\TL1LevelLoader.h">
       <Filter>Scenes\TL1</Filter>
@@ -414,6 +468,18 @@
     <ClInclude Include="UI\ReticleUIComponent.h">
       <Filter>UI</Filter>
     </ClInclude>
+    <ClInclude Include="UI\SpotlightFocusUIComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\TutorialHUDComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\DebrisPullHintUIComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Level\TutorialDirectorComponent.h">
+      <Filter>Level</Filter>
+    </ClInclude>
     <ClInclude Include="RailMechanics\RailShooterPlayerComponent.h">
       <Filter>RailMechanics</Filter>
     </ClInclude>
@@ -483,6 +549,9 @@
     <ClInclude Include="Combat\DroneManagerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="Combat\Boss\BossDroneComponent.h">
+      <Filter>Combat\Boss</Filter>
+    </ClInclude>
     <ClInclude Include="Environment\DebrisComponent.h">
       <Filter>Environment</Filter>
     </ClInclude>
@@ -531,6 +600,9 @@
     <ClInclude Include="Combat\EnemySpawnerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="Combat\IShieldHolder.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
     <ClInclude Include="Combat\ScoreManagerComponent.h">
       <Filter>Combat</Filter>
     </ClInclude>
@@ -547,6 +619,9 @@
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="UI\PlayerStatusHUDComponent.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\BossStatusHUDComponent.h">
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="UI\ControlGuideHUDComponent.h">

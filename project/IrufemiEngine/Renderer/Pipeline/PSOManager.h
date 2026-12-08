@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <mutex>
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -90,6 +91,24 @@ public:
     void RegisterShader(const std::string& name, const PipelineStateDesc& desc);
 
     /**
+     * @brief 登録済みシェーダのパイプライン設定（VS/MRT/DSV/InputLayout等）を継承し、PSのみ差し替えて登録する
+     * @param name 新規（または上書き）登録するシェーダの識別名
+     * @param baseShaderName 設定の継承元となる登録済みシェーダ名（例: "Object3D", "SpriteBatch"）
+     * @param psBlob 差し替えるピクセルシェーダバイナリ
+     * @return 登録に成功した場合は true、継承元未登録または psBlob が null の場合は false
+     */
+    bool RegisterShaderWithPSOverride(const std::string& name, const std::string& baseShaderName,
+                                      const Microsoft::WRL::ComPtr<IDxcBlob>& psBlob);
+
+    /**
+     * @brief PSOキャッシュの世代番号を取得する（ホットリロード・再登録の検知用）
+     * @return 現在のキャッシュ世代番号
+     */
+    uint64_t GetCacheRevision() const {
+        return cacheRevision_.load(std::memory_order_acquire);
+    }
+
+    /**
      * @brief 登録済みシェーダを用いたPSOの取得
      * @param name 登録されたシェーダ名
      * @param blend ブレンドモード
@@ -172,8 +191,9 @@ private:
     std::unordered_map<std::string, std::vector<Key>>
         cacheKeysByName_; ///< ホットリロードのためのキートラッキング (名前ごとの生成済みキャッシュキー)
     std::unordered_map<std::string, ComPtr> computeCache_; ///< Compute PSO キャッシュ
-    std::vector<ComPtr> retiredPSOs_;    ///< ホットリロード時等に一時退避させて安全に寿命を延ばすための遅延解放リスト
-    mutable std::shared_mutex psoMutex_; ///< マルチスレッド並列アクセス保護用ミューテックス
+    std::vector<ComPtr> retiredPSOs_; ///< ホットリロード時等に一時退避させて安全に寿命を延ばすための遅延解放リスト
+    std::atomic<uint64_t> cacheRevision_{1}; ///< キャッシュ破棄・シェーダー再登録ごとに加算される世代番号
+    mutable std::shared_mutex psoMutex_;     ///< マルチスレッド並列アクセス保護用ミューテックス
 
     /** @name 内部生成ヘルパー */
     ///@{

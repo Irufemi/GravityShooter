@@ -5,6 +5,8 @@
 #ifdef EditorMode
 #include "imgui/imgui.h"
 #include "Core/EditorManager.h"
+#include "Core/IComponentEditor.h"
+#include "Inspectors/ComponentEditorRegistry.h"
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/RenderTexture.h"
 // #include "Editor/Utils/EditorCameraController.h" (Removed during refactoring)
@@ -154,6 +156,33 @@ void SceneViewPanel::Draw() {
         }
 
         DrawImGuizmo(minPos, size);
+
+        // --- コンポーネント固有のSceneViewハンドル／直接ピッキング（Unity OnSceneGUI / UE5 Visualizer 準拠） ---
+        bool consumedByComponentGUI = false;
+        if (editorManager_ && !editorManager_->IsPlayMode()) {
+            if (auto selectedObj = editorManager_->GetSelectedObject()) {
+                if (!selectedObj->GetIsLocked() && !selectedObj->GetIsFolder()) {
+                    if (auto camera = engine->GetCameraManager()->GetActiveCamera()) {
+                        if (auto registry = editorManager_->GetComponentEditorRegistry()) {
+                            SceneViewGUIContext guiCtx;
+                            guiCtx.viewportMin = minPos;
+                            guiCtx.viewportSize = size;
+                            guiCtx.viewMatrix = camera->GetViewMatrix();
+                            guiCtx.projMatrix = camera->GetPerspectiveFovMatrix();
+                            guiCtx.isViewportHovered = ImGui::IsWindowHovered();
+
+                            for (const auto& comp : selectedObj->GetComponents()) {
+                                if (comp && registry->DrawComponentSceneViewGUI(
+                                                comp.get(), engine, editorManager_->GetActionManager(), guiCtx)) {
+                                    consumedByComponentGUI = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         HandleDragAndDrop(minPos, size);
 
         // --- UI用の仮想マウス座標更新 & クリックによる3Dピッキング ---
@@ -176,7 +205,9 @@ void SceneViewPanel::Draw() {
                     }
                 }
 
-                HandlePicking(mousePos, minPos, maxPos, size);
+                if (!consumedByComponentGUI) {
+                    HandlePicking(mousePos, minPos, maxPos, size);
+                }
 
                 // Fキーによるフォーカス機能 (Unity: Frame Selected)
                 if (ImGui::IsKeyPressed(ImGuiKey_F)) {

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <filesystem>
+#include <functional>
 
 namespace fs = std::filesystem;
 
@@ -46,14 +47,43 @@ bool SceneSerializer::Exists(IScene* scene, const std::string& sceneName) {
     return fs::exists(GetSceneFilePath(scene, sceneName));
 }
 
-bool SceneSerializer::SavePrefab(const std::shared_ptr<GameObject>& obj, const std::string& filepath) {
+bool SceneSerializer::SavePrefab(const std::shared_ptr<GameObject>& obj, const std::string& filepath,
+                                 bool saveNestedPrefabs) {
     if (!obj) {
         return false;
     }
 
-    // 単一のオブジェクトをシリアライズ
+    // 配下の Nested Prefab（sourcePrefabPath_ を持つ子孫）をボトムアップでそれぞれの元ファイルへ先に保存する
+    bool allNestedSucceeded = true;
+    if (saveNestedPrefabs) {
+        std::function<void(const std::shared_ptr<GameObject>&)> saveNestedRecursive =
+            [&](const std::shared_ptr<GameObject>& node) {
+                for (const auto& child : node->GetChildren()) {
+                    if (!child || !child->IsSerializable()) {
+                        continue;
+                    }
+                    const std::string& childPrefabPath = child->GetSourcePrefabPath();
+                    if (!childPrefabPath.empty() && childPrefabPath != filepath) {
+                        if (!SavePrefab(child, childPrefabPath, true)) {
+                            allNestedSucceeded = false;
+                        }
+                    } else {
+                        saveNestedRecursive(child);
+                    }
+                }
+            };
+        saveNestedRecursive(obj);
+        ClearCache();
+    }
+
+    // Prefab定義ファイルの書き出し時は、対象ルート自身の sourcePrefabPath_ を一時退避して
+    // 差分保存モード（未変更コンポーネント欠落・自己参照 prefabPath 出力）を防ぐ
+    const std::string savedSourcePrefabPath = obj->GetSourcePrefabPath();
+    obj->SetSourcePrefabPath("");
     nlohmann::json root = obj->Serialize();
-    return Irufemi::JsonUtility::SaveToFile(filepath, root, 2);
+    obj->SetSourcePrefabPath(savedSourcePrefabPath);
+
+    return Irufemi::JsonUtility::SaveToFile(filepath, root, 2) && allNestedSucceeded;
 }
 
 PrefabManager* SceneSerializer::GetEffectivePrefabManager(IScene* scene) {

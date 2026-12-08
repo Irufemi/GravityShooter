@@ -124,10 +124,33 @@ void TransientResourceManager::UpdateResourceState(ID3D12Resource* resource, D3D
     }
 }
 
+TransientMemoryStats TransientResourceManager::GetCurrentFrameStats() const {
+    TransientMemoryStats stats{};
+    stats.heapSizeBytes = heapSize_;
+
+    for (const auto& res : resourcePool_) {
+        if (!res.inUse) {
+            continue;
+        }
+        stats.totalUnaliasedBytes += res.allocationSize;
+        const uint64_t endOffset = res.offset + res.allocationSize;
+        if (endOffset > stats.aliasedPeakBytes) {
+            stats.aliasedPeakBytes = endOffset;
+        }
+        stats.activeResourceCount += 1;
+    }
+
+    return stats;
+}
+
 #ifdef USE_IMGUI
 void TransientResourceManager::DebugUI() {
     if (ImGui::CollapsingHeader("Transient Resource Aliasing Map", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Text("Heap Size: %llu MB", heapSize_ / (1024 * 1024));
+        const auto stats = GetCurrentFrameStats();
+        ImGui::Text("Heap Size: %llu MB | Active: %u resources", heapSize_ / (1024 * 1024), stats.activeResourceCount);
+        ImGui::Text("Unaliased Total: %.2f MB | Aliased Peak: %.2f MB | Saved: %.1f%%",
+                    static_cast<double>(stats.totalUnaliasedBytes) / (1024.0 * 1024.0),
+                    static_cast<double>(stats.aliasedPeakBytes) / (1024.0 * 1024.0), stats.GetSavingsPercent());
 
         ImDrawList* drawList = ImGui::GetWindowDrawList();
         ImVec2 p = ImGui::GetCursorScreenPos();

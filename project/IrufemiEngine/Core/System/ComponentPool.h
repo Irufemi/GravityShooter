@@ -63,7 +63,7 @@ public:
 
     /**
      * @brief 確保されている全てのコンポーネントに対して一括で処理を行う（DODのコア）
-     * @details メモリが連続しているため、CPUキャッシュヒット率が劇的に向上します
+     * @details メモリが連続配置されているため、CPUキャッシュ効率が向上します
      */
     template <typename Func> void ForEach(Func f) {
         // パフォーマンス最優先のためロックを取らずに実行します（Update専用）

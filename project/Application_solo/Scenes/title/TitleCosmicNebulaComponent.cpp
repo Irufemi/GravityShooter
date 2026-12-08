@@ -3,6 +3,7 @@
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/RootSignatureConfig.h"
+#include "RHI/DirectX12/ShadowMap.h"
 #include "Renderer/Pipeline/PSOManager.h"
 #include "Renderer/DrawManager.h"
 #include "Renderer/Fluid/FluidSimulation2D.h"
@@ -13,12 +14,7 @@
 
 using namespace Irufemi;
 
-TitleCosmicNebulaComponent::~TitleCosmicNebulaComponent() {
-    if (constantBuffer_ && mappedParams_) {
-        constantBuffer_->Unmap(0, nullptr);
-        mappedParams_ = nullptr;
-    }
-}
+TitleCosmicNebulaComponent::~TitleCosmicNebulaComponent() = default;
 
 void TitleCosmicNebulaComponent::Initialize() {
     CreateConstantBuffer();
@@ -49,28 +45,19 @@ void TitleCosmicNebulaComponent::CreateConstantBuffer() {
         return;
     }
 
-    constantBuffer_ = dx->CreateBufferResource(sizeof(CosmicNebulaParams));
-    if (constantBuffer_) {
-        HRESULT hr = constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
-        if (!IRUFEMI_CHECK_HR(hr, "Failed to map CosmicNebula constant buffer.")) {
-            constantBuffer_.Reset();
-            mappedParams_ = nullptr;
-            return;
-        }
-        if (SUCCEEDED(hr) && mappedParams_) {
-            // 初期状態の正常パラメータを設定（未初期化 {0,0} 描画による画面左上への歪み・破綻を根絶）
-            params_.centerUV = {0.5f, 0.42f, 0.0f, 0.0f};
-            params_.mouseUV = {0.5f, 0.5f, 0.0f, 0.0f};
-            params_.swirlStrength = 0.65f * swirlMultiplier_;
-            params_.density = 1.0f;
-            params_.time = 0.0f;
-            params_.pulseIntensity = 0.0f;
-            for (auto& p : params_.trailPoints) {
-                p = {0.5f, 0.5f, 0.0f, 0.0f};
-            }
-            *mappedParams_ = params_;
-        }
+    // 初期状態の正常パラメータを設定（未初期化 {0,0} 描画による画面左上への歪み・破綻を根絶）
+    params_.centerUV = {0.5f, 0.42f, 0.0f, 0.0f};
+    params_.mouseUV = {0.5f, 0.5f, 0.0f, 0.0f};
+    params_.swirlStrength = 0.65f * swirlMultiplier_;
+    params_.density = 1.0f;
+    params_.time = 0.0f;
+    params_.pulseIntensity = 0.0f;
+    for (auto& p : params_.trailPoints) {
+        p = {0.5f, 0.5f, 0.0f, 0.0f};
     }
+
+    constantBuffer_.Initialize(dx);
+    constantBuffer_.UpdateAll(params_);
 }
 
 void TitleCosmicNebulaComponent::Update() {
@@ -126,15 +113,12 @@ void TitleCosmicNebulaComponent::Update() {
         prevRawMouseUV_ = smoothedMouseUV_;
         smoothedVelocity_ = {0.0f, 0.0f};
 
-        // 初期スナップフレームでも定数バッファの正常値を確実に更新
+        // 初期スナップフレームでも正常パラメータを確定（GPU反映は描画パス内で現フレームスロットへ安全書込）
         params_.centerUV = {0.5f, 0.42f, collapseProgress_, 0.0f};
         params_.mouseUV = {smoothedMouseUV_.x, smoothedMouseUV_.y, 0.0f, 0.0f};
         params_.swirlStrength = 0.65f * swirlMultiplier_;
         params_.density = 1.0f;
         params_.time = totalTime_;
-        if (mappedParams_) {
-            *mappedParams_ = params_;
-        }
         return; // 初期スナップフレームは物理外力の注入を行わずにリターン
     }
 
@@ -239,10 +223,6 @@ void TitleCosmicNebulaComponent::Update() {
     params_.centerUV = {vortexCenterX, vortexCenterY, collapseProgress_, 0.0f};
     // mouseUV: xy = カーソル正規化UV, zw = 平滑化移動速度ベクトル (Velocity)
     params_.mouseUV = {smoothedMouseUV_.x, smoothedMouseUV_.y, smoothedVelocity_.x, smoothedVelocity_.y};
-
-    if (mappedParams_) {
-        *mappedParams_ = params_;
-    }
 }
 
 void TitleCosmicNebulaComponent::TriggerPulse(float power) {
@@ -287,12 +267,12 @@ void TitleCosmicNebulaComponent::Draw() {
     }
 
     auto drawManager = engine->GetDrawManager();
-    if (!drawManager || !constantBuffer_) {
+    if (!drawManager || !constantBuffer_.IsInitialized()) {
         return;
     }
 
     // 最奥深度 (Z=1.0) による星雲背景パスを BeforeOpaque（3D不透明パス直前・Skybox直後）に提出
-    drawManager->SubmitCustomPass(Irufemi::RenderStage::BeforeOpaque, [this, engine]() {
+    drawManager->SubmitCustomPass(Irufemi::RenderStage::BeforeOpaque, [this, engine, drawManager]() {
         auto dx = engine->GetDirectXCommon();
         if (!dx) {
             return;
@@ -304,6 +284,10 @@ void TitleCosmicNebulaComponent::Draw() {
             return;
         }
 
+        // PreDraw 完了後の現フレームスロットへ定数バッファを安全更新
+        const uint32_t frameIndex = dx->GetFrameIndex();
+        constantBuffer_.Update(params_, frameIndex);
+
         // CosmicNebula PSO (CosmicNebula.VS.hlsl + CosmicNebula.PS.hlsl)
         // DepthWrite::Disable (深度テスト有効・書き込み無効) により、自機・ガレキの奥にのみ星雲が描画される
         auto pso = psoManager->GetPSO("CosmicNebula", Irufemi::BlendMode::kBlendModeNormal,
@@ -314,7 +298,7 @@ void TitleCosmicNebulaComponent::Draw() {
 
             // register(b6) / RootSlot::Special に定数バッファをバインド
             cmdList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Special),
-                                                       constantBuffer_->GetGPUVirtualAddress());
+                                                       constantBuffer_.GetGPUVirtualAddress(frameIndex));
 
             // GPGPU 流体シミュレーションテクスチャをバインド
             // register(t5) / RootSlot::ShadowMap: 流速場 (Velocity: RG16F)
@@ -327,6 +311,12 @@ void TitleCosmicNebulaComponent::Draw() {
 
             // SV_VertexID による全画面最奥三角形描画 (3頂点)
             cmdList->DrawInstanced(3, 1, 0, 0);
+
+            // 後続の 3D 描画パスのため、上書きした ShadowMap ルートテーブルを復帰
+            if (auto* shadowMap = drawManager->GetShadowMap()) {
+                cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::ShadowMap),
+                                                        shadowMap->GetSrvHandle());
+            }
         }
     });
 }

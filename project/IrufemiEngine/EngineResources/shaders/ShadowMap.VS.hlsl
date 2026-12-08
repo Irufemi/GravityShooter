@@ -17,7 +17,7 @@ VertexShaderOutput main(VertexInput input) {
     // ライト視点のプロジェクション変換 (ここが重要：カメラではなくライトの行列を使う)
     output.position = mul(worldPos, gLightCommonData.viewProjection);
     
-    // 影用パスでは他の属性は不要だが、構造体の整合性のために一応入れる（または PS なしなら無視される）
+    // 影用パスでは位置以外不要だが、VertexShaderOutput 構造体の整合性維持のため設定する
     output.texcoord = input.texcoord;
     output.normal = normalize(mul(input.normal, (float32_t3x3)gTransformationMatrix.WorldInverseTranspose));
     output.worldPosition = worldPos.xyz;

@@ -16,17 +16,39 @@
 #include "Framework/Scene/SceneSerializer.h"
 #include <iostream>
 #include <atomic>
+#include <cassert>
 #include "Core/Math/Random/Random.h"
 
 namespace Irufemi {
 
-GameObject::GameObject() : instanceId_(Irufemi::Random::GeneratorUint64(1, ULLONG_MAX)) {
-    AddComponent<TransformComponent>();
-}
+GameObject::GameObject() : GameObject("GameObject") {}
 
 GameObject::GameObject(const std::string& name)
     : instanceId_(Irufemi::Random::GeneratorUint64(1, ULLONG_MAX)), name_(name) {
-    AddComponent<TransformComponent>();
+    AttachDefaultTransform();
+}
+
+void GameObject::AttachDefaultTransform() {
+    std::shared_ptr<TransformComponent> transform;
+    if constexpr (Irufemi::IsPooledComponent<TransformComponent>::value) {
+        transform = Irufemi::ComponentPool<TransformComponent>::GetInstance().Create();
+    } else {
+        transform = std::make_shared<TransformComponent>();
+    }
+
+    transform->SetGameObject(this);
+    components_.push_back(transform);
+    componentMap_[typeid(TransformComponent)].push_back(transform.get());
+    transformCache_ = transform.get();
+
+    transform->OnRegisterProperties();
+    if (!transform->IsInitialized()) {
+        transform->Initialize();
+        transform->SetInitialized(true);
+    }
+    if (isActive_) {
+        transform->OnEnable();
+    }
 }
 
 GameObject::~GameObject() {
@@ -438,21 +460,17 @@ void GameObject::AddComponent(std::shared_ptr<Component> component) {
     }
     std::lock_guard<std::recursive_mutex> lock(structureMutex_);
 
-    // TransformComponent の重複追加を防止（1オブジェクトにつき常に1つのみ）
+    // TransformComponent はコンストラクタ（AttachDefaultTransform）で自動付与される不変コンポーネントのため、
+    // 外部からの動的追加経路（AddComponent）では常に禁止する
     if (dynamic_cast<TransformComponent*>(component.get())) {
-        if (GetComponent<TransformComponent>()) {
-            Log::OutPutLog(std::cerr, "[GameObject] Warning: TransformComponent already exists on '" + name_ +
-                                          "'. Skipping duplicate addition.\n");
-            return;
-        }
+        Log::OutPutLog(std::cerr, "[GameObject] Error: TransformComponent cannot be added via AddComponent() on '" +
+                                      name_ + "'. It is attached automatically on construction.\n");
+        assert(false && "TransformComponent cannot be added via AddComponent(). Use GetTransform() instead.");
+        return;
     }
     component->SetGameObject(this);
     components_.push_back(component);
     componentMap_[typeid(*component)].push_back(component.get());
-
-    if (auto transform = dynamic_cast<TransformComponent*>(component.get())) {
-        transformCache_ = transform;
-    }
 
     component->OnRegisterProperties();
     if (lifeState_ >= GameObjectLifeState::Awake) {
@@ -628,7 +646,9 @@ nlohmann::json GameObject::Serialize() const {
         }
     }
 
-    if (!children_.empty()) {
+    // Nested Prefab（sourcePrefabPath_ を持つ参照ノード）の子階層は元Prefabファイル側が単一情報源(SSOT)のため、
+    // 親シーン／親Prefab側へ子ツリーを重複出力せず参照のみを保持する
+    if (sourcePrefabPath_.empty() && !children_.empty()) {
         nlohmann::json childrenJson = nlohmann::json::array();
         for (const auto& child : children_) {
             if (child && child->IsSerializable()) {
@@ -651,7 +671,7 @@ void GameObject::Deserialize(const nlohmann::json& j) {
     if (j.contains("prefabPath")) {
         sourcePrefabPath_ = j["prefabPath"];
         // プレハブのベースデータを取得
-        baseJ = SceneSerializer::GetPrefabJson(sourcePrefabPath_);
+        baseJ = SceneSerializer::GetPrefabJson(sourcePrefabPath_, scene_);
     }
 
     // まずベース(またはローカル)データから基本情報を復元
@@ -826,8 +846,15 @@ void GameObject::Deserialize(const nlohmann::json& j) {
         }
     }
 
+    // ローカルJSONに children が明示されていればそれを優先し、無ければ元Prefab(baseJ)の子階層を展開する
+    const nlohmann::json* childrenSource = nullptr;
     if (j.contains("children") && j["children"].is_array()) {
-        for (const auto& cj : j["children"]) {
+        childrenSource = &j["children"];
+    } else if (baseJ.contains("children") && baseJ["children"].is_array()) {
+        childrenSource = &baseJ["children"];
+    }
+    if (childrenSource) {
+        for (const auto& cj : *childrenSource) {
             auto child = std::make_shared<GameObject>();
             if (scene_) {
                 child->SetScene(scene_);

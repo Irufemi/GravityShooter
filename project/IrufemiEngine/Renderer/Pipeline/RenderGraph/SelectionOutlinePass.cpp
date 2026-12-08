@@ -32,6 +32,12 @@ void SelectionOutlinePass::Setup(RenderGraphBuilder& builder, const Irufemi::Ren
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     maskHandle_ = builder.CreateTransientResource("SelectionMask", desc);
     builder.RequireTransientState(maskHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
+
+    for (const auto& p : drawManager->GetSelectionMaskQueue()) {
+        if (p.vertexBufferResourceOverride) {
+            builder.RequireState(p.vertexBufferResourceOverride, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+        }
+    }
 }
 
 void SelectionOutlinePass::Execute(const Irufemi::RenderContext& rc) {

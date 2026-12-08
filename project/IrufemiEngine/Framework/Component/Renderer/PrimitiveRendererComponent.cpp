@@ -36,6 +36,7 @@ void PrimitiveRendererComponent::OnAwake() {
             primitive_->SetCustomEffectType(customEffectType_);
             primitive_->SetCustomEffectParam(customEffectParam_);
         }
+        ApplyCustomRenderState();
     }
 }
 
@@ -152,6 +153,39 @@ void PrimitiveRendererComponent::SetCustomEffectParam(float param) {
     }
 }
 
+void PrimitiveRendererComponent::SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend,
+                                              PSOManager::DepthWrite depth, PSOManager::CullMode cull) {
+    customPSOName_ = psoName;
+    customBlend_ = blend;
+    customDepth_ = depth;
+    customCull_ = cull;
+    ApplyCustomRenderState();
+}
+
+void PrimitiveRendererComponent::ClearCustomPSO() {
+    customPSOName_.clear();
+    ApplyCustomRenderState();
+}
+
+void PrimitiveRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
+    customCBVAddress_ = addr;
+    if (primitive_) {
+        primitive_->SetCustomCBVAddress(addr);
+    }
+}
+
+void PrimitiveRendererComponent::ApplyCustomRenderState() {
+    if (!primitive_) {
+        return;
+    }
+    if (!customPSOName_.empty()) {
+        primitive_->SetCustomPSO(customPSOName_, customBlend_, customDepth_, customCull_);
+    } else {
+        primitive_->ClearCustomPSO();
+    }
+    primitive_->SetCustomCBVAddress(customCBVAddress_);
+}
+
 void PrimitiveRendererComponent::RebuildMesh() {
     if (!primitive_) {
         return;
@@ -185,10 +219,12 @@ void PrimitiveRendererComponent::RebuildMesh() {
     default:
         // これらの基本図形は標準リソースに戻す
         primitive_->SetShape(type);
+        ApplyCustomRenderState();
         return;
     }
 
     primitive_->ReinitializeMesh(data);
+    ApplyCustomRenderState();
 }
 
 nlohmann::json PrimitiveRendererComponent::Serialize() {

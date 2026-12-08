@@ -34,11 +34,22 @@ void EffectMaskComponent::OnSpawned() {
     }
 }
 
+void EffectMaskComponent::OnDisable() {
+    if (cachedPostProcessManager_ && ownerId_ != 0) {
+        cachedPostProcessManager_->UnregisterCustomEffectParams(ownerId_);
+        ownerId_ = 0;
+        assignedSlot_ = 0;
+        cachedEffectParam_ = 0.0f;
+        isParamsDirty_ = true;
+    }
+}
+
 void EffectMaskComponent::OnDestroy() {
     if (cachedPostProcessManager_ && ownerId_ != 0) {
         cachedPostProcessManager_->UnregisterCustomEffectParams(ownerId_);
         ownerId_ = 0;
         assignedSlot_ = 0;
+        cachedEffectParam_ = 0.0f;
     }
 }
 
@@ -65,6 +76,18 @@ void EffectMaskComponent::SetCustomParams(const PostProcessManager::CustomEffect
 
 void EffectMaskComponent::SetEnableEffectMask(bool enable) {
     enableEffectMask_ = enable;
+    if (!enable) {
+        // 無効化時はカスタムエフェクトスロットを即時解放（プール再利用時のスロット枯渇を防止）
+        if (cachedPostProcessManager_ && ownerId_ != 0) {
+            cachedPostProcessManager_->UnregisterCustomEffectParams(ownerId_);
+            ownerId_ = 0;
+            assignedSlot_ = 0;
+            cachedEffectParam_ = 0.0f;
+        }
+        isParamsDirty_ = true;
+    } else {
+        isParamsDirty_ = true;
+    }
     if (gameObject_) {
         if (auto meshRenderer = gameObject_->GetComponent<MeshRendererComponent>()) {
             meshRenderer->SetEnableEffectMask(enable);

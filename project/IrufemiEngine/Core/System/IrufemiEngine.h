@@ -139,6 +139,7 @@ public: // メンバ関数
 
     // --- Application からの注入用コールバック型とセッター ---
     using SceneRegistrar = std::function<void(Irufemi::SceneManager&)>;
+    using ShaderRegistrar = std::function<void(IrufemiEngine&)>;
 
     /**
      * @brief シーン登録用コールバックの設定
@@ -146,6 +147,15 @@ public: // メンバ関数
      */
     void SetSceneRegistrar(SceneRegistrar registrar) {
         sceneRegistrar_ = std::move(registrar);
+    }
+
+    /**
+     * @brief アプリケーション固有シェーダー登録用コールバックの設定
+     * @details Initialize() 内の PSO プリウォーム直前および開発時のホットリロード時に自動実行されます。
+     * @param[in] registrar シェーダー登録を行う関数
+     */
+    void SetShaderRegistrar(ShaderRegistrar registrar) {
+        shaderRegistrar_ = std::move(registrar);
     }
 
     /**
@@ -1014,6 +1024,7 @@ private: // メンバ変数
 
     // Application から注入
     SceneRegistrar sceneRegistrar_{};
+    ShaderRegistrar shaderRegistrar_{};
     std::string initialSceneName_{};
 
     // --- 時間管理 ---

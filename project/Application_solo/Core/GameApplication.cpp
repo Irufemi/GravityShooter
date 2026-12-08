@@ -15,6 +15,7 @@
 #include "Environment/DebrisManagerComponent.h"
 #include "Level/WaveManagerComponent.h"
 #include "Level/StageIntroDirectorComponent.h"
+#include "Level/TutorialDirectorComponent.h"
 #include "Player/GravityPlayerComponent.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Player/PlayerDamageVisualizerComponent.h"
@@ -23,6 +24,7 @@
 #include "Combat/EnemySpawnerComponent.h"
 #include "Combat/Boss/BossComponent.h"
 #include "Combat/Boss/BossDamageVisualizerComponent.h"
+#include "Combat/Boss/BossDroneComponent.h"
 #include "Core/SceneTransitionButtonComponent.h"
 #include "Effects/EffectManagerComponent.h"
 #include "Environment/EnvironmentManagerComponent.h"
@@ -30,6 +32,10 @@
 #include "UI/LockonMarkerUIComponent.h"
 #include "UI/ScoreHUDComponent.h"
 #include "UI/PlayerStatusHUDComponent.h"
+#include "UI/SpotlightFocusUIComponent.h"
+#include "UI/TutorialHUDComponent.h"
+#include "UI/DebrisPullHintUIComponent.h"
+#include "UI/BossStatusHUDComponent.h"
 #include "Combat/DroneManagerComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
 #include "Core/GameLoopManagerComponent.h"
@@ -62,7 +68,9 @@
 #include "Scenes/TL1/TL1Scene.h"
 #include "Scenes/Options/OptionsScene.h"
 #include "Scenes/HowToPlay/HowToPlayScene.h"
+#include "Scenes/Benchmark/BenchmarkScene.h"
 #include "Core/AttractDemoManager.h"
+#include "Framework/Utility/ConsoleCommandSystem.h"
 
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 #include "Framework/Scene/DebugScene.h"
@@ -83,7 +91,7 @@ namespace {
 // --- ゲーム固有の定数 ---
 const int32_t kClientWidth = 1280;
 const int32_t kClientHeight = 720;
-const std::wstring kTitle = L"Application_solo";
+const std::wstring kTitle = L"GRAVITY SHOOTER";
 const Irufemi::Vector4 kClearColor = {0.08f, 0.03f, 0.02f, 1.0f}; // 退廃的な荒野（ダーク・ラスト）
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
 constexpr std::string_view kInitialScene = GameScenes::InGame;
@@ -110,6 +118,7 @@ void RegisterScenes(Irufemi::SceneManager& sm) {
     sm.Register(GameScenes::Title, [] { return std::make_unique<TitleScene>(); });
     sm.Register(GameScenes::Select, [] { return std::make_unique<SelectScene>(); });
     sm.Register(GameScenes::InGame, [] { return std::make_unique<GameScene>(); });
+    sm.Register(GameScenes::Tutorial, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::ParticleShowcase, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::Pause, [] { return std::make_unique<PauseScene>(); });
     sm.Register(GameScenes::TL1, [] { return std::make_unique<TL1Scene>(); });
@@ -120,6 +129,7 @@ void RegisterScenes(Irufemi::SceneManager& sm) {
 #endif
     sm.Register(GameScenes::Options, [] { return std::make_unique<OptionsScene>(); });
     sm.Register(GameScenes::HowToPlay, [] { return std::make_unique<HowToPlayScene>(); });
+    sm.Register(GameScenes::Benchmark, [] { return std::make_unique<BenchmarkScene>(); });
 }
 
 // --- シェーダー登録処理 ---
@@ -131,46 +141,38 @@ void RegisterShaders(IrufemiEngine& engine) {
     auto shaderManager = engine.GetDirectXCommon()->GetShaderManager();
     auto psoManager = engine.GetPSOManager();
 
-    auto vs3d = shaderManager->GetOrCompile(L"Object3d.VS.hlsl", options);
+    // 既存 3D パイプライン ("Object3D": Object3d.VS.hlsl + 5面MRT) を継承し、PS のみ差し替え登録
     auto psEnergyCore = shaderManager->GetOrCompile(L"EnergyCore.PS.hlsl", options);
-    psoManager->RegisterShader("EnergyCore", {{vs3d, psEnergyCore}});
+    psoManager->RegisterShaderWithPSOverride("EnergyCore", "Object3D", psEnergyCore);
 
-    // EnergyBeam と LightningCrawl シェーダーの登録
     auto psEnergyBeam = shaderManager->GetOrCompile(L"EnergyBeam.PS.hlsl", options);
-    psoManager->RegisterShader("EnergyBeam", {{vs3d, psEnergyBeam}});
+    psoManager->RegisterShaderWithPSOverride("EnergyBeam", "Object3D", psEnergyBeam);
 
     auto psLightningCrawl = shaderManager->GetOrCompile(L"LightningCrawl.PS.hlsl", options);
-    psoManager->RegisterShader("LightningCrawl", {{vs3d, psLightningCrawl}});
+    psoManager->RegisterShaderWithPSOverride("LightningCrawl", "Object3D", psLightningCrawl);
 
-    // 3D不透明パス用の MRT 共通設定 (Object3D と同一の 5面 G-Buffer レイアウト)
-    Irufemi::PSOManager::PipelineStateDesc mrtDesc{};
-    mrtDesc.numRenderTargets = 5;
-    mrtDesc.rtvFormat1 = DXGI_FORMAT_R8G8B8A8_UNORM;     // Mask
-    mrtDesc.rtvFormat2 = DXGI_FORMAT_R16G16B16A16_FLOAT; // Normal & Depth
-    mrtDesc.rtvFormat3 = DXGI_FORMAT_R8G8B8A8_UNORM;     // Material
-    mrtDesc.rtvFormat4 = DXGI_FORMAT_R16G16_FLOAT;       // Velocity
-
-    // ボス撃破演出用: 3D空間ノイズ電流オーバーレイピクセルシェーダー (MRT 5面対応)
+    // ボス撃破演出用: 3D空間ノイズ電流オーバーレイピクセルシェーダー (Object3D 5面MRT継承)
     auto psBossLightning = shaderManager->GetOrCompile(L"BossLightning.PS.hlsl", options);
-    auto bossLightningDesc = mrtDesc;
-    bossLightningDesc.shaders = {vs3d, psBossLightning};
-    psoManager->RegisterShader("BossLightning", bossLightningDesc);
+    psoManager->RegisterShaderWithPSOverride("BossLightning", "Object3D", psBossLightning);
 
     // 3D空間量子化アーク放電シェーダー
     auto psElectricArc = shaderManager->GetOrCompile(L"ElectricArc.PS.hlsl", options);
-    psoManager->RegisterShader("ElectricArc", {{vs3d, psElectricArc}});
+    psoManager->RegisterShaderWithPSOverride("ElectricArc", "Object3D", psElectricArc);
 
-    // LockonMarker用シェーダー (SpriteBatch.VS.hlsl を使う)
-    auto vsSpriteBatch = shaderManager->GetOrCompile(L"SpriteBatch.VS.hlsl", options);
+    // LockonMarker用シェーダー ("SpriteBatch": SpriteBatch.VS.hlsl + 2D UI設定を継承)
     auto psLuminanceAlpha = shaderManager->GetOrCompile(L"LuminanceAlpha2D.PS.hlsl", options);
-    psoManager->RegisterShader("LuminanceAlpha2D", {{vsSpriteBatch, psLuminanceAlpha}});
+    psoManager->RegisterShaderWithPSOverride("LuminanceAlpha2D", "SpriteBatch", psLuminanceAlpha);
 
-    // CosmicNebula シェーダー (タイトル画面用 神秘的な深宇宙星雲背景)
+    // SDF スポットライトフォーカス用シェーダー ("SpriteForBackBuffer": TopMostPass 用 2D UI設定を継承)
+    auto psSpotlightMask = shaderManager->GetOrCompile(L"SpotlightMask.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("SpotlightMask", "SpriteForBackBuffer", psSpotlightMask);
+
+    // CosmicNebula シェーダー (専用VSを持つため通常登録)
     auto vsCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.VS.hlsl", options);
     auto psCosmicNebula = shaderManager->GetOrCompile(L"CosmicNebula.PS.hlsl", options);
     psoManager->RegisterShader("CosmicNebula", {{vsCosmicNebula, psCosmicNebula}});
 
-    // NebulaSeaFloor シェーダー (ゲームシーン用 3D星雲ガス海)
+    // NebulaSeaFloor シェーダー (専用VSを持つため通常登録)
     auto vsNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.VS.hlsl", options);
     auto psNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.PS.hlsl", options);
     psoManager->RegisterShader("NebulaSeaFloor", {{vsNebulaSea, psNebulaSea}});
@@ -196,6 +198,8 @@ void RegisterComponents() {
                                         []() { return std::make_shared<WaveManagerComponent>(); });
     Irufemi::ComponentFactory::Register("StageIntroDirectorComponent", "Game",
                                         []() { return std::make_shared<StageIntroDirectorComponent>(); });
+    Irufemi::ComponentFactory::Register("TutorialDirectorComponent", "Game",
+                                        []() { return std::make_shared<TutorialDirectorComponent>(); });
     Irufemi::ComponentFactory::Register("EnvironmentManagerComponent", "Game",
                                         []() { return std::make_shared<EnvironmentManagerComponent>(); });
     Irufemi::ComponentFactory::Register("GravityPlayerComponent", "Game",
@@ -225,6 +229,16 @@ void RegisterComponents() {
                                         []() { return std::make_shared<ScoreHUDComponent>(); });
     Irufemi::ComponentFactory::Register("PlayerStatusHUDComponent", "UI",
                                         []() { return std::make_shared<PlayerStatusHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("SpotlightFocusUIComponent", "UI",
+                                        []() { return std::make_shared<SpotlightFocusUIComponent>(); });
+    Irufemi::ComponentFactory::Register("TutorialHUDComponent", "UI",
+                                        []() { return std::make_shared<TutorialHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("DebrisPullHintUIComponent", "UI",
+                                        []() { return std::make_shared<DebrisPullHintUIComponent>(); });
+    Irufemi::ComponentFactory::Register("BossStatusHUDComponent", "UI",
+                                        []() { return std::make_shared<BossStatusHUDComponent>(); });
+    Irufemi::ComponentFactory::Register("BossDroneComponent", "Game",
+                                        []() { return std::make_shared<BossDroneComponent>(); });
     Irufemi::ComponentFactory::Register("DroneManagerComponent", "Game",
                                         []() { return std::make_shared<DroneManagerComponent>(); });
     Irufemi::ComponentFactory::Register("BossBulletManagerComponent", "Game",
@@ -329,16 +343,34 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo または --kiosk）が指定されている場合はデモ起動へ上書き
+    // コマンドライン引数（-demo / --kiosk / --benchmark）による起動モード上書き
+    bool isBenchmarkLaunch = false;
     if (const wchar_t* cmdLine = GetCommandLineW()) {
         if (wcsstr(cmdLine, L"-demo") || wcsstr(cmdLine, L"--demo") || wcsstr(cmdLine, L"-kiosk") ||
             wcsstr(cmdLine, L"--kiosk")) {
             demoConfig.enabledOnStart = true;
         }
+        if (wcsstr(cmdLine, L"--benchmark") || wcsstr(cmdLine, L"-benchmark")) {
+            Irufemi::BenchmarkConfig benchConfig{};
+            benchConfig.uncapped = (wcsstr(cmdLine, L"--benchmark-capped") == nullptr);
+            benchConfig.autoExitOnComplete = (wcsstr(cmdLine, L"--benchmark-exit") != nullptr);
+            benchConfig.captureTracePerCase = (wcsstr(cmdLine, L"--benchmark-trace") != nullptr);
+            BenchmarkScene::ConfigureNextRun(benchConfig);
+            initialScene = std::string(GameScenes::Benchmark);
+            demoConfig.enabledOnStart = false;
+            demoConfig.enableDevHotkeys = false;
+            isBenchmarkLaunch = true;
+        }
     }
 
     // アトラクトデモ＆キオスク固定展示マネージャを拡張として事前登録
-    engine->AddExtension(std::make_shared<AttractDemoManager>(demoConfig));
+    // （ベンチマーク起動時やデモ設定全OFF時は登録自体を省略し、放置遷移・計測ノイズを完全に排除）
+    if (!isBenchmarkLaunch && (demoConfig.enabledOnStart || demoConfig.enableDevHotkeys)) {
+        engine->AddExtension(std::make_shared<AttractDemoManager>(demoConfig));
+    }
+
+    // アプリ固有シェーダー登録コールバックを事前注入（Initialize内のマニフェストプリウォーム＆ホットリロードへ統合）
+    engine->SetShaderRegistrar(RegisterShaders);
 
     // エンジンの初期化
     engine->Initialize(title, clientWidth, clientHeight, clearColor);
@@ -359,14 +391,6 @@ void GameApplication::Run() {
         }
     }
 
-    // アプリ固有のシェーダー登録
-    RegisterShaders(*engine);
-
-    // アプリ固有シェーダーの代表的ステートバリエーションを非同期プリウォーム (PSO Precaching)
-    if (auto psoManager = engine->GetPSOManager()) {
-        psoManager->PreWarmRegisteredShaders(engine->GetThreadPool());
-    }
-
     // 独自コンポーネントの登録
     RegisterComponents();
     // UIの登録
@@ -385,9 +409,31 @@ void GameApplication::Run() {
     // シーンの登録
     engine->SetSceneRegistrar(RegisterScenes);
 
+    // 対話起動用ベンチマークコマンドの登録（F1コンソール・TelemetryMonitor双方から実行可能）
+    IrufemiEngine* rawEngine = engine.get();
+    Irufemi::ConsoleCommandSystem::RegisterCommand(
+        "run_benchmark",
+        "隔離ベンチマークシーンへ遷移してA/B自動計測を実行します。使用法: run_benchmark [uncapped|capped]",
+        [rawEngine](const std::vector<std::string>& args) {
+            Irufemi::BenchmarkConfig benchConfig{};
+            benchConfig.uncapped = true;
+            benchConfig.autoExitOnComplete = false;
+            if (!args.empty() && args[0] == "capped") {
+                benchConfig.uncapped = false;
+            }
+            BenchmarkScene::ConfigureNextRun(benchConfig);
+            if (rawEngine) {
+                if (auto* sm = rawEngine->GetSceneManager()) {
+                    sm->ChangeTo(GameScenes::Benchmark);
+                }
+            }
+        });
+
     // 初期シーンの設定
     engine->SetInitialSceneName(initialScene);
 
     // ゲームループの実行
     engine->Execute();
+
+    Irufemi::ConsoleCommandSystem::UnregisterCommand("run_benchmark");
 }

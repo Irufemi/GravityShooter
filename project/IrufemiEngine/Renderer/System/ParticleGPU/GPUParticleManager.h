@@ -101,11 +101,18 @@ public:
      */
     void UpdateEmitterData(const EmitterHandle& handle, const GPUParticleEmitter& data);
     /**
-     * @brief MeshEmitterBuffer を設定する。
-     * @param[in] handle 設定する MeshEmitterBuffer の値
-     * @param[in] vbAddress 設定する MeshEmitterBuffer の値
+     * @brief MeshEmitterBuffer を設定する（後方互換ラッパー）。
+     * @param[in] handle 対象エミッターハンドル
+     * @param[in] vbAddress 頂点バッファのGPU仮想アドレス
      */
     void SetMeshEmitterBuffer(EmitterHandle handle, D3D12_GPU_VIRTUAL_ADDRESS vbAddress);
+
+    /**
+     * @brief Mesh / SkinnedMesh エミッターの参照バッファと部位インデックス情報を設定する
+     * @param[in] handle 対象エミッターハンドル
+     * @param[in] source 頂点リソース・SRVアドレス・部位インデックスSRV・UAVフラグ情報
+     */
+    void SetMeshEmitterSource(EmitterHandle handle, const MeshEmitterSource& source);
 
     /** @name Field Management */
     ///@{

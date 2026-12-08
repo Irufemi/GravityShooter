@@ -5,6 +5,7 @@
 #include <typeindex>
 #include <unordered_map>
 #include <mutex>
+#include <type_traits>
 #include "Core/Utility/JsonUtility.h"
 #include "Framework/Component/Component.h"
 #include "Core/System/ComponentPool.h"
@@ -154,9 +155,15 @@ public:
 
     /**
      * @brief 指定した型の新しいコンポーネントをアタッチして返す
+     * @note TransformComponent は GameObject 生成時に自動付与される不変コンポーネントのため、
+     *       本関数での手動追加はコンパイルエラーで禁止されます（GetTransform() を使用してください）。
      * @return アタッチされたコンポーネントの共有ポインタ
      */
     template <typename T, typename... Args> std::shared_ptr<T> AddComponent(Args&&... args) {
+        static_assert(!std::is_same_v<std::decay_t<T>, TransformComponent>,
+                      "TransformComponent is automatically attached to every GameObject on construction. "
+                      "Use GetTransform() instead of AddComponent<TransformComponent>().");
+
         std::shared_ptr<T> component;
         if constexpr (Irufemi::IsPooledComponent<T>::value) {
             component = Irufemi::ComponentPool<T>::GetInstance().Create(std::forward<Args>(args)...);
@@ -208,8 +215,8 @@ public:
     }
 
     /**
-     * @brief 自身のアタッチされている TransformComponent を取得するショートカット
-     * @return TransformComponent* (GameObjectは必ずTransformを持つため、基本的にはnullptrにならない)
+     * @brief 自身にアタッチされている不変の TransformComponent を取得するショートカット
+     * @return TransformComponent* (GameObject 生成時に必ず 1 つ付与され削除不可のため、生存期間中は常に有効)
      */
     class TransformComponent* GetTransform() const {
         if (!this) {
@@ -496,6 +503,11 @@ private:
     std::vector<std::shared_ptr<Component>> components_;
 
 private:
+    /**
+     * @brief コンストラクタ専用の初期 TransformComponent 生成・登録処理
+     */
+    void AttachDefaultTransform();
+
     template <typename T>
     /**
      * @brief ComponentsInChildrenRecursive を取得する。

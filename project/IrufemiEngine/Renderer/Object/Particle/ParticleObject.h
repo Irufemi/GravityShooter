@@ -1,9 +1,12 @@
 #pragma once
 #include <string>
+#include "Core/Math/Matrix4x4.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include "Renderer/System/ParticleGPU/GPUParticleManager.h"
 #include "Resource/Model/ModelManager.h"
+#include "Resource/Model/Data/MeshSamplingFilter.h"
+#include "Resource/Model/Data/SkeletonData.h"
 
 #include "Core/Type/BlendMode.h"
 #include "Core/Utility/JsonUtility.h"
@@ -13,6 +16,8 @@ namespace Irufemi {
 class Component;
 class TextureManager;
 class DebugUI;
+class DirectXCommon;
+class SkinnedMeshRendererComponent;
 
 /**
  * @class ParticleObject
@@ -78,10 +83,23 @@ public:
     static void SetModelManager(Irufemi::ModelManager* manager) {
         modelManager_ = manager;
     }
+    /**
+     * @brief ModelManager を取得する。
+     */
+    static Irufemi::ModelManager* GetModelManager() {
+        return modelManager_;
+    }
+    /**
+     * @brief DirectXCommon を設定する（部位サンプリングバッファ生成用）。
+     */
+    static void SetDirectXCommon(Irufemi::DirectXCommon* dxCommon) {
+        dxCommon_ = dxCommon;
+    }
 
 private:
     inline static GPUParticleManager* gpuParticleManager_ = nullptr;
     inline static Irufemi::ModelManager* modelManager_ = nullptr;
+    inline static Irufemi::DirectXCommon* dxCommon_ = nullptr;
 
 public:
     /**
@@ -794,6 +812,104 @@ public:
         isDirty_ = true;
     }
 
+    // --- Mesh / SkinnedMesh Sampling API ---
+
+    void SetMeshBindingMode(MeshBindingMode mode) {
+        if (meshBindingMode_ != mode) {
+            meshBindingMode_ = mode;
+            MarkDirty();
+        }
+    }
+    MeshBindingMode GetMeshBindingMode() const {
+        return meshBindingMode_;
+    }
+
+    void SetMeshNormalVelocityMode(MeshNormalVelocityMode mode) {
+        if (meshNormalVelMode_ != mode) {
+            meshNormalVelMode_ = mode;
+            MarkDirty();
+        }
+    }
+    MeshNormalVelocityMode GetMeshNormalVelocityMode() const {
+        return meshNormalVelMode_;
+    }
+
+    void SetMeshSurfaceOffset(float offset) {
+        if (meshSurfaceOffset_ != offset) {
+            meshSurfaceOffset_ = offset;
+            MarkDirty();
+        }
+    }
+    float GetMeshSurfaceOffset() const {
+        return meshSurfaceOffset_;
+    }
+
+    void SetMeshSamplingFilter(const MeshSamplingFilter& filter) {
+        if (meshSamplingFilter_ != filter) {
+            meshSamplingFilter_ = filter;
+            staticRegionHash_ = 0;
+            staticSamplingRegion_.reset();
+            MarkDirty();
+        }
+    }
+    const MeshSamplingFilter& GetMeshSamplingFilter() const {
+        return meshSamplingFilter_;
+    }
+
+    /**
+     * @brief 追従対象の SkinnedMeshRendererComponent を設定する（未指定または破棄時は nullptr）
+     */
+    void SetBoundSkinnedMesh(SkinnedMeshRendererComponent* skinnedMesh) {
+        if (boundSkinnedMesh_ != skinnedMesh) {
+            boundSkinnedMesh_ = skinnedMesh;
+            MarkDirty();
+        }
+    }
+    SkinnedMeshRendererComponent* GetBoundSkinnedMesh() const {
+        return boundSkinnedMesh_;
+    }
+
+    /**
+     * @brief エミッター自身のワールド変換行列を設定する（ModelAssetOnlyモード配置用）
+     */
+    void SetWorldMatrix(const Matrix4x4& worldMatrix) {
+        emitterWorldMatrix_ = worldMatrix;
+        hasEmitterWorldMatrix_ = true;
+    }
+
+    /**
+     * @brief 現在の対象（バインド中 SkinnedMesh または ModelAssetOnly モデル）のスケルトンデータを取得する
+     */
+    const SkeletonData* GetResolvedSkeletonData();
+
+    /**
+     * @brief 最新の部位サンプリング統計（一致頂点数・総頂点数・スキニング追従中か）を取得する
+     */
+    void GetLastSamplingStats(uint32_t& outSampled, uint32_t& outTotal, bool& outIsSkinned) const {
+        outSampled = lastResolvedSampleCount_;
+        outTotal = lastResolvedTotalVertices_;
+        outIsSkinned = lastResolvedIsSkinned_;
+    }
+
+    /**
+     * @brief 最後に解決されたメッシュワールド行列を読み取り専用で取得する
+     */
+    const Matrix4x4& GetLastResolvedWorldMatrix() const {
+        return lastResolvedWorldMatrix_;
+    }
+
+    /**
+     * @brief 最後に解決された対象がライブSkinnedMeshかを取得する
+     */
+    bool IsLastResolvedSkinned() const {
+        return lastResolvedIsSkinned_;
+    }
+
+    /**
+     * @brief 部位サンプリング状態（リージョン・ワールド行列）を最新化する
+     */
+    void RefreshMeshSamplingState();
+
 private:
     // トランスフォーム
     Irufemi::Vector3 position_ = {0.0f, 0.0f, 0.0f};
@@ -809,6 +925,32 @@ private:
 
     std::string emitterModelPath_;
     Irufemi::ResourceHandle emitterModelHandle_;
+
+    // Mesh / SkinnedMesh 部位サンプリング設定
+    MeshBindingMode meshBindingMode_ = MeshBindingMode::AutoParentOrSelf;
+    MeshNormalVelocityMode meshNormalVelMode_ = MeshNormalVelocityMode::SurfaceNormal;
+    float meshSurfaceOffset_ = 0.0f;
+    MeshSamplingFilter meshSamplingFilter_;
+
+    // ランタイム解決用（非シリアライズ）
+    SkinnedMeshRendererComponent* boundSkinnedMesh_ = nullptr;
+    Matrix4x4 emitterWorldMatrix_ = Math::MakeIdentity4x4();
+    bool hasEmitterWorldMatrix_ = false;
+    // ModelAssetOnly モード用の静的モデルキャッシュ
+    SkeletonData staticModelSkeletonData_;
+    bool hasStaticModelSkeleton_ = false;
+    Microsoft::WRL::ComPtr<ID3D12Resource> staticCombinedVertexResource_;
+    uint32_t staticCombinedVertexCount_ = 0;
+    std::shared_ptr<MeshSamplingRegion> staticSamplingRegion_;
+    uint64_t staticRegionHash_ = 0;
+
+    Matrix4x4 lastResolvedWorldMatrix_ = Math::MakeIdentity4x4();
+    uint32_t lastResolvedSampleCount_ = 0;
+    uint32_t lastResolvedTotalVertices_ = 0;
+    bool lastResolvedIsSkinned_ = false;
+
+    void ClearStaticModelCache();
+    void EnsureStaticModelLoaded();
 
     // エミッターの基本パラメータ
     int emitType_ = 0;           // 0: Irufemi::Sphere, 1: Beam, 2: Box, 3: Irufemi::Cylinder

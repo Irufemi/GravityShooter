@@ -247,7 +247,7 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
         fr.frameData.lightCommon = fr.frameData.camera + perFrameSize;
         fr.frameData.fog = fr.frameData.lightCommon + lightCommonSize;
 
-        // StructuredBuffer の初期化 (ひとまず1024個分を確保)
+        // ライト用 StructuredBuffer の初期化（最大 kMaxLights 個分を確保）
         fr.pointLightResource = dxCommon_->CreateBufferResource(sizeof(PointLight) * kMaxLights);
         fr.spotLightResource = dxCommon_->CreateBufferResource(sizeof(SpotLight) * kMaxLights);
         fr.areaLightResource = dxCommon_->CreateBufferResource(sizeof(AreaLight) * kMaxLights);
@@ -296,8 +296,31 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
 }
 
 void DrawManager::ExecuteComputePasses() {
+    // 同一タスクのフレーム内重複登録を排除（例: Update と Draw の両方から登録された場合の二重ディスパッチ防止）
+    std::vector<IComputeTask*> uniqueTasks;
+    uniqueTasks.reserve(computeTasks_.size());
     for (auto* task : computeTasks_) {
+        if (task && std::find(uniqueTasks.begin(), uniqueTasks.end(), task) == uniqueTasks.end()) {
+            uniqueTasks.push_back(task);
+        }
+    }
+
+    // フェーズ優先度順（Skinning -> Default -> Particle）に安定ソートして実行
+    std::stable_sort(uniqueTasks.begin(), uniqueTasks.end(), [](const IComputeTask* a, const IComputeTask* b) {
+        return static_cast<int>(a->GetComputePhase()) < static_cast<int>(b->GetComputePhase());
+    });
+
+    bool hasPrevPhase = false;
+    ComputePhase prevPhase = ComputePhase::Skinning;
+    for (auto* task : uniqueTasks) {
+        ComputePhase currentPhase = task->GetComputePhase();
+        // フェーズが切り替わる境界（例: Skinning -> Particle）でUAVバリアを挿入し書き込み完了を保証
+        if (hasPrevPhase && currentPhase != prevPhase) {
+            ExecuteUAVBarrier(nullptr);
+        }
         task->DispatchCompute();
+        prevPhase = currentPhase;
+        hasPrevPhase = true;
     }
 
     // GPU Culling の実行
@@ -336,6 +359,12 @@ void DrawManager::Finalize() {
         fr.spotLightResource.Reset();
         fr.areaLightResource.Reset();
 
+        if (fr.fadeConstantResource && fr.mappedFadeData) {
+            fr.fadeConstantResource->Unmap(0, nullptr);
+            fr.fadeConstantResource.Reset();
+            fr.mappedFadeData = nullptr;
+        }
+
         // SRVの解放
         if (srvPool && fr.lightSrvBaseIndex != 0xFFFFFFFFu) {
             for (uint32_t j = 0; j < 3; ++j) {
@@ -354,6 +383,9 @@ void DrawManager::Finalize() {
 }
 
 void DrawManager::OnResize(int32_t width, int32_t height) {
+    // リサイズ直後のスワップチェーンバックバッファはCOMMON状態にリセットされるため追跡ステートを初期化
+    backBufferStates_.fill(D3D12_RESOURCE_STATE_COMMON);
+
     if (renderGraph_) {
         renderGraph_->OnResize();
 
@@ -419,27 +451,24 @@ void DrawManager::PreDraw(std::array<float, 4> clearColor, float clearDepth, uin
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = dxCommon_->GetRtvHandles(backIdx);
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dxCommon_->GetDSVCPUDescriptorHandle(0);
 
-    /*完璧な画面クリアを目指して*/
+    // TransitionBarrierを設定する
 
-    /// TransitionBarrierを張るコード
-
-    // TransitionBarrierの設定（Present -> RenderTarget）
-    DirectXUtils::TransitionBarrier(commandList_, backBuffer, D3D12_RESOURCE_STATE_PRESENT,
-                                    D3D12_RESOURCE_STATE_RENDER_TARGET);
+    // TransitionBarrierの設定（現在のステート -> RenderTarget）
+    if (backBufferStates_[backIdx] != D3D12_RESOURCE_STATE_RENDER_TARGET) {
+        DirectXUtils::TransitionBarrier(commandList_, backBuffer, backBufferStates_[backIdx],
+                                        D3D12_RESOURCE_STATE_RENDER_TARGET);
+        backBufferStates_[backIdx] = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    }
 
     // レンダーターゲット追跡の更新 (バックバッファ)
     currentRenderTexture_ = nullptr;
 
-    /*画面の色を変えよう*/
-
-    /// コマンドを積み込んで確定させる
+    // コマンドを積み込んで確定させる
 
     // 描画先のRTVを設定する
     commandList_->OMSetRenderTargets(1, &rtvHandle, false, &dsvHandle);
     // 指定した色で画面全体をクリアする
     commandList_->ClearRenderTargetView(rtvHandle, clearColor.data(), 0, nullptr);
-
-    /*前後関係を正しくしよう*/
 
     // 指定した深度で画面全体をクリアする
     commandList_->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, clearDepth, clearStencil, 0, nullptr);
@@ -480,19 +509,18 @@ void DrawManager::PostDraw() {
     const UINT backIdx = dxCommon_->GetSwapChain()->GetCurrentBackBufferIndex();
     ID3D12Resource* backBuffer = dxCommon_->GetSwapChainResources(backIdx);
 
-    /*完璧な画面クリアを目指して*/
-
     if (auto scm = dxCommon_->GetEngine()->GetScreenCaptureManager()) {
         scm->OnPostUIDraw(commandList_, backBuffer);
     }
 
-    // 画面に描く処理はすべて終わり、画面に映すので、状態を遷移（RenderTarget -> Present）
-    DirectXUtils::TransitionBarrier(commandList_, backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET,
-                                    D3D12_RESOURCE_STATE_PRESENT);
+    // 画面に描く処理はすべて終わり、画面に映すので、状態を遷移（現在のステート -> Present）
+    if (backBufferStates_[backIdx] != D3D12_RESOURCE_STATE_PRESENT) {
+        DirectXUtils::TransitionBarrier(commandList_, backBuffer, backBufferStates_[backIdx],
+                                        D3D12_RESOURCE_STATE_PRESENT);
+        backBufferStates_[backIdx] = D3D12_RESOURCE_STATE_PRESENT;
+    }
 
-    /*画面の色を変えよう*/
-
-    /// コマンドを積み込んで確定させる
+    // コマンドを積み込んで確定させる
 
     // GPU計測終了
     if (auto* profiler = dxCommon_->GetGpuProfiler()) {
@@ -503,7 +531,7 @@ void DrawManager::PostDraw() {
     HRESULT hr = commandList_->Close();
     ASSERT_IF_FAILED(hr);
 
-    /// コマンドをキックする
+    // コマンドリストを実行する
 
     // GPUにコマンドリストの実行を行わせる
     ID3D12CommandList* commandLists[] = {commandList_};
@@ -649,6 +677,8 @@ void DrawManager::SubmitSprite(const Object2DResource* resource, int sortingOrde
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.layer = layer;
     p.sortingOrder = sortingOrder;
+    p.customPSO = resource->GetCustomPSO();
+    p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
         GetLocalQueues().topMostSpriteQueue.push_back(p);
@@ -723,6 +753,8 @@ void DrawManager::SubmitText(const Object2DResource* resource, int sortingOrder,
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.layer = layer;
     p.sortingOrder = sortingOrder;
+    p.customPSO = resource->GetCustomPSO();
+    p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
         GetLocalQueues().topMostTextQueue.push_back(p);
@@ -744,10 +776,6 @@ void DrawManager::DrawText(const RenderPackets::SpritePacket& packet) {
     const Object2DResource* resource = packet.resource;
     if (!resource || !commandList_) {
         return;
-    }
-
-    if (packet.customPSO) {
-        commandList_->SetPipelineState(packet.customPSO);
     }
 
     commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1155,13 +1183,6 @@ void DrawManager::DrawStandard3D(const RenderPackets::Standard3DPacket& packet) 
         return;
     }
 
-    // --- 描画前: UAV -> VBV ---
-    if (packet.vertexBufferResourceOverride) {
-        DirectXUtils::TransitionBarrier(commandList_, packet.vertexBufferResourceOverride,
-                                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                        D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
-    }
-
     // トポロジ設定
     commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -1188,13 +1209,6 @@ void DrawManager::DrawStandard3D(const RenderPackets::Standard3DPacket& packet) 
 
     // 描画
     commandList_->DrawIndexedInstanced(resource->GetIndexCount(), 1, 0, 0, 0);
-
-    // --- 描画後: VBV -> UAV に戻す (次フレームのCompute用) ---
-    if (packet.vertexBufferResourceOverride) {
-        DirectXUtils::TransitionBarrier(commandList_, packet.vertexBufferResourceOverride,
-                                        D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER,
-                                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    }
 }
 
 void DrawManager::SubmitGPUParticle(const RenderPackets::GPUParticlePacket& packet) {
@@ -1677,6 +1691,14 @@ void DrawManager::ExecuteRenderQueues(IrufemiEngine* engine) {
         // 深度バッファの初期状態も登録 (DepthBasedOutline 等で参照するため)
         renderGraph_->SetInitialResourceState(dxCommon_->GetDepthStencilResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
 
+        // シャドウマップの初期状態も登録 (初期作成時は PIXEL_SHADER_RESOURCE で生成されているため初回COMMON誤認を防止)
+        if (auto shadowMap = GetShadowMap()) {
+            if (renderGraph_->GetResourceState(shadowMap->GetResource()) == D3D12_RESOURCE_STATE_COMMON) {
+                renderGraph_->SetInitialResourceState(shadowMap->GetResource(),
+                                                      D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            }
+        }
+
         // 実行後の最終ステート（SRV）を登録
         renderGraph_->SetFinalResourceState(engine->GetMainRenderTexture()->GetResource(),
                                             D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -1757,4 +1779,24 @@ void DrawManager::ClearRenderQueues() {
             lq->Clear();
         }
     }
+}
+
+D3D12_GPU_VIRTUAL_ADDRESS DrawManager::UpdateAndGetFadeConstantBuffer(const Irufemi::Vector4& color, float intensity) {
+    if (!dxCommon_) {
+        return 0;
+    }
+    uint32_t frameIndex = dxCommon_->GetFrameIndex();
+    auto& fr = frameResources_[frameIndex];
+    if (!fr.fadeConstantResource) {
+        const uint32_t bufferSize = (sizeof(FrameResource::FadeBufferData) + 255) & ~255;
+        fr.fadeConstantResource = dxCommon_->CreateBufferResource(bufferSize);
+        if (fr.fadeConstantResource) {
+            fr.fadeConstantResource->Map(0, nullptr, reinterpret_cast<void**>(&fr.mappedFadeData));
+        }
+    }
+    if (fr.mappedFadeData) {
+        fr.mappedFadeData->color = color;
+        fr.mappedFadeData->intensity = intensity;
+    }
+    return fr.fadeConstantResource ? fr.fadeConstantResource->GetGPUVirtualAddress() : 0;
 }

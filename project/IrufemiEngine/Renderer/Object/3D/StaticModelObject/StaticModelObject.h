@@ -99,6 +99,11 @@ public: // メンバ関数
      */
     void DispatchCompute() override;
 
+    /**
+     * @brief RenderGraph構築時にリソース依存状態を宣言する
+     */
+    void Setup(RenderGraphBuilder& builder) override;
+
 private:
     Irufemi::SkeletonData skeletonData_;
     Irufemi::SkeletonPose skeletonPose_;

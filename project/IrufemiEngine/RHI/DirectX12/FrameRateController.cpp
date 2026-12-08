@@ -17,6 +17,11 @@ void FrameRateController::Initialize() {
  * @details 前回のフレームから1/60秒（16.66ms）経過するまでスリープを行います。
  */
 void FrameRateController::Update() {
+    if (!enabled_) {
+        reference_ = std::chrono::steady_clock::now();
+        return;
+    }
+
     // 基準時間の更新（1/60秒 = 約16666マイクロ秒）
     const std::chrono::microseconds kMinTime(uint64_t(1000000.0f / 60.0f));
 

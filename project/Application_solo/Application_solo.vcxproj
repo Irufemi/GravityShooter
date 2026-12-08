@@ -144,7 +144,7 @@ exit 0</Command>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <IgnoreSpecificDefaultLibraries>msvcrt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <AdditionalLibraryDirectories>$(SolutionDir)externals\assimp\lib\Release;$(SolutionDir)..\generated\outputs\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>d3d12.lib;dxgi.lib;dxcompiler.lib;Dbghelp.lib;Xinput.lib;assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d12.lib;dxgi.lib;Dbghelp.lib;Xinput.lib;assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalOptions>/ignore:4099 /ignore:4098 /ignore:4286 /ignore:4217 %(AdditionalOptions)</AdditionalOptions>
     </Link>
     <PostBuildEvent>
@@ -232,6 +232,11 @@ exit 0</Command>
     <ClCompile Include="Core\AttractDemoManager.cpp" />
 
     <ClCompile Include="Scenes\TL1\TL1Scene.cpp" />
+    <ClCompile Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.cpp" />
+    <ClCompile Include="Scenes\Benchmark\BenchmarkScene.cpp" />
     <ClCompile Include="Scenes\TL1\TL1LevelLoader.cpp" />
     <ClCompile Include="Scenes\TL1\MagicBrushClient.cpp" />
     <ClCompile Include="Core\main.cpp">
@@ -289,6 +294,7 @@ exit 0</Command>
     <ClCompile Include="Combat\EnemyBulletManagerComponent.cpp" />
 
     <ClCompile Include="Combat\DroneManagerComponent.cpp" />
+    <ClCompile Include="Combat\Boss\BossDroneComponent.cpp" />
     <ClCompile Include="Environment\DebrisManagerComponent.cpp" />
     <ClCompile Include="Environment\EnvironmentManagerComponent.cpp" />
     <ClCompile Include="Environment\DestructibleEnvironmentComponent.cpp" />
@@ -310,12 +316,17 @@ exit 0</Command>
     <ClCompile Include="UI\LockonMarkerUIComponent.cpp" />
     <ClCompile Include="UI\ScoreHUDComponent.cpp" />
     <ClCompile Include="UI\PlayerStatusHUDComponent.cpp" />
+    <ClCompile Include="UI\BossStatusHUDComponent.cpp" />
     <ClCompile Include="UI\ControlGuideHUDComponent.cpp" />
     <ClCompile Include="Player\PlayerTargetingComponent.cpp" />
     <ClCompile Include="Level\EnemyBuilder.cpp" />
     <ClCompile Include="Level\WaveEventHandlers.cpp" />
     <ClCompile Include="Level\WaveManagerComponent.cpp" />
     <ClCompile Include="Level\StageIntroDirectorComponent.cpp" />
+    <ClCompile Include="Level\TutorialDirectorComponent.cpp" />
+    <ClCompile Include="UI\SpotlightFocusUIComponent.cpp" />
+    <ClCompile Include="UI\TutorialHUDComponent.cpp" />
+    <ClCompile Include="UI\DebrisPullHintUIComponent.cpp" />
     <ClCompile Include="Editor\WaveManagerComponentEditor.cpp" />
     <ClCompile Include="Editor\GravityPlayerComponentEditor.cpp" />
     <ClCompile Include="Editor\BossComponentEditor.cpp" />
@@ -327,6 +338,12 @@ exit 0</Command>
     <ClInclude Include="Core\AttractDemoManager.h" />
 
     <ClInclude Include="Scenes\TL1\TL1Scene.h" />
+    <ClInclude Include="Scenes\Benchmark\BenchmarkDebrisLayout.h" />
+    <ClInclude Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\LegacyCpuCullingBatchBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\GpuDrivenVirtualEntityBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\RenderGraphAliasingBenchmarkCase.h" />
+    <ClInclude Include="Scenes\Benchmark\BenchmarkScene.h" />
     <ClInclude Include="Scenes\TL1\TL1LevelLoader.h" />
     <ClInclude Include="Scenes\TL1\MagicBrushClient.h" />
     <ClInclude Include="scene\GameOver\GameOverScene.h" />
@@ -385,6 +402,7 @@ exit 0</Command>
     <ClInclude Include="Combat\EnemyBulletManagerComponent.h" />
 
     <ClInclude Include="Combat\DroneManagerComponent.h" />
+    <ClInclude Include="Combat\Boss\BossDroneComponent.h" />
     <ClInclude Include="Environment\DebrisManagerComponent.h" />
     <ClInclude Include="Environment\EnvironmentManagerComponent.h" />
     <ClInclude Include="Environment\DestructibleEnvironmentComponent.h" />
@@ -399,6 +417,7 @@ exit 0</Command>
     <ClInclude Include="Core\GameLoopManagerComponent.h" />
     <ClInclude Include="Core\ResultManagerComponent.h" />
     <ClInclude Include="Combat\EnemySpawnerComponent.h" />
+    <ClInclude Include="Combat\IShieldHolder.h" />
     <ClInclude Include="Combat\ScoreManagerComponent.h" />
     <ClInclude Include="Core\SceneTransitionButtonComponent.h" />
     <ClInclude Include="Effects\EffectManagerComponent.h" />
@@ -408,13 +427,18 @@ exit 0</Command>
     <ClInclude Include="UI\LockonMarkerUIComponent.h" />
     <ClInclude Include="UI\ScoreHUDComponent.h" />
     <ClInclude Include="UI\PlayerStatusHUDComponent.h" />
+    <ClInclude Include="UI\BossStatusHUDComponent.h" />
     <ClInclude Include="UI\ControlGuideHUDComponent.h" />
+    <ClInclude Include="UI\SpotlightFocusUIComponent.h" />
+    <ClInclude Include="UI\TutorialHUDComponent.h" />
+    <ClInclude Include="UI\DebrisPullHintUIComponent.h" />
     <ClInclude Include="Player\PlayerTargetingComponent.h" />
     <ClInclude Include="Level\WaveEvent.h" />
     <ClInclude Include="Level\EnemyBuilder.h" />
     <ClInclude Include="Level\WaveEventHandlers.h" />
     <ClInclude Include="Level\WaveManagerComponent.h" />
     <ClInclude Include="Level\StageIntroDirectorComponent.h" />
+    <ClInclude Include="Level\TutorialDirectorComponent.h" />
     <ClInclude Include="Editor\WaveManagerComponentEditor.h" />
     <ClInclude Include="Editor\GravityPlayerComponentEditor.h" />
     <ClInclude Include="Editor\BossComponentEditor.h" />

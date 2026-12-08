@@ -20,6 +20,11 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
         if (auto dx = drawManager->GetDxCommon()) {
             builder.RequireState(dx->GetDepthStencilResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
         }
+        for (const auto& p : drawManager->GetStandard3DQueue()) {
+            if (p.vertexBufferResourceOverride) {
+                builder.RequireState(p.vertexBufferResourceOverride, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+            }
+        }
     }
 
     if (engine) {
@@ -40,13 +45,16 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
             builder.RequireState(tex->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
         }
 
-        // タイトル星雲等の描画で参照される流体テクスチャをピクセルシェーダー読み取り状態として自動要求
+        // 描画パス内で参照される流体テクスチャをピクセルシェーダー読み取り状態として自動要求
+        // Ping-Pong 実行後の面切替に依らず常に SRV 状態を保証するため両面を要求する
         if (auto fluid = engine->GetFluidSimulation()) {
-            if (auto* vel = fluid->GetVelocityResource()) {
-                builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-            }
-            if (auto* den = fluid->GetDensityResource()) {
-                builder.RequireState(den, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            for (int i = 0; i < 2; ++i) {
+                if (auto* vel = fluid->GetVelocityResource(i)) {
+                    builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                }
+                if (auto* den = fluid->GetDensityResource(i)) {
+                    builder.RequireState(den, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                }
             }
         }
     }

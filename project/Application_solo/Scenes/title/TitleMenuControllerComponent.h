@@ -158,7 +158,7 @@ private:                                                      // メンバ変数
         0.22f;                          //!< モーダル決定演出所要時間 (Click In 0.055s + Click Pop 0.165s)
     std::string pendingModalSceneName_; //!< 遷移待機中のモーダルシーン名
 
-    int currentIndex_ = 0;        //!< 選択中インデックス (0: Start, 1: HowToPlay, 2: Options, 3: Quit)
+    int currentIndex_ = 0;        //!< 選択中インデックス (0: Start, 1: Tutorial, 2: HowToPlay, 3: Options, 4: Quit)
     int pressedButtonIndex_ = -1; //!< マウス/カーソル押下開始したボタンのインデックス（Drag-outキャンセル用）
     Irufemi::UINavigationController nav_;
 
@@ -187,10 +187,12 @@ private:                                                      // メンバ変数
     std::vector<std::weak_ptr<Irufemi::GameObject>> buttonObjs_;
 
     // ボタンのスケール補間制御用
-    std::vector<float> currentScales_ = {1.0f, 1.0f, 1.0f, 1.0f};
-    std::vector<float> targetScales_ = {1.15f, 1.0f, 1.0f, 1.0f};
+    std::vector<float> currentScales_ = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    std::vector<float> targetScales_ = {1.15f, 1.0f, 1.0f, 1.0f, 1.0f};
     std::vector<Irufemi::Vector3> initialScales_; //!< エディタ(JSON)で設定された初期スケールキャッシュ
+    std::string pendingLaunchSceneName_;          //!< 出撃演出完了後に遷移するシーン名
 
     // メニュー項目名
-    const std::vector<std::string> buttonNames_ = {"Btn_Start", "Btn_HowToPlay", "Btn_Options", "Btn_Quit"};
+    const std::vector<std::string> buttonNames_ = {"Btn_Start", "Btn_Tutorial", "Btn_HowToPlay", "Btn_Options",
+                                                   "Btn_Quit"};
 };

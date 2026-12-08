@@ -9,10 +9,10 @@
     {
       "type": "SphereColliderComponent",
       "data": {
-        "layer": 2,
+        "layer": 4,
         "mask": 4294967231,
-        "isTrigger": false,
-        "radius": 1.5,
+        "isTrigger": true,
+        "localRadius": 1.8,
         "center": [
           0.0,
           0.0,
@@ -21,8 +21,15 @@
       }
     },
     {
-      "type": "TargetableComponent",
-      "data": {}
+      "type": "TargetableComponent"
+    },
+    {
+      "type": "BossDroneComponent",
+      "data": {
+        "Max HP": 50.0,
+        "Drop Debris Count": 2,
+        "Score Points": 100
+      }
     }
   ]
 }

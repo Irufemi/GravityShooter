@@ -21,14 +21,16 @@
 #include "Renderer/Camera/Camera.h"
 #include "Core/Math/MathFunction.h"
 #include "Framework/Component/Effect/VoxelParticleComponent.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
-#include "Framework/Component/Renderer/MeshRendererComponent.h"
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Input/GameAction.h"
 #include "Platform/Input/InputManager.h"
 #include <cmath>
 #include <algorithm>
+#include <functional>
 
 using namespace Irufemi;
 #include <random>
@@ -80,6 +82,11 @@ void TitleSceneDirectorComponent::Initialize() {
     shockwaveIntensity_ = 0.0f;
     asteroidInstances_.clear();
     initialBgmVolume_ = 0.70f;
+    currentFootFloatWeight_ = 1.0f;
+    hasTransitionedToLaunchPose_ = false;
+    hasConfiguredAnimator_ = false;
+    thrusterObj_.reset();
+    gravityPulseObj_.reset();
 
     // シーン初期化時点で出撃シークエンスSEおよび白熱クリスタルVoxelプールを先行プリロード（ディスクI/O根絶・ゼロヒッチ保証）
     if (auto engine = GetEngine()) {
@@ -107,6 +114,11 @@ void TitleSceneDirectorComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
     RegisterProperty("Thruster Prefab Path", &thrusterEffectPrefabPath_);
     RegisterProperty("Nozzle Offset", &nozzleOffset_);
+    RegisterProperty("Idle Animation Path", &idleAnimationPath_);
+    RegisterProperty("Launch Animation Path", &launchAnimationPath_);
+    RegisterProperty("Launch Anim Offset Rotation", &launchAnimOffsetRotation_);
+    RegisterProperty("Idle Foot Offset", &idleFootOffset_);
+    RegisterProperty("Idle Toe Offset", &idleToeOffset_);
     RegisterProperty("Charge SE Path", &chargeSePath_);
     RegisterProperty("Debris Shatter SE Path", &debrisShatterSePath_);
     RegisterProperty("Player Boost SE Path", &playerBoostSePath_);
@@ -155,6 +167,25 @@ void TitleSceneDirectorComponent::CacheEntities() {
             if (auto t = shipObj->GetTransform()) {
                 initialShipPos_ = t->GetPosition();
                 initialShipRot_ = t->GetRotation();
+                initialShipRotQuat_ = t->GetRotationQuat();
+            }
+        }
+    }
+
+    // 人型キャラクター用 AnimatorComponent の初期セットアップ
+    // ※ 飛行時のルートボーン前傾は PlayLayer での1フレーム即スナップを避け、SetLaunchPitchWeight() で滑らかに補間する
+    if (!hasConfiguredAnimator_) {
+        if (auto shipObj = shipObj_.lock()) {
+            if (auto* animator = shipObj->GetComponent<Irufemi::AnimatorComponent>()) {
+                if (!launchAnimationPath_.empty()) {
+                    animator->SetAnimationRotationOffset(launchAnimationPath_, {0.0f, 0.0f, 0.0f});
+                }
+                if (!idleAnimationPath_.empty()) {
+                    animator->SetAnimationRotationOffset(idleAnimationPath_, {0.0f, 0.0f, 0.0f});
+                }
+                SetLaunchPitchWeight(0.0f);
+                SetIdleFootFloatWeight(1.0f);
+                hasConfiguredAnimator_ = true;
             }
         }
     }
@@ -329,23 +360,158 @@ void TitleSceneDirectorComponent::SetupThrusterEffect() {
         shipObj_ = shipObj;
     }
 
-    // GameSceneと全く同じ player_thruster_effect.json をノズル位置にアタッチ生成
-    auto thruster = shipObj->Instantiate(thrusterEffectPrefabPath_, nozzleOffset_, true);
+    // 1. まず HeroShip 配下（PlayerVFXRoot -> PlayerThrusterRoot /
+    // GravityCastPulseRoot）に事前アタッチ済みの常駐リグを再帰探索
+    std::shared_ptr<Irufemi::GameObject> thruster = nullptr;
+    std::function<void(const Irufemi::GameObject&)> findVfxNodes = [&](const Irufemi::GameObject& node) {
+        for (const auto& child : node.GetChildren()) {
+            if (!child || child->IsDestroyed()) {
+                continue;
+            }
+            if (!thruster && (child->GetName() == "PlayerThrusterRoot" ||
+                              child->GetSourcePrefabPath().find("player_gravity_aura_effect") != std::string::npos)) {
+                thruster = child;
+            }
+            if (gravityPulseObj_.expired() &&
+                (child->GetName() == "GravityCastPulseRoot" ||
+                 child->GetSourcePrefabPath().find("player_gravity_cast_pulse") != std::string::npos)) {
+                gravityPulseObj_ = child;
+            }
+            findVfxNodes(*child);
+        }
+    };
+    findVfxNodes(*shipObj);
+
+    // 2. 事前アタッチが無いシーンのみフォールバック動的生成
+    if (!thruster) {
+        thruster = shipObj->Instantiate(thrusterEffectPrefabPath_, nozzleOffset_, true);
+        if (thruster) {
+            thruster->SetIsSerializable(false); // シーン保存時の汚染防止
+            thruster->SetHideInHierarchy(true);
+        }
+    }
+
     if (thruster) {
-        thruster->SetIsSerializable(false); // シーン保存時の汚染防止
-        thruster->SetHideInHierarchy(true);
         thrusterObj_ = thruster;
         currentThrusterScaleZ_ = 0.85f;
         targetThrusterScaleZ_ = 0.85f;
 
-        if (auto transform = thruster->GetTransform()) {
-            transform->SetScale({1.0f, 1.0f, currentThrusterScaleZ_});
-        }
-
-        // タイトル画面で確実にスラスター粒子を点火
+        // タイトル画面で確実に反重力オーラ粒子を点火
         auto emitters = thruster->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
         for (auto pe : emitters) {
-            pe->Play();
+            if (pe) {
+                pe->Restart(false);
+            }
+        }
+    }
+}
+
+void TitleSceneDirectorComponent::SetIdleFootFloatWeight(float weight) {
+    currentFootFloatWeight_ = std::clamp(weight, 0.0f, 1.0f);
+    auto shipObj = shipObj_.lock();
+    if (!shipObj) {
+        return;
+    }
+    auto* animator = shipObj->GetComponent<Irufemi::AnimatorComponent>();
+    if (!animator) {
+        return;
+    }
+
+    if (currentFootFloatWeight_ <= 0.001f) {
+        animator->ClearBoneRotationOffset("mixamorig:LeftFoot");
+        animator->ClearBoneRotationOffset("mixamorig:RightFoot");
+        animator->ClearBoneRotationOffset("mixamorig:LeftToeBase");
+        animator->ClearBoneRotationOffset("mixamorig:RightToeBase");
+        return;
+    }
+
+    // 待機中の無重力呼吸に合わせて足首をわずかに揺らす（自然な浮遊感）
+    const float sway = std::sin(idleTimer_ * 1.6f) * 0.045f * currentFootFloatWeight_;
+    const Irufemi::Vector3 leftFootEuler{idleFootOffset_.x * currentFootFloatWeight_ + sway,
+                                         idleFootOffset_.y * currentFootFloatWeight_,
+                                         idleFootOffset_.z * currentFootFloatWeight_};
+    const Irufemi::Vector3 rightFootEuler{idleFootOffset_.x * currentFootFloatWeight_ - sway * 0.8f,
+                                          -idleFootOffset_.y * currentFootFloatWeight_,
+                                          -idleFootOffset_.z * currentFootFloatWeight_};
+    const Irufemi::Vector3 toeEuler{idleToeOffset_.x * currentFootFloatWeight_,
+                                    idleToeOffset_.y * currentFootFloatWeight_,
+                                    idleToeOffset_.z * currentFootFloatWeight_};
+
+    animator->SetBoneRotationOffset("mixamorig:LeftFoot", Irufemi::Math::ToQuaternionFromEuler(leftFootEuler));
+    animator->SetBoneRotationOffset("mixamorig:RightFoot", Irufemi::Math::ToQuaternionFromEuler(rightFootEuler));
+    animator->SetBoneRotationOffset("mixamorig:LeftToeBase", Irufemi::Math::ToQuaternionFromEuler(toeEuler));
+    animator->SetBoneRotationOffset("mixamorig:RightToeBase", Irufemi::Math::ToQuaternionFromEuler(toeEuler));
+}
+
+void TitleSceneDirectorComponent::TransitionToLaunchPose(float fadeDuration) {
+    if (hasTransitionedToLaunchPose_ || launchAnimationPath_.empty()) {
+        return;
+    }
+    auto shipObj = shipObj_.lock();
+    if (!shipObj) {
+        return;
+    }
+    if (auto* animator = shipObj->GetComponent<Irufemi::AnimatorComponent>()) {
+        // ルートボーン回転は1フレームスナップを防ぎ、SetLaunchPitchWeight() 側でクロスフェードと同期補間する
+        animator->SetAnimationRotationOffset(launchAnimationPath_, {0.0f, 0.0f, 0.0f});
+        animator->PlayLayer(0, launchAnimationPath_, true, fadeDuration, 0.0f, 1.0f);
+        hasTransitionedToLaunchPose_ = true;
+    }
+}
+
+void TitleSceneDirectorComponent::SetLaunchPitchWeight(float weight) {
+    const float w = std::clamp(weight, 0.0f, 1.0f);
+    auto shipObj = shipObj_.lock();
+    if (!shipObj) {
+        return;
+    }
+    auto* animator = shipObj->GetComponent<Irufemi::AnimatorComponent>();
+    if (!animator) {
+        return;
+    }
+
+    const std::string& rootBone = animator->GetRootBoneName();
+    if (rootBone.empty()) {
+        return;
+    }
+
+    if (w <= 0.001f) {
+        animator->ClearBoneRotationOffset(rootBone);
+        return;
+    }
+
+    const Irufemi::Vector3 euler{launchAnimOffsetRotation_.x * w, launchAnimOffsetRotation_.y * w,
+                                 launchAnimOffsetRotation_.z * w};
+    animator->SetBoneRotationOffset(rootBone, Irufemi::Math::ToQuaternionFromEuler(euler));
+}
+
+void TitleSceneDirectorComponent::TriggerShipGravityPulse() {
+    auto shipObj = shipObj_.lock();
+    auto pulseRoot = gravityPulseObj_.lock();
+    if (!shipObj || !pulseRoot || pulseRoot->IsDestroyed()) {
+        return;
+    }
+
+    if (auto* skinned = shipObj->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
+        if (auto handWorldPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
+            if (auto* pulseTransform = pulseRoot->GetTransform()) {
+                Irufemi::Vector3 localPos = *handWorldPos;
+                if (auto parentObj = pulseRoot->GetParent()) {
+                    if (auto* parentTransform = parentObj->GetTransform()) {
+                        Irufemi::Matrix4x4 invParentWorld = Irufemi::Math::Inverse(parentTransform->GetWorldMatrix());
+                        localPos = Irufemi::Math::Transform(*handWorldPos, invParentWorld);
+                    }
+                }
+                pulseTransform->SetPosition(localPos);
+                pulseTransform->CheckAndComputeMatrix();
+            }
+        }
+    }
+
+    pulseRoot->SetIsActive(true);
+    for (auto* pe : pulseRoot->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
+        if (pe) {
+            pe->Restart(false);
         }
     }
 }
@@ -403,7 +569,7 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
     // 2. 残りの小惑星群（41基）は既存通り優雅に宇宙へスライド流出（Afterglowの美しさを完全維持）
     TriggerDebrisExplosion();
 
-    // 3. 音響の多重レイヤー同時炸裂！（登録プロパティ変数を参照）
+    // 3. 多重レイヤーSEを同時再生（登録プロパティ変数を参照）
     if (auto engine = GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             // A: 爆砕重低音
@@ -457,14 +623,15 @@ void TitleSceneDirectorComponent::UpdateIdling(float deltaTime) {
     auto shipTransform = GetShipTransform();
     auto cameraTransform = GetCameraTransform();
 
-    // 2. 自機のホバリング浮遊（上下微動 + ロール揺らぎ）
+    // 2. 自機のホバリング浮遊（上下微動 + クォータニオン基準のロール/ピッチ揺らぎ：180°向きでも象限反転しない）
     if (shipTransform) {
         float hoverY = initialShipPos_.y + std::sin(idleTimer_ * 1.8f) * 0.07f;
-        float rollZ = initialShipRot_.z + std::sin(idleTimer_ * 1.2f) * 0.035f;
-        float pitchX = initialShipRot_.x + std::cos(idleTimer_ * 1.5f) * 0.020f;
+        float rollDelta = std::sin(idleTimer_ * 1.2f) * 0.035f;
+        float pitchDelta = std::cos(idleTimer_ * 1.5f) * 0.020f;
+        Irufemi::Quaternion swayQuat = Irufemi::Math::ToQuaternionFromEuler({pitchDelta, 0.0f, rollDelta});
 
         shipTransform->SetPosition({initialShipPos_.x, hoverY, initialShipPos_.z});
-        shipTransform->SetRotation({pitchX, initialShipRot_.y, rollZ});
+        shipTransform->SetRotationQuat(Irufemi::Math::Multiply(initialShipRotQuat_, swayQuat));
     }
 
     // 3. カメラの呼吸揺れ
@@ -474,16 +641,9 @@ void TitleSceneDirectorComponent::UpdateIdling(float deltaTime) {
         cameraTransform->SetPosition({swayX, swayY, initialCameraPos_.z});
     }
 
-    // 4. 自機スラスターの呼吸脈動（GameSceneアイドル時と完全準拠）
-    targetThrusterScaleZ_ = 0.85f + std::sin(idleTimer_ * 2.2f) * 0.10f;
-    float lerpFactor = 1.0f - std::exp(-10.0f * deltaTime);
-    currentThrusterScaleZ_ = std::lerp(currentThrusterScaleZ_, targetThrusterScaleZ_, lerpFactor);
-
-    if (auto thruster = thrusterObj_.lock()) {
-        if (auto t = thruster->GetTransform()) {
-            t->SetScale({1.0f, 1.0f, currentThrusterScaleZ_});
-        }
-    }
+    // 4. 無重力浮遊の足首微動
+    (void)deltaTime;
+    SetIdleFootFloatWeight(1.0f);
 }
 
 void TitleSceneDirectorComponent::UpdateAsteroidSimulation(float deltaTime) {
@@ -655,16 +815,6 @@ void TitleSceneDirectorComponent::UpdateLaunchSequence(float deltaTime) {
 
     // 出撃加速・離脱時の動的シネマティック・ポストプロセス更新
     UpdateLaunchPostProcess(deltaTime);
-
-    // スラスターのスケールを急峻に追従
-    float lerpFactor = 1.0f - std::exp(-18.0f * deltaTime);
-    currentThrusterScaleZ_ = std::lerp(currentThrusterScaleZ_, targetThrusterScaleZ_, lerpFactor);
-
-    if (auto thruster = thrusterObj_.lock()) {
-        if (auto transform = thruster->GetTransform()) {
-            transform->SetScale({1.0f, 1.0f, currentThrusterScaleZ_});
-        }
-    }
 }
 
 void TitleSceneDirectorComponent::UpdateLaunchPostProcess(float deltaTime) {

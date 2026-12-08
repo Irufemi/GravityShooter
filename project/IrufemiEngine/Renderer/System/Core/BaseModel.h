@@ -385,15 +385,13 @@ public: // ゲッター・セッター
      */
     [[deprecated("Use SetCustomPSO(const std::string&, ...) instead to ensure resource safety.")]]
     void SetCustomPSO(ID3D12PipelineState* pso) {
-        for (auto& res : meshResources_) {
-            if (res) {
-                res->SetCustomPSO(pso);
-            }
-        }
+        customPSOName_.clear();
+        customPSOPtr_ = pso;
+        ApplyCustomRenderStateToMeshes();
     }
     /**
      * @brief CustomPSO を設定する（名前指定・推奨）。
-     * @param[in] psoName 設定する PSO 名
+     * @param[in] psoName 設定する PSO 名（空文字の場合は解除）
      * @param[in] blend ブレンドモード
      * @param[in] depth 深度設定
      * @param[in] cull カリングモード
@@ -401,21 +399,51 @@ public: // ゲッター・セッター
     void SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend = Irufemi::BlendMode::kBlendModeNormal,
                       PSOManager::DepthWrite depth = PSOManager::DepthWrite::Enable,
                       PSOManager::CullMode cull = PSOManager::CullMode::Back) {
-        for (auto& res : meshResources_) {
-            if (res) {
-                res->SetCustomPSO(psoName, blend, depth, cull);
-            }
-        }
+        customPSOPtr_ = nullptr;
+        customPSOName_ = psoName;
+        customBlend_ = blend;
+        customDepth_ = depth;
+        customCull_ = cull;
+        ApplyCustomRenderStateToMeshes();
+    }
+    /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す。
+     */
+    void ClearCustomPSO() {
+        customPSOName_.clear();
+        customPSOPtr_ = nullptr;
+        ApplyCustomRenderStateToMeshes();
     }
     /**
      * @brief CustomCBVAddress を設定する。
      * @param[in] addr 設定する CustomCBVAddress の値
      */
     void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
+        customCBVAddress_ = addr;
         for (auto& res : meshResources_) {
             if (res) {
                 res->SetCustomCBVAddress(addr);
             }
+        }
+    }
+
+protected:
+    /**
+     * @brief 保持しているカスタム PSO / CBV 設定を全メッシュリソースへ反映する（非同期ロード完了後にも使用）
+     */
+    void ApplyCustomRenderStateToMeshes() {
+        for (auto& res : meshResources_) {
+            if (!res) {
+                continue;
+            }
+            if (!customPSOName_.empty()) {
+                res->SetCustomPSO(customPSOName_, customBlend_, customDepth_, customCull_);
+            } else if (customPSOPtr_) {
+                res->SetCustomPSO(customPSOPtr_);
+            } else {
+                res->ClearCustomPSO();
+            }
+            res->SetCustomCBVAddress(customCBVAddress_);
         }
     }
 
@@ -444,6 +472,14 @@ protected: // メンバ変数
 
     // --- 描画リソース ---
     std::vector<std::unique_ptr<Object3DResource>> meshResources_;
+
+    // --- カスタム描画設定（非同期モデルロード完了前に設定されても保持・自動適用） ---
+    std::string customPSOName_;
+    Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
+    PSOManager::DepthWrite customDepth_ = PSOManager::DepthWrite::Enable;
+    PSOManager::CullMode customCull_ = PSOManager::CullMode::Back;
+    ID3D12PipelineState* customPSOPtr_ = nullptr;
+    D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
 
     // 変換行列用リソース (全メッシュ共有)
     uint32_t transformCbIndex_ = static_cast<uint32_t>(-1);

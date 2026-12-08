@@ -70,6 +70,7 @@ private:
     };
 
     int maxBullets_ = kDefaultMaxBullets;
+    int bulletDamage_ = 8; ///< プレイヤー命中時のダメージ量
     float defaultLifeTime_ = kDefaultLifeTime;
     Irufemi::Vector3 bulletScale_ = {0.5f, 0.5f, 0.5f};
     float hitRadius_ = kDefaultHitRadius;

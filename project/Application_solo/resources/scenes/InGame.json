@@ -208,6 +208,71 @@
                 24.0,
                 23.0,
                 1980.0
+              ],
+              [
+                25.0,
+                22.200000762939453,
+                2036.5999755859375
+              ],
+              [
+                21.5,
+                21.0,
+                2093.199951171875
+              ],
+              [
+                14.5,
+                19.600000381469727,
+                2149.800048828125
+              ],
+              [
+                5.5,
+                18.399999618530273,
+                2206.39990234375
+              ],
+              [
+                -3.5,
+                17.799999237060547,
+                2263.0
+              ],
+              [
+                -10.0,
+                18.0,
+                2319.60009765625
+              ],
+              [
+                -14.0,
+                18.600000381469727,
+                2376.199951171875
+              ],
+              [
+                -12.0,
+                19.399999618530273,
+                2432.800048828125
+              ],
+              [
+                -5.0,
+                20.0,
+                2489.39990234375
+              ],
+              [
+                4.0,
+                19.600000381469727,
+                2546.0
+              ],
+              [
+                10.0,
+                18.799999237060547,
+                2602.60009765625
+              ],
+              [
+                6.0,
+                18.200000762939453,
+                2659.199951171875
+              ],
+              [
+                0.0,
+                18.0,
+                2715.800048828125
               ]
             ]
           },
@@ -221,6 +286,37 @@
     {
       "children": [
         {
+          "children": [
+            {
+              "components": [
+                {
+                  "data": {
+                    "inheritScale": true,
+                    "position": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "rotation": [
+                      0.0,
+                      -0.0,
+                      0.0
+                    ],
+                    "scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ]
+                  },
+                  "type": "TransformComponent"
+                }
+              ],
+              "instanceId": 9487629794121168707,
+              "name": "PlayerVFXRoot",
+              "prefabPath": "resources/prefabs/player_vfx_suite.json",
+              "tag": "Untagged"
+            }
+          ],
           "components": [
             {
               "data": {
@@ -245,13 +341,46 @@
             },
             {
               "data": {
-                "modelName": "resources/model/PlayerCraft/PlayerCraft.obj"
+                "Model File": "resources/model/PlayerCharacter/T-Pose.gltf",
+                "isCullingEnabled": false,
+                "isVisible": true,
+                "localOffsetPosition": [
+                  0.0,
+                  -0.8999999761581421,
+                  0.0
+                ],
+                "localOffsetRotation": [
+                  0.0,
+                  3.1415927410125732,
+                  0.0
+                ],
+                "localOffsetScale": [
+                  1.5,
+                  1.5,
+                  1.5
+                ]
               },
-              "type": "MeshRendererComponent"
+              "type": "SkinnedMeshRendererComponent"
+            },
+            {
+              "data": {
+                "Apply Root Motion": false,
+                "Default Animation": "resources/model/PlayerCharacter/Flying.gltf",
+                "Default Animation Offset Rotation": [
+                  0.44999998807907104,
+                  0.0,
+                  0.0
+                ],
+                "Fade Duration": 0.20000000298023224,
+                "Playback Speed": 1.0,
+                "Root Bone Name": "mixamorig:Hips"
+              },
+              "type": "AnimatorComponent"
             },
             {
               "data": {
                 "Acceleration": 55.0,
+                "BaseFlightPitch": 0.0,
                 "Friction": 10.0,
                 "HoverAmplitude": 0.30000001192092896,
                 "HoverFrequency": 2.0,
@@ -278,8 +407,8 @@
                 "Max Orbit Count": 10,
                 "No Lock Throw Dist": 1000.0,
                 "Orbit Angle Max": 6.28000020980835,
-                "Orbit Radius Max": 4.0,
-                "Orbit Radius Min": 2.0,
+                "Orbit Radius Max": 3.0,
+                "Orbit Radius Min": 1.7000000476837158,
                 "Pull Radius": 100.0,
                 "Status Data Path": "resources/GameData/PlayerStatus.json",
                 "Throw Interval": 0.15000000596046448
@@ -310,6 +439,7 @@
               "data": {
                 "Flash Duration": 1.0,
                 "Flash Interval": 0.05000000074505806,
+                "Hit Reaction Animation Path": "",
                 "Shake Intensity": 1.0
               },
               "type": "PlayerDamageVisualizerComponent"
@@ -321,7 +451,7 @@
                 "Nozzle Offset": [
                   0.0,
                   0.0,
-                  -0.47999998927116394
+                  0.0
                 ]
               },
               "type": "PlayerThrusterVisualizerComponent"
@@ -427,6 +557,7 @@
         },
         {
           "data": {
+            "Is Looping": false,
             "Speed": 15.0,
             "Target Path": 8865338349013935913
           },
@@ -463,7 +594,7 @@
         {
           "data": {
             "Density Scale": 1.0,
-            "Fade End Dist": 2200.0,
+            "Fade End Dist": 2500.0,
             "Fade Start Dist": 400.0,
             "Rail Speed": 35.0,
             "Soft Range": 4.0,
@@ -512,6 +643,9 @@
             "Boss Shield Radius": 8.0,
             "Camera Shake Duration(Frames)": 10,
             "Camera Shake Intensity": 0.5,
+            "Capture Ripple Duration": 0.3400000035762787,
+            "Capture Ripple Intensity": 0.0949999988079071,
+            "Capture Ripple Radius": 1.7999999523162842,
             "Catch Distance Sq": 25.0,
             "Debris Aura Scale": [
               2.200000047683716,
@@ -519,11 +653,11 @@
               2.200000047683716
             ],
             "Debris Base Scale": [
-              0.5,
-              0.5,
-              0.5
+              0.8500000238418579,
+              0.8500000238418579,
+              0.8500000238418579
             ],
-            "Debris Collider Radius": 0.5,
+            "Debris Collider Radius": 0.6499999761581421,
             "Debris Damage (Boss)": 10.0,
             "Debris Damage (Enemy)": 100.0,
             "Debris Orbit Radius": 2.0,
@@ -538,6 +672,9 @@
               0.4000000059604645
             ],
             "Max Throw Distance": 1500.0,
+            "Orbit Aura Scale Ratio": 0.5799999833106995,
+            "Orbit Back Z Scale": 0.550000011920929,
+            "Orbit Scale Multiplier": 0.44999998807907104,
             "Player Aura Color": [
               0.0,
               0.800000011920929,
@@ -546,7 +683,8 @@
             ],
             "Recycle Behind Distance": 25.0,
             "Supply Check Interval": 0.5,
-            "Target Field Count": 30
+            "Target Field Count": 12,
+            "Thrown Scale Multiplier": 1.0499999523162842
           },
           "type": "DebrisManagerComponent"
         }
@@ -2243,6 +2381,7 @@
         },
         {
           "data": {
+            "Auto Activate On Start": false,
             "Beam Offset Y": 0.0,
             "Beam Offset Z": 4.0,
             "Initial Drone Count": 10,
@@ -2578,10 +2717,12 @@
         {
           "data": {
             "Boss Explosion Effect Path": "resources/prefabs/boss_explosion_effect.json",
+            "Debris Trail Effect Path": "resources/prefabs/debris_trail_effect.json",
             "Dust Effect Path": "resources/prefabs/debris_dust_effect.json",
             "Enemy Explosion Effect Path": "resources/prefabs/enemy_explosion_effect.json",
+            "Gravity Cast Pulse Effect Path": "resources/prefabs/player_gravity_cast_pulse.json",
             "Hit Effect Path": "resources/prefabs/normal_attack_hit_effect.json",
-            "Thruster Effect Path": "resources/prefabs/player_thruster_effect.json"
+            "Thruster Effect Path": "resources/prefabs/player_gravity_aura_effect.json"
           },
           "type": "EffectManagerComponent"
         }
@@ -2808,6 +2949,7 @@
                   1.0,
                   1.0
                 ],
+                "Bullet Damage": 8,
                 "Bullet Model Path": "resources/model/BossDroneBullet/BossDroneBullet.obj",
                 "Bullet Prefab Path": "resources/prefabs/BossBullet.json",
                 "Bullet Scale": [
@@ -2906,9 +3048,12 @@
         },
         {
           "data": {
+            "Boss Escape Distance": 2500.0,
             "Result Time Scale": 0.10000000149011612,
             "Target Boss Name": "Boss",
-            "Target Player Name": "Player"
+            "Target Player Name": "Player",
+            "Warning 10s Distance": 2350.0,
+            "Warning 30s Distance": 2050.0
           },
           "type": "GameLoopManagerComponent"
         },

@@ -368,7 +368,7 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
                                                  pendingColor_);
         }
     } else if (transitionPhase_ == TransitionPhase::Opening) {
-        // Openingフェーズ：新シーンの描画が裏で開始され、ローディング画面が0.5秒かけて優美にフェードアウト
+        // Openingフェーズ：新シーンの描画を開始しつつ、ローディング画面を0.5秒かけてフェードアウト
         loadingDismissTimer_ += engine_->GetRealDeltaTime();
         float fadeProgress =
             (loadingFadeDuration_ > 0.001f) ? (std::min)(1.0f, loadingDismissTimer_ / loadingFadeDuration_) : 1.0f;
@@ -514,6 +514,15 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
         return;
     }
 
+    // 先行する非同期初期化タスクが存在する場合は完了を待機して多重起動・リソース競合を防止
+    if (initFuture_.valid()) {
+        initFuture_.wait();
+        try {
+            initFuture_.get();
+        } catch (...) {
+        }
+    }
+
     auto tMainStart = std::chrono::steady_clock::now();
     Factory factory = it->second;
     Key previousScene = GetCurrent();
@@ -522,23 +531,35 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
     wasLoading_ = false;
     engine_->SetTimeScale(1.0f); // 時間の進みをリセット
 
+    // 退場シーン側の音声維持ポリシーは sceneStack_ を破棄する前に確定させる
+    bool shouldStopSE = true;
+    if (!sceneStack_.empty() && sceneStack_.back().scene) {
+        shouldStopSE = sceneStack_.back().scene->ShouldStopSEOnTransition();
+    }
+
     // --- 【重要】---
     // シーン破棄前に、現在溜まっている描画・コンピュートタスクを破棄する。
     engine_->GetDrawManager()->ClearAllQueues();
 
-    // 旧シーンが最後にGPUへ提出した描画タスクのフェンス値を確定させるため、
-    // メインキューにSignalをエンキュー（メインスレッド側は待機せず0.00msで即復帰）
-    uint64_t retiredFenceValue = 0;
-    if (auto dxCommon = engine_->GetDirectXCommon()) {
-        if (auto queue = dxCommon->GetCommandQueue()) {
-            retiredFenceValue = dxCommon->IncrementGlobalFence();
-            queue->Signal(dxCommon->GetFence(), retiredFenceValue);
+    // 一線級エンジン（UE5 GameThread + D3D12 Deferred Deletion Queue）標準設計:
+    // ゲームオブジェクトの論理破棄（OnExit / Finalize / OnDestroy）はメインスレッド上で安全に完結させ、
+    // GPUリソースおよびディスクリプタの実体解放は DirectXCommon::ReleaseAfterFence / FreeAfterFence により
+    // GPUフェンス完了後まで自動遅延させる（WaitForGPU によるブロッキングとワーカースレッド競合を両方根絶）。
+    if (!sceneStack_.empty()) {
+        auto tTeardown0 = std::chrono::steady_clock::now();
+        for (auto rit = sceneStack_.rbegin(); rit != sceneStack_.rend(); ++rit) {
+            rit->scene->OnExit();
+            rit->scene->Finalize();
         }
+        sceneStack_.clear();
+        auto msTeardown =
+            std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tTeardown0).count();
+        Log::OutPutLog(
+            std::cout,
+            std::format(
+                "[SceneManager-Perf] [MainThread] Scene teardown finished in: {:.2f}ms (Deferred GPU release)\n",
+                msTeardown));
     }
-
-    // 旧シーンスタックの所有権をワーカースレッドへオフロード（メインスレッドの処理コスト: 0.00ms）
-    auto retiringScenes = std::make_shared<std::vector<SceneStackItem>>(std::move(sceneStack_));
-    sceneStack_.clear();
 
     // 次のシーンへ行く前にパーティクルの状態をクリア
     if (engine_->GetVoxelParticleManager()) {
@@ -565,14 +586,8 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
 
     // シーン切り替え時に前シーン・遷移演出の残留SEを確実に停止・破棄（新シーンへの音漏れを根絶）
     // ※ただし、退場するシーンが音声維持を要求している場合（Titleからの出撃など）は、シームレスな出撃ジェット音の突入同期を保護・維持する
-    if (engine_->GetAudioManager()) {
-        bool shouldStopSE = true;
-        if (!sceneStack_.empty() && sceneStack_.back().scene) {
-            shouldStopSE = sceneStack_.back().scene->ShouldStopSEOnTransition();
-        }
-        if (shouldStopSE) {
-            engine_->GetAudioManager()->StopCategory(Irufemi::AudioCategory::SE);
-        }
+    if (engine_->GetAudioManager() && shouldStopSE) {
+        engine_->GetAudioManager()->StopCategory(Irufemi::AudioCategory::SE);
     }
 
     // シーン切り替え時に流体シミュレーションの残存運動量・渦を完全にゼロクリア（シーン間での速度累積バグを根絶）
@@ -584,37 +599,12 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
         std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tMainStart).count();
     Log::OutPutLog(
         std::cout,
-        std::format(
-            "[SceneManager-Perf] StartAsyncInitialize MainThread handoff took: {:.2f}ms (Zero main-thread blocking)\n",
-            msMainTearDown));
+        std::format("[SceneManager-Perf] StartAsyncInitialize MainThread handoff took: {:.2f}ms (Zero GPU blocking)\n",
+                    msMainTearDown));
 
-    initFuture_ = std::async(std::launch::async, [this, factory, next, retiringScenes, retiredFenceValue]() {
+    initFuture_ = std::async(std::launch::async, [this, factory, next]() {
         auto tWorker0 = std::chrono::steady_clock::now();
         Log::OutPutLog(std::cout, "[SceneManager-Perf] [WorkerThread] Start async loading for: " + next + "\n");
-
-        // 旧シーンの非同期破棄（メインスレッドの描画ループを一切止めずにバックグラウンドで安全に解体）
-        if (retiringScenes && !retiringScenes->empty()) {
-            auto tTeardown0 = std::chrono::steady_clock::now();
-
-            // 一線級エンジン（AAA）標準の Asynchronous Fence-Guarded Destruction:
-            // メインスレッドのローディング画面描画（60fps）を一切止めずに、
-            // GPUが旧シーンの全リソース（定数バッファ・メッシュ等）を使い終えるまでワーカースレッド側で安全に非同期待機
-            if (auto dxCommon = engine_->GetDirectXCommon()) {
-                dxCommon->WaitForFenceValue(retiredFenceValue, 1000);
-            }
-
-            for (auto it = retiringScenes->rbegin(); it != retiringScenes->rend(); ++it) {
-                it->scene->OnExit();
-                it->scene->Finalize();
-            }
-            retiringScenes->clear();
-            auto msTeardown =
-                std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tTeardown0).count();
-            Log::OutPutLog(
-                std::cout,
-                std::format("[SceneManager-Perf] [WorkerThread] Async scene teardown finished in: {:.2f}ms\n",
-                            msTeardown));
-        }
 
         // 新しいシーンを生成
         auto newScene = factory();

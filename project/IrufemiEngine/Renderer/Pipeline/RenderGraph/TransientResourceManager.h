@@ -9,6 +9,28 @@ class DirectXCommon;
 }
 
 /**
+ * @struct TransientMemoryStats
+ * @brief 一時リソースヒープのエイリアシング効果を示す1フレーム分のメモリ統計
+ */
+struct TransientMemoryStats {
+    uint64_t heapSizeBytes = 0;       ///< 確保済み専用ヒープ総容量（バイト）
+    uint64_t totalUnaliasedBytes = 0; ///< エイリアシング無しと仮定した場合の単純合計VRAM（バイト）
+    uint64_t aliasedPeakBytes = 0;    ///< エイリアシング適用後の実ピークオフセット（バイト）
+    uint32_t activeResourceCount = 0; ///< 当該フレームでアクティブだった一時リソース数
+
+    /**
+     * @brief エイリアシングによるVRAM削減率（0.0〜100.0%）を算出する
+     * @return 削減率（%）
+     */
+    double GetSavingsPercent() const {
+        if (totalUnaliasedBytes == 0 || aliasedPeakBytes >= totalUnaliasedBytes) {
+            return 0.0;
+        }
+        return (1.0 - static_cast<double>(aliasedPeakBytes) / static_cast<double>(totalUnaliasedBytes)) * 100.0;
+    }
+};
+
+/**
  * @class TransientResourceManager
  * @brief エイリアシング（メモリ再利用）を利用した一時的リソースアロケータ
  * @details 巨大なヒープを1つ確保し、そこに重ならないようテクスチャを配置（PlacedResource）することでVRAMを節約します。
@@ -67,6 +89,12 @@ public:
     uint64_t GetHeapSize() const {
         return heapSize_;
     }
+
+    /**
+     * @brief 現在フレームの一時リソースエイリアシング統計を集計・取得する（読み取り専用）
+     * @return 一時リソースメモリ統計
+     */
+    TransientMemoryStats GetCurrentFrameStats() const;
 
 #ifdef USE_IMGUI
     /**

@@ -9,6 +9,7 @@
 #include <limits>
 #include <cmath>
 #include "Resource/Model/AssimpMutex.h"
+#include "Resource/Model/AssimpIOSystem.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
 
@@ -106,6 +107,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     std::lock_guard<std::mutex> lock(Irufemi::AssimpMutex::Get());
     Assimp::Importer importer;
+    importer.SetIOHandler(new AssimpIOSystem());
     Log::OutPutLog(std::cout, "[ModelImporter] Assimp ReadFile START: " + filePath + "\n");
     const aiScene* scene = importer.ReadFile(filePath.c_str(), flags);
     Log::OutPutLog(std::cout, "[ModelImporter] Assimp ReadFile FINISH: " + filePath + "\n");
@@ -133,39 +135,97 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         out.environmentCoefficient = 0.0f;
         out.uvTransform = Irufemi::Math::MakeAffineMatrix({1.0f, 1.0f, 1.0f}, Irufemi::Vector3{0, 0, 0}, {0, 0, 0});
 
-        if (m->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
-            aiString texPath;
-            if (m->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == aiReturn_SUCCESS) {
-                std::string p = texPath.C_Str();
-                if (!p.empty() && p[0] != '*') {
-                    std::filesystem::path modelPath(filePath);
-                    std::filesystem::path texturePath = modelPath.parent_path() / p;
-                    out.textureFilePath = texturePath.string();
-                    std::replace(out.textureFilePath.begin(), out.textureFilePath.end(), '\\', '/');
+        // 1. BaseColor / Diffuse テクスチャの探索 (あらゆるTextureTypeを網羅)
+        std::vector<aiTextureType> colorTypes = {aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_UNKNOWN,
+                                                 aiTextureType_EMISSIVE};
+        for (auto tt : colorTypes) {
+            if (m->GetTextureCount(tt) > 0) {
+                aiString texPath;
+                if (m->GetTexture(tt, 0, &texPath) == aiReturn_SUCCESS) {
+                    std::string p = texPath.C_Str();
+                    if (!p.empty() && p[0] != '*') {
+                        std::filesystem::path modelPath(filePath);
+                        std::filesystem::path texturePath = modelPath.parent_path() / p;
+                        if (std::filesystem::exists(texturePath)) {
+                            out.textureFilePath = texturePath.string();
+                            std::replace(out.textureFilePath.begin(), out.textureFilePath.end(), '\\', '/');
+                            break;
+                        }
+                    }
                 }
             }
         }
 
-        if (m->GetTextureCount(aiTextureType_NORMALS) > 0 || m->GetTextureCount(aiTextureType_HEIGHT) > 0) {
-            aiString texPath;
-            if (m->GetTexture(aiTextureType_NORMALS, 0, &texPath) == aiReturn_SUCCESS ||
-                m->GetTexture(aiTextureType_HEIGHT, 0, &texPath) == aiReturn_SUCCESS) {
-                std::string p = texPath.C_Str();
-                if (!p.empty() && p[0] != '*') {
-                    std::filesystem::path modelPath(filePath);
-                    std::filesystem::path texturePath = modelPath.parent_path() / p;
-                    out.normalMapFilePath = texturePath.string();
-                    std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
+        // 2. Normal Map の探索
+        std::vector<aiTextureType> normalTypes = {aiTextureType_NORMALS, aiTextureType_HEIGHT,
+                                                  aiTextureType_NORMAL_CAMERA};
+        for (auto nt : normalTypes) {
+            if (m->GetTextureCount(nt) > 0) {
+                aiString texPath;
+                if (m->GetTexture(nt, 0, &texPath) == aiReturn_SUCCESS) {
+                    std::string p = texPath.C_Str();
+                    if (!p.empty() && p[0] != '*') {
+                        std::filesystem::path modelPath(filePath);
+                        std::filesystem::path texturePath = modelPath.parent_path() / p;
+                        if (std::filesystem::exists(texturePath)) {
+                            out.normalMapFilePath = texturePath.string();
+                            std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
+                            break;
+                        }
+                    }
                 }
             }
         }
 
-        aiColor3D kd;
-        if (m->Get(AI_MATKEY_COLOR_DIFFUSE, kd) == aiReturn_SUCCESS) {
-            out.color.x = kd.r;
-            out.color.y = kd.g;
-            out.color.z = kd.b;
-            out.color.w = 1.0f;
+        // 3. ディレクトリ内の同名/PBRテクスチャの自動フォールバック検出 (Tripo /
+        // Mixamo等でマテリアルリンクが外れていた場合の安全網)
+        std::filesystem::path modelDir = std::filesystem::path(filePath).parent_path();
+        if (out.textureFilePath.empty() && std::filesystem::exists(modelDir)) {
+            for (const auto& entry : std::filesystem::directory_iterator(modelDir)) {
+                if (entry.is_regular_file()) {
+                    std::string fname = entry.path().filename().string();
+                    std::string lowerName = fname;
+                    std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+                    if (lowerName.find("basecolor") != std::string::npos ||
+                        lowerName.find("base_color") != std::string::npos ||
+                        lowerName.find("diffuse") != std::string::npos ||
+                        lowerName.find("albedo") != std::string::npos) {
+                        out.textureFilePath = entry.path().string();
+                        std::replace(out.textureFilePath.begin(), out.textureFilePath.end(), '\\', '/');
+                        break;
+                    }
+                }
+            }
+        }
+        if (out.normalMapFilePath.empty() && std::filesystem::exists(modelDir)) {
+            for (const auto& entry : std::filesystem::directory_iterator(modelDir)) {
+                if (entry.is_regular_file()) {
+                    std::string fname = entry.path().filename().string();
+                    std::string lowerName = fname;
+                    std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+                    if (lowerName.find("normal") != std::string::npos || lowerName.find("norm") != std::string::npos) {
+                        out.normalMapFilePath = entry.path().string();
+                        std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
+                        break;
+                    }
+                }
+            }
+        }
+
+        aiColor4D baseColor;
+        if (m->Get(AI_MATKEY_BASE_COLOR, baseColor) == aiReturn_SUCCESS) {
+            out.color.x = baseColor.r;
+            out.color.y = baseColor.g;
+            out.color.z = baseColor.b;
+            out.color.w = baseColor.a;
+        } else {
+            aiColor3D kd;
+            if (m->Get(AI_MATKEY_COLOR_DIFFUSE, kd) == aiReturn_SUCCESS) {
+                out.color.x = kd.r;
+                out.color.y = kd.g;
+                out.color.z = kd.b;
+                out.color.w = 1.0f;
+            }
         }
         aiColor3D ka;
         if (m->Get(AI_MATKEY_COLOR_AMBIENT, ka) == aiReturn_SUCCESS) {

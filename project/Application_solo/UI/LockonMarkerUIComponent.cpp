@@ -35,11 +35,13 @@ void LockonMarkerUIComponent::Initialize() {
     }
 }
 
-void LockonMarkerUIComponent::SyncTargets(const std::vector<std::shared_ptr<Irufemi::GameObject>>& targets) {
+void LockonMarkerUIComponent::SyncTargets(const std::vector<std::shared_ptr<Irufemi::GameObject>>& confirmedTargets,
+                                          const std::shared_ptr<Irufemi::GameObject>& hoverTarget) {
     nextMarkersCache_.clear();
     targetCountsCache_.clear();
+    hoverTarget_ = hoverTarget;
 
-    for (const auto& target : targets) {
+    for (const auto& target : confirmedTargets) {
         if (!target) {
             continue;
         }
@@ -94,9 +96,33 @@ void LockonMarkerUIComponent::Update() {
     auto camera = cameraManager->GetActiveCamera();
     IRUFEMI_ASSERT_MSG(camera != nullptr, "camera is null");
 
-    int markerIndex = 0;
     drawCountsCache_.clear();
 
+    Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
+    Irufemi::Vector3 cameraPos = camera->GetTranslate();
+
+    // 1. ホバー中ターゲット（未確定）：半透明シアン静止枠で「ロック前」を明確に区別
+    if (auto hover = hoverTarget_.lock()) {
+        if (hover->GetIsActive() && !hover->IsDestroyed()) {
+            if (auto transform = hover->GetComponent<Irufemi::TransformComponent>()) {
+                Irufemi::Vector3 worldPos = transform->GetWorldPosition();
+                Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
+                if (clipPos.z > 0.0f && clipPos.z < 1.0f) {
+                    float screenX = (clipPos.x + 1.0f) * 0.5f * camera->GetViewportWidth();
+                    float screenY = (1.0f - clipPos.y) * 0.5f * camera->GetViewportHeight();
+                    Irufemi::Vector2 uiPos = camera->ScreenToUIPosition({screenX, screenY});
+
+                    float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
+                    float distanceScale = std::clamp(50.0f / (std::max)(dist3D, 1.0f), 0.3f, 1.2f);
+                    float size = 64.0f * distanceScale * 1.15f;
+                    constexpr Irufemi::Vector4 kHoverColor = {0.35f, 0.90f, 1.0f, 0.55f};
+                    markerBatch_->AddInstance(uiPos, Irufemi::Vector2{size, size}, 0.0f, kHoverColor);
+                }
+            }
+        }
+    }
+
+    // 2. 確定ロックオン対象：3.0x -> 1.0x 縮小スナップ＋高輝度イエロー〜クリムゾン回転枠
     for (auto& marker : activeMarkers_) {
         auto target = marker.target.lock();
         if (!target) {
@@ -110,7 +136,6 @@ void LockonMarkerUIComponent::Update() {
 
         // 3D座標から2Dスクリーン座標への手動変換（Zは0.0～1.0の深度）
         Irufemi::Vector3 worldPos = transform->GetWorldPosition();
-        Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
         Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
 
         Irufemi::Vector3 screenPos;
@@ -124,12 +149,10 @@ void LockonMarkerUIComponent::Update() {
 
         // 画面奥に行っている場合はスキップ（Z > 1.0 または Z < 0.0）
         if (screenPos.z >= 1.0f || screenPos.z <= 0.0f) {
-
             continue;
         }
 
         // 距離に応じた基本スケールの計算（遠近法: 基準距離50.0fとして反比例）
-        Irufemi::Vector3 cameraPos = camera->GetTranslate();
         float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
         float distanceScale = std::clamp(50.0f / (std::max)(dist3D, 1.0f), 0.3f, 1.2f);
         marker.targetScale = distanceScale;
@@ -155,27 +178,26 @@ void LockonMarkerUIComponent::Update() {
         float angleStep = (2.0f * Irufemi::Math::PI) / maxLocks;
         float rotation = 0.0f;
 
-        // ターゲットを重ねるごとに G と B 成分を減らし、赤みを強くする (White -> Orange -> Red)
-        float intensity = std::clamp(1.0f - (idx * 0.25f), 0.1f, 1.0f);
-        Irufemi::Vector4 color = {1.0f, intensity, intensity, 1.0f};
-
+        // 1ロック目は高輝度レモンイエロー、重複スタックするごとにオレンジ→クリムゾンへ変化
+        Irufemi::Vector4 color = {1.0f, 0.95f, 0.25f, 1.0f};
         if (idx > 0) {
+            float green = std::clamp(0.85f - (idx * 0.25f), 0.12f, 0.85f);
+            color = {1.0f, green, 0.15f, 1.0f};
+
             // 同心円（スタック）方式：重なるごとに少しずつ小さくする
-            finalScale *= (1.0f - idx * 0.15f);
+            finalScale *= (std::max)(0.45f, 1.0f - idx * 0.15f);
 
             // 上限数で分割した角度ずつずらして回転させる
             float rotationSpeed = (idx % 2 == 0) ? 2.0f : -2.0f;
             rotation = idx * angleStep + (engine->GetGameTime() * rotationSpeed);
         } else {
-            // ベースのマーカーもゆっくり回転
+            // ベースの確定マーカーも回転
             rotation = engine->GetGameTime() * 1.5f;
         }
 
-        // バッチにインスタンスを追加 (SpriteBatchのAddInstanceはVector2, Irufemi::Vector2, rotation, color, anchor)
+        // バッチにインスタンスを追加
         float size = 64.0f * finalScale;
         markerBatch_->AddInstance(finalPos, Irufemi::Vector2{size, size}, rotation, color);
-
-        markerIndex++;
     }
 
     // インスタンスバッファを構築（これを呼ばないとGPUにデータが送られない）

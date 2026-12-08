@@ -14,7 +14,7 @@ public:
      * @brief Initialize を実行する。
      */
     void Initialize() override {}
-    // Update() は一括更新 (UpdateAll) に移行したため完全に削除し、GameObjectのUpdateループから外す
+    // 行列更新は UpdateAll() による一括処理で行うため、Update() はオーバーライドしない
 
     /**
      * @brief 自身の行列を計算する（Dirtyフラグベースの遅延評価付き）

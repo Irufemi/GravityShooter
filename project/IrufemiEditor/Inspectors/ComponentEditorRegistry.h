@@ -9,8 +9,10 @@ namespace Irufemi {
 class Component;
 }
 using Irufemi::Component;
+class IrufemiEngine;
 class IComponentEditor;
 class EditorActionManager;
+struct SceneViewGUIContext;
 
 /**
  * @class ComponentEditorRegistry
@@ -32,6 +34,20 @@ public:
      * @param[in] actionManager Undo/Redo 用のアクションマネージャ
      */
     void DrawComponent(Component* component, EditorActionManager* actionManager);
+
+    /**
+     * @brief 適切なエディタを探してコンポーネントのエディタ専用3Dギズモを描画する
+     * @param[in] component 描画対象のコンポーネント
+     * @param[in] engine エンジンインスタンス
+     */
+    void DrawComponentGizmos(Component* component, IrufemiEngine* engine);
+
+    /**
+     * @brief 適切なエディタを探してコンポーネント固有のSceneView上オーバーレイ・ハンドル操作を実行する
+     * @return 入力を消費した場合 true
+     */
+    bool DrawComponentSceneViewGUI(Component* component, IrufemiEngine* engine, EditorActionManager* actionManager,
+                                   const SceneViewGUIContext& ctx);
 
     template <typename TComponent, typename TEditor> void RegisterEditor() {
         editors_[typeid(TComponent)] = std::make_unique<TEditor>();

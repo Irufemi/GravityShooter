@@ -11,7 +11,7 @@ ConstantBuffer<Material> gMaterial : register(b0);
 
 SamplerState gSampler : register(s0);
 
-// 絹のような光の筋（フィラメント・波頭）を生成する Ridged Multifractal ノイズ（CosmicNebula準拠）
+// フィラメント状の模様を生成する Ridged Multifractal ノイズ
 float ridgedNoiseVeil(float2 p) {
     float f = 0.0;
     float a = 0.5;
@@ -27,13 +27,13 @@ float ridgedNoiseVeil(float2 p) {
 }
 
 // 重力水面膜（Gravitational Veil Surface）内部視点プロシージャル計算
-// タイトル星雲（CosmicNebula）の世界観を厳格に継承し、美しく透き通る靄が空間で優美に揺らめく表現
+// 透過感のあるノイズ靄が空間で揺らめく表現
 float4 RenderGravitationalVeil(float2 uv, float time)
 {
     // アスペクト比補正（16:9 基準）
     float2 p = (uv - 0.5f) * float2(1.77778f, 1.0f);
 
-    // タイトル星雲（CosmicNebula）完全準拠のカラーパレット
+    // グラデーション用のカラーパレット
     const float3 colDeepSpace = float3(0.002f, 0.004f, 0.008f); // 漆黒の深宇宙
     const float3 colTeal      = float3(0.025f, 0.350f, 0.380f); // 落ち着いたディープティール
     const float3 colCyan      = float3(0.100f, 0.740f, 0.860f); // 鮮烈なエレクトリックシアン
@@ -71,7 +71,7 @@ float4 RenderGravitationalVeil(float2 uv, float time)
 
     // 生きた光条シマー（尾根を走るパルス）
     float shimmer = sin(warpMid.y * 5.0f - time * 1.2f + fMid1 * 3.2f) * 0.20f + 0.85f;
-    // 2本の波打つ星雲帯が交差し、画面全体に優美なヴェールのたなびきを形成
+    // 2本の波打つ帯状ノイズを交差させ、画面全体の揺らめき表現を形成
     float band1 = sin(warpMid.x * 0.9f + warpMid.y * 0.7f + tMid * 0.6f) * 0.5f + 0.5f;
     float band2 = sin(warpMid.x * -0.7f + warpMid.y * 0.9f - tMid * 0.5f) * 0.5f + 0.5f;
     float gasMid = smoothstep(0.20f, 0.75f, filamentMid * 0.60f + (band1 * 0.6f + band2 * 0.4f) * 0.40f);

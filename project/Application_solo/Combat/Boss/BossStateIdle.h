@@ -1,5 +1,10 @@
 #pragma once
 #include "Combat/Boss/IBossState.h"
+#include "Core/Math/Vector4.h"
+
+namespace Irufemi {
+class EffectMaskComponent;
+}
 
 /**
  * @class BossStateIdle
@@ -28,9 +33,17 @@ public:
     void Exit(BossComponent* boss) override;
 
     /**
-     * @brief 被ダメージ処理。シールド展開中のためダメージをブロックします。
+     * @brief 被ダメージ処理。シールド展開中のためダメージをブロックし、シアン弾きフラッシュを発火します。
      * @param boss 対象のボスコンポーネント
      * @param damage ダメージ量
      */
     void OnTakeDamage(BossComponent* boss, float damage) override;
+
+private:
+    Irufemi::EffectMaskComponent* GetCoreEffectMask(BossComponent* boss);
+
+    Irufemi::EffectMaskComponent* cachedCoreMask_ = nullptr;
+    Irufemi::Vector4 originalCoreColor_{1.0f, 0.2f, 0.3f, 1.0f};
+    bool hasCachedOriginal_ = false;
+    float deflectFlashTimer_ = 0.0f;
 };

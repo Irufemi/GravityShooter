@@ -8,6 +8,7 @@
 // --- ヘルパー関数 ---
 #include "Noise.hlsli"
 #include "SpaceTransforms.hlsli"
+#include "GravityWarp.hlsli"
 
 // 輝度(Luminance)の取得
 float32_t GetLuminance(float32_t3 color) {
@@ -230,6 +231,17 @@ float32_t3 ApplyDepthBasedOutline(float32_t3 color, float32_t2 uv, float32_t2 uv
     return lerp(color, inkColor, inkLine);
 }
 
+// 3. G-Buffer Mask (enableMask = maskTex.b) のシルエット対象取得ヘルパー
+//    透明な重力歪曲Plane (kPostProcessMode_GravityDistortion) の四角い外周へ黒インク線が乗らないよう除外
+float SampleBandeDessineeSilhouetteMask(Texture2D<float32_t4> maskTex, SamplerState smp, float32_t2 sampleUV) {
+    float32_t4 m = maskTex.Sample(smp, sampleUV);
+    int effectMode = round(m.r * 255.0f);
+    if (effectMode == kPostProcessMode_GravityDistortion) {
+        return 0.0f;
+    }
+    return m.b;
+}
+
 // バンド・デシネ調 スタイライズド・アウトライン (Bande Dessinee Stylized Outline)
 float32_t3 ApplyBandeDessineeOutline(
     float32_t3 color, float32_t2 uv, float32_t2 uvStepSize,
@@ -280,17 +292,17 @@ float32_t3 ApplyBandeDessineeOutline(
     float inkLine = smoothstep(edgeThreshold - 0.02f, edgeThreshold + 0.03f, totalGeomEdge);
 
     // 3. G-Buffer Mask (enableMask = maskTex.b) による外郭シルエット主線の検出 (急峻な1pxエッジ)
-    float centerMask = maskTex.Sample(smp, uv).b;
-    float upMask     = maskTex.Sample(smp, uv + float32_t2(0, -uvStepSize.y)).b;
-    float downMask   = maskTex.Sample(smp, uv + float32_t2(0,  uvStepSize.y)).b;
-    float leftMask   = maskTex.Sample(smp, uv + float32_t2(-uvStepSize.x, 0)).b;
-    float rightMask  = maskTex.Sample(smp, uv + float32_t2( uvStepSize.x, 0)).b;
+    float centerMask = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv);
+    float upMask     = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(0, -uvStepSize.y));
+    float downMask   = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(0,  uvStepSize.y));
+    float leftMask   = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2(-uvStepSize.x, 0));
+    float rightMask  = SampleBandeDessineeSilhouetteMask(maskTex, smp, uv + float32_t2( uvStepSize.x, 0));
 
     float maskDiff = abs(upMask - centerMask) + abs(downMask - centerMask) +
                      abs(leftMask - centerMask) + abs(rightMask - centerMask);
     float maskSilhouette = smoothstep(0.35f, 0.55f, maskDiff);
 
-    // 4. 多層インク線の乗算（Multiply）合成（ガレキ等の外郭シルエット主線を0.90でクッキリ際立たせる）
+    // 4. 多層インク線の乗算（Multiply）合成（外郭シルエット主線を強調）
     float totalInk = saturate(inkLine * distanceFade * 0.75f + maskSilhouette * 0.90f);
     float32_t3 inkBlended = color * lerp(float32_t3(1.0f, 1.0f, 1.0f), inkColor, totalInk);
     return lerp(color, inkBlended, totalInk);
@@ -658,208 +670,62 @@ float32_t3 ApplyDepthOfField(float32_t3 color, float32_t2 uv, Texture2D<float32_
 }
 
 // 29. Gravity Distortion (重力空間歪曲 ＋ 色収差)
+// 既存グローバル経路・従来互換（GravityWarp.hlsli の EvaluateScreenGravityRipple へ委譲し表現を完全維持）
 float32_t3 ApplyGravityDistortion(float32_t2 uv, float32_t2 center, float32_t radius, float32_t intensity, float32_t waveWidth, float32_t chromaticRatio, float32_t time, Texture2D<float32_t4> tex, SamplerState smp) {
-    if (intensity <= 0.0001f || waveWidth <= 0.0001f) {
+    GravityRippleResult ripple = EvaluateScreenGravityRipple(uv, center, radius, intensity, waveWidth, chromaticRatio);
+    if (!ripple.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
 
-    float32_t2 delta = uv - center;
-    float32_t dist = length(delta);
-    if (dist <= 0.0001f) {
+    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + ripple.uvOffset, ripple.chromaticOffset);
+    return shiftedColor + ripple.prismGlow;
+}
+
+// 29-b. Local 3D Mask Gravity Distortion (3D局所ビルボードPlane用・重力異常ディストーション)
+// 既存の全画面 ApplyGravityDistortion とは完全分離し、GravityWarp.hlsli の EvaluateLocalGravityRipple を使用
+float32_t3 ApplyLocalGravityDistortion(float32_t2 uv, float32_t2 center, float32_t maxRadiusUV, float32_t intensity, float32_t progress, float32_t seed, float32_t chromaticRatio, Texture2D<float32_t4> tex, SamplerState smp) {
+    uint32_t texWidth, texHeight;
+    tex.GetDimensions(texWidth, texHeight);
+    float32_t aspect = float32_t(texWidth) / max(float32_t(texHeight), 1.0f);
+
+    GravityRippleResult ripple = EvaluateLocalGravityRipple(uv, center, aspect, maxRadiusUV, intensity, progress, seed, chromaticRatio);
+    if (!ripple.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
 
-    float32_t2 dir = delta / dist;
-
-    // 波面（リング帯）の距離
-    float32_t d = abs(dist - radius);
-    if (d > waveWidth) {
-        return tex.Sample(smp, uv).rgb;
-    }
-
-    // ガウシアン風の滑らかな減衰窓
-    float32_t normD = d / waveWidth;
-    float32_t wave = (1.0f - normD * normD);
-    wave = wave * wave;
-
-    // 波紋の正弦波変位（中心に向かって引き込まれる、または外側に押し出される波）
-    float32_t disp = sin((dist - radius) / waveWidth * 3.14159265f) * wave * intensity;
-
-    float32_t2 offset = dir * disp;
-
-    // 1. テクスチャサンプリングのRGBズレ
-    float32_t2 chromaticOffset = dir * (wave * chromaticRatio);
-    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + offset, chromaticOffset);
-
-    // 2. スペクトルフリンジ（暗い背景下でも視認可能なプリズム分光発光）
-    // Remedy『Control』等のVFX手法: 歪みの法線勾配（disp）に応じて
-    // 外側（disp > 0）に赤/オレンジ、内側（disp < 0）にシアン/青の分光光彩を付加
-    float32_t redGlow   = saturate(disp * 15.0f);
-    float32_t blueGlow  = saturate(-disp * 15.0f);
-    float32_t greenGlow = saturate(abs(disp) * 3.0f);
-    float32_t3 prismGlow = float32_t3(redGlow, greenGlow * 0.5f, blueGlow) * (wave * 0.5f);
-
-    return shiftedColor + prismGlow;
+    float32_t3 shiftedColor = SampleWithRGBShift(tex, smp, uv + ripple.uvOffset, ripple.chromaticOffset);
+    return shiftedColor + ripple.prismGlow;
 }
 
 // 30. Black Hole & Supernova (カイラルボイド特異点＋スマートプラズマ重力流体＋スペクトルフリンジ衝撃波)
+// GravityWarp.hlsli の EvaluateBlackHoleSupernova へ委譲し、全重力表現と共通体系化
 float32_t3 ApplyBlackHoleSupernova(float32_t2 uv, float32_t2 center, float32_t bhRadius, float32_t pullIntensity,
                                    float32_t snRadius, float32_t snIntensity, float32_t snChromaticRatio,
                                    float32_t snFlash, Texture2D<float32_t4> tex, SamplerState smp) {
     uint32_t texWidth, texHeight;
     tex.GetDimensions(texWidth, texHeight);
     float aspect = float(texWidth) / max(float(texHeight), 1.0f);
-    float32_t2 aspectCorrection = float32_t2(aspect, 1.0f);
 
-    // アスペクト比補正により完全な真円距離を算出
-    float32_t2 delta = (uv - center) * aspectCorrection;
-    float32_t dist = length(delta);
-    if (dist <= 0.0001f) {
+    BlackHoleSupernovaResult bh = EvaluateBlackHoleSupernova(
+        uv, center, aspect, bhRadius, pullIntensity, snRadius, snIntensity, snChromaticRatio);
+    if (!bh.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
-    float32_t2 dir = delta / dist;
-    float32_t2 tangent = float32_t2(-dir.y, dir.x);
-    float angle = atan2(dir.y, dir.x);
 
-    float32_t2 finalUV = uv;
-    float32_t2 chromaticOffset = float32_t2(0, 0);
-    float32_t3 photonGlow = float32_t3(0, 0, 0);
-    float32_t blackHoleAlpha = 0.0f;
-    float32_t gravityAbsorption = 0.0f;
-
-    // --- 1. カイラル・ボイド特異点（絶対吸光コア ＆ ルミナスシアン・フォトンリング ＆ 重力降着スワール） ---
-    if (bhRadius > 0.001f) {
-        // 事象の地平面: 中心核の完全吸光（DEATH STRANDING調の絶対ボイド）
-        blackHoleAlpha = 1.0f - smoothstep(bhRadius * 0.45f, bhRadius * 0.98f, dist);
-
-        // 求心スワールレンズ: 背景空間と光が中心へ螺旋状に吸い込まれる歪み
-        if (dist >= bhRadius * 0.5f) {
-            float pull = (bhRadius / dist) * pullIntensity;
-            float32_t2 uvOffset = (dir * pull * 0.7f + tangent * pull * 0.3f) / aspectCorrection;
-            finalUV -= uvOffset;
-        }
-
-        // フォトン球 (Photon Sphere): 事象の地平面の縁に走るシャープな白熱ルミナスシアン光子リング
-        float dCore = abs(dist - bhRadius);
-        float coreRing = exp(-pow(dCore / (bhRadius * 0.20f), 2.0f));
-        photonGlow += float32_t3(coreRing * 0.4f, coreRing * 1.5f, coreRing * 3.0f) * 1.6f;
-    }
-
-
-    // --- 2. 幻想的重力昇華・スーパーノヴァ（大質量重力波面 ＆ 重力スワール時空屈折 ＆ ダークシェード） ---
-    if (snIntensity > 0.0001f && snRadius > 0.001f) {
-        // [A] 分厚く力強い多層重力界面シェル ＆ 濃密なプリズム分光
-        // ① メイン重力界面 (Primary Shock Front) - 時空を強烈に圧縮・外側へ押し出す質量ある分厚い波面
-        float waveWidth = 0.095f; // 薄膜から質量感ある分厚い重力界面へ
-        float dShock = abs(dist - snRadius);
-        if (dShock < waveWidth) {
-            float normD = dShock / waveWidth;
-            float shockWave = (1.0f - normD * normD);
-            shockWave = shockWave * shockWave;
-
-            // 時空そのものを外側に力強く圧縮・押し出す大質量重力波歪み
-            finalUV += (dir * (shockWave * snIntensity * 1.25f)) / aspectCorrection;
-
-            // 濃密なスペクトル色収差（RGBプリズム分光）
-            chromaticOffset = (dir * (shockWave * snChromaticRatio * 1.35f)) / aspectCorrection;
-
-            // 深みのある七色プリズム逆さ虹（Prismatic Rainbow Halo）
-            float rainbowPhase = (dist - snRadius) / waveWidth;
-            float32_t3 rainbow = 0.5f + 0.5f * cos(TAU * (float32_t3(0.0f, 0.33f, 0.67f) + rainbowPhase * 1.2f));
-            photonGlow += rainbow * (shockWave * snIntensity * 1.8f);
-        }
-
-        // ② 二重副重力波紋 (Precursor & Trailing Ripples) - 先行・後続する繊細な波頭
-        float dPre = abs(dist - snRadius * 1.08f);
-        if (dPre < 0.024f) {
-            float preWave = 1.0f - (dPre / 0.024f);
-            photonGlow += float32_t3(preWave * 0.2f, preWave * 1.1f, preWave * 2.2f) * (snIntensity * 0.45f);
-        }
-        float dTrail = abs(dist - snRadius * 0.78f);
-        if (dTrail < 0.032f) {
-            float trailWave = 1.0f - (dTrail / 0.032f);
-            photonGlow += float32_t3(trailWave * 1.0f, trailWave * 0.4f, trailWave * 2.2f) * (snIntensity * 0.40f);
-        }
-
-        // [B] 衝撃波内部の「重厚な多層重力グラデーション（Deep Gravitational Multilayer）」
-        if (dist < snRadius && dist > bhRadius) {
-            float normR = dist / snRadius; // 0(中心特異点) 〜 1(衝撃波面)
-            float innerEnvelope = sin(normR * 3.14159265f); // 中空の流体殻構造
-
-            // ① 背景空間を巻き込む滑らかな重力スワール屈折
-            float swirlPower = pow(1.0f - normR, 1.4f) * snIntensity * 0.065f;
-            float32_t2 gravityDistort = (dir * 0.3f + tangent * 0.7f) * (swirlPower * innerEnvelope);
-            finalUV += gravityDistort / aspectCorrection;
-
-            // ② 滑らかな重力螺旋流動（有機的な濃淡）
-            float swirlAngle = angle + (1.0f - normR) * 2.0f;
-            float radialFlow = normR * 3.2f - snRadius * 1.4f;
-            float streamNoise = sFBm(float2(swirlAngle * 2.0f, radialFlow)); // -1.0 ~ 1.0
-            float streamVal = streamNoise * 0.5f + 0.5f;
-
-            // ③ 濃密な漆黒インディゴ重力シェード（白と黒の二値化を排し、深い藍色へと沈み込む重厚感）
-            float darkDepth = pow(1.0f - streamVal, 2.0f) * innerEnvelope * snIntensity;
-            gravityAbsorption = darkDepth * 0.85f;
-
-            // ④ 息を呑むほど重厚な多層グラデーション（漆黒インディゴ ➔ マゼンタ ➔ アメジスト ➔ ルミナスシアン）
-            // 色が白飛びせず、リッチな彩度と深みを極限まで保つカラーパレット
-            float32_t3 colDeepIndigo = float32_t3(0.08f, 0.05f, 0.45f); // 宇宙の底のディープインディゴ
-            float32_t3 colMagenta    = float32_t3(1.40f, 0.10f, 0.90f); // 濃密なコズミックマゼンタ
-            float32_t3 colViolet     = float32_t3(0.70f, 0.15f, 1.80f); // 高貴なアメジストバイオレット
-            float32_t3 colCyan       = float32_t3(0.20f, 1.60f, 2.80f); // 澄んだスマートシアン
-
-            // 多層エネルギー準位のなめらかなブレンド
-            float32_t3 flowColor;
-            if (normR < 0.33f) {
-                flowColor = lerp(colDeepIndigo, colMagenta, normR / 0.33f);
-            } else if (normR < 0.66f) {
-                flowColor = lerp(colMagenta, colViolet, (normR - 0.33f) / 0.33f);
-            } else {
-                flowColor = lerp(colViolet, colCyan, (normR - 0.66f) / 0.34f);
-            }
-
-            // ★すでに出ている紫の流体そのものに白を混ぜ、その割合を拡大していく
-            // 爆発の拡大（中盤〜後半）に伴い、紫の渦そのものが白熱ホワイトへと変貌！
-            float whiteRatio = smoothstep(1.0f, 3.2f, snRadius); // 0.0(紫) -> 1.0(純白)
-            
-            // 紫の流体色に白を直接ブレンド（余計な光条は出さず、紫の形そのものが白熱化）
-            flowColor = lerp(flowColor, float32_t3(2.5f, 2.5f, 3.0f), whiteRatio);
-
-            // 白の拡大に伴い、重力影も自然に白光へ溶け込む
-            gravityAbsorption *= (1.0f - whiteRatio);
-
-            // 流体のハイライト層（白の割合が増えるにつれて発光面積と密度が拡大）
-            float streamGlow = pow(streamVal, lerp(1.8f, 0.8f, whiteRatio)) * innerEnvelope * snIntensity * lerp(1.4f, 2.2f, whiteRatio);
-            photonGlow += flowColor * streamGlow;
-
-            // ⑤ 澄んだ水面のような静かな重力波紋歪み
-            float ripple = sin(dist * 34.0f - snRadius * 14.0f) * innerEnvelope;
-            float2 rippleDisplacement = dir * (ripple * snIntensity * 0.008f);
-            finalUV += rippleDisplacement / aspectCorrection;
-        }
-    }
-
-    // --- 3. サンプリングと合成 ---
     float32_t3 sampleColor;
-    if (length(chromaticOffset) > 0.0001f) {
-        sampleColor = SampleWithRGBShift(tex, smp, finalUV, chromaticOffset);
+    if (length(bh.chromaticOffset) > 0.0001f) {
+        sampleColor = SampleWithRGBShift(tex, smp, bh.finalUV, bh.chromaticOffset);
     } else {
-        sampleColor = tex.Sample(smp, finalUV).rgb;
+        sampleColor = tex.Sample(smp, bh.finalUV).rgb;
     }
 
-    // カイラル・ボイド事象の地平面による中心核の完全黒化（特異点コアは漆黒を堅持！）
-    sampleColor = lerp(sampleColor, float32_t3(0, 0, 0), blackHoleAlpha);
+    // 事象の地平面マスクによる中心核の黒化と重力吸収による背景暗転
+    sampleColor = lerp(sampleColor, float32_t3(0, 0, 0), bh.blackHoleAlpha);
+    sampleColor *= (1.0f - bh.gravityAbsorption);
 
-    // ★重力シェード（ダークエネルギー）による時空の暗転・コントラスト圧縮（重厚感の付与）
-    sampleColor *= (1.0f - gravityAbsorption);
-
-    // ★白飛びを厳格に封殺するフィルム調トーン圧縮（色彩の階調と神秘性を100%保持！）
-    photonGlow = photonGlow / (1.0f + photonGlow * 0.32f);
-
-    // 光子リング・オーロラ・プリズム虹の加算
+    // 高輝度部の白飛びを抑えるトーン圧縮と発光・ホワイトバースト加算
+    float32_t3 photonGlow = bh.photonGlow / (1.0f + bh.photonGlow * 0.32f);
     sampleColor += photonGlow;
-
-    // ガンマ線バースト（瞬間全画面HDRホワイトバースト）の加算
     sampleColor += float32_t3(1.0f, 1.0f, 1.0f) * snFlash;
 
     return sampleColor;
@@ -978,7 +844,7 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
     float32_t3 lightningEmission = float32_t3(0.0f, 0.0f, 0.0f);
 
     // --- 1. 多層3Dボリューム爆炎 ＆ ノイズドーナツ爆炎リング (Volumetric Blast & Donut Ring) ---
-    // ゲーム・アニメのBoss撃破特有の、ノイズで激しく爆ぜる巨大なドーナツ状爆炎 ＆ 3Dボリューム火球！
+    // ノイズ変調を用いたリング状爆炎およびボリューム火球の合成
     if (empWaveRadius > 0.001f && empWaveIntensity > 0.0001f) {
         // [A] ドーナツ爆炎の波面ノイズ変形（爆炎の突起・激しい火焔のうねり）
         float flameTurbulence = sFBm(float2(angle * 5.0f - time * 6.0f, dist * 10.0f - time * 4.0f)) * 0.55f
@@ -1011,7 +877,7 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
             // 合計強度
             float blastGlow = (coreLine + flameBody) * empWaveIntensity;
 
-            // 鮮烈なプラズマ爆炎カラー（純白超高熱コア ➔ 注入された炎色 ➔ 外周の深色）
+            // プラズマ爆炎のカラーグラデーション（中心白熱 -> 炎色 -> 外周暗色）
             float3 colWhiteCore = float3(4.5f, 4.8f, 5.5f);
             float3 colFlame     = flameColor;
             float3 colDeepEdge  = flameColor * 0.35f;
@@ -1068,9 +934,9 @@ float32_t3 ApplyLightningCataclysm(float32_t2 uv, float32_t2 center, float32_t e
             float2 endPt;
 
             if (empWaveRadius > 0.06f) {
-                // ★衝撃波リングと完全連動する放電
+                // 衝撃波リングの半径に連動した放電
                 if ((i % 2) == 0) {
-                    // 中心から衝撃波リングの波面へ向かってズドンと突き刺さるストライク
+                    // 中心から衝撃波リングの波面へ向かう放電パス
                     float strikeAngle = LightningHash12(float2(seed, 0.33f)) * TAU;
                     float2 ringDir = float2(cos(strikeAngle), sin(strikeAngle));
                     startPt = centerIso + ringDir * 0.02f;

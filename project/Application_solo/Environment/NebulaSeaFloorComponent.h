@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
@@ -68,8 +69,8 @@ private:
     void CreateMeshGrid();
 
 private: // メンバ変数
-    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-    NebulaSeaParams* mappedParams_ = nullptr;
+    Irufemi::DirectXCommon* dxCommon_ = nullptr;
+    Irufemi::ConstantBuffer<NebulaSeaParams> constantBuffer_;
     NebulaSeaParams params_{};
 
     // カメラ追従グリッドメッシュリソース

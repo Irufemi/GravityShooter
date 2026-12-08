@@ -1,6 +1,7 @@
 #pragma once
 #include "Framework/Component/Component.h"
 #include "Combat/IDamageable.h"
+#include "Combat/IShieldHolder.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Matrix4x4.h"
 #include "Combat/Boss/IBossState.h"
@@ -19,7 +20,7 @@ class EnemyBeamComponent;
 class DroneManagerComponent;
 class BossBulletManagerComponent;
 
-class BossComponent : public Irufemi::Component, public IDamageable {
+class BossComponent : public Irufemi::Component, public IDamageable, public IShieldHolder {
 public:
     BossComponent();
     ~BossComponent() override {
@@ -133,9 +134,16 @@ public:
     std::shared_ptr<Irufemi::GameObject> ExtractDebris();
 
     /**
-     * @brief 特定のシールドをリストから除外する（破壊時など）
+     * @brief 特定のシールドをリストから除外する（破壊・強奪時など）
      */
-    void RemoveShield(std::shared_ptr<Irufemi::GameObject> shield);
+    void RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) override;
+
+    /**
+     * @brief 現在有効なシールドが1枚以上残っているかを判定する
+     */
+    bool HasActiveShield() const override {
+        return !IsShieldDepleted();
+    }
 
     /**
      * @brief ボス撃破時、付随するドローン群・周回シールド・弾幕を一括回収・停止する
@@ -161,6 +169,26 @@ public:
     }
     float GetMaxHp() const {
         return maxHp_;
+    }
+
+    /**
+     * @brief 現在有効なシールド残数を取得する
+     */
+    int GetActiveShieldCount() const {
+        int count = 0;
+        for (const auto& w : shields_) {
+            if (!w.expired()) {
+                ++count;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * @brief 最大シールド数（初期展開数）を取得する
+     */
+    int GetMaxShieldCount() const {
+        return (initialShieldsSpawned_ > 0) ? initialShieldsSpawned_ : maxShieldCount_;
     }
 
     /**
@@ -211,6 +239,18 @@ public:
      */
     void SpawnDebrisCluster(int count = 2, float radius = 4.0f);
 
+    /**
+     * @brief 休眠待機中のボスを戦闘状態へ起動し、シールド・ドローンを展開する
+     */
+    void ActivateBossCombat();
+
+    /**
+     * @brief ボスが戦闘起動済みかどうか
+     */
+    bool IsCombatActive() const {
+        return isCombatActive_;
+    }
+
 private:
     std::string statusDataPath_ = "resources/GameData/BossStatus.json";
     float maxHp_ = 1000.0f;
@@ -245,6 +285,8 @@ private:
     bool isShieldsInitialized_ = false;
     int initialShieldsSpawned_ = 0;
     int initialDroneCount_ = 10;
+    bool autoActivateOnStart_ = true;
+    bool isCombatActive_ = false;
 
     // --- ビーム攻撃用 ---
     EnemyBeamComponent* beamComponent_ = nullptr;

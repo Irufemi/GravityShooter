@@ -9,6 +9,7 @@
 #include <future>
 #include <unordered_map>
 #include <cstdint>
+#include <functional>
 
 #include "Physics/CollisionManager.h"
 
@@ -43,8 +44,9 @@ public:
 
     /**
      * @brief 手動キャンセル(Rキー)などで呼ばれる。キューを全クリア
+     * @param playCancelSE trueの場合、クリア対象が存在していた時にキャンセルSEを再生する
      */
-    void ClearTargets();
+    void ClearTargets(bool playCancelSE = false);
 
     /**
      * @brief 指定したターゲットをロックオンキューに明示的に追加する（デモ演出・イベント用）
@@ -125,6 +127,14 @@ public:
         return isEnabled_;
     }
 
+    /**
+     * @brief ロックオン確定時のコールバックを設定する（チュートリアル進捗検知用）
+     * @param callback (現在の確定ロック総数)
+     */
+    void SetOnTargetMarkedCallback(std::function<void(size_t)> callback) {
+        onTargetMarkedCallback_ = std::move(callback);
+    }
+
 private:
     bool isEnabled_ = true;
     int maxLockonCount_ = 1;
@@ -159,4 +169,5 @@ private:
     void UpdateOutlineHighlights();
     void RestoreAllOutlineHighlights();
     std::unordered_map<uint64_t, Irufemi::Vector4> originalOutlineColors_; ///< ハイライト前の初期色キャッシュ
+    std::function<void(size_t)> onTargetMarkedCallback_;                   ///< ロック確定時通知コールバック
 };

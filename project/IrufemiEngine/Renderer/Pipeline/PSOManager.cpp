@@ -1,5 +1,6 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "Renderer/Pipeline/PSOManager.h"
+#include <dxcapi.h>
 #include <cstring>
 #include <cassert>
 #include <filesystem>
@@ -58,19 +59,163 @@ void PSOManager::Initialize(ID3D12Device* device, ID3D12RootSignature* rootSig,
     cacheKeysByName_.clear();
 }
 
+namespace {
+constexpr uint32_t MakeFourCC(char a, char b, char c, char d) {
+    return static_cast<uint32_t>(static_cast<uint8_t>(a)) | (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
+}
+
+/**
+ * @brief DXIL / DXBC バイナリコンテナの Input Signature チャンク (ISG1 / ISGN) を直接解析し、
+ *        通常の頂点バッファ入力（POSITION, TEXCOORD 等）が必要かを判定する。
+ * @details dxcompiler.dll へ一切依存しない純粋 C++ パーサーのため、Debug / Release 共通で動作し、
+ *          Release ビルドへ dxcompiler.dll 依存を持ち込まない。
+ * @return 通常の頂点属性を要求する場合は true。SV_VertexID のみ等で頂点バッファ不要な場合は false
+ */
+bool CheckShaderNeedsInputLayout(IDxcBlob* vsBlob) {
+    if (!vsBlob) {
+        return false;
+    }
+
+    const auto* bytes = static_cast<const uint8_t*>(vsBlob->GetBufferPointer());
+    const size_t size = vsBlob->GetBufferSize();
+
+    // DxilContainerHeader (32 bytes): FourCC(4) + Hash(16) + Version(4) + TotalSize(4) + PartCount(4)
+    constexpr size_t kContainerHeaderSize = 32;
+    if (!bytes || size < kContainerHeaderSize) {
+        return true;
+    }
+
+    auto readU32 = [bytes](size_t offset) -> uint32_t {
+        uint32_t val = 0;
+        std::memcpy(&val, bytes + offset, sizeof(uint32_t));
+        return val;
+    };
+
+    if (readU32(0) != MakeFourCC('D', 'X', 'B', 'C')) {
+        return true;
+    }
+
+    const uint32_t partCount = readU32(28);
+    const size_t partOffsetTableEnd = kContainerHeaderSize + static_cast<size_t>(partCount) * sizeof(uint32_t);
+    if (partOffsetTableEnd > size) {
+        return true;
+    }
+
+    constexpr uint32_t kFourCC_ISG1 = MakeFourCC('I', 'S', 'G', '1');
+    constexpr uint32_t kFourCC_ISGN = MakeFourCC('I', 'S', 'G', 'N');
+
+    for (uint32_t p = 0; p < partCount; ++p) {
+        const size_t partOffset = readU32(kContainerHeaderSize + static_cast<size_t>(p) * sizeof(uint32_t));
+        if (partOffset + 8 > size) {
+            continue;
+        }
+
+        const uint32_t partFourCC = readU32(partOffset);
+        const uint32_t partSize = readU32(partOffset + 4);
+        if (partFourCC != kFourCC_ISG1 && partFourCC != kFourCC_ISGN) {
+            continue;
+        }
+
+        const size_t payloadStart = partOffset + 8;
+        if (payloadStart + partSize > size || partSize < 8) {
+            return true;
+        }
+
+        // DxilProgramSignature: ParamCount(4) + ParamOffset(4)
+        const uint32_t paramCount = readU32(payloadStart);
+        const uint32_t paramOffset = readU32(payloadStart + 4);
+
+        // ISG1: DxilProgramSignatureElement (32 bytes, SystemValue @ +12)
+        // ISGN: D3D11/DXBC SignatureElement (24 bytes, SystemValue @ +8)
+        const size_t elemSize = (partFourCC == kFourCC_ISG1) ? 32 : 24;
+        const size_t sysValFieldOffset = (partFourCC == kFourCC_ISG1) ? 12 : 8;
+        const size_t elemArrayStart = payloadStart + paramOffset;
+
+        if (elemArrayStart + static_cast<size_t>(paramCount) * elemSize > payloadStart + partSize) {
+            return true;
+        }
+
+        for (uint32_t i = 0; i < paramCount; ++i) {
+            const uint32_t systemValueType =
+                readU32(elemArrayStart + static_cast<size_t>(i) * elemSize + sysValFieldOffset);
+            // SystemValue == 0 (D3D_NAME_UNDEFINED) は POSITION / TEXCOORD 等の通常頂点入力
+            if (systemValueType == 0) {
+                return true;
+            }
+        }
+
+        return false; // 頂点バッファ入力レイアウト不要（SV_VertexID のみ等）
+    }
+
+    return true;
+}
+} // namespace
+
 void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc& desc) {
     std::unique_lock<std::shared_mutex> lock(psoMutex_);
 
-    // 同じ名前のシェーダーが上書き登録された場合、関連するキャッシュを削除する（ホットリロード対応）
+    // 同じ名前のシェーダーが上書き登録された場合、関連するキャッシュを安全退避して削除する（ホットリロード対応）
+    bool invalidated = false;
     auto it = cacheKeysByName_.find(name);
     if (it != cacheKeysByName_.end()) {
         for (const auto& key : it->second) {
-            cache_.erase(key);
+            auto cit = cache_.find(key);
+            if (cit != cache_.end()) {
+                if (cit->second) {
+                    retiredPSOs_.push_back(std::move(cit->second));
+                }
+                cache_.erase(cit);
+                invalidated = true;
+            }
         }
         cacheKeysByName_.erase(it);
+        if (retiredPSOs_.size() > 256) {
+            retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
+        }
     }
 
-    shaderRegistry_[name] = desc;
+    PipelineStateDesc resolvedDesc = desc;
+    // 一線級エンジン標準: シェーダーリフレクションによるInputLayout自動判定
+    // 頂点シェーダーが通常の頂点属性を要求しない場合（全画面パス等）、自動で useNullInputLayout を有効化
+    if (resolvedDesc.shaders.vsBlob && !resolvedDesc.useNullInputLayout) {
+        if (!CheckShaderNeedsInputLayout(resolvedDesc.shaders.vsBlob.Get())) {
+            resolvedDesc.useNullInputLayout = true;
+        }
+    }
+
+    const bool replacedExisting = (shaderRegistry_.find(name) != shaderRegistry_.end());
+    shaderRegistry_[name] = resolvedDesc;
+
+    if (invalidated || replacedExisting) {
+        cacheRevision_.fetch_add(1, std::memory_order_release);
+    }
+}
+
+bool PSOManager::RegisterShaderWithPSOverride(const std::string& name, const std::string& baseShaderName,
+                                              const Microsoft::WRL::ComPtr<IDxcBlob>& psBlob) {
+    if (!psBlob) {
+        Log::OutPutLog(std::cerr,
+                       "[PSOManager] RegisterShaderWithPSOverride failed: psBlob is null for '" + name + "'\n");
+        return false;
+    }
+
+    PipelineStateDesc derivedDesc{};
+    {
+        std::shared_lock<std::shared_mutex> readLock(psoMutex_);
+        auto it = shaderRegistry_.find(baseShaderName);
+        if (it == shaderRegistry_.end()) {
+            Log::OutPutLog(std::cerr, "[PSOManager] RegisterShaderWithPSOverride failed: base shader '" +
+                                          baseShaderName + "' is not registered (target: '" + name + "')\n");
+            return false;
+        }
+        derivedDesc = it->second;
+    }
+
+    derivedDesc.shaders.psBlob = psBlob;
+    RegisterShader(name, derivedDesc);
+    return true;
 }
 
 ID3D12PipelineState* PSOManager::GetPSO(const std::string& name, Irufemi::BlendMode blend, DepthWrite depth,
@@ -369,6 +514,7 @@ void PSOManager::ClearCache() {
     cache_.clear();
     cacheKeysByName_.clear();
     computeCache_.clear();
+    cacheRevision_.fetch_add(1, std::memory_order_release);
 
     // 退避リストが肥大化しないよう、前々回以前の古い退避分（上限256件）を適宜間引く
     if (retiredPSOs_.size() > 256) {
@@ -810,6 +956,8 @@ void PSOManager::SaveCachedBlob(const std::string& cacheFileName, ID3D12Pipeline
 }
 
 void PSOManager::ClearCacheByName(const std::string& name) {
+    std::unique_lock<std::shared_mutex> lock(psoMutex_);
+    bool invalidated = false;
     auto it = cacheKeysByName_.find(name);
     if (it != cacheKeysByName_.end()) {
         for (const auto& key : it->second) {
@@ -819,9 +967,16 @@ void PSOManager::ClearCacheByName(const std::string& name) {
                     retiredPSOs_.push_back(std::move(cit->second));
                 }
                 cache_.erase(cit);
+                invalidated = true;
             }
         }
         it->second.clear(); // ベクターをクリア
+    }
+    if (retiredPSOs_.size() > 256) {
+        retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
+    }
+    if (invalidated) {
+        cacheRevision_.fetch_add(1, std::memory_order_release);
     }
 }
 

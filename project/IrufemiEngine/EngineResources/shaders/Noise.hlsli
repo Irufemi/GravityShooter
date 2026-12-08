@@ -170,4 +170,33 @@ float sFBm(float2 p) {
     return f;
 }
 
+// 絹のような光の筋（フィラメント・波頭）を生成する Ridged Multifractal ノイズ
+float ridgedNoise(float2 p) {
+    float f = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        float n = noise(p);
+        float r = 1.0 - abs(n * 2.0 - 1.0); // 鋭い光の峰（リッジ）
+        r = r * r;
+        f += a * r;
+        p *= 2.15;
+        a *= 0.5;
+    }
+    return f;
+}
+
+// ふんわりとした雲塊のボリューム（Billowy Cumulus）
+float billowNoise(float2 p) {
+    float f = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        float n = noise(p);
+        float b = 1.0 - abs(n * 2.0 - 1.0);
+        f += a * b;
+        p *= 2.05;
+        a *= 0.5;
+    }
+    return f;
+}
+
 #endif // NOISE_HLSLI

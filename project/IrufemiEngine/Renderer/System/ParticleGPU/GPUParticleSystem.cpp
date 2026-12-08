@@ -281,7 +281,7 @@ void GPUParticleSystem::Update() {
         }
     }
 
-    /*Particleを発生させる*/
+    // パーティクルの発生処理
 
     if (anyEmitting) {
         timeSinceStop_ = 0.0f; // 停止タイマーをリセット
@@ -817,13 +817,17 @@ void GPUParticleSystem::SetMeshEmitter(const Irufemi::Vector3& pos, D3D12_GPU_VI
     emitter_->translateZ = pos.z;
     emitter_->emissionRate = emissionRate;
 
-    // Use padFreqTime for vertex count to pass to shader
-    emitter_->padFreqTime = static_cast<float>(vertexCount);
+    emitter_->meshWorldMatrix = Irufemi::Math::MakeTranslateMatrix(pos);
+    emitter_->meshSampleCount = vertexCount;
+    emitter_->useMeshSampleIndices = 0;
 
-    if (meshVertexBuffers_.size() <= emitterIndex) {
-        meshVertexBuffers_.resize(emitterIndex + 1, 0);
+    if (meshEmitterSources_.size() <= emitterIndex) {
+        meshEmitterSources_.resize(emitterIndex + 1);
     }
-    meshVertexBuffers_[emitterIndex] = vbAddress;
+    MeshEmitterSource src{};
+    src.vertexAddress = vbAddress;
+    src.isSkinnedUAV = false;
+    meshEmitterSources_[emitterIndex] = src;
 }
 
 void GPUParticleSystem::SetTextureAtlas(uint32_t rows, uint32_t cols, uint32_t emitterIndex) {
@@ -962,15 +966,41 @@ void GPUParticleSystem::DispatchComputeShaders(ID3D12GraphicsCommandList* comman
     for (size_t i = 0; i < emittersData_.size(); ++i) {
         uint32_t emitCount = emittersData_[i].burstCount;
         if (emitCount > 0) {
+            bool transitionedSkinnedResource = false;
+            ID3D12Resource* skinnedVertexRes = nullptr;
+
+            // Mesh / SkinnedMesh エミッターのSRVバインドおよび安全なUAV->SRV遷移
+            if (emittersData_[i].type == 6) {
+                if (i >= meshEmitterSources_.size() || meshEmitterSources_[i].vertexAddress == 0) {
+                    continue; // 頂点バッファ未バインド時はGPUハング防止のため安全にスキップ
+                }
+                const auto& meshSrc = meshEmitterSources_[i];
+                if (emittersData_[i].useMeshSampleIndices != 0 && meshSrc.sampleIndicesAddress == 0) {
+                    continue;
+                }
+                if (meshSrc.isSkinnedUAV && meshSrc.vertexResource) {
+                    skinnedVertexRes = meshSrc.vertexResource;
+                    DirectXUtils::TransitionBarrier(commandList, skinnedVertexRes,
+                                                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                    transitionedSkinnedResource = true;
+                }
+                commandList->SetComputeRootShaderResourceView(10, meshSrc.vertexAddress);
+                if (meshSrc.sampleIndicesAddress != 0) {
+                    commandList->SetComputeRootShaderResourceView(11, meshSrc.sampleIndicesAddress);
+                }
+            }
+
             commandList->SetComputeRoot32BitConstant(9, (uint32_t)i,
                                                      0); // b2: gEmitterIndex
 
-            // Bind mesh vertex buffer if mesh emitter
-            if (emittersData_[i].type == 6 && i < meshVertexBuffers_.size() && meshVertexBuffers_[i] != 0) {
-                commandList->SetComputeRootShaderResourceView(10, meshVertexBuffers_[i]);
-            }
-
             commandList->Dispatch((emitCount + 1023) / 1024, 1, 1);
+
+            if (transitionedSkinnedResource && skinnedVertexRes) {
+                DirectXUtils::TransitionBarrier(commandList, skinnedVertexRes,
+                                                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                                                D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            }
         }
     }
 
@@ -1048,7 +1078,7 @@ void GPUParticleSystem::DispatchComputeShaders(ID3D12GraphicsCommandList* comman
 void GPUParticleSystem::CreateBuffersAndViews() {
     auto* srvPool = dxCommon_->GetSrvPool();
 
-    /*Emitter と Irufemi::PerFrame の定数バッファ初期化*/
+    // Emitter および Irufemi::PerFrame の定数バッファを初期化
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         emittersResource_[i] = dxCommon_->CreateBufferResource(sizeof(GPUParticleEmitter) * kMaxEmitters);
         emittersResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));

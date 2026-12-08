@@ -104,7 +104,7 @@ void ScreenEffectComponent::Update() {
     // Weightに基づいたEaseOut補間処理
     float t = EaseOutQuad(currentWeight_);
     if (driver_) {
-        driver_->ApplyInterpolation(ppm, t); // 完全なゼロ分岐実行！
+        driver_->ApplyInterpolation(ppm, t); // ドライバを介した多態的な補間適用
     }
 }
 

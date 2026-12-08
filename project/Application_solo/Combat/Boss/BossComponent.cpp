@@ -12,6 +12,8 @@
 #include "Combat/DroneManagerComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
 #include "Combat/Boss/BossDamageVisualizerComponent.h"
+#include "Combat/ScoreManagerComponent.h"
+#include "Audio/SoundHelper.h"
 #include "Player/TargetableComponent.h"
 #include "Combat/ScoreManagerComponent.h"
 #include "Core/System/IrufemiEngine.h"
@@ -140,30 +142,75 @@ void BossComponent::Start() {
         auto managerObj = scene->FindGameObject("DebrisManager");
         if (managerObj) {
             debrisManager_ = managerObj->GetComponent<DebrisManagerComponent>();
-            if (debrisManager_) {
-                auto setupDebris = [this](std::shared_ptr<Irufemi::GameObject> debrisObj) {
-                    auto debrisComp = debrisObj->GetComponent<DebrisComponent>();
-                    if (debrisComp) {
-                        debrisComp->SetTarget(gameObject_->shared_from_this());
-                        debrisComp->SetState(DebrisState::BossOrbiting);
-                    }
-                    shields_.push_back(debrisObj);
-                };
+        }
+    }
 
-                for (int i = 0; i < maxShieldCount_; ++i) {
-                    auto debrisObj = debrisManager_->GetDebris();
-                    if (debrisObj) {
-                        setupDebris(debrisObj);
-                        initialShieldsSpawned_++;
-                    }
-                }
-                isShieldsInitialized_ = true;
+    if (autoActivateOnStart_) {
+        ActivateBossCombat();
+    } else {
+        // Waveイベント（SpawnBoss）で呼び出されるまで休眠・非表示で待機
+        isCombatActive_ = false;
+        gameObject_->SetActive(false);
+    }
+}
 
-                if (droneManager_ && bulletManager_) {
-                    droneManager_->DeployDrones(gameObject_->shared_from_this(), initialDroneCount_, bulletManager_);
-                }
+void BossComponent::ActivateBossCombat() {
+    if (isCombatActive_ || !gameObject_) {
+        return;
+    }
+    isCombatActive_ = true;
+    gameObject_->SetActive(true);
+
+    if (auto scene = gameObject_->GetScene()) {
+        if (!debrisManager_) {
+            if (auto managerObj = scene->FindGameObject("DebrisManager")) {
+                debrisManager_ = managerObj->GetComponent<DebrisManagerComponent>();
             }
         }
+        if (!droneManager_) {
+            if (auto droneObj = scene->FindGameObject("BossDroneManager")) {
+                droneManager_ = droneObj->GetComponent<DroneManagerComponent>();
+            }
+        }
+        if (!bulletManager_) {
+            if (auto bulletObj = scene->FindGameObject("BossBulletManager")) {
+                bulletManager_ = bulletObj->GetComponent<BossBulletManagerComponent>();
+            }
+        }
+    }
+
+    if (debrisManager_ && !isShieldsInitialized_) {
+        auto setupDebris = [this](std::shared_ptr<Irufemi::GameObject> debrisObj) {
+            auto debrisComp = debrisObj->GetComponent<DebrisComponent>();
+            if (debrisComp) {
+                debrisComp->SetTarget(gameObject_->shared_from_this());
+                debrisComp->SetState(DebrisState::BossOrbiting);
+            }
+            shields_.push_back(debrisObj);
+        };
+
+        for (int i = 0; i < maxShieldCount_; ++i) {
+            auto debrisObj = debrisManager_->GetDebris();
+            if (debrisObj) {
+                setupDebris(debrisObj);
+                initialShieldsSpawned_++;
+            }
+        }
+        isShieldsInitialized_ = true;
+    }
+
+    if (droneManager_ && bulletManager_) {
+        droneManager_->DeployDrones(gameObject_->shared_from_this(), initialDroneCount_, bulletManager_);
+    }
+
+    // 遅延出現（Wave終盤登場）時は警告バナーで決戦開始を演出
+    if (!autoActivateOnStart_) {
+        if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+            scoreMgr->TriggerCenterBanner(L"WARNING // BOSS APPROACHING",
+                                          L"GRAVITY SINGULARITY DETECTED — STRIP ITS SHIELD!",
+                                          {1.0f, 0.25f, 0.25f, 1.0f}, 2.4f);
+        }
+        // TODO: ボス出現警告専用のSEアセット（se_boss_warning.mp3 等）を用意して接続する
     }
 }
 
@@ -182,6 +229,7 @@ void BossComponent::OnRegisterProperties() {
     RegisterProperty("Beam Offset Z", &beamOffsetZ_);
     RegisterProperty("Beam Offset Y", &beamOffsetY_);
     RegisterProperty("Initial Drone Count", &initialDroneCount_);
+    RegisterProperty("Auto Activate On Start", &autoActivateOnStart_);
 }
 
 std::shared_ptr<Irufemi::GameObject> BossComponent::ExtractDebris() {

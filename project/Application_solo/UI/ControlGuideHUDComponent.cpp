@@ -124,7 +124,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     row1Text_->SetColor({0.90f, 0.95f, 1.00f, 0.95f});
     row1TextObj_->Initialize();
 
-    // 6. 操作行 2: ロック解除 ＆ 機体移動 ＆ ポーズ
+    // 6. 操作行 2: ロック解除 ＆ 飛行移動 ＆ ポーズ
     row2TextObj_ = std::make_shared<Irufemi::GameObject>("Guide_Row2Text");
     scene->AddGameObject(row2TextObj_);
     containerObj_->AddChild(row2TextObj_);
@@ -133,7 +133,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     }
     row2Text_ = row2TextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     row2Text_->SetFontId(fontId_);
-    row2Text_->SetText(L"[R / B]  ロック解除    [WASD / Lスティック] 機体移動    [ESC / START] ポーズ");
+    row2Text_->SetText(L"[R / B]  ロック解除    [WASD / Lスティック] 飛行移動    [ESC / START] ポーズ");
     row2Text_->SetBaseScale(11.0f);
     row2Text_->SetLayer(Irufemi::UILayer::GameHUD);
     row2Text_->SetSortingOrder(5);

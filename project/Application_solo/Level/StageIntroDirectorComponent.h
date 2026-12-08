@@ -60,6 +60,13 @@ public:
     }
 
     /**
+     * @brief イントロ演出中またはスキップ直後のためポーズ入力を抑止すべきかどうか
+     */
+    bool ShouldBlockPauseInput() const {
+        return introState_ != StageIntroState::Active || skipPauseGraceTimer_ > 0.0f;
+    }
+
+    /**
      * @brief イントロ演出を即座にスキップして通常戦闘へ移行する (Bail-out)
      */
     void SkipIntroSequence();
@@ -115,8 +122,9 @@ private:
     StageIntroState introState_ = StageIntroState::WarpIn;
     float stateTimer_ = 0.0f;
     bool hasInitializedShip_ = false;
-    bool hasTriggeredBreach_ = false; ///< 重力の壁突破インパルス発火済みフラグ
-    float breachTimer_ = 0.0f;        ///< 突破フラッシュの経過タイマー
+    bool hasTriggeredBreach_ = false;  ///< 重力の壁突破インパルス発火済みフラグ
+    float breachTimer_ = 0.0f;         ///< 突破フラッシュの経過タイマー
+    float skipPauseGraceTimer_ = 0.0f; ///< イントロスキップ直後のポーズ誤爆防止タイマー
 
     std::weak_ptr<Irufemi::GameObject> shipObj_;
     std::weak_ptr<Irufemi::GameObject> playerCartObj_; ///< レール追従を行っている親オブジェクト（PlayerCart）

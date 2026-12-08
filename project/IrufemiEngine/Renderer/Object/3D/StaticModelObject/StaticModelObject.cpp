@@ -13,6 +13,7 @@
 #include "Renderer/Camera/CameraManager.h"
 #include "Resource/Model/AnimationManager.h"
 #include "Renderer/Compute/IComputeTask.h"
+#include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Core/Shape/Sphere.h"
 #include "Physics/Collision/Collision.h"
 
@@ -79,6 +80,9 @@ void StaticModelObject::InitializeResources() {
 
         meshResources_.push_back(std::move(res));
     }
+
+    // 非同期ロード完了前に指定されていたカスタム PSO / CBV 設定を適用
+    ApplyCustomRenderStateToMeshes();
 
     // Skeleton と SkinCluster の初期化 (スキンがある場合)
     if (m && m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
@@ -265,7 +269,8 @@ void StaticModelObject::Draw() {
     for (auto& res : meshResources_) {
         if (m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
             engine_->GetDrawManager()->SubmitStandard3D(
-                res.get(), &skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_], castShadows_);
+                res.get(), &skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_], castShadows_,
+                skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
         } else {
             engine_->GetDrawManager()->SubmitStandard3D(res.get(), nullptr, castShadows_);
         }
@@ -278,9 +283,28 @@ void StaticModelObject::DrawOutlineMask() {
         return;
     }
     for (auto& res : meshResources_) {
-        engine_->GetDrawManager()->SubmitOutlineMask(res.get(), nullptr);
+        if (m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
+            engine_->GetDrawManager()->SubmitOutlineMask(
+                res.get(), &skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_],
+                skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
+        } else {
+            engine_->GetDrawManager()->SubmitOutlineMask(res.get(), nullptr);
+        }
     }
 }
+
+void StaticModelObject::Setup(RenderGraphBuilder& builder) {
+    auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
+    if (!m || !m->cpuModel || m->cpuModel->skinClusterData.empty() || !engine_) {
+        return;
+    }
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    if (skinCluster_.skinnedVertexResource[frameIndex]) {
+        builder.RequireState(skinCluster_.skinnedVertexResource[frameIndex].Get(),
+                             D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    }
+}
+
 void StaticModelObject::DispatchCompute() {
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
     if (!m || !m->cpuModel || m->cpuModel->skinClusterData.empty() || !engine_) {

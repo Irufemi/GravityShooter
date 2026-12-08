@@ -12,6 +12,7 @@ namespace Irufemi {
 
 SkinnedMeshRendererComponent::SkinnedMeshRendererComponent() {
     animatedMesh_ = std::make_unique<AnimatedMeshObject>();
+    animatedMesh_->SetCullingEnabled(isCullingEnabled_);
 }
 
 SkinnedMeshRendererComponent::~SkinnedMeshRendererComponent() {}
@@ -25,6 +26,7 @@ void SkinnedMeshRendererComponent::OnAwake() {
     if (!animatedMesh_) {
         animatedMesh_ = std::make_unique<AnimatedMeshObject>();
     }
+    animatedMesh_->SetCullingEnabled(isCullingEnabled_);
     if (!modelFilename_.empty()) {
         LoadModel(modelFilename_);
     }
@@ -43,9 +45,20 @@ void SkinnedMeshRendererComponent::LoadModel(const std::string& filename) {
 
 void SkinnedMeshRendererComponent::Update() {
     if (auto transform = GetTransform()) {
-        animatedMesh_->SetTranslate(transform->GetWorldPosition());
-        animatedMesh_->SetRotate(transform->GetWorldRotation());
-        animatedMesh_->SetScale(transform->GetWorldScale());
+        Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
+        Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
+        Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
+
+        Irufemi::Vector3 rotatedOffsetPos = Irufemi::Math::RotateVector(localOffsetPosition_, parentRot);
+        Irufemi::Vector3 finalPos = Irufemi::Math::Add(transform->GetWorldPosition(), rotatedOffsetPos);
+
+        Irufemi::Vector3 pScale = transform->GetWorldScale();
+        Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
+                                       pScale.z * localOffsetScale_.z};
+
+        animatedMesh_->SetTranslate(finalPos);
+        animatedMesh_->SetRotate(Irufemi::Math::ToEuler(combinedRot));
+        animatedMesh_->SetScale(finalScale);
     }
 
     // Animatorからのポーズがあれば適用、なければバインドポーズ(nullptr)
@@ -60,9 +73,20 @@ void SkinnedMeshRendererComponent::SyncRenderState() {
         return;
     }
     if (auto transform = GetTransform()) {
-        animatedMesh_->SetTranslate(transform->GetWorldPosition());
-        animatedMesh_->SetRotate(transform->GetWorldRotation());
-        animatedMesh_->SetScale(transform->GetWorldScale());
+        Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
+        Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
+        Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
+
+        Irufemi::Vector3 rotatedOffsetPos = Irufemi::Math::RotateVector(localOffsetPosition_, parentRot);
+        Irufemi::Vector3 finalPos = Irufemi::Math::Add(transform->GetWorldPosition(), rotatedOffsetPos);
+
+        Irufemi::Vector3 pScale = transform->GetWorldScale();
+        Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
+                                       pScale.z * localOffsetScale_.z};
+
+        animatedMesh_->SetTranslate(finalPos);
+        animatedMesh_->SetRotate(Irufemi::Math::ToEuler(combinedRot));
+        animatedMesh_->SetScale(finalScale);
     }
     // バインドポーズで初期ポーズ計算とRegisterComputeTaskを先行実行
     animatedMesh_->Update(poseOverride_);
@@ -108,8 +132,10 @@ bool SkinnedMeshRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDi
         rootTransform = skeletonData->joints[0].bindLocalMatrix;
     }
 
-    // ワールド行列を用いて中心点を変換
-    Irufemi::Matrix4x4 wmat = rootTransform * transform->GetWorldMatrix();
+    // ワールド行列を用いて中心点を変換（ローカルオフセットを考慮）
+    Irufemi::Matrix4x4 localOffsetMat = Irufemi::Math::MakeAffineMatrix(
+        localOffsetScale_, Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_), localOffsetPosition_);
+    Irufemi::Matrix4x4 wmat = rootTransform * localOffsetMat * transform->GetWorldMatrix();
     obb.center = Irufemi::Math::Transform(localCenter, wmat);
 
     // ワールド行列の各軸ベクトルを抽出して正規化（回転）＆スケール適用
@@ -150,6 +176,10 @@ nlohmann::json SkinnedMeshRendererComponent::Serialize() {
     nlohmann::json j = nlohmann::json::object();
     j["Model File"] = modelFilename_;
     j["isVisible"] = isVisible_;
+    j["isCullingEnabled"] = isCullingEnabled_;
+    j["localOffsetPosition"] = Irufemi::JsonUtility::ToJson(localOffsetPosition_);
+    j["localOffsetRotation"] = Irufemi::JsonUtility::ToJson(localOffsetRotation_);
+    j["localOffsetScale"] = Irufemi::JsonUtility::ToJson(localOffsetScale_);
 
     if (!materialOverrides_.empty()) {
         nlohmann::json matOverridesJson = nlohmann::json::object();
@@ -186,6 +216,14 @@ void SkinnedMeshRendererComponent::OnRegisterProperties() {
                 LoadModel(modelFilename_);
             }
         });
+    RegisterProperty("Culling Enabled", &isCullingEnabled_)
+        .SetTooltip("Enable or disable view frustum culling")
+        .OnChanged([this]() { SetCullingEnabled(isCullingEnabled_); });
+    RegisterProperty("Local Offset Position", &localOffsetPosition_)
+        .SetTooltip("Visual offset position relative to GameObject");
+    RegisterProperty("Local Offset Rotation", &localOffsetRotation_)
+        .SetTooltip("Visual offset rotation (radians: Roll, Pitch, Yaw) relative to GameObject");
+    RegisterProperty("Local Offset Scale", &localOffsetScale_).SetTooltip("Visual offset scale relative to GameObject");
 }
 
 void SkinnedMeshRendererComponent::Deserialize(const nlohmann::json& j) {
@@ -197,6 +235,18 @@ void SkinnedMeshRendererComponent::Deserialize(const nlohmann::json& j) {
     }
     if (j.contains("isVisible")) {
         isVisible_ = j["isVisible"].get<bool>();
+    }
+    if (j.contains("isCullingEnabled")) {
+        SetCullingEnabled(j["isCullingEnabled"].get<bool>());
+    }
+    if (j.contains("localOffsetPosition")) {
+        localOffsetPosition_ = Irufemi::JsonUtility::ToVector3(j["localOffsetPosition"]);
+    }
+    if (j.contains("localOffsetRotation")) {
+        localOffsetRotation_ = Irufemi::JsonUtility::ToVector3(j["localOffsetRotation"]);
+    }
+    if (j.contains("localOffsetScale")) {
+        localOffsetScale_ = Irufemi::JsonUtility::ToVector3(j["localOffsetScale"]);
     }
 
     if (j.contains("materialOverrides") && j["materialOverrides"].is_object()) {
@@ -263,6 +313,10 @@ std::shared_ptr<Component> SkinnedMeshRendererComponent::Clone() {
     auto clone = std::make_shared<SkinnedMeshRendererComponent>();
     clone->CopyPropertiesFrom(this);
     clone->isVisible_ = this->isVisible_;
+    clone->isCullingEnabled_ = this->isCullingEnabled_;
+    clone->localOffsetPosition_ = this->localOffsetPosition_;
+    clone->localOffsetRotation_ = this->localOffsetRotation_;
+    clone->localOffsetScale_ = this->localOffsetScale_;
     clone->materialOverrides_ = this->materialOverrides_;
     clone->materialOverridesDirty_ = true;
     if (!this->modelFilename_.empty()) {
@@ -287,6 +341,110 @@ void SkinnedMeshRendererComponent::SetCustomEffectParam(float param) {
     if (animatedMesh_) {
         animatedMesh_->SetCustomEffectParam(param);
     }
+}
+
+void SkinnedMeshRendererComponent::SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend,
+                                                PSOManager::DepthWrite depth, PSOManager::CullMode cull) {
+    if (animatedMesh_) {
+        animatedMesh_->SetCustomPSO(psoName, blend, depth, cull);
+    }
+}
+
+void SkinnedMeshRendererComponent::ClearCustomPSO() {
+    if (animatedMesh_) {
+        animatedMesh_->ClearCustomPSO();
+    }
+}
+
+void SkinnedMeshRendererComponent::SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr) {
+    if (animatedMesh_) {
+        animatedMesh_->SetCustomCBVAddress(addr);
+    }
+}
+
+std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatrix(const std::string& boneName) const {
+    if (!animatedMesh_) {
+        return std::nullopt;
+    }
+
+    const SkeletonPose* pose = poseOverride_ ? poseOverride_ : animatedMesh_->GetInternalSkeletonPose();
+    if (!pose || !pose->data) {
+        return std::nullopt;
+    }
+
+    auto it = pose->data->jointMap.find(boneName);
+    if (it == pose->data->jointMap.end()) {
+        return std::nullopt;
+    }
+
+    const int32_t jointIndex = it->second;
+    if (jointIndex < 0 || static_cast<size_t>(jointIndex) >= pose->jointPoses.size()) {
+        return std::nullopt;
+    }
+
+    auto transform = GetTransform();
+    if (!transform) {
+        return std::nullopt;
+    }
+
+    Irufemi::Matrix4x4 modelWorldMatrix = GetMeshWorldMatrix();
+    return Irufemi::Math::Multiply(pose->jointPoses[static_cast<size_t>(jointIndex)].skeletonSpaceMatrix,
+                                   modelWorldMatrix);
+}
+
+std::optional<Irufemi::Vector3> SkinnedMeshRendererComponent::GetBoneWorldPosition(const std::string& boneName) const {
+    auto boneMat = GetBoneWorldMatrix(boneName);
+    if (!boneMat.has_value()) {
+        return std::nullopt;
+    }
+    return Irufemi::Vector3{boneMat->m[3][0], boneMat->m[3][1], boneMat->m[3][2]};
+}
+
+Irufemi::Matrix4x4 SkinnedMeshRendererComponent::GetMeshWorldMatrix() const {
+    // Single Source of Truth: 実際の描画本体（AnimatedMeshObject）のワールド行列を最優先で返す
+    if (animatedMesh_) {
+        return animatedMesh_->GetWorldMatrix();
+    }
+
+    auto transform = GetTransform();
+    if (!transform) {
+        return Irufemi::Math::MakeIdentity4x4();
+    }
+
+    Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
+    Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
+    Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
+
+    Irufemi::Vector3 rotatedOffsetPos = Irufemi::Math::RotateVector(localOffsetPosition_, parentRot);
+    Irufemi::Vector3 finalPos = Irufemi::Math::Add(transform->GetWorldPosition(), rotatedOffsetPos);
+
+    Irufemi::Vector3 pScale = transform->GetWorldScale();
+    Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
+                                   pScale.z * localOffsetScale_.z};
+
+    return Irufemi::Math::MakeAffineMatrix(finalScale, combinedRot, finalPos);
+}
+
+const Irufemi::SkeletonData* SkinnedMeshRendererComponent::GetSkeletonData() const {
+    return animatedMesh_ ? animatedMesh_->GetSkeletonData() : nullptr;
+}
+
+std::shared_ptr<Irufemi::MeshSamplingRegion>
+SkinnedMeshRendererComponent::GetOrCreateSamplingRegion(const Irufemi::MeshSamplingFilter& filter) {
+    return animatedMesh_ ? animatedMesh_->GetOrCreateSamplingRegion(filter) : nullptr;
+}
+
+bool SkinnedMeshRendererComponent::GetEmitterVertexBufferInfo(ID3D12Resource*& outResource,
+                                                              D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                                              uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const {
+    if (!animatedMesh_) {
+        outResource = nullptr;
+        outGpuAddress = 0;
+        outTotalVertices = 0;
+        outIsSkinnedUAV = false;
+        return false;
+    }
+    return animatedMesh_->GetEmitterVertexBufferInfo(outResource, outGpuAddress, outTotalVertices, outIsSkinnedUAV);
 }
 
 } // namespace Irufemi

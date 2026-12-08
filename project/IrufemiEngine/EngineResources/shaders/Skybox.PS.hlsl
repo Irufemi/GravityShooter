@@ -24,7 +24,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 	
 	output.color = textureColor * gMaterial.color * gMaterial.intensity * input.color;
 	output.mask = float32_t4(0.0f, 0.0f, 0.0f, 0.0f); // 背景はマスクされない
-	output.normal = float32_t4(0.0f, 0.0f, 0.0f, 0.0f); // 背景なので適当
+	output.normal = float32_t4(0.0f, 0.0f, 0.0f, 0.0f); // 背景要素のため法線は無効値（0ベクトル）を出力
 	output.material = float32_t4(0.0f, 0.0f, 0.0f, 0.0f);
 	output.velocity = float32_t2(0.0f, 0.0f);
 	

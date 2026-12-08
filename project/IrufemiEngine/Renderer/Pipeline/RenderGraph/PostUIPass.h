@@ -29,16 +29,6 @@ public:
      * @param[in] rc 描画コンテキスト
      */
     void Execute(const RenderContext& rc) override;
-
-private:
-    struct FadeConstantBuffer {
-        Vector4 color{0.0f, 0.0f, 0.0f, 1.0f};
-        float intensity = 0.0f;
-        float padding[3]{};
-    };
-
-    Microsoft::WRL::ComPtr<ID3D12Resource> fadeConstantBuffer_;
-    FadeConstantBuffer* mappedFadeBuffer_ = nullptr;
 };
 
 } // namespace Irufemi

@@ -259,6 +259,14 @@ public:
         }
     }
     /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す。
+     */
+    void ClearCustomPSO() {
+        if (mesh_.resource) {
+            mesh_.resource->ClearCustomPSO();
+        }
+    }
+    /**
      * @brief CustomCBVAddress を設定する。
      * @param[in] addr 設定する CustomCBVAddress の値
      */

@@ -80,13 +80,13 @@ PixelShaderOutput main(VertexShaderOutput input)
 	output.color = float4(max(float3(0, 0, 0), finalColor), 1.0f);  
 	output.mask = float4(0.0f, 0.0f, 1.0f, 1.0f);
 
-	// ボクセルパーティクルの法線は適当にZ手前
+	// G-Buffer法線は画面手前（-Z）の固定値を出力
 	output.normal = float4(0.0f, 0.0f, -1.0f, 1.0f); 
 	
-	// マテリアルは仮の値
+	// TODO: マテリアルパラメータの正規出力に対応する（現在はデフォルト値）
 	output.material = float4(0.0f, 1.0f, 0.0f, 1.0f);
 	
-	// ベロシティは仮
+	// TODO: モーションブラー用の速度ベクトル出力に対応する（現在は0固定）
 	output.velocity = float2(0.0f, 0.0f);
 
 	return output;

@@ -258,13 +258,13 @@ void BossBulletManagerComponent::Update() {
                     }
                 }
 
-                // 命中確定！
+                // 命中確定
                 if (proxy.playerHealth) {
                     const bool isTarget =
                         (targetPlayerID_ == 0 || proxy.gameObject->GetInstanceID() == targetPlayerID_);
                     if (isTarget) {
                         if (!proxy.playerHealth->IsInvincible()) {
-                            proxy.playerHealth->TakeDamage(1);
+                            proxy.playerHealth->TakeDamage(bulletDamage_);
                         }
                         // 無敵時間中も弾を消費・消滅させて素通りを防止
                         isHit = true;
@@ -299,6 +299,7 @@ void BossBulletManagerComponent::OnRegisterProperties() {
     RegisterProperty("Bullet Prefab Path", &bulletPrefabPath_).SetPrefabFilter("SphereColliderComponent");
     RegisterProperty("Bullet Model Path", &bulletModelPath_);
     RegisterProperty("Max Bullets", &maxBullets_);
+    RegisterProperty("Bullet Damage", &bulletDamage_);
     RegisterProperty("Default Life Time", &defaultLifeTime_);
     RegisterProperty("Bullet Scale", &bulletScale_);
     RegisterPropertyRange("Hit Radius", &hitRadius_, 0.1f, 10.0f);

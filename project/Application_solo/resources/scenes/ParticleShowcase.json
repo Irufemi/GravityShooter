@@ -245,13 +245,46 @@
             },
             {
               "data": {
-                "modelName": "resources/model/PlayerCraft/PlayerCraft.obj"
+                "Model File": "resources/model/PlayerCharacter/T-Pose.gltf",
+                "isCullingEnabled": false,
+                "isVisible": true,
+                "localOffsetPosition": [
+                  0.0,
+                  -0.9,
+                  0.0
+                ],
+                "localOffsetRotation": [
+                  0.0,
+                  3.1415927410125732,
+                  0.0
+                ],
+                "localOffsetScale": [
+                  1.5,
+                  1.5,
+                  1.5
+                ]
               },
-              "type": "MeshRendererComponent"
+              "type": "SkinnedMeshRendererComponent"
+            },
+            {
+              "data": {
+                "Apply Root Motion": false,
+                "Default Animation": "resources/model/PlayerCharacter/Flying.gltf",
+                "Default Animation Offset Rotation": [
+                  0.44999998807907104,
+                  0.0,
+                  0.0
+                ],
+                "Fade Duration": 0.20000000298023224,
+                "Playback Speed": 1.0,
+                "Root Bone Name": "mixamorig:Hips"
+              },
+              "type": "AnimatorComponent"
             },
             {
               "data": {
                 "Acceleration": 55.0,
+                "BaseFlightPitch": 0.0,
                 "Friction": 10.0,
                 "HoverAmplitude": 0.30000001192092896,
                 "HoverFrequency": 2.0,
@@ -321,7 +354,7 @@
                 "Nozzle Offset": [
                   0.0,
                   0.0,
-                  -0.47999998927116394
+                  0.0
                 ]
               },
               "type": "PlayerThrusterVisualizerComponent"
@@ -396,6 +429,12 @@
                 "enableEffectMask": true
               },
               "type": "EffectMaskComponent"
+            }
+          ],
+          "children": [
+            {
+              "name": "PlayerVFXRoot",
+              "prefabPath": "resources/prefabs/player_vfx_suite.json"
             }
           ],
           "instanceId": 372368188768739661,
@@ -2580,8 +2619,9 @@
             "Boss Explosion Effect Path": "resources/prefabs/boss_explosion_effect.json",
             "Dust Effect Path": "resources/prefabs/debris_dust_effect.json",
             "Enemy Explosion Effect Path": "resources/prefabs/enemy_explosion_effect.json",
+            "Gravity Cast Pulse Effect Path": "resources/prefabs/player_gravity_cast_pulse.json",
             "Hit Effect Path": "resources/prefabs/normal_attack_hit_effect.json",
-            "Thruster Effect Path": "resources/prefabs/player_thruster_effect.json"
+            "Thruster Effect Path": "resources/prefabs/player_gravity_aura_effect.json"
           },
           "type": "EffectManagerComponent"
         }

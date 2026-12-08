@@ -6,9 +6,11 @@
 
 namespace Irufemi {
 class GameObject;
-}
+class AnimatorComponent;
+} // namespace Irufemi
 class PlayerTargetingComponent;
 class PlayerHealthComponent;
+class RailShooterPlayerComponent;
 class IPlayerCommand;
 
 /**
@@ -109,9 +111,46 @@ public:
         return maxOrbitCount_;
     }
 
+    /**
+     * @brief 引き寄せ入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetPullEnabled(bool enabled) {
+        isPullEnabled_ = enabled;
+    }
+
+    /**
+     * @brief ロックオンマーキング入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetMarkEnabled(bool enabled) {
+        isMarkEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 投擲入力の有効/無効を設定する（チュートリアル段階制御用）
+     */
+    void SetThrowEnabled(bool enabled) {
+        isThrowEnabled_ = enabled;
+    }
+
+    /**
+     * @brief 引き寄せ成功時のコールバックを設定する
+     * @param callback (現在の保持ガレキ数, シールド強奪かどうか)
+     */
+    void SetOnPullSucceededCallback(std::function<void(int, bool)> callback) {
+        onPullSucceededCallback_ = std::move(callback);
+    }
+
+    /**
+     * @brief 投擲シーケンス開始時のコールバックを設定する
+     * @param callback (確定ロック数, 今回の射出予定数)
+     */
+    void SetOnThrowStartedCallback(std::function<void(int, int)> callback) {
+        onThrowStartedCallback_ = std::move(callback);
+    }
+
 private:
     /**
-     * @brief ガレキの引き寄せ入力（右クリック長押し等）の処理
+     * @brief ガレキの引き寄せ入力（Eキー / LT・LB等）の処理
      */
     void HandlePullInput();
 
@@ -130,6 +169,22 @@ private:
      */
     void UpdateThrowing();
 
+    /**
+     * @brief 自機（または右手ソケット）の現在ワールド座標から正規化スクリーンUV (0.0〜1.0) を算出する
+     * @return スクリーンUV座標（投影不能時は {0.5f, 0.55f}）
+     */
+    [[nodiscard]] Irufemi::Vector2 CalculatePlayerScreenUV() const;
+
+    /**
+     * @brief 右手ボーンソケット（mixamorig:RightHand）へ重力パルスVFXを再生する
+     */
+    void PlayRightHandGravityPulse() const;
+
+    /**
+     * @brief 投擲射出時の軽快なリコイルカメラシェイクを発火する
+     */
+    void TriggerThrowRecoilShake();
+
 private:
     std::vector<std::shared_ptr<Irufemi::GameObject>>
         orbitingDebris_;        ///< 現在プレイヤーの周囲を回転しているガレキのリスト
@@ -144,9 +199,10 @@ private:
     float orbitRadiusMax_ = 4.0f;       ///< ガレキ回転半径（最大）
     float orbitAngleRandomMax_ = 6.28f; ///< 回転初期角度のランダム範囲
 
-    bool isThrowing_ = false;     ///< 投擲中フラグ
-    float throwTimer_ = 0.0f;     ///< 投擲インターバルタイマー
-    float hoverFrequency_ = 2.0f; ///< 浮遊の揺れ速度
+    bool isThrowing_ = false;      ///< 投擲中フラグ
+    bool isFirstThrowShot_ = true; ///< 今回の投擲シーケンスの1発目フラグ（連射モーション再同期用）
+    float throwTimer_ = 0.0f;      ///< 投擲インターバルタイマー
+    float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
     float throwInterval_ = 0.15f; ///< 投擲インターバル（秒）
     int throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
@@ -156,5 +212,19 @@ private:
 
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json"; ///< ステータス設定ファイルパス
 
-    PlayerHealthComponent* healthComp_ = nullptr; ///< プレイヤー体力コンポーネントの参照
+    PlayerHealthComponent* healthComp_ = nullptr;          ///< プレイヤー体力コンポーネントの参照
+    RailShooterPlayerComponent* railPlayerComp_ = nullptr; ///< 入力有効状態の参照用コンポーネント
+    Irufemi::AnimatorComponent* animatorComp_ = nullptr;   ///< アニメーション制御コンポーネント（人型自機用）
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;     ///< リコイルシェイク用のメインカメラ弱参照
+    bool isHumanoidInitialized_ = false;                   ///< 人型レイヤードアニメーションの初期設定完了フラグ
+    bool isHumanoidMaskInitialized_ = false;               ///< レイヤー1（右腕）ボーンマスクの確立フラグ
+
+    // チュートリアル・イベント向け段階制御フラグおよびコールバック
+    bool isPullEnabled_ = true;
+    bool isMarkEnabled_ = true;
+    bool isThrowEnabled_ = true;
+    float pullHoldTimer_ = 0.0f;                       ///< 長押し連続捕縛用タイマー
+    static constexpr float kPullHoldInterval_ = 0.22f; ///< 長押し時の重厚捕縛リズム間隔 (sec)
+    std::function<void(int, bool)> onPullSucceededCallback_;
+    std::function<void(int, int)> onThrowStartedCallback_;
 };

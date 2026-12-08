@@ -83,6 +83,9 @@ void HierarchyPanel::Draw() {
                                            ImGuiTreeNodeFlags_SpanAvailWidth;
                 if (!hasChildrenAtStart) {
                     flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                } else if (editorManager_->IsPrefabMode()) {
+                    // PrefabModeではNested Prefabを含む配下エミッター群を開いた瞬間に一望できるよう既定展開する
+                    flags |= ImGuiTreeNodeFlags_DefaultOpen;
                 }
                 if (isSelected) {
                     flags |= ImGuiTreeNodeFlags_Selected;

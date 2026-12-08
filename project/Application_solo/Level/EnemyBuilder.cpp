@@ -40,6 +40,12 @@ EnemyBuilder& EnemyBuilder::WithBehaviorType(EnemyBehaviorType type) {
     return *this;
 }
 
+EnemyBuilder& EnemyBuilder::WithShield(int count, float radius) {
+    shieldCount_ = count;
+    shieldRadius_ = radius;
+    return *this;
+}
+
 EnemyBuilder& EnemyBuilder::WithRailTrackingParams(Irufemi::SplineComponent* spline,
                                                    SplineFollowerComponent* playerFollower, float initialDistOffset,
                                                    float targetDistance, const Irufemi::Vector2& formationOffset) {
@@ -83,6 +89,10 @@ Irufemi::GameObject* EnemyBuilder::Build(const Irufemi::Vector3& position, const
         if (hasTrackingParams_ && spline_ && playerFollower_) {
             enemyComp->SetRailTrackingParams(spline_, playerFollower_, initialDistOffset_, trackingTargetDistance_,
                                              formationOffset_);
+        }
+
+        if (shieldCount_ > 0) {
+            enemyComp->DeployShields(shieldCount_, shieldRadius_);
         }
     }
 

@@ -3,6 +3,7 @@
 #include "Framework/Component/Component.h"
 #include "Renderer/Object/3D/AnimationModel/AnimatedMeshObject.h"
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include "Resource/Model/Data/ObjModel.h"
@@ -127,6 +128,24 @@ public:
     }
 
     /**
+     * @brief フラストゥムカリングの有効/無効を設定する
+     * @param[in] enabled 設定する CullingEnabled の値
+     */
+    void SetCullingEnabled(bool enabled) {
+        isCullingEnabled_ = enabled;
+        if (animatedMesh_) {
+            animatedMesh_->SetCullingEnabled(enabled);
+        }
+    }
+    /**
+     * @brief CullingEnabled かどうかを判定する。
+     * @return 判定結果 (true/false)
+     */
+    bool IsCullingEnabled() const {
+        return isCullingEnabled_;
+    }
+
+    /**
      * @brief EnableEffectMask を設定する。
      * @param[in] enable 設定する EnableEffectMask の値
      */
@@ -142,13 +161,108 @@ public:
      */
     void SetCustomEffectParam(float param);
 
+    /**
+     * @brief CustomPSO を設定する（名前指定）
+     * @param[in] psoName PSO名（空文字の場合は解除）
+     * @param[in] blend ブレンドモード
+     * @param[in] depth 深度設定
+     * @param[in] cull カリングモード
+     */
+    void SetCustomPSO(const std::string& psoName, Irufemi::BlendMode blend = Irufemi::BlendMode::kBlendModeNormal,
+                      PSOManager::DepthWrite depth = PSOManager::DepthWrite::Enable,
+                      PSOManager::CullMode cull = PSOManager::CullMode::Back);
+
+    /**
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す
+     */
+    void ClearCustomPSO();
+
+    /**
+     * @brief 汎用カスタム定数バッファ（RootSlot::Special = b6）のGPU仮想アドレスを設定する
+     * @param[in] addr GPU仮想アドレス
+     */
+    void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr);
+
+    const Irufemi::Vector3& GetLocalOffsetPosition() const {
+        return localOffsetPosition_;
+    }
+    void SetLocalOffsetPosition(const Irufemi::Vector3& pos) {
+        localOffsetPosition_ = pos;
+    }
+
+    const Irufemi::Vector3& GetLocalOffsetRotation() const {
+        return localOffsetRotation_;
+    }
+    void SetLocalOffsetRotation(const Irufemi::Vector3& rot) {
+        localOffsetRotation_ = rot;
+    }
+
+    const Irufemi::Vector3& GetLocalOffsetScale() const {
+        return localOffsetScale_;
+    }
+    void SetLocalOffsetScale(const Irufemi::Vector3& scale) {
+        localOffsetScale_ = scale;
+    }
+
+    /**
+     * @brief 読み込まれているモデルファイルパスを取得する
+     * @return モデルファイルパス
+     */
+    const std::string& GetModelFilename() const {
+        return modelFilename_;
+    }
+
+    /**
+     * @brief 指定したボーン（ソケット）の現在のワールド空間行列を取得する
+     * @details
+     * 現在のスケルトン姿勢（skeletonSpaceMatrix）と本コンポーネントのワールド行列・オフセットを合成して返します。
+     * @param[in] boneName 対象ボーン名（例: "mixamorig:RightHand"）
+     * @return ボーンが見つかった場合はワールド行列、未ロード・未発見時は std::nullopt
+     */
+    [[nodiscard]] std::optional<Irufemi::Matrix4x4> GetBoneWorldMatrix(const std::string& boneName) const;
+
+    /**
+     * @brief 指定したボーン（ソケット）の現在のワールド座標を取得する
+     * @param[in] boneName 対象ボーン名（例: "mixamorig:RightHand"）
+     * @return ボーンが見つかった場合はワールド座標、未ロード・未発見時は std::nullopt
+     */
+    [[nodiscard]] std::optional<Irufemi::Vector3> GetBoneWorldPosition(const std::string& boneName) const;
+
+    /**
+     * @brief ローカルオフセットを合成した現在のメッシュ描画ワールド行列を取得する
+     * @return ワールド行列（Transform未設定時は単位行列）
+     */
+    [[nodiscard]] Irufemi::Matrix4x4 GetMeshWorldMatrix() const;
+
+    /**
+     * @brief スケルトンデータ（ボーン一覧・階層）を取得する
+     * @return スケルトンデータポインタ（未ロード時は nullptr）
+     */
+    const Irufemi::SkeletonData* GetSkeletonData() const;
+
+    /**
+     * @brief 部位フィルタに対応するサンプリングリージョンを取得（未生成時は構築してキャッシュ）する
+     */
+    std::shared_ptr<Irufemi::MeshSamplingRegion> GetOrCreateSamplingRegion(const Irufemi::MeshSamplingFilter& filter);
+
+    /**
+     * @brief GPUパーティクルエミッター向けに現在フレームの頂点バッファ情報を取得する
+     */
+    bool GetEmitterVertexBufferInfo(ID3D12Resource*& outResource, D3D12_GPU_VIRTUAL_ADDRESS& outGpuAddress,
+                                    uint32_t& outTotalVertices, bool& outIsSkinnedUAV) const;
+
 private:
     std::unique_ptr<Irufemi::AnimatedMeshObject> animatedMesh_;
     std::string modelFilename_ = "";
     std::string currentLoadedFilename_ = "";
 
+    Irufemi::Vector3 localOffsetPosition_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 localOffsetRotation_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 localOffsetScale_ = {1.0f, 1.0f, 1.0f};
+
     const Irufemi::SkeletonPose* poseOverride_ = nullptr;
     bool isVisible_ = true;
+    bool isCullingEnabled_ = false;
 
     std::unordered_map<size_t, Irufemi::ObjMaterial> materialOverrides_;
     bool materialOverridesDirty_ = false;

@@ -1,11 +1,14 @@
 #pragma once
 
 #include "Renderer/Compute/IComputeTask.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
 #include <wrl/client.h>
+#include <array>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace Irufemi {
@@ -202,11 +205,11 @@ private: // メンバ変数
     Microsoft::WRL::ComPtr<ID3D12Resource> pressureTex_[2];
     Microsoft::WRL::ComPtr<ID3D12Resource> divergenceTex_;
 
-    // 定数バッファ
-    Microsoft::WRL::ComPtr<ID3D12Resource> globalParamsCB_;
-    SimulationParams* mappedGlobalParams_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Resource> injectParamsCB_;
-    InjectionParamsCB* mappedInjectParams_ = nullptr;
+    // 定数バッファ（Frames-in-Flight マルチバッファリング対応）
+    Irufemi::ConstantBuffer<SimulationParams> globalParamsCB_;
+    SimulationParams globalParams_{};
+    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> injectParamsCB_;
+    std::array<InjectionParamsCB*, Irufemi::kMaxFramesInFlight> mappedInjectParams_{};
 
     // エンジンの統一 DescriptorPool (SRV / UAV) インデックス
     uint32_t velocitySrvIndices_[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
@@ -227,7 +230,8 @@ private: // メンバ変数
     Microsoft::WRL::ComPtr<ID3D12PipelineState> psoJacobi_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> psoProject_;
 
-    // フレームごとの外力注入キュー
+    // フレームごとの外力注入キュー（マルチスレッド保護）
+    mutable std::mutex queueMutex_;
     std::vector<InjectionRequest> injectionQueue_;
     bool needsReset_ = true; //!< 起動直後にGPU上の未初期化VRAMゴミデータを確実にゼロクリアするフラグ
 };

@@ -3,6 +3,6 @@
     "maxOrbitCount": 10,
     "pullRadius": 100.0,
     "throwInterval": 0.15,
-    "orbitRadiusMin": 2.0,
-    "orbitRadiusMax": 4.0
+    "orbitRadiusMin": 1.7,
+    "orbitRadiusMax": 3.0
 }
