@@ -227,11 +227,7 @@ public:
         Irufemi::Vector4 blastColor =
             visualizer ? visualizer->GetDeathBlastColor() : Irufemi::Vector4{3.8f, 0.3f, 4.5f, 1.0f};
 
-        lightningBuffer_ = &boss->GetLightningBuffer();
-        if (dxCommon && lightningBuffer_) {
-            if (!lightningBuffer_->IsInitialized()) {
-                lightningBuffer_->Initialize(dxCommon);
-            }
+        if (dxCommon) {
             config_ = Irufemi::LightningConfig{};
             config_.density = 1.2f;
             config_.boltCount = 1.5f;
@@ -241,11 +237,9 @@ public:
             config_.branchAmount = 0.6f;
             config_.coreColor = Irufemi::Vector4{1.5f, 1.3f, 1.5f, 1.0f};
             config_.haloColor = lightningColor;
-            lightningBuffer_->UpdateAll(config_);
 
             // ボスおよび子オブジェクトのMeshRendererにBossLightning PSOとCBVアドレスを設定
-            uint32_t frameIndex = dxCommon->GetCurrentBackBufferIndex();
-            D3D12_GPU_VIRTUAL_ADDRESS cbvAddr = lightningBuffer_->GetGPUVirtualAddress(frameIndex);
+            D3D12_GPU_VIRTUAL_ADDRESS cbvAddr = boss->UpdateLightningConfigAll(dxCommon, config_);
 
             auto applyPSORecursive = [&](auto self, Irufemi::GameObject* obj) -> void {
                 if (!obj) {
@@ -327,25 +321,25 @@ public:
         config_.dissolveProgress = dissolve;
         config_.dissolveEdgeWidth = 0.08f;
 
-        if (dxCommon && lightningBuffer_) {
-            uint32_t frameIndex = dxCommon->GetCurrentBackBufferIndex();
-            lightningBuffer_->Update(config_, frameIndex);
-
-            D3D12_GPU_VIRTUAL_ADDRESS cbvAddr = lightningBuffer_->GetGPUVirtualAddress(frameIndex);
-            auto updateCBV = [&](auto self, Irufemi::GameObject* obj) -> void {
-                if (!obj) {
-                    return;
-                }
-                if (auto* r = obj->GetComponent<Irufemi::MeshRendererComponent>()) {
-                    r->SetCustomCBVAddress(cbvAddr);
-                }
-                for (const auto& child : obj->GetChildren()) {
-                    if (child) {
-                        self(self, child.get());
+        if (dxCommon) {
+            const uint32_t frameIndex = dxCommon->GetCurrentBackBufferIndex();
+            const D3D12_GPU_VIRTUAL_ADDRESS cbvAddr = boss->UpdateLightningConfigFrame(config_, frameIndex);
+            if (cbvAddr != 0) {
+                auto updateCBV = [&](auto self, Irufemi::GameObject* obj) -> void {
+                    if (!obj) {
+                        return;
                     }
-                }
-            };
-            updateCBV(updateCBV, boss->GetGameObject());
+                    if (auto* r = obj->GetComponent<Irufemi::MeshRendererComponent>()) {
+                        r->SetCustomCBVAddress(cbvAddr);
+                    }
+                    for (const auto& child : obj->GetChildren()) {
+                        if (child) {
+                            self(self, child.get());
+                        }
+                    }
+                };
+                updateCBV(updateCBV, boss->GetGameObject());
+            }
         }
 
         // 4. ポストプロセス LightningCataclysm を駆動（アーク放電が空間を裂く、ドーナツ爆炎は大爆発まで出さない）
@@ -402,7 +396,6 @@ private:
     int burstCount_ = 0;
     bool isCompleted_ = false;
 
-    Irufemi::ConstantBuffer<Irufemi::LightningConfig>* lightningBuffer_ = nullptr;
     Irufemi::LightningConfig config_{};
 };
 

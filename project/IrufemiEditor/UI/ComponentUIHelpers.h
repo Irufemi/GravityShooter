@@ -41,7 +41,7 @@ template <typename T> void CheckUndoRedoDrag(EditorActionManager* actionManager,
             T endValue = *valuePtr;
             activeSessions.erase(it);
             actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(
-                startValue, endValue, [valuePtr](const T& v) { *valuePtr = v; }));
+                startValue, endValue, [valuePtr](CommandParamType<T> v) { *valuePtr = v; }));
         }
     }
 }
@@ -62,13 +62,13 @@ void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr, Func&& c
             T startValue = it->second;
             T endValue = *valuePtr;
             activeSessions.erase(it);
-            if constexpr (std::is_invocable_v<Func, const T&>) {
+            if constexpr (std::is_invocable_v<Func, CommandParamType<T>>) {
                 actionManager->PushAndExecute(
                     std::make_unique<ChangeValueCommand<T>>(startValue, endValue, std::forward<Func>(callback)));
             } else if constexpr (std::is_invocable_v<Func>) {
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(
                     startValue, endValue,
-                    [valuePtr, cb = std::function<void()>(std::forward<Func>(callback))](const T& v) {
+                    [valuePtr, cb = std::function<void()>(std::forward<Func>(callback))](CommandParamType<T> v) {
                         *valuePtr = v;
                         if (cb) {
                             cb();
@@ -83,7 +83,7 @@ template <typename T>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, T* valuePtr,
                      std::function<void()> onChanged = nullptr) {
     actionManager->PushAndExecute(
-        std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, [valuePtr, onChanged](const T& v) {
+        std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, [valuePtr, onChanged](CommandParamType<T> v) {
             *valuePtr = v;
             if (onChanged) {
                 onChanged();
@@ -91,10 +91,10 @@ void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const 
         }));
 }
 
-template <typename T>
-void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal,
-                     std::function<void(const T&)> setter) {
-    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, setter));
+template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int> = 0>
+void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, Func&& setter) {
+    actionManager->PushAndExecute(
+        std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, std::forward<Func>(setter)));
 }
 
 /**
@@ -192,12 +192,10 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
                 comp->SetLocalRadius(radius);
             }
             ImGui::PopItemWidth();
-            CheckUndoRedoDrag(actionManager, &radius,
-                              std::function<void(const float&)>([comp](const float& v) { comp->SetLocalRadius(v); }));
+            CheckUndoRedoDrag(actionManager, &radius, [comp](float v) { comp->SetLocalRadius(v); });
             DrawPropertyResetButton("##RadiusReset", radius != 1.0f, [&]() {
                 float oldR = comp->GetLocalRadius();
-                PushInstantUndo(actionManager, oldR, 1.0f,
-                                std::function<void(const float&)>([comp](const float& v) { comp->SetLocalRadius(v); }));
+                PushInstantUndo(actionManager, oldR, 1.0f, [comp](float v) { comp->SetLocalRadius(v); });
             });
         } else {
             Irufemi::Vector3 size = comp->GetLocalSize();
@@ -225,13 +223,11 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
         DrawPropertyLabel("Is Trigger");
         ImGui::TableSetColumnIndex(1);
         if (ImGui::Checkbox("##Is Trigger", &isTrigger)) {
-            PushInstantUndo(actionManager, comp->IsTrigger(), isTrigger,
-                            std::function<void(const bool&)>([comp](const bool& v) { comp->SetTrigger(v); }));
+            PushInstantUndo(actionManager, comp->IsTrigger(), isTrigger, [comp](bool v) { comp->SetTrigger(v); });
         }
         DrawPropertyResetButton("##TriggerReset", isTrigger, [&]() {
             bool oldT = comp->IsTrigger();
-            PushInstantUndo(actionManager, oldT, false,
-                            std::function<void(const bool&)>([comp](const bool& v) { comp->SetTrigger(v); }));
+            PushInstantUndo(actionManager, oldT, false, [comp](bool v) { comp->SetTrigger(v); });
         });
 
         EndPropertyTable();

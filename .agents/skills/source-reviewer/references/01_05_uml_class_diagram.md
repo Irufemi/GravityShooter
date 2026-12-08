@@ -52,14 +52,17 @@ classDiagram
 
     class BossComponent {
         -std::unique_ptr~IBossState~ currentState_
-        -BossComponentConfig config_
-        -int currentHp_
-        -int maxHp_
+        -DebrisManagerComponent* debrisManager_
+        -DroneManagerComponent* droneManager_
+        -BossBulletManagerComponent* bulletManager_
+        -EnemyBeamComponent* beamComponent_
+        -float hp_
+        -float maxHp_
         +Initialize() void
         +Update() void
-        +ChangeState(BossState state) void
-        +TakeDamage(int damage) void
-        +GetPosition() Vector3
+        +ChangeState(std::unique_ptr~IBossState~ newState) void
+        +ApplyCoreDamage(float damage) void
+        +GetHp() float
     }
 
     class IBossState {
@@ -71,16 +74,8 @@ classDiagram
         +GetStateName()* string
     }
 
-    class BossStateOpening {
-        -float timer_
-        +Enter(BossComponent* boss) void
-        +Update(BossComponent* boss, float dt) void
-        +Exit(BossComponent* boss) void
-    }
-
-    class BossStateShieldCombat {
+    class BossStateIdle {
         -float attackTimer_
-        -int barrageCount_
         +Enter(BossComponent* boss) void
         +Update(BossComponent* boss, float dt) void
         +Exit(BossComponent* boss) void
@@ -88,7 +83,6 @@ classDiagram
 
     class BossStateCoreExposed {
         -float exposedTimer_
-        -float pulseTimer_
         +Enter(BossComponent* boss) void
         +Update(BossComponent* boss, float dt) void
         +Exit(BossComponent* boss) void
@@ -101,18 +95,30 @@ classDiagram
         +Exit(BossComponent* boss) void
     }
 
-    class BossDamageVisualizerComponent {
-        -BossComponent* boss_
-        +Initialize() void
+    class DebrisManagerComponent {
         +Update() void
     }
 
-    %% 関係性の定義（採点基準完全準拠）
-    BossComponent *-- IBossState : currentState_ (Composition: 強所有)
-    BossComponent o-- BossDamageVisualizerComponent : visualizer_ (Aggregation: 弱所有)
+    class DroneManagerComponent {
+        +Update() void
+    }
 
-    IBossState <|-- BossStateOpening : extends (Inheritance: 継承)
-    IBossState <|-- BossStateShieldCombat : extends (Inheritance: 継承)
+    class BossBulletManagerComponent {
+        +Update() void
+    }
+
+    class EnemyBeamComponent {
+        +Update() void
+    }
+
+    %% 関係性の定義（採点基準完全準拠・最新コード整合済）
+    BossComponent *-- IBossState : currentState_ (Composition: 強所有)
+    BossComponent o-- DebrisManagerComponent : debrisManager_ (Aggregation: 弱所有)
+    BossComponent o-- DroneManagerComponent : droneManager_ (Aggregation: 弱所有)
+    BossComponent o-- BossBulletManagerComponent : bulletManager_ (Aggregation: 弱所有)
+    BossComponent o-- EnemyBeamComponent : beamComponent_ (Aggregation: 弱所有)
+
+    IBossState <|-- BossStateIdle : extends (Inheritance: 継承)
     IBossState <|-- BossStateCoreExposed : extends (Inheritance: 継承)
     IBossState <|-- BossStateDestroyed : extends (Inheritance: 継承)
 
@@ -146,33 +152,32 @@ classDiagram
         +GetStrategyName()* string
     }
 
-    class NormalAttackStrategy {
+    class EnemyAttackStrategyNormal {
         +UpdateAndShoot(RailShooterEnemyComponent* enemy, float dt) void
     }
 
-    class PredictiveSniperStrategy {
+    class EnemyAttackStrategyPredictiveSniper {
         -float lockOnTimer_
         +UpdateAndShoot(RailShooterEnemyComponent* enemy, float dt) void
     }
 
-    class DiveBombAttackStrategy {
+    class EnemyAttackStrategyDiveBomb {
         -float diveSpeed_
         +UpdateAndShoot(RailShooterEnemyComponent* enemy, float dt) void
     }
 
     class EnemyBuilder {
-        -EnemyConfig config_
-        -std::unique_ptr~IEnemyAttackStrategy~ strategy_
-        +SetHp(int hp) EnemyBuilder&
-        +SetStrategy(std::unique_ptr~IEnemyAttackStrategy~ s) EnemyBuilder&
-        +Build(GameObject* targetObj) RailShooterEnemyComponent*
+        -EnemySpawnerComponent* spawner_
+        +WithHp(float hp) EnemyBuilder&
+        +WithBehaviorType(EnemyBehaviorType type) EnemyBuilder&
+        +Build(Vector3 pos, Vector3 rot, float scale) GameObject*
     }
 
-    %% 関係性の定義
+    %% 関係性の定義（最新コード整合済）
     RailShooterEnemyComponent *-- IEnemyAttackStrategy : attackStrategy_ (Composition: 強所有)
-    IEnemyAttackStrategy <|-- NormalAttackStrategy : extends (Inheritance: 継承)
-    IEnemyAttackStrategy <|-- PredictiveSniperStrategy : extends (Inheritance: 継承)
-    IEnemyAttackStrategy <|-- DiveBombAttackStrategy : extends (Inheritance: 継承)
+    IEnemyAttackStrategy <|-- EnemyAttackStrategyNormal : extends (Inheritance: 継承)
+    IEnemyAttackStrategy <|-- EnemyAttackStrategyPredictiveSniper : extends (Inheritance: 継承)
+    IEnemyAttackStrategy <|-- EnemyAttackStrategyDiveBomb : extends (Inheritance: 継承)
 
     EnemyBuilder ..> RailShooterEnemyComponent : generates (Dependency: 生成・注入)
     IEnemyAttackStrategy ..> RailShooterEnemyComponent : enemy引数 (Dependency: 一時依存)

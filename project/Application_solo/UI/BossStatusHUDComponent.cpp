@@ -10,6 +10,40 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+// レイアウト・Z深度・描画順定数
+constexpr float kHudTopOffsetY = 34.0f;
+constexpr float kBarOffsetY = 22.0f;
+constexpr float kSubTextOffsetY = 12.0f;
+constexpr float kTextDepthZ = 1.5f;
+constexpr float kBarBgDepthZ = 1.6f;
+constexpr float kBarGhostDepthZ = 1.4f;
+constexpr float kBarFrontDepthZ = 1.2f;
+constexpr int kBarBgSortOrder = 5;
+constexpr int kBarGhostSortOrder = 6;
+constexpr int kBarFrontSortOrder = 7;
+constexpr int kTextSortOrder = 10;
+constexpr float kHeaderFontScale = 12.0f;
+constexpr float kSubFontScale = 10.0f;
+constexpr Irufemi::Vector2 kLeftCenterAnchor = {0.0f, 0.5f};
+
+// アニメーション・追従速度定数
+constexpr float kHitFlashDuration = 0.10f;
+constexpr float kFrontBarLerpSpeed = 22.0f;
+constexpr float kGhostBarLerpSpeed = 5.0f;
+
+// HUD カラーパレット定数
+constexpr Irufemi::Vector4 kBarBgColor = {0.05f, 0.03f, 0.08f, 0.80f};
+constexpr Irufemi::Vector4 kBarGhostColor = {1.0f, 0.50f, 0.15f, 0.90f};
+constexpr Irufemi::Vector4 kBarShieldedColor = {0.55f, 0.25f, 0.65f, 0.85f};
+constexpr Irufemi::Vector4 kBarExposedColor = {0.98f, 0.18f, 0.28f, 0.95f};
+constexpr Irufemi::Vector4 kBarHitFlashColor = {2.4f, 2.4f, 2.4f, 1.0f};
+constexpr Irufemi::Vector4 kHeaderShieldedColor = {0.95f, 0.35f, 0.85f, 0.90f};
+constexpr Irufemi::Vector4 kHeaderExposedColor = {1.0f, 0.85f, 0.20f, 0.95f};
+constexpr Irufemi::Vector4 kSubShieldedColor = {0.40f, 0.90f, 1.0f, 0.85f};
+constexpr Irufemi::Vector4 kSubExposedColor = {1.0f, 0.88f, 0.35f, 0.95f};
+} // namespace
+
 BossStatusHUDComponent::BossStatusHUDComponent() = default;
 
 BossStatusHUDComponent::~BossStatusHUDComponent() {
@@ -58,91 +92,61 @@ void BossStatusHUDComponent::EnsureUIElements() {
     scene->AddGameObject(rootContainerObj_);
 
     const float halfBarW = kBarWidth_ * 0.5f;
-    constexpr float kBarY = 22.0f;
+
+    // 共通HUD子オブジェクト生成ヘルパー（OAOO原則）
+    auto createHudChild = [&](const char* name, const Irufemi::Vector3& localPos) {
+        auto obj = std::make_shared<Irufemi::GameObject>(name);
+        obj->SetIsSerializable(false);
+        scene->AddGameObject(obj);
+        rootContainerObj_->AddChild(obj);
+        if (auto t = obj->GetTransform()) {
+            t->SetPosition(localPos);
+        }
+        return obj;
+    };
+
+    auto createBarSprite = [&](const char* name, float depthZ, int sortOrder, const Irufemi::Vector4& color,
+                               std::shared_ptr<Irufemi::GameObject>& outObj) {
+        outObj = createHudChild(name, {-halfBarW, kBarOffsetY, depthZ});
+        auto* sprite = outObj->AddComponent<Irufemi::SpriteRendererComponent>().get();
+        sprite->SetBaseSize({kBarWidth_, kBarHeight_});
+        sprite->SetAnchor(kLeftCenterAnchor);
+        sprite->SetColor(color);
+        sprite->SetLayer(Irufemi::UILayer::GameHUD);
+        sprite->SetSortingOrder(sortOrder);
+        outObj->Initialize();
+        return sprite;
+    };
+
+    auto createHudText = [&](const char* name, float posY, float scale, const Irufemi::Vector4& color,
+                             const std::wstring& initialText, std::shared_ptr<Irufemi::GameObject>& outObj) {
+        outObj = createHudChild(name, {0.0f, posY, kTextDepthZ});
+        auto* text = outObj->AddComponent<Irufemi::TextRendererComponent>().get();
+        text->SetFontId("NotoSansJP-Bold");
+        text->SetAlignment(Irufemi::TextAlignment::Center);
+        text->SetBaseScale(scale);
+        text->SetLayer(Irufemi::UILayer::GameHUD);
+        text->SetSortingOrder(kTextSortOrder);
+        text->SetColor(color);
+        text->SetText(initialText);
+        outObj->Initialize();
+        return text;
+    };
 
     // 2. ボス名・フェーズヘッダー
-    headerObj_ = std::make_shared<Irufemi::GameObject>("HUD_BossHeader");
-    headerObj_->SetIsSerializable(false);
-    scene->AddGameObject(headerObj_);
-    rootContainerObj_->AddChild(headerObj_);
-    if (auto t = headerObj_->GetTransform()) {
-        t->SetPosition({0.0f, 0.0f, 1.5f});
-    }
-    headerText_ = headerObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    headerText_->SetFontId("NotoSansJP-Bold");
-    headerText_->SetAlignment(Irufemi::TextAlignment::Center);
-    headerText_->SetBaseScale(12.0f);
-    headerText_->SetLayer(Irufemi::UILayer::GameHUD);
-    headerText_->SetSortingOrder(10);
-    headerText_->SetColor({0.95f, 0.35f, 0.85f, 0.90f});
-    headerText_->SetText(L"// SINGULARITY CORE : SHIELD ACTIVE");
-    headerObj_->Initialize();
+    headerText_ = createHudText("HUD_BossHeader", 0.0f, kHeaderFontScale, kHeaderShieldedColor,
+                                L"// SINGULARITY CORE : SHIELD ACTIVE", headerObj_);
 
-    // 3. HPゲージ背景枠
-    hpBarBgObj_ = std::make_shared<Irufemi::GameObject>("HUD_BossHPBarBg");
-    hpBarBgObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpBarBgObj_);
-    rootContainerObj_->AddChild(hpBarBgObj_);
-    if (auto t = hpBarBgObj_->GetTransform()) {
-        t->SetPosition({-halfBarW, kBarY, 1.6f});
-    }
-    hpBarBgSprite_ = hpBarBgObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpBarBgSprite_->SetBaseSize({kBarWidth_, kBarHeight_});
-    hpBarBgSprite_->SetAnchor({0.0f, 0.5f});
-    hpBarBgSprite_->SetColor({0.05f, 0.03f, 0.08f, 0.80f});
-    hpBarBgSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpBarBgSprite_->SetSortingOrder(5);
-    hpBarBgObj_->Initialize();
-
-    // 4. HP Ghost Bar（後追い遅延バー）
-    hpGhostBarObj_ = std::make_shared<Irufemi::GameObject>("HUD_BossHPGhostBar");
-    hpGhostBarObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpGhostBarObj_);
-    rootContainerObj_->AddChild(hpGhostBarObj_);
-    if (auto t = hpGhostBarObj_->GetTransform()) {
-        t->SetPosition({-halfBarW, kBarY, 1.4f});
-    }
-    hpGhostBarSprite_ = hpGhostBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpGhostBarSprite_->SetBaseSize({kBarWidth_, kBarHeight_});
-    hpGhostBarSprite_->SetAnchor({0.0f, 0.5f});
-    hpGhostBarSprite_->SetColor({1.0f, 0.50f, 0.15f, 0.90f});
-    hpGhostBarSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpGhostBarSprite_->SetSortingOrder(6);
-    hpGhostBarObj_->Initialize();
-
-    // 5. HP Front Bar（即時実HPバー）
-    hpFrontBarObj_ = std::make_shared<Irufemi::GameObject>("HUD_BossHPFrontBar");
-    hpFrontBarObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpFrontBarObj_);
-    rootContainerObj_->AddChild(hpFrontBarObj_);
-    if (auto t = hpFrontBarObj_->GetTransform()) {
-        t->SetPosition({-halfBarW, kBarY, 1.2f});
-    }
-    hpFrontBarSprite_ = hpFrontBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpFrontBarSprite_->SetBaseSize({kBarWidth_, kBarHeight_});
-    hpFrontBarSprite_->SetAnchor({0.0f, 0.5f});
-    hpFrontBarSprite_->SetColor({0.55f, 0.25f, 0.65f, 0.85f});
-    hpFrontBarSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpFrontBarSprite_->SetSortingOrder(7);
-    hpFrontBarObj_->Initialize();
+    // 3〜5. HPゲージ（背景枠 / 後追いGhost Bar / 即時実HP Front Bar）
+    hpBarBgSprite_ = createBarSprite("HUD_BossHPBarBg", kBarBgDepthZ, kBarBgSortOrder, kBarBgColor, hpBarBgObj_);
+    hpGhostBarSprite_ =
+        createBarSprite("HUD_BossHPGhostBar", kBarGhostDepthZ, kBarGhostSortOrder, kBarGhostColor, hpGhostBarObj_);
+    hpFrontBarSprite_ = createBarSprite("HUD_BossHPFrontBar", kBarFrontDepthZ, kBarFrontSortOrder, kBarShieldedColor,
+                                        hpFrontBarObj_);
 
     // 6. サブステータス（シールド残数 / コア露出HP%）
-    statusSubObj_ = std::make_shared<Irufemi::GameObject>("HUD_BossStatusSub");
-    statusSubObj_->SetIsSerializable(false);
-    scene->AddGameObject(statusSubObj_);
-    rootContainerObj_->AddChild(statusSubObj_);
-    if (auto t = statusSubObj_->GetTransform()) {
-        t->SetPosition({0.0f, kBarY + 12.0f, 1.5f});
-    }
-    statusSubText_ = statusSubObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    statusSubText_->SetFontId("NotoSansJP-Bold");
-    statusSubText_->SetAlignment(Irufemi::TextAlignment::Center);
-    statusSubText_->SetBaseScale(10.0f);
-    statusSubText_->SetLayer(Irufemi::UILayer::GameHUD);
-    statusSubText_->SetSortingOrder(10);
-    statusSubText_->SetColor({0.40f, 0.90f, 1.0f, 0.85f});
-    statusSubText_->SetText(L"SHIELD: 10 / 10");
-    statusSubObj_->Initialize();
+    statusSubText_ = createHudText("HUD_BossStatusSub", kBarOffsetY + kSubTextOffsetY, kSubFontScale,
+                                   kSubShieldedColor, L"SHIELD: 10 / 10", statusSubObj_);
 
     rootContainerObj_->Initialize();
     UpdateLayout();
@@ -151,18 +155,16 @@ void BossStatusHUDComponent::EnsureUIElements() {
 }
 
 void BossStatusHUDComponent::UpdateLayout() {
-    if (!rootContainerObj_) {
+    auto engine = GetEngine();
+    if (!rootContainerObj_ || !engine) {
         return;
     }
-    float centerX = 640.0f;
-    if (auto engine = GetEngine()) {
-        auto res = engine->GetGameResolution();
-        if (res.x > 0.0f) {
-            centerX = res.x * 0.5f;
-        }
+    const auto res = engine->GetGameResolution();
+    if (res.x <= 0.0f) {
+        return;
     }
     if (auto t = rootContainerObj_->GetTransform()) {
-        t->SetPosition({centerX, 34.0f, 0.0f});
+        t->SetPosition({res.x * 0.5f, kHudTopOffsetY, 0.0f});
     }
 }
 
@@ -200,7 +202,7 @@ void BossStatusHUDComponent::BindBossComponent() {
     ghostHpRatio_ = ratio;
 
     damageListenerId_ = bossComp->AddOnDamageTakenListener([this](float /*damage*/) {
-        hitFlashTimer_ = 0.10f;
+        hitFlashTimer_ = kHitFlashDuration;
         ghostDelayTimer_ = kGhostDelayDuration_;
     });
 }
@@ -277,13 +279,13 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
     targetHpRatio_ = (maxHp > 0.0f) ? std::clamp(cachedBossComp_->GetHp() / maxHp, 0.0f, 1.0f) : 0.0f;
 
     // 実HPバーの即時追従
-    currentHpRatio_ = std::lerp(currentHpRatio_, targetHpRatio_, (std::min)(1.0f, dt * 22.0f));
+    currentHpRatio_ = std::lerp(currentHpRatio_, targetHpRatio_, (std::min)(1.0f, dt * kFrontBarLerpSpeed));
 
     // 後追いGhost Barの遅延減衰
     if (ghostDelayTimer_ > 0.0f) {
         ghostDelayTimer_ -= dt;
     } else {
-        ghostHpRatio_ = std::lerp(ghostHpRatio_, currentHpRatio_, (std::min)(1.0f, dt * 5.0f));
+        ghostHpRatio_ = std::lerp(ghostHpRatio_, currentHpRatio_, (std::min)(1.0f, dt * kGhostBarLerpSpeed));
     }
     if (ghostHpRatio_ < currentHpRatio_) {
         ghostHpRatio_ = currentHpRatio_;
@@ -297,11 +299,11 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
 
         if (hitFlashTimer_ > 0.0f) {
             hitFlashTimer_ -= dt;
-            hpFrontBarSprite_->SetColor({2.4f, 2.4f, 2.4f, 1.0f}); // 白熱閃光
+            hpFrontBarSprite_->SetColor(kBarHitFlashColor); // 白熱閃光
         } else if (isExposed) {
-            hpFrontBarSprite_->SetColor({0.98f, 0.18f, 0.28f, 0.95f}); // 露出時クリムゾン
+            hpFrontBarSprite_->SetColor(kBarExposedColor); // 露出時クリムゾン
         } else {
-            hpFrontBarSprite_->SetColor({0.55f, 0.25f, 0.65f, 0.85f}); // シールド保護中パープル
+            hpFrontBarSprite_->SetColor(kBarShieldedColor); // シールド保護中パープル
         }
     }
 
@@ -318,10 +320,10 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
     if (headerText_ && (isExposed != wasCoreExposed_ || lastShieldCount_ < 0)) {
         if (isExposed) {
             headerText_->SetText(L"// SINGULARITY CORE : CORE EXPOSED");
-            headerText_->SetColor({1.0f, 0.85f, 0.20f, 0.95f});
+            headerText_->SetColor(kHeaderExposedColor);
         } else {
             headerText_->SetText(L"// SINGULARITY CORE : SHIELD ACTIVE");
-            headerText_->SetColor({0.95f, 0.35f, 0.85f, 0.90f});
+            headerText_->SetColor(kHeaderShieldedColor);
         }
     }
 
@@ -329,11 +331,11 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
         (isExposed != wasCoreExposed_ || shieldCount != lastShieldCount_ || hpPercent != lastHpPercent_)) {
         if (isExposed) {
             statusSubText_->SetText(L"CORE VULNERABLE  //  HP " + std::to_wstring(hpPercent) + L"%");
-            statusSubText_->SetColor({1.0f, 0.88f, 0.35f, 0.95f});
+            statusSubText_->SetColor(kSubExposedColor);
         } else {
             statusSubText_->SetText(L"SHIELD: " + std::to_wstring(shieldCount) + L" / " + std::to_wstring(maxShields) +
                                     L"  [STRIP SHIELD TO EXPOSE CORE]");
-            statusSubText_->SetColor({0.40f, 0.90f, 1.0f, 0.85f});
+            statusSubText_->SetColor(kSubShieldedColor);
         }
     }
 

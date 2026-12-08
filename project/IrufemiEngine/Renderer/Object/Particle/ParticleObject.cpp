@@ -9,6 +9,10 @@
 #include <iostream>
 #include "Core/Utility/Log.h"
 #include "Core/Utility/JsonUtility.h"
+#if defined(USE_IMGUI)
+#include "imgui/imgui.h"
+#include "Resource/Texture/TextureManager.h"
+#endif
 
 namespace Irufemi {
 
@@ -83,14 +87,18 @@ void ParticleObject::RefreshMeshSamplingState() {
     }
 }
 
+void ParticleObject::ReregisterEmitterIfActive() {
+    if (emitterHandle_.IsValid() && gpuParticleManager_) {
+        gpuParticleManager_->UnregisterEmitter(emitterHandle_);
+        emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
+                                                              enableLighting_, depthWrite_);
+    }
+}
+
 void ParticleObject::SetTexturePath(const std::string& path) {
     if (texturePath_ != path) {
         texturePath_ = path;
-        if (emitterHandle_.IsValid() && gpuParticleManager_) {
-            gpuParticleManager_->UnregisterEmitter(emitterHandle_);
-            emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
-                                                                  enableLighting_, depthWrite_);
-        }
+        ReregisterEmitterIfActive();
         MarkDirty();
     }
 }
@@ -98,11 +106,7 @@ void ParticleObject::SetTexturePath(const std::string& path) {
 void ParticleObject::SetBlendMode(Irufemi::BlendMode mode) {
     if (blendMode_ != mode) {
         blendMode_ = mode;
-        if (emitterHandle_.IsValid() && gpuParticleManager_) {
-            gpuParticleManager_->UnregisterEmitter(emitterHandle_);
-            emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
-                                                                  enableLighting_, depthWrite_);
-        }
+        ReregisterEmitterIfActive();
         MarkDirty();
     }
 }
@@ -110,11 +114,7 @@ void ParticleObject::SetBlendMode(Irufemi::BlendMode mode) {
 void ParticleObject::SetDepthWrite(PSOManager::DepthWrite depthWrite) {
     if (depthWrite_ != depthWrite) {
         depthWrite_ = depthWrite;
-        if (emitterHandle_.IsValid() && gpuParticleManager_) {
-            gpuParticleManager_->UnregisterEmitter(emitterHandle_);
-            emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
-                                                                  enableLighting_, depthWrite_);
-        }
+        ReregisterEmitterIfActive();
         MarkDirty();
     }
 }
@@ -122,11 +122,7 @@ void ParticleObject::SetDepthWrite(PSOManager::DepthWrite depthWrite) {
 void ParticleObject::SetEnableLighting(bool val) {
     if (enableLighting_ != val) {
         enableLighting_ = val;
-        if (emitterHandle_.IsValid() && gpuParticleManager_) {
-            gpuParticleManager_->UnregisterEmitter(emitterHandle_);
-            emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
-                                                                  enableLighting_, depthWrite_);
-        }
+        ReregisterEmitterIfActive();
         MarkDirty();
     }
 }
@@ -134,11 +130,7 @@ void ParticleObject::SetEnableLighting(bool val) {
 void ParticleObject::SetUnscaledTime(bool val) {
     if (isUnscaledTime_ != val) {
         isUnscaledTime_ = val;
-        if (emitterHandle_.IsValid() && gpuParticleManager_) {
-            gpuParticleManager_->UnregisterEmitter(emitterHandle_);
-            emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
-                                                                  enableLighting_, depthWrite_);
-        }
+        ReregisterEmitterIfActive();
         MarkDirty();
     }
 }
@@ -816,6 +808,173 @@ void ParticleObject::RegisterProperties(Component* comp) {
     comp->RegisterProperty("Enable Death Emit", &enableDeathEmit_).SetTooltip("消滅時に別のパーティクルを発生させるか");
     comp->RegisterProperty("Enable Random Rotation", &enableRandomRotation_)
         .SetTooltip("発生時にランダムな回転角を与えるか");
+}
+
+void ParticleObject::DrawDebugUI(const char* name) {
+#if defined(USE_IMGUI)
+    if (ImGui::CollapsingHeader(name, ImGuiTreeNodeFlags_DefaultOpen)) {
+        bool changed = false;
+
+        if (ImGui::TreeNodeEx("General", ImGuiTreeNodeFlags_DefaultOpen)) {
+            auto* textureManager = GetTextureManager();
+            if (textureManager && !textureManager->GetTextureNamesForDebug().empty()) {
+                auto textureNames = textureManager->GetTextureNamesForDebug();
+                std::vector<const char*> namesCStr;
+                int currentIndex = -1;
+                for (int i = 0; i < static_cast<int>(textureNames.size()); ++i) {
+                    namesCStr.push_back(textureNames[i].c_str());
+                    if (texturePath_ == textureNames[i]) {
+                        currentIndex = i;
+                    }
+                }
+                if (currentIndex == -1) {
+                    currentIndex = 0;
+                }
+
+                if (ImGui::Combo("Texture", &currentIndex, namesCStr.data(), static_cast<int>(namesCStr.size()))) {
+                    if (texturePath_ != textureNames[currentIndex]) {
+                        SetTexturePath(textureNames[currentIndex]);
+                        changed = true;
+                    }
+                }
+            }
+
+            const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen", "Premultiplied"};
+            int currentBlend = static_cast<int>(blendMode_);
+            if (ImGui::Combo("Blend Mode", &currentBlend, blendNames, IM_ARRAYSIZE(blendNames))) {
+                SetBlendMode(static_cast<BlendMode>(currentBlend));
+                changed = true;
+            }
+
+            int currentDepthWrite = static_cast<int>(depthWrite_);
+            const char* depthWriteNames[] = {"Enable", "Disable", "Off"};
+            if (ImGui::Combo("Depth Write", &currentDepthWrite, depthWriteNames, IM_ARRAYSIZE(depthWriteNames))) {
+                SetDepthWrite(static_cast<PSOManager::DepthWrite>(currentDepthWrite));
+                changed = true;
+            }
+
+            bool lighting = enableLighting_;
+            if (ImGui::Checkbox("Enable Lighting", &lighting)) {
+                SetEnableLighting(lighting);
+                changed = true;
+            }
+
+            bool unscaledTime = isUnscaledTime_;
+            if (ImGui::Checkbox("Unscaled Time", &unscaledTime)) {
+                SetUnscaledTime(unscaledTime);
+                changed = true;
+            }
+
+            if (ImGui::Button("再生成")) {
+                ReregisterEmitterIfActive();
+            }
+
+            changed |= ImGui::Checkbox("Emit On Awake", &emitOnAwake_);
+
+            ImGui::Separator();
+            changed |= ImGui::DragInt("Atlas Rows", &atlasRows_, 1, 1, 16);
+            changed |= ImGui::DragInt("Atlas Cols", &atlasCols_, 1, 1, 16);
+
+            ImGui::Separator();
+            if (ImGui::Button("Test Burst (50 particles)")) {
+                EmitBurst(50);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Play")) {
+                Play();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Stop")) {
+                Stop();
+            }
+
+            ImGui::TreePop();
+        }
+
+        if (ImGui::TreeNodeEx("Shape", ImGuiTreeNodeFlags_DefaultOpen)) {
+            const char* typeNames[] = {"Sphere", "Beam", "Ring", "Cylinder", "Box", "Hemisphere", "Mesh"};
+            if (ImGui::Combo("Emit Type", &emitType_, typeNames, IM_ARRAYSIZE(typeNames))) {
+                changed = true;
+            }
+            if (emitType_ == 6) {
+                char pathBuf[256];
+                strncpy_s(pathBuf, emitterModelPath_.c_str(), sizeof(pathBuf));
+                if (ImGui::InputText("Model Path", pathBuf, sizeof(pathBuf))) {
+                    SetEmitterModelPath(pathBuf);
+                }
+            }
+            const char* billboardNames[] = {"None", "Billboard", "Y-Axis"};
+            changed |= ImGui::Combo("Billboard Mode", &billboardMode_, billboardNames, IM_ARRAYSIZE(billboardNames));
+
+            ImGui::Separator();
+            if (emitType_ == 4) { // Box
+                changed |= ImGui::DragFloat3("Area Size", &areaSize_.x, 0.1f, 0.0f, 100.0f);
+            } else {
+                changed |= ImGui::DragFloat("Radius / Size", &radius_, 0.1f, 0.0f, 100.0f);
+            }
+
+            changed |= ImGui::DragFloat("Spread", &spread_, 0.01f, 0.0f, 1.0f);
+            changed |= ImGui::DragFloat3("Direction", &direction_.x, 0.05f);
+
+            ImGui::TreePop();
+        }
+
+        if (ImGui::TreeNodeEx("Emission Parameters", ImGuiTreeNodeFlags_DefaultOpen)) {
+            changed |= ImGui::DragFloat("Emission Rate (/sec)", &emissionRate_, 1.0f, 0.0f, 10000.0f);
+            ImGui::TreePop();
+        }
+
+        if (ImGui::TreeNodeEx("Physics & Kinetics", ImGuiTreeNodeFlags_DefaultOpen)) {
+            changed |= ImGui::DragFloat("Velocity", &velocity_, 0.1f, 0.0f, 100.0f);
+            changed |= ImGui::DragFloat("Gravity", &gravity_, 0.1f, -50.0f, 50.0f);
+            changed |= ImGui::DragFloat("Damping", &damping_, 0.005f, 0.0f, 1.0f);
+            changed |= ImGui::DragFloat("Bounce", &bounce_, 0.01f, 0.0f, 1.0f);
+            changed |= ImGui::DragFloat("Ground Height", &groundHeight_, 0.1f, -100.0f, 100.0f);
+
+            ImGui::Separator();
+            changed |= ImGui::DragFloat("Attractor Strength", &attractorStrength_, 0.1f, -50.0f, 50.0f);
+            changed |= ImGui::DragFloat3("Attractor Pos", &attractorPos_.x, 0.1f);
+
+            ImGui::Separator();
+            changed |= ImGui::DragFloat("Jitter", &jitter_, 0.01f, 0.0f, 10.0f);
+
+            ImGui::Separator();
+            changed |= ImGui::Checkbox("Enable Trail (Sparks)", &enableTrail_);
+            if (enableTrail_) {
+                changed |= ImGui::DragFloat("Trail Frequency", &trailFrequency_, 0.01f, 0.01f, 1.0f);
+            }
+            changed |= ImGui::Checkbox("Enable Death Emit", &enableDeathEmit_);
+            changed |= ImGui::Checkbox("Enable Random Rotation", &enableRandomRotation_);
+
+            ImGui::TreePop();
+        }
+
+        if (ImGui::TreeNodeEx("Lifetime & Visuals", ImGuiTreeNodeFlags_DefaultOpen)) {
+            changed |= ImGui::DragFloat("Life Min", &lifeTimeMin_, 0.05f, 0.01f, 10.0f);
+            changed |= ImGui::DragFloat("Life Max", &lifeTimeMax_, 0.05f, 0.01f, 10.0f);
+
+            ImGui::Separator();
+            changed |= ImGui::ColorEdit4("Start Color", &color_.x);
+            changed |= ImGui::ColorEdit4("Mid Color", &midColor_.x);
+
+            ImGui::Separator();
+            changed |= ImGui::DragFloat3("Start Scale", &startScale_.x, 0.05f);
+            changed |= ImGui::DragFloat3("Mid Scale", &midScale_.x, 0.05f);
+            changed |= ImGui::DragFloat3("End Scale", &endScale_.x, 0.05f);
+
+            ImGui::Separator();
+            changed |= ImGui::SliderFloat("Mid Point (0~1)", &midPoint_, 0.0f, 1.0f);
+
+            ImGui::TreePop();
+        }
+
+        if (changed) {
+            MarkDirty();
+        }
+    }
+#else
+    (void)name;
+#endif
 }
 
 } // namespace Irufemi

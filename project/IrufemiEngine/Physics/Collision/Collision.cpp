@@ -17,6 +17,29 @@
 namespace Irufemi {
 namespace Collision {
 
+namespace {
+// スラブ法による1軸分の交差区間更新ヘルパー（OAOO原則に基づく共通化）
+bool UpdateSlabAxis(float origin, float dir, float minBound, float maxBound, float& tMin, float& tMax) {
+    if (dir != 0.0f) {
+        const float t1 = (minBound - origin) / dir;
+        const float t2 = (maxBound - origin) / dir;
+        const float tNear = (std::min)(t1, t2);
+        const float tFar = (std::max)(t1, t2);
+        tMin = (std::max)(tMin, tNear);
+        tMax = (std::min)(tMax, tFar);
+        return true;
+    }
+    return origin >= minBound && origin <= maxBound;
+}
+
+// スラブ法による3軸AABB交差区間計算ヘルパー
+bool IntersectAABBSlab(const AABB& aabb, const Vector3& origin, const Vector3& diff, float& tMin, float& tMax) {
+    return UpdateSlabAxis(origin.x, diff.x, aabb.min.x, aabb.max.x, tMin, tMax) &&
+           UpdateSlabAxis(origin.y, diff.y, aabb.min.y, aabb.max.y, tMin, tMax) &&
+           UpdateSlabAxis(origin.z, diff.z, aabb.min.z, aabb.max.z, tMin, tMax);
+}
+} // namespace
+
 // Helper functions for min/max
 static float MinFloat(float a, float b) {
     return a < b ? a : b;
@@ -404,163 +427,32 @@ bool IsCollision(const AABB& aabb, const Sphere& sphere) {
 
 // AABBと線分の衝突判定
 bool IsCollision(const AABB& aabb, const Segment& segment) {
-
     float tMin = 0.0f;
     float tMax = 1.0f;
-
-    // x軸
-    if (segment.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - segment.origin.x) / segment.diff.x;
-        float tx2 = (aabb.max.x - segment.origin.x) / segment.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        if (segment.origin.x < aabb.min.x || segment.origin.x > aabb.max.x) {
-            return false;
-        }
+    if (!IntersectAABBSlab(aabb, segment.origin, segment.diff, tMin, tMax)) {
+        return false;
     }
-
-    // y軸
-    if (segment.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - segment.origin.y) / segment.diff.y;
-        float ty2 = (aabb.max.y - segment.origin.y) / segment.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (segment.origin.y < aabb.min.y || segment.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (segment.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - segment.origin.z) / segment.diff.z;
-        float tz2 = (aabb.max.z - segment.origin.z) / segment.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (segment.origin.z < aabb.min.z || segment.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
-    // 衝突
-    if (tMin <= tMax) {
-        return true;
-    }
-
-    return false;
+    return tMin <= tMax;
 }
 
 // AABBと半直線の衝突判定
 bool IsCollision(const AABB& aabb, const Ray& ray) {
     float tMin = 0.0f;
     float tMax = (std::numeric_limits<float>::max)(); // 無限遠まで判定する
-
-    // x軸
-    if (ray.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - ray.origin.x) / ray.diff.x;
-        float tx2 = (aabb.max.x - ray.origin.x) / ray.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        // x軸が0ならRayはX方向に進まない ⇒ AABBのX範囲にoriginがないなら衝突なし
-        if (ray.origin.x < aabb.min.x || ray.origin.x > aabb.max.x) {
-            return false;
-        }
+    if (!IntersectAABBSlab(aabb, ray.origin, ray.diff, tMin, tMax)) {
+        return false;
     }
-
-    // y軸
-    if (ray.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - ray.origin.y) / ray.diff.y;
-        float ty2 = (aabb.max.y - ray.origin.y) / ray.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (ray.origin.y < aabb.min.y || ray.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (ray.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - ray.origin.z) / ray.diff.z;
-        float tz2 = (aabb.max.z - ray.origin.z) / ray.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (ray.origin.z < aabb.min.z || ray.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
     // 衝突判定：tMin が tMax 以下 かつ tMax が正方向
-    if ((tMin <= tMax) && (tMax >= 0.0f)) {
-        return true;
-    }
-
-    return false;
+    return (tMin <= tMax) && (tMax >= 0.0f);
 }
 
 // AABBと直線の衝突判定
 bool IsCollision(const AABB& aabb, const Line& line) {
     float tMin = -(std::numeric_limits<float>::max)(); // 無限負方向
     float tMax = (std::numeric_limits<float>::max)();  // 無限正方向
-
-    // x軸
-    if (line.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - line.origin.x) / line.diff.x;
-        float tx2 = (aabb.max.x - line.origin.x) / line.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        if (line.origin.x < aabb.min.x || line.origin.x > aabb.max.x) {
-            return false;
-        }
+    if (!IntersectAABBSlab(aabb, line.origin, line.diff, tMin, tMax)) {
+        return false;
     }
-
-    // y軸
-    if (line.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - line.origin.y) / line.diff.y;
-        float ty2 = (aabb.max.y - line.origin.y) / line.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (line.origin.y < aabb.min.y || line.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (line.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - line.origin.z) / line.diff.z;
-        float tz2 = (aabb.max.z - line.origin.z) / line.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (line.origin.z < aabb.min.z || line.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
     return tMin <= tMax;
 }
 
@@ -1070,152 +962,17 @@ bool IsAABBSphereCollision(const AABB& aabb, const Sphere& sphere) {
 
 // AABBと線分の衝突判定
 bool IsAABBSegmentCollision(const AABB& aabb, const Segment& segment) {
-    float tMin = 0.0f;
-    float tMax = 1.0f;
-
-    // x軸
-    if (segment.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - segment.origin.x) / segment.diff.x;
-        float tx2 = (aabb.max.x - segment.origin.x) / segment.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        if (segment.origin.x < aabb.min.x || segment.origin.x > aabb.max.x) {
-            return false;
-        }
-    }
-
-    // y軸
-    if (segment.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - segment.origin.y) / segment.diff.y;
-        float ty2 = (aabb.max.y - segment.origin.y) / segment.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (segment.origin.y < aabb.min.y || segment.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (segment.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - segment.origin.z) / segment.diff.z;
-        float tz2 = (aabb.max.z - segment.origin.z) / segment.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (segment.origin.z < aabb.min.z || segment.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
-    return tMin <= tMax;
+    return IsCollision(aabb, segment);
 }
 
 // AABBと半直線の衝突判定
 bool IsAABBRayCollision(const AABB& aabb, const Ray& ray) {
-    float tMin = 0.0f;
-    float tMax = (std::numeric_limits<float>::max)();
-
-    // x軸
-    if (ray.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - ray.origin.x) / ray.diff.x;
-        float tx2 = (aabb.max.x - ray.origin.x) / ray.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        if (ray.origin.x < aabb.min.x || ray.origin.x > aabb.max.x) {
-            return false;
-        }
-    }
-
-    // y軸
-    if (ray.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - ray.origin.y) / ray.diff.y;
-        float ty2 = (aabb.max.y - ray.origin.y) / ray.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (ray.origin.y < aabb.min.y || ray.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (ray.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - ray.origin.z) / ray.diff.z;
-        float tz2 = (aabb.max.z - ray.origin.z) / ray.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (ray.origin.z < aabb.min.z || ray.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
-    return (tMin <= tMax) && (tMax >= 0.0f);
+    return IsCollision(aabb, ray);
 }
 
 // AABBと直線の衝突判定
 bool IsAABBLineCollision(const AABB& aabb, const Line& line) {
-    float tMin = -(std::numeric_limits<float>::max)();
-    float tMax = (std::numeric_limits<float>::max)();
-
-    // x軸
-    if (line.diff.x != 0.0f) {
-        float tx1 = (aabb.min.x - line.origin.x) / line.diff.x;
-        float tx2 = (aabb.max.x - line.origin.x) / line.diff.x;
-        float tNearX = (std::min)(tx1, tx2);
-        float tFarX = (std::max)(tx1, tx2);
-        tMin = (std::max)(tMin, tNearX);
-        tMax = (std::min)(tMax, tFarX);
-    } else {
-        if (line.origin.x < aabb.min.x || line.origin.x > aabb.max.x) {
-            return false;
-        }
-    }
-
-    // y軸
-    if (line.diff.y != 0.0f) {
-        float ty1 = (aabb.min.y - line.origin.y) / line.diff.y;
-        float ty2 = (aabb.max.y - line.origin.y) / line.diff.y;
-        float tNearY = (std::min)(ty1, ty2);
-        float tFarY = (std::max)(ty1, ty2);
-        tMin = (std::max)(tMin, tNearY);
-        tMax = (std::min)(tMax, tFarY);
-    } else {
-        if (line.origin.y < aabb.min.y || line.origin.y > aabb.max.y) {
-            return false;
-        }
-    }
-
-    // z軸
-    if (line.diff.z != 0.0f) {
-        float tz1 = (aabb.min.z - line.origin.z) / line.diff.z;
-        float tz2 = (aabb.max.z - line.origin.z) / line.diff.z;
-        float tNearZ = (std::min)(tz1, tz2);
-        float tFarZ = (std::max)(tz1, tz2);
-        tMin = (std::max)(tMin, tNearZ);
-        tMax = (std::min)(tMax, tFarZ);
-    } else {
-        if (line.origin.z < aabb.min.z || line.origin.z > aabb.max.z) {
-            return false;
-        }
-    }
-
-    return tMin <= tMax;
+    return IsCollision(aabb, line);
 }
 
 // AABBと点の衝突判定

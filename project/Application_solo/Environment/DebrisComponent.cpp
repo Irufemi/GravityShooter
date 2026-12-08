@@ -19,6 +19,7 @@
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
+#include <array>
 #include <cmath>
 #include <windows.h>
 #include <iostream>
@@ -289,88 +290,82 @@ void DebrisComponent::UpdateAuraVisuals() {
         return;
     }
 
-    // 1. 本体のアウトライン（EffectMaskComponent / Per-Instance Override）を状態に連動させ、
-    //    黒線によるオーラ打ち消しを根本解消（Idle時は無効化してスロット解放＋バッチ既定の黒インク線へ戻す）
+    enum class AuraScaleSource { Fixed, Pull, Orbit, Thrown };
+    struct DebrisAuraVisualPreset {
+        bool enableOutline;
+        int outlineEffectType;
+        Irufemi::Vector4 outlineColor;
+        float outlineParam1;
+        bool enableAuraSphere;
+        bool useBossBaseColor;
+        Irufemi::Vector3 colorScale;
+        Irufemi::Vector3 colorMin;
+        float fixedAlpha;      ///< > 0 なら固定アルファ、<= 0 なら (std::max)(base.w, -fixedAlpha)
+        AuraScaleSource scaleSource;
+        float fixedScaleMult;
+    };
+
+    static constexpr int kGlowingOutlineEffectType = 31;
+    // DebrisState の定義順 (Idle, Pulled, Orbiting, BossOrbiting, Thrown) に対応したデータテーブル
+    static constexpr std::array<DebrisAuraVisualPreset, 5> kVisualPresets = {{
+        // Idle: 未回収（個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す）
+        {false, 0, {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, false, false, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, 0.0f,
+         AuraScaleSource::Fixed, 1.0f},
+        // Pulled: 自機支配下（引き寄せ中・タイトなシアンエネルギー被膜で圧縮感を演出）
+        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.25f, 1.30f},
+         {0.15f, 1.00f, 1.25f}, 0.34f, AuraScaleSource::Pull, 1.0f},
+        // Orbiting: 自機支配下（周回中・10個保持でも照準を遮らない繊細でタイトな被膜）
+        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.15f, 1.20f},
+         {0.12f, 0.90f, 1.15f}, 0.28f, AuraScaleSource::Orbit, 1.0f},
+        // BossOrbiting: 敵・ボスシールド（高輝度マゼンタ発光アウトライン＋鮮明なマゼンタ被膜）
+        {true, kGlowingOutlineEffectType, {1.80f, 0.22f, 1.35f, 1.0f}, 2.6f, true, true, {1.55f, 1.0f, 1.65f},
+         {1.25f, 0.20f, 1.00f}, -0.65f, AuraScaleSource::Fixed, 1.18f},
+        // Thrown: 自機支配下（投擲解放中・エネルギー解放に合わせ少し強めの発光被膜）
+        {true, kGlowingOutlineEffectType, {0.20f, 1.45f, 1.75f, 1.0f}, 2.2f, true, false, {1.0f, 1.35f, 1.40f},
+         {0.18f, 1.10f, 1.35f}, 0.42f, AuraScaleSource::Thrown, 1.0f},
+    }};
+
+    const size_t stateIdx = static_cast<size_t>(state_);
+    const auto& preset = (stateIdx < kVisualPresets.size()) ? kVisualPresets[stateIdx] : kVisualPresets[0];
+
+    // 1. 本体のアウトライン（EffectMaskComponent / Per-Instance Override）を状態テーブルに連動
     if (auto maskComp = gameObject_->GetComponent<Irufemi::EffectMaskComponent>()) {
-        switch (state_) {
-        case DebrisState::BossOrbiting: {
-            // 敵・ボスシールド：高輝度マゼンタ発光アウトライン（遠目でも0.2秒で判別可能）
-            maskComp->SetCustomEffectType(31);
+        if (preset.enableOutline) {
+            maskComp->SetCustomEffectType(preset.outlineEffectType);
             maskComp->SetEnableEffectMask(true);
             auto params = maskComp->GetCustomParams();
-            params.color1 = {1.80f, 0.22f, 1.35f, 1.0f};
-            params.param1 = 2.6f;
+            params.color1 = preset.outlineColor;
+            params.param1 = preset.outlineParam1;
             maskComp->SetCustomParams(params);
-            break;
-        }
-        case DebrisState::Pulled:
-        case DebrisState::Orbiting:
-        case DebrisState::Thrown: {
-            // 自機支配下：高輝度シアン発光アウトライン（強奪時の色反転快感を最大化）
-            maskComp->SetCustomEffectType(31);
-            maskComp->SetEnableEffectMask(true);
-            auto params = maskComp->GetCustomParams();
-            params.color1 = {0.20f, 1.45f, 1.75f, 1.0f};
-            params.param1 = 2.2f;
-            maskComp->SetCustomParams(params);
-            break;
-        }
-        case DebrisState::Idle:
-        default:
-            // 未回収：個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す
+        } else {
             maskComp->SetEnableEffectMask(false);
-            break;
         }
     }
 
-    // 2. 子オブジェクト DebrisAura（エネルギー被膜球）の色・輝度・スケールを状態別に最適化
+    // 2. 子オブジェクト DebrisAura（エネルギー被膜球）の色・輝度・スケールを状態テーブルから適用
     for (auto& child : gameObject_->GetChildren()) {
         if (child && child->GetName() == "DebrisAura") {
-            bool isActive = false;
+            const bool isActive = preset.enableAuraSphere;
             Irufemi::Vector4 auraColor = {0.6f, 0.2f, 1.0f, 0.4f};
-            float auraScaleMult = 1.0f;
+            float auraScaleMult = preset.fixedScaleMult;
 
-            switch (state_) {
-            case DebrisState::BossOrbiting: {
-                isActive = true;
-                Irufemi::Vector4 base = GetBossAuraColor();
-                // アウトラインと一体化して鮮明に見える高輝度マゼンタ被膜
-                auraColor = {(std::max)(base.x * 1.55f, 1.25f), (std::max)(base.y, 0.20f),
-                             (std::max)(base.z * 1.65f, 1.00f), (std::max)(base.w, 0.65f)};
-                auraScaleMult = 1.18f;
-                break;
-            }
-            case DebrisState::Pulled: {
-                isActive = true;
-                Irufemi::Vector4 base = GetPlayerAuraColor();
-                // 引き寄せ中：タイトなシアンエネルギー被膜で圧縮感を演出
-                auraColor = {(std::max)(base.x, 0.15f), (std::max)(base.y * 1.25f, 1.00f),
-                             (std::max)(base.z * 1.30f, 1.25f), 0.34f};
-                auraScaleMult = GetPullAuraScaleRatio();
-                break;
-            }
-            case DebrisState::Orbiting: {
-                isActive = true;
-                Irufemi::Vector4 base = GetPlayerAuraColor();
-                // 自機周回中：10個保持でも自機シルエット・照準を遮らない繊細でタイトなエネルギー皮膜
-                auraColor = {(std::max)(base.x, 0.12f), (std::max)(base.y * 1.15f, 0.90f),
-                             (std::max)(base.z * 1.20f, 1.15f), 0.28f};
-                auraScaleMult = GetOrbitAuraScaleRatio();
-                break;
-            }
-            case DebrisState::Thrown: {
-                isActive = true;
-                Irufemi::Vector4 base = GetPlayerAuraColor();
-                // 投擲解放中：エネルギー解放に合わせ少し強めの発光被膜
-                auraColor = {(std::max)(base.x, 0.18f), (std::max)(base.y * 1.35f, 1.10f),
-                             (std::max)(base.z * 1.40f, 1.35f), 0.42f};
-                auraScaleMult = GetThrownAuraScaleRatio();
-                break;
-            }
-            case DebrisState::Idle:
-            default:
-                isActive = false;
-                break;
+            if (isActive) {
+                const Irufemi::Vector4 base = preset.useBossBaseColor ? GetBossAuraColor() : GetPlayerAuraColor();
+                const float alpha =
+                    (preset.fixedAlpha > 0.0f) ? preset.fixedAlpha : (std::max)(base.w, -preset.fixedAlpha);
+                auraColor = {
+                    (std::max)(base.x * preset.colorScale.x, preset.colorMin.x),
+                    (std::max)(base.y * preset.colorScale.y, preset.colorMin.y),
+                    (std::max)(base.z * preset.colorScale.z, preset.colorMin.z),
+                    alpha,
+                };
+                if (preset.scaleSource == AuraScaleSource::Pull) {
+                    auraScaleMult = GetPullAuraScaleRatio();
+                } else if (preset.scaleSource == AuraScaleSource::Orbit) {
+                    auraScaleMult = GetOrbitAuraScaleRatio();
+                } else if (preset.scaleSource == AuraScaleSource::Thrown) {
+                    auraScaleMult = GetThrownAuraScaleRatio();
+                }
             }
 
             child->SetIsActive(isActive);

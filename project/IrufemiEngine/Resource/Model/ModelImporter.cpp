@@ -12,6 +12,7 @@
 #include "Resource/Model/AssimpIOSystem.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
+#include <memory>
 
 using namespace Irufemi;
 
@@ -107,7 +108,8 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     std::lock_guard<std::mutex> lock(Irufemi::AssimpMutex::Get());
     Assimp::Importer importer;
-    importer.SetIOHandler(new AssimpIOSystem());
+    // Assimp::Importer が IOHandler の所有権を引き取り内部解放する仕様のため release() で移譲
+    importer.SetIOHandler(std::make_unique<AssimpIOSystem>().release());
     Log::OutPutLog(std::cout, "[ModelImporter] Assimp ReadFile START: " + filePath + "\n");
     const aiScene* scene = importer.ReadFile(filePath.c_str(), flags);
     Log::OutPutLog(std::cout, "[ModelImporter] Assimp ReadFile FINISH: " + filePath + "\n");

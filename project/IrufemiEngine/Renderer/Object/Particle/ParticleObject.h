@@ -15,7 +15,6 @@ namespace Irufemi {
 
 class Component;
 class TextureManager;
-class DebugUI;
 class DirectXCommon;
 class SkinnedMeshRendererComponent;
 
@@ -24,8 +23,6 @@ class SkinnedMeshRendererComponent;
  * @brief C++べた書きでGPUパーティクルを制御するための描画オブジェクトラッパー
  */
 class ParticleObject {
-    friend class DebugUI;
-
 public:
     ParticleObject();
     ~ParticleObject();
@@ -42,6 +39,12 @@ public:
      * @brief Initialize を実行する。
      */
     void Initialize();
+
+    /**
+     * @brief ImGui デバッグUIを描画する（カプセル化を維持しつつ内部パラメータを編集）
+     * @param[in] name ヘッダー表示名
+     */
+    void DrawDebugUI(const char* name);
 
     /**
      * @brief GPUバッファの確保を事前に行い、実行中のラグを防ぐ（パラメータは送信しない安全なプレウォーム）
@@ -996,6 +999,11 @@ private:
      * @brief UpdateSystem を実行する。
      */
     void UpdateSystem();
+
+    /**
+     * @brief 有効なエミッターハンドルが登録済みの場合、現在の設定で再登録する
+     */
+    void ReregisterEmitterIfActive();
 
     static Irufemi::TextureManager* textureManager_;
     GPUParticleManager::EmitterHandle emitterHandle_;

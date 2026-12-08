@@ -1,4 +1,5 @@
 #include "Core/AttractDemoManager.h"
+#include <string_view>
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Scene/IScene.h"
@@ -888,25 +889,16 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
 
     // F8ループ展示中なら誰でも直感的にわかる専用文言（黄金色）に切り替え
     if (isKioskLoopMode_) {
-        std::wstring targetText;
-        switch (demoMode_) {
-        case DemoMode::ClearShowcase:
-            targetText = L"DEMO: CLEAR SHOWCASE   |   F7: MODE   |   F8: EXIT";
-            break;
-        case DemoMode::TransitionShowcase:
-            targetText = L"DEMO: TRANSITION SHOWCASE   |   F7: MODE   |   F8: EXIT";
-            break;
-        case DemoMode::StandardAttract:
-            targetText = L"DEMO: STANDARD ATTRACT   |   F7: MODE   |   F8: EXIT";
-            break;
-        case DemoMode::ParticleShowcase:
-            targetText =
-                L"DEMO: PARTICLE SHOWCASE (ETHEREAL VOXEL & FLUID FX)   |   F5: TEST   |   F7: MODE   |   F8: EXIT";
-            break;
-        case DemoMode::GameOverShowcase:
-            targetText = L"DEMO: GAME OVER SHOWCASE   |   F6: KILL   |   F7: MODE   |   F8: EXIT";
-            break;
-        }
+        static constexpr std::array<std::wstring_view, 5> kKioskModeLabels = {
+            L"DEMO: CLEAR SHOWCASE   |   F7: MODE   |   F8: EXIT",
+            L"DEMO: GAME OVER SHOWCASE   |   F6: KILL   |   F7: MODE   |   F8: EXIT",
+            L"DEMO: TRANSITION SHOWCASE   |   F7: MODE   |   F8: EXIT",
+            L"DEMO: STANDARD ATTRACT   |   F7: MODE   |   F8: EXIT",
+            L"DEMO: PARTICLE SHOWCASE (ETHEREAL VOXEL & FLUID FX)   |   F5: TEST   |   F7: MODE   |   F8: EXIT",
+        };
+        const size_t modeIdx = static_cast<size_t>(demoMode_);
+        const std::wstring targetText(modeIdx < kKioskModeLabels.size() ? kKioskModeLabels[modeIdx]
+                                                                        : kKioskModeLabels[0]);
         if (demoHudText_->GetText() != targetText) {
             demoHudText_->SetText(targetText);
         }

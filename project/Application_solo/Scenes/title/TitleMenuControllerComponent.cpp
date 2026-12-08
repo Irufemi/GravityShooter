@@ -28,6 +28,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <unordered_map>
 
 using namespace Irufemi;
 
@@ -142,19 +143,20 @@ void TitleMenuControllerComponent::ChangeState(std::unique_ptr<ITitleMenuState> 
 }
 
 void TitleMenuControllerComponent::ChangeState(MenuState newState) {
-    switch (newState) {
-    case MenuState::Idle:
-        ChangeState(std::make_unique<TitleMenuStateIdle>());
-        break;
-    case MenuState::OpeningModal:
-        ChangeState(std::make_unique<TitleMenuStateOpeningModal>());
-        break;
-    case MenuState::Suspended:
-        ChangeState(std::make_unique<TitleMenuStateSuspended>());
-        break;
-    case MenuState::Launching:
-        ChangeState(std::make_unique<TitleMenuStateLaunching>());
-        break;
+    using StateCreator = std::unique_ptr<ITitleMenuState> (*)();
+    static const std::unordered_map<MenuState, StateCreator> kMenuStateFactory = {
+        {MenuState::Idle,
+         []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateIdle>(); }},
+        {MenuState::OpeningModal,
+         []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateOpeningModal>(); }},
+        {MenuState::Suspended,
+         []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateSuspended>(); }},
+        {MenuState::Launching,
+         []() -> std::unique_ptr<ITitleMenuState> { return std::make_unique<TitleMenuStateLaunching>(); }},
+    };
+
+    if (auto it = kMenuStateFactory.find(newState); it != kMenuStateFactory.end()) {
+        ChangeState(it->second());
     }
 }
 

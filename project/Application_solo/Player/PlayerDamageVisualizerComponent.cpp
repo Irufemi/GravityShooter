@@ -24,6 +24,7 @@
 #include "Player/PlayerThrusterVisualizerComponent.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include <functional>
+#include <unordered_map>
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Audio/AudioManager.h"
 #include "Audio/SoundHelper.h"
@@ -504,32 +505,28 @@ void PlayerDamageVisualizerComponent::ChangeDeathState(std::unique_ptr<IPlayerDe
 }
 
 void PlayerDamageVisualizerComponent::SetDeathPhase(DeathSequencePhase newPhase) {
-    switch (newPhase) {
-    case DeathSequencePhase::Meltdown:
-        ChangeDeathState(std::make_unique<PlayerDeathStateMeltdown>());
-        break;
-    case DeathSequencePhase::BlackHole:
-        ChangeDeathState(std::make_unique<PlayerDeathStateBlackHole>());
-        break;
-    case DeathSequencePhase::VacuumFreeze:
-        ChangeDeathState(std::make_unique<PlayerDeathStateVacuumFreeze>());
-        break;
-    case DeathSequencePhase::SupernovaBurst:
-        ChangeDeathState(std::make_unique<PlayerDeathStateSupernovaBurst>());
-        break;
-    case DeathSequencePhase::PlasmaAfterglow:
-        ChangeDeathState(std::make_unique<PlayerDeathStatePlasmaAfterglow>());
-        break;
-    case DeathSequencePhase::WhiteoutFade:
-        ChangeDeathState(std::make_unique<PlayerDeathStateWhiteoutFade>());
-        break;
-    case DeathSequencePhase::Completed:
-        ChangeDeathState(std::make_unique<PlayerDeathStateCompleted>());
-        break;
-    case DeathSequencePhase::None:
-    default:
+    using StateCreator = std::unique_ptr<IPlayerDeathState> (*)();
+    static const std::unordered_map<DeathSequencePhase, StateCreator> kDeathStateFactory = {
+        {DeathSequencePhase::Meltdown,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateMeltdown>(); }},
+        {DeathSequencePhase::BlackHole,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateBlackHole>(); }},
+        {DeathSequencePhase::VacuumFreeze,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateVacuumFreeze>(); }},
+        {DeathSequencePhase::SupernovaBurst,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateSupernovaBurst>(); }},
+        {DeathSequencePhase::PlasmaAfterglow,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStatePlasmaAfterglow>(); }},
+        {DeathSequencePhase::WhiteoutFade,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateWhiteoutFade>(); }},
+        {DeathSequencePhase::Completed,
+         []() -> std::unique_ptr<IPlayerDeathState> { return std::make_unique<PlayerDeathStateCompleted>(); }},
+    };
+
+    if (auto it = kDeathStateFactory.find(newPhase); it != kDeathStateFactory.end()) {
+        ChangeDeathState(it->second());
+    } else {
         ChangeDeathState(nullptr);
-        break;
     }
 }
 

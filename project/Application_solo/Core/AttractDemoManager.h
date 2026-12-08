@@ -4,6 +4,7 @@
 #include "Core/Math/Vector2.h"
 #include <string>
 #include <memory>
+#include <array>
 #include <Windows.h>
 
 class IrufemiEngine;
@@ -83,24 +84,15 @@ public:
      * @brief デモモードを次のモードへ循環切り替えする
      */
     void CycleNextDemoMode() {
-        switch (demoMode_) {
-        case DemoMode::ClearShowcase:
-            demoMode_ = DemoMode::GameOverShowcase;
-            break;
-        case DemoMode::GameOverShowcase:
-            demoMode_ = DemoMode::TransitionShowcase;
-            break;
-        case DemoMode::TransitionShowcase:
-            demoMode_ = DemoMode::StandardAttract;
-            break;
-        case DemoMode::StandardAttract:
-            demoMode_ = DemoMode::ParticleShowcase;
-            break;
-        case DemoMode::ParticleShowcase:
-        default:
-            demoMode_ = DemoMode::ClearShowcase;
-            break;
-        }
+        static constexpr std::array<DemoMode, 5> kDemoModeOrder = {
+            DemoMode::ClearShowcase,
+            DemoMode::GameOverShowcase,
+            DemoMode::TransitionShowcase,
+            DemoMode::StandardAttract,
+            DemoMode::ParticleShowcase,
+        };
+        const size_t currentIdx = static_cast<size_t>(demoMode_);
+        demoMode_ = kDemoModeOrder[(currentIdx + 1) % kDemoModeOrder.size()];
     }
 
     /**

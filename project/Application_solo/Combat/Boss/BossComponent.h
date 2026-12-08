@@ -43,10 +43,35 @@ public:
     }
 
     /**
-     * @brief 撃破演出用放電定数バッファを取得する
+     * @brief 撃破演出用放電定数バッファを必要に応じて初期化し、全フレーム分を更新してGPU仮想アドレスを返す
+     * @param[in] dxCommon DirectX12共通基盤
+     * @param[in] config 放電設定データ
+     * @return 現在バックバッファのCBV仮想アドレス（失敗時は0）
      */
-    Irufemi::ConstantBuffer<Irufemi::LightningConfig>& GetLightningBuffer() {
-        return lightningBuffer_;
+    D3D12_GPU_VIRTUAL_ADDRESS UpdateLightningConfigAll(Irufemi::DirectXCommon* dxCommon,
+                                                       const Irufemi::LightningConfig& config) {
+        if (!dxCommon) {
+            return 0;
+        }
+        if (!lightningBuffer_.IsInitialized()) {
+            lightningBuffer_.Initialize(dxCommon);
+        }
+        lightningBuffer_.UpdateAll(config);
+        return lightningBuffer_.GetGPUVirtualAddress(dxCommon->GetCurrentBackBufferIndex());
+    }
+
+    /**
+     * @brief 撃破演出用放電定数バッファの指定フレームを更新し、GPU仮想アドレスを返す
+     * @param[in] config 放電設定データ
+     * @param[in] frameIndex バックバッファインデックス
+     * @return 指定フレームのCBV仮想アドレス（未初期化時は0）
+     */
+    D3D12_GPU_VIRTUAL_ADDRESS UpdateLightningConfigFrame(const Irufemi::LightningConfig& config, uint32_t frameIndex) {
+        if (!lightningBuffer_.IsInitialized()) {
+            return 0;
+        }
+        lightningBuffer_.Update(config, frameIndex);
+        return lightningBuffer_.GetGPUVirtualAddress(frameIndex);
     }
 
     /**

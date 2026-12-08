@@ -34,8 +34,10 @@ void BenchmarkScene::Initialize(IrufemiEngine* engine) {
 void BenchmarkScene::Update() {
     Irufemi::BaseScene::Update();
 
-    const float dt = engine_ ? engine_->GetRealDeltaTime() : (1.0f / 60.0f);
-    runner_.Update(dt);
+    if (!engine_) {
+        return;
+    }
+    runner_.Update(engine_->GetRealDeltaTime());
 }
 
 void BenchmarkScene::Draw() {

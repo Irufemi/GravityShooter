@@ -53,16 +53,14 @@ void CameraComponentEditor::Draw(Component* component, EditorActionManager* acti
 
     // --- Frustum Gizmo Draw ---
     auto transform = cameraComp->GetTransform();
-    if (transform) {
-        auto* engine = cameraComp->GetEngine();
-        float aspect = 16.0f / 9.0f;
-        if (engine) {
-            float w = static_cast<float>(engine->GetGameResolutionWidth());
-            float h = static_cast<float>(engine->GetGameResolutionHeight());
-            if (h > 0) {
-                aspect = w / h;
-            }
+    auto* engine = cameraComp->GetEngine();
+    if (transform && engine) {
+        const float w = static_cast<float>(engine->GetGameResolutionWidth());
+        const float h = static_cast<float>(engine->GetGameResolutionHeight());
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
         }
+        const float aspect = w / h;
 
         float fovHalf = cameraComp->GetFovAngleY() * 0.5f;
         float tanFov = std::tan(fovHalf);

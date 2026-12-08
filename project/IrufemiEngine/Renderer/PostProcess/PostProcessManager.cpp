@@ -72,8 +72,8 @@ void PostProcessManager::Update(float totalTime) {
         dm.time = totalTime * dm.timeScale;
     }
 
-    if (gravityDistortionActive_) {
-        float dt = engine_ ? engine_->GetGameDeltaTime() : 0.016f;
+    if (gravityDistortionActive_ && engine_) {
+        const float dt = engine_->GetGameDeltaTime();
         gravityDistortionTimer_ += dt;
         float progress =
             gravityDistortionTimer_ / (gravityDistortionDuration_ > 0.0001f ? gravityDistortionDuration_ : 0.5f);

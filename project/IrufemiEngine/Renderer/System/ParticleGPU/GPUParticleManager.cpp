@@ -250,4 +250,18 @@ int GPUParticleManager::GetTotalEmittersUsed() const {
     return totalEmitters;
 }
 
+void GPUParticleManager::ForEachSystemForDebug(
+    const std::function<void(const std::string&, int, int, GPUParticleSystem*)>& visitor) {
+    if (!visitor) {
+        return;
+    }
+    auto state = state_.Write();
+    for (auto& pair : state->systems) {
+        const std::string& textureName = pair.first.texturePath;
+        auto& context = pair.second;
+        const int activeEmitters = static_cast<int>(context.nextIndex - context.freeIndices.size());
+        visitor(textureName, activeEmitters, GPUParticleSystem::kMaxEmitters, context.system.get());
+    }
+}
+
 } // namespace Irufemi

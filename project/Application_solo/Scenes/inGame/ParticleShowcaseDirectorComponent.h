@@ -18,6 +18,35 @@ class PlayerDamageVisualizerComponent;
 class DebrisManagerComponent;
 class EnemySpawnerComponent;
 class BossComponent;
+class ParticleShowcaseDirectorComponent;
+
+/**
+ * @class IParticleShowcaseState
+ * @brief パーティクルショーケース演出の各フェーズを表現する State Pattern 抽象基底クラス
+ */
+class IParticleShowcaseState {
+public:
+    virtual ~IParticleShowcaseState() = default;
+
+    /**
+     * @brief 状態開始時に1回だけ呼ばれる初期化処理
+     * @param[in] director オーナーディレクター
+     */
+    virtual void Enter(ParticleShowcaseDirectorComponent* director) = 0;
+
+    /**
+     * @brief 毎フレームの状態更新・次状態への遷移判定処理
+     * @param[in] director オーナーディレクター
+     * @param[in] dt ゲームデルタタイム
+     */
+    virtual void Update(ParticleShowcaseDirectorComponent* director, float dt) = 0;
+
+    /**
+     * @brief 状態終了時に1回だけ呼ばれる後処理
+     * @param[in] director オーナーディレクター
+     */
+    virtual void Exit(ParticleShowcaseDirectorComponent* director) = 0;
+};
 
 /**
  * @class ParticleShowcaseDirectorComponent
@@ -69,26 +98,73 @@ public:
         return "ParticleShowcaseDirectorComponent";
     }
 
-private:
-    void CacheReferences();
+    /**
+     * @brief 現在の演出フェーズ状態を切り替える（State Pattern 遷移口）
+     * @param[in] newState 遷移先の具象状態インスタンス
+     */
+    void ChangeState(std::unique_ptr<IParticleShowcaseState> newState);
+
+    /**
+     * @brief デモンストレーション用の敵をスポーンして管理リストへ登録する
+     */
     void SpawnDemonstrationEnemy(const std::string& prefabPath, float initialDistOffset,
                                  const Irufemi::Vector2& formationOffset, bool shootAtPlayer);
+
+    /**
+     * @brief 指定個数に達するまでガレキを引き寄せる
+     */
     void PullDebrisToCount(int desiredCount);
+
+    /**
+     * @brief 管理中のデモ敵がすべて撃破されたかを判定する
+     */
     bool AreAllDemoEnemiesDestroyed() const;
 
+    /**
+     * @brief 管理中のデモ敵リストをクリアする
+     */
+    void ClearDemoEnemies() {
+        demoEnemies_.clear();
+    }
+
+    const std::vector<std::weak_ptr<Irufemi::GameObject>>& GetDemoEnemies() const {
+        return demoEnemies_;
+    }
+
+    bool IsClearShowcase() const {
+        return isClearShowcase_;
+    }
+
+    std::shared_ptr<Irufemi::GameObject> GetBossObject() const {
+        return bossObj_.lock();
+    }
+
+    GravityPlayerComponent* GetGravityComponent() const {
+        return gravityComp_;
+    }
+    PlayerHealthComponent* GetHealthComponent() const {
+        return healthComp_;
+    }
+    PlayerTargetingComponent* GetTargetingComponent() const {
+        return targetingComp_;
+    }
+    PlayerDamageVisualizerComponent* GetDamageVisualizerComponent() const {
+        return damageVisComp_;
+    }
+    DebrisManagerComponent* GetDebrisManager() const {
+        return debrisMgr_;
+    }
+    BossComponent* GetBossComponent() const {
+        return bossComp_;
+    }
+
 private:
-    Phase currentPhase_ = Phase::IntroBoost;
+    void CacheReferences();
+
+private:
+    std::unique_ptr<IParticleShowcaseState> currentState_;
     float timeline_ = 0.0f;
-    float phaseTimer_ = 0.0f;
     bool isClearShowcase_ = true; ///< 今回の周回がボス撃破クリア周か自機撃墜敗北周か
-    bool hasTriggeredClimax_ = false;
-    bool hasSpawnedCurrentPhase_ = false;   ///< 各フェーズでの1回限りスポーン保証フラグ
-    bool hasTriggeredCounterThrow_ = false; ///< 反撃投擲実行フラグ
-    bool hasEnemyDied_ = false;             ///< 敵撃破検知フラグ
-    float enemyDiedTimer_ = 0.0f;           ///< 敵撃破後の余韻・破壊鑑賞タイマー
-    bool hasPulledBossDebris_ = false;      ///< ボス対峙後のガレキ引き寄せフラグ
-    bool hasThrownBossDebris_ = false;      ///< ボスコアへの投擲実行フラグ
-    float bossEncounterTimer_ = 0.0f;       ///< ボス対峙・攻防演出タイマー
 
     // キャッシュされた各種参照
     std::weak_ptr<Irufemi::GameObject> playerObj_;

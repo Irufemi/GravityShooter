@@ -8,6 +8,7 @@
 #include "Resource/Model/AssimpIOSystem.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
+#include <memory>
 
 using namespace Irufemi;
 
@@ -20,7 +21,8 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
 
     std::lock_guard<std::mutex> lock(Irufemi::AssimpMutex::Get());
     Assimp::Importer importer;
-    importer.SetIOHandler(new AssimpIOSystem());
+    // Assimp::Importer が IOHandler の所有権を引き取り内部解放する仕様のため release() で移譲
+    importer.SetIOHandler(std::make_unique<AssimpIOSystem>().release());
     const aiScene* scene = importer.ReadFile(fullPath.c_str(), aiProcess_MakeLeftHanded);
     if (!scene || scene->mNumAnimations == 0) {
         std::string err = importer.GetErrorString();

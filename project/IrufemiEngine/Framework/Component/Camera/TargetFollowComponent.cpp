@@ -110,11 +110,14 @@ void TargetFollowComponent::Update() {
         return;
     }
 
-    // 正確なデルタタイムの取得
+    // 正確なデルタタイムの動的取得（エンジン未取得時・ポーズ中は補間を進めない）
     auto engine = GetEngine();
-    float deltaTime = engine ? engine->GetGameDeltaTime() : (1.0f / 60.0f);
+    if (!engine) {
+        return;
+    }
+    const float deltaTime = engine->GetGameDeltaTime();
     if (deltaTime <= 0.0f) {
-        deltaTime = 1.0f / 60.0f;
+        return;
     }
 
     // ターゲットが未キャッシュの場合はシーン内から指定されたIDで探索

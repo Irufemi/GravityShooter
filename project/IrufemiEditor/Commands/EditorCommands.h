@@ -8,10 +8,14 @@
 #include <functional>
 #include <memory>
 #include <limits>
+#include <type_traits>
 
-using Irufemi::BaseScene;
-using Irufemi::Component;
-using Irufemi::GameObject;
+/**
+ * @brief 64bit以下かつトリビアルコピー可能な型は値渡し、それ以外は const 参照渡しを選択する型特性
+ */
+template <typename T>
+using CommandParamType =
+    std::conditional_t<(sizeof(T) <= sizeof(void*) && std::is_trivially_copyable_v<T>), T, const T&>;
 
 /**
  * @class ChangeValueCommand
@@ -19,8 +23,10 @@ using Irufemi::GameObject;
  */
 template <typename T> class ChangeValueCommand : public ICommand {
 public:
-    ChangeValueCommand(const T& oldValue, const T& newValue, std::function<void(const T&)> setter)
-        : oldValue_(oldValue), newValue_(newValue), setter_(setter) {}
+    using ParamType = CommandParamType<T>;
+
+    ChangeValueCommand(ParamType oldValue, ParamType newValue, std::function<void(ParamType)> setter)
+        : oldValue_(oldValue), newValue_(newValue), setter_(std::move(setter)) {}
 
     void Do() override {
         setter_(newValue_);
@@ -32,7 +38,7 @@ public:
 private:
     T oldValue_;
     T newValue_;
-    std::function<void(const T&)> setter_;
+    std::function<void(ParamType)> setter_;
 };
 
 /**
@@ -41,8 +47,8 @@ private:
  */
 class CreateObjectCommand : public ICommand {
 public:
-    CreateObjectCommand(BaseScene* scene, std::shared_ptr<GameObject> object,
-                        std::shared_ptr<GameObject> parent = nullptr,
+    CreateObjectCommand(Irufemi::BaseScene* scene, std::shared_ptr<Irufemi::GameObject> object,
+                        std::shared_ptr<Irufemi::GameObject> parent = nullptr,
                         size_t index = (std::numeric_limits<size_t>::max)())
         : scene_(scene), object_(object), parent_(parent), index_(index) {}
 
@@ -71,9 +77,9 @@ public:
     }
 
 private:
-    BaseScene* scene_;
-    std::shared_ptr<GameObject> object_;
-    std::shared_ptr<GameObject> parent_;
+    Irufemi::BaseScene* scene_;
+    std::shared_ptr<Irufemi::GameObject> object_;
+    std::shared_ptr<Irufemi::GameObject> parent_;
     size_t index_;
 };
 
@@ -83,7 +89,8 @@ private:
  */
 class DeleteObjectCommand : public ICommand {
 public:
-    DeleteObjectCommand(BaseScene* scene, std::shared_ptr<GameObject> object) : scene_(scene), object_(object) {
+    DeleteObjectCommand(Irufemi::BaseScene* scene, std::shared_ptr<Irufemi::GameObject> object)
+        : scene_(scene), object_(object) {
         parent_ = object->GetParent();
         if (parent_) {
             index_ = parent_->GetChildIndex(object);
@@ -109,9 +116,9 @@ public:
     }
 
 private:
-    BaseScene* scene_;
-    std::shared_ptr<GameObject> object_;
-    std::shared_ptr<GameObject> parent_;
+    Irufemi::BaseScene* scene_;
+    std::shared_ptr<Irufemi::GameObject> object_;
+    std::shared_ptr<Irufemi::GameObject> parent_;
     size_t index_;
 };
 
@@ -121,7 +128,7 @@ private:
  */
 class AddComponentCommand : public ICommand {
 public:
-    AddComponentCommand(std::shared_ptr<GameObject> target, std::shared_ptr<Component> component)
+    AddComponentCommand(std::shared_ptr<Irufemi::GameObject> target, std::shared_ptr<Irufemi::Component> component)
         : target_(target), component_(component) {}
 
     void Do() override {
@@ -133,8 +140,8 @@ public:
     }
 
 private:
-    std::shared_ptr<GameObject> target_;
-    std::shared_ptr<Component> component_;
+    std::shared_ptr<Irufemi::GameObject> target_;
+    std::shared_ptr<Irufemi::Component> component_;
 };
 
 /**
@@ -143,7 +150,7 @@ private:
  */
 class RemoveComponentCommand : public ICommand {
 public:
-    RemoveComponentCommand(std::shared_ptr<GameObject> target, std::shared_ptr<Component> component)
+    RemoveComponentCommand(std::shared_ptr<Irufemi::GameObject> target, std::shared_ptr<Irufemi::Component> component)
         : target_(target), component_(component) {}
 
     void Do() override {
@@ -155,8 +162,8 @@ public:
     }
 
 private:
-    std::shared_ptr<GameObject> target_;
-    std::shared_ptr<Component> component_;
+    std::shared_ptr<Irufemi::GameObject> target_;
+    std::shared_ptr<Irufemi::Component> component_;
 };
 
 #endif // EditorMode
