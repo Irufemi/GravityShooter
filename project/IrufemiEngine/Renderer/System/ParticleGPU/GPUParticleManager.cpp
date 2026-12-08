@@ -77,10 +77,6 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
         ctx.freeIndices.pop_back();
     } else {
         assignedIndex = ctx.nextIndex++;
-        // Resize emittersData_ to accommodate the new index if needed
-        if (assignedIndex >= ctx.system->emittersData_.size()) {
-            ctx.system->emittersData_.resize(assignedIndex + 1);
-        }
     }
 
     if (assignedIndex >= ctx.slotGenerations.size()) {
@@ -88,11 +84,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
     }
 
     // Initialize the slot
-    ctx.system->emittersData_[assignedIndex] = GPUParticleEmitter();
-    if (assignedIndex >= ctx.system->meshEmitterSources_.size()) {
-        ctx.system->meshEmitterSources_.resize(assignedIndex + 1);
-    }
-    ctx.system->meshEmitterSources_[assignedIndex] = MeshEmitterSource{};
+    ctx.system->AllocateOrResetEmitterSlot(assignedIndex);
 
     EmitterHandle handle;
     handle.systemId = ctx.systemId;
@@ -112,12 +104,7 @@ void GPUParticleManager::UnregisterEmitter(const EmitterHandle& handle) {
         auto* ctx = it->second;
         if (handle.emitterIndex < ctx->slotGenerations.size() &&
             ctx->slotGenerations[handle.emitterIndex] == handle.generation) {
-            if (handle.emitterIndex < ctx->system->emittersData_.size()) {
-                ctx->system->emittersData_[handle.emitterIndex].emit = 0;
-            }
-            if (handle.emitterIndex < ctx->system->meshEmitterSources_.size()) {
-                ctx->system->meshEmitterSources_[handle.emitterIndex] = MeshEmitterSource{};
-            }
+            ctx->system->DeactivateEmitterSlot(handle.emitterIndex);
             // 世代番号をインクリメントして古いハンドルを無効化
             ctx->slotGenerations[handle.emitterIndex]++;
             ctx->freeIndices.push_back(handle.emitterIndex);
@@ -135,36 +122,8 @@ void GPUParticleManager::UpdateEmitterData(const EmitterHandle& handle, const GP
     if (it != state->idLookup.end()) {
         auto* ctx = it->second;
         if (handle.emitterIndex < ctx->slotGenerations.size() &&
-            ctx->slotGenerations[handle.emitterIndex] == handle.generation &&
-            handle.emitterIndex < ctx->system->emittersData_.size()) {
-            auto& current = ctx->system->emittersData_[handle.emitterIndex];
-            uint32_t burst = current.burstCount + data.burstCount;
-            float residue = current.emissionResidue;
-
-            // 前フレーム位置を保持（初回・停止復帰・瞬間移動時は現在位置にリセットして飛び跳ね防止）
-            float prevX = current.translateX;
-            float prevY = current.translateY;
-            float prevZ = current.translateZ;
-            float dx = data.translateX - prevX;
-            float dy = data.translateY - prevY;
-            float dz = data.translateZ - prevZ;
-            float distSq = dx * dx + dy * dy + dz * dz;
-
-            // テレポート判定用のしきい値（1フレームで100unit以上離れた場合はワープとみなし補間をリセット）
-            constexpr float kMaxTeleportDistanceSq = 10000.0f; // 100.0f * 100.0f
-
-            if (current.emit == 0 || distSq > kMaxTeleportDistanceSq) {
-                prevX = data.translateX;
-                prevY = data.translateY;
-                prevZ = data.translateZ;
-            }
-
-            current = data;
-            current.burstCount = burst;
-            current.emissionResidue = residue;
-            current.prevTranslateX = prevX;
-            current.prevTranslateY = prevY;
-            current.prevTranslateZ = prevZ;
+            ctx->slotGenerations[handle.emitterIndex] == handle.generation) {
+            ctx->system->UpdateEmitterSlot(handle.emitterIndex, data);
         }
     }
 }
@@ -186,12 +145,8 @@ void GPUParticleManager::SetMeshEmitterSource(EmitterHandle handle, const MeshEm
     if (it != state->idLookup.end()) {
         auto* ctx = it->second;
         if (handle.emitterIndex < ctx->slotGenerations.size() &&
-            ctx->slotGenerations[handle.emitterIndex] == handle.generation &&
-            handle.emitterIndex < ctx->system->emittersData_.size()) {
-            if (ctx->system->meshEmitterSources_.size() <= handle.emitterIndex) {
-                ctx->system->meshEmitterSources_.resize(handle.emitterIndex + 1);
-            }
-            ctx->system->meshEmitterSources_[handle.emitterIndex] = source;
+            ctx->slotGenerations[handle.emitterIndex] == handle.generation) {
+            ctx->system->SetMeshEmitterSourceAt(handle.emitterIndex, source);
         }
     }
 }

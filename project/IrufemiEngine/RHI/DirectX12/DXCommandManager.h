@@ -111,14 +111,6 @@ public: // ゲッター・セッター
         uploadFenceValue_++;
     }
 
-    /**
-     * @brief UploadMutex を取得する。
-     * @return 取得された UploadMutex
-     */
-    std::mutex& GetUploadMutex() {
-        return uploadMutex_;
-    }
-
 private:
     Microsoft::WRL::ComPtr<ID3D12Device> device_ = nullptr;
 

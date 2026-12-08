@@ -153,10 +153,6 @@ public:
         std::string texture = "resources/gradationLine.png";
     };
 
-    /** @brief オーラ設定を外部から取得・変更するためのゲッター */
-    AuraConfig& GetAuraConfig() {
-        return auraConfig_;
-    }
     /** @brief オーラ設定を外部から取得するためのゲッター（読み取り専用） */
     const AuraConfig& GetAuraConfig() const {
         return auraConfig_;
@@ -238,6 +234,22 @@ private:
     PSOManager::DepthWrite depthWrite_ = PSOManager::DepthWrite::Disable;
     PSOManager::CullMode cullMode_ = PSOManager::CullMode::None;
     bool isBillboard_ = true;
+
+private:
+    // エフェクト種別ごとの初期化ハンドラ（データ駆動ディスパッチ用）
+    void InitializeHit();
+    void InitializeImpact();
+    void InitializeAura();
+    void InitializeSwing();
+    void InitializeExplosion();
+
+    // エフェクト種別ごとの再生ハンドラ（データ駆動ディスパッチ用）
+    void PlayHit(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    void PlayImpact(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    void PlayAura(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    void PlaySwing(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    void PlayExplosion(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation,
+                       const Irufemi::Vector3& scale);
 };
 
 } // namespace Irufemi

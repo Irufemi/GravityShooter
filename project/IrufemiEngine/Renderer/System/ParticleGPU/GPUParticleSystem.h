@@ -213,12 +213,37 @@ struct ParticleField {
  */
 class GPUParticleSystem : public IComputeTask, public IRenderable {
 public:
-    friend class GPUParticleManager;
     static const uint32_t kMaxEmitters = 2048;
     static const uint32_t kMaxFields = 64;
 
     GPUParticleSystem();
     ~GPUParticleSystem();
+
+    /**
+     * @brief 指定スロットのエミッターおよびメッシュソース領域を確保・初期化する
+     * @param[in] index スロットインデックス
+     */
+    void AllocateOrResetEmitterSlot(uint32_t index);
+
+    /**
+     * @brief 指定スロットのエミッターを無効化し、メッシュソース参照を解除する
+     * @param[in] index スロットインデックス
+     */
+    void DeactivateEmitterSlot(uint32_t index);
+
+    /**
+     * @brief 指定スロットのエミッターパラメータを更新する（バースト加算・前フレーム位置補間・ワープ判定込み）
+     * @param[in] index スロットインデックス
+     * @param[in] data 新しいエミッター設定
+     */
+    void UpdateEmitterSlot(uint32_t index, const GPUParticleEmitter& data);
+
+    /**
+     * @brief 指定スロットのメッシュエミッター参照ソースを設定する
+     * @param[in] index スロットインデックス
+     * @param[in] source メッシュ参照情報
+     */
+    void SetMeshEmitterSourceAt(uint32_t index, const MeshEmitterSource& source);
 
     /**
      * @brief グローバルフィールドデータへのポインタを設定する

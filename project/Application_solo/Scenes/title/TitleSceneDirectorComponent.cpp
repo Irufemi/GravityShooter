@@ -31,10 +31,124 @@
 #include <cmath>
 #include <algorithm>
 #include <functional>
+#include <random>
 #include <unordered_map>
 
 using namespace Irufemi;
-#include <random>
+
+namespace {
+
+// -------------------------------------------------------------------------
+// 初期設定・プリロード定数
+// -------------------------------------------------------------------------
+constexpr float kInitialBgmVolume = 0.70f;
+constexpr Irufemi::Vector3Int kDebrisVoxelResolution{3, 3, 3};
+constexpr float kInitialThrusterScaleZ = 0.85f;
+
+// -------------------------------------------------------------------------
+// アステロイドベルト生成・軌道シミュレーション定数
+// -------------------------------------------------------------------------
+constexpr const char* kAsteroidModelPath = "resources/model/Debris/Generic/Debris_Generic.obj";
+constexpr uint32_t kAsteroidRngSeed = 1337u;
+constexpr int kAsteroidCount = 42;
+constexpr float kAsteroidDistZMin = 28.0f;
+constexpr float kAsteroidDistZMax = 215.0f;
+constexpr float kAsteroidZStart = 12.0f;
+constexpr float kAsteroidZEnd = 210.0f;
+constexpr float kAsteroidZCenterOffset = 120.0f;
+constexpr float kAsteroidZJitterRatio = 0.08f;
+constexpr float kAsteroidScaleMin = 0.85f;
+constexpr float kAsteroidScaleMax = 4.2f;
+constexpr float kAsteroidNearZThreshold = 35.0f;
+constexpr float kAsteroidNearScaleMin = 1.2f;
+constexpr float kAsteroidNearScaleMax = 2.5f;
+constexpr float kAsteroidFarZThreshold = 90.0f;
+constexpr float kAsteroidFarScaleMultiplier = 1.5f;
+constexpr float kAsteroidAxisAsymmetryFactor = 1.5f;
+constexpr float kAsteroidTumbleRange = 0.16f;
+constexpr float kAsteroidDriftAmpMin = 0.04f;
+constexpr float kAsteroidDriftAmpMax = 0.12f;
+constexpr float kAsteroidDriftFreqMin = 0.18f;
+constexpr float kAsteroidDriftFreqMax = 0.40f;
+constexpr float kAsteroidMinRadiusBase = 3.0f;
+constexpr float kAsteroidMinRadiusDepthGain = 0.7f;
+constexpr float kAsteroidMaxRadiusBase = 5.0f;
+constexpr float kAsteroidMaxRadiusDepthGain = 5.5f;
+constexpr float kAsteroidEllipseScaleX = 1.55f;
+constexpr float kAsteroidEllipseScaleY = 0.75f;
+constexpr float kAsteroidSingularityY = 0.52f;
+constexpr float kAsteroidOrbitSpeedBase = 0.26f;
+constexpr float kAsteroidOrbitSpeedRefDist = 5.5f;
+constexpr float kAsteroidOrbitSpeedOffset = 1.8f;
+constexpr float kAsteroidOrbitWrapMultiplier = 100.0f;
+constexpr float kAsteroidDriftXSubFreq = 0.45f;
+constexpr float kAsteroidDriftXSubAmp = 0.35f;
+constexpr float kAsteroidDriftYSubFreq = 0.55f;
+constexpr float kAsteroidDriftYSubAmp = 0.30f;
+constexpr float kAsteroidShockwavePushScale = 2.2f;
+constexpr float kAsteroidShockwaveMinLenSq = 0.01f;
+constexpr float kAsteroidShockwaveDecayRate = 2.5f;
+
+// -------------------------------------------------------------------------
+// 待機アニメーション・ボーン制御定数
+// -------------------------------------------------------------------------
+constexpr float kMinBoneWeightEpsilon = 0.001f;
+constexpr float kIdleFootSwayFreq = 1.6f;
+constexpr float kIdleFootSwayAmp = 0.045f;
+constexpr float kIdleRightFootSwayScale = 0.8f;
+constexpr float kIdleShipHoverFreq = 1.8f;
+constexpr float kIdleShipHoverAmp = 0.07f;
+constexpr float kIdleShipRollFreq = 1.2f;
+constexpr float kIdleShipRollAmp = 0.035f;
+constexpr float kIdleShipPitchFreq = 1.5f;
+constexpr float kIdleShipPitchAmp = 0.020f;
+constexpr float kIdleCameraSwayXFreq = 0.8f;
+constexpr float kIdleCameraSwayXAmp = 0.03f;
+constexpr float kIdleCameraSwayYFreq = 0.9f;
+constexpr float kIdleCameraSwayYAmp = 0.025f;
+
+// -------------------------------------------------------------------------
+// 出撃シークエンス・爆散・ポストプロセス定数
+// -------------------------------------------------------------------------
+constexpr float kBlastMaxZ = 45.0f;
+constexpr float kBlastSpeedBase = 3.5f;
+constexpr float kBlastSpeedStep = 1.5f;
+constexpr size_t kBlastSpeedVariantCount = 3;
+constexpr float kBlastVelocityYScale = 0.6f;
+constexpr float kBlastVelocityZ = -2.0f;
+
+constexpr uint32_t kEtherealVoxelParticleType = 5; // DebrisExplosive
+constexpr float kEtherealVoxelLifeTime = 1.1f;
+constexpr float kEtherealVoxelDispersion = 8.5f;
+constexpr float kEtherealVoxelScale = 0.35f;
+constexpr Irufemi::Vector4 kEtherealVoxelStartColor{4.5f, 4.5f, 5.0f, 1.0f};
+constexpr Irufemi::Vector4 kEtherealVoxelEndColor{0.15f, 0.35f, 0.55f, 0.0f};
+constexpr Irufemi::Vector4 kEtherealVoxelEdgeColor{8.0f, 8.0f, 10.0f, 1.0f};
+
+constexpr float kDebrisShatterSeVolume = 0.95f;
+constexpr float kImpactCameraShakeAmplitude = 0.045f;
+constexpr float kImpactCameraShakeFrequency = 22.0f;
+
+constexpr float kQuickSkipMinDelay = 0.25f;
+constexpr float kSkipTransitionDuration = 0.35f;
+constexpr Irufemi::Vector4 kSkipTransitionColor{0.01f, 0.03f, 0.06f, 1.0f};
+constexpr Irufemi::Vector4 kSingularityFadeColor{0.005f, 0.015f, 0.035f, 1.0f};
+
+constexpr Irufemi::Vector2 kSingularityCenter{0.50f, 0.42f};
+constexpr float kMinPhaseDuration = 0.001f;
+constexpr float kAccelerateVignetteEnd = 0.70f;
+constexpr float kAccelerateBlurEnd = 0.016f;
+constexpr float kAccelerateChromaEnd = 0.006f;
+constexpr float kBreakVignetteEnd = 0.52f;
+constexpr float kBreakBlurEnd = 0.032f;
+constexpr float kBreakChromaEnd = 0.014f;
+constexpr float kLaunchVignetteSoftness = 0.45f;
+constexpr int kLaunchRadialBlurSamples = 24;
+
+constexpr float kInitialBestClipZ = 9999.0f;
+constexpr float kMinFrontDebrisClipZ = 0.05f;
+
+} // namespace
 
 TitleSceneDirectorComponent::~TitleSceneDirectorComponent() {
     // デストラクタ内ではローカルメモリ解放のみを行い、他コンポーネント探索（GetComponent等）は行わない
@@ -82,7 +196,7 @@ void TitleSceneDirectorComponent::Initialize() {
     idleTimer_ = 0.0f;
     shockwaveIntensity_ = 0.0f;
     asteroidInstances_.clear();
-    initialBgmVolume_ = 0.70f;
+    initialBgmVolume_ = kInitialBgmVolume;
     currentFootFloatWeight_ = 1.0f;
     hasTransitionedToLaunchPose_ = false;
     hasConfiguredAnimator_ = false;
@@ -92,7 +206,7 @@ void TitleSceneDirectorComponent::Initialize() {
     // シーン初期化時点で出撃シークエンスSEおよび白熱クリスタルVoxelプールを先行プリロード（ディスクI/O根絶・ゼロヒッチ保証）
     if (auto engine = GetEngine()) {
         if (auto voxelMgr = engine->GetVoxelParticleManager()) {
-            voxelMgr->ReservePool(debrisVoxelModelPath_, Irufemi::Vector3Int{3, 3, 3}, 1);
+            voxelMgr->ReservePool(debrisVoxelModelPath_, kDebrisVoxelResolution, 1);
         }
         if (auto am = engine->GetAudioManager()) {
             if (!chargeSePath_.empty()) {
@@ -245,57 +359,56 @@ void TitleSceneDirectorComponent::SpawnAsteroidBelt() {
     }
     if (renderer) {
         // モデルを 1 回だけ安全にロード
-        renderer->LoadModel("resources/model/Debris/Generic/Debris_Generic.obj");
+        renderer->LoadModel(kAsteroidModelPath);
     }
 
     // シード固定の疑似乱数生成器（毎回の起動で映画的配置を確定的に再現）
-    std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> distZ(28.0f, 215.0f);
+    std::mt19937 rng(kAsteroidRngSeed);
+    std::uniform_real_distribution<float> distZ(kAsteroidDistZMin, kAsteroidDistZMax);
     std::uniform_real_distribution<float> distAngle(0.0f, Irufemi::Math::TwoPI);
-    std::uniform_real_distribution<float> distScale(0.85f, 4.2f);
+    std::uniform_real_distribution<float> distScale(kAsteroidScaleMin, kAsteroidScaleMax);
     std::uniform_real_distribution<float> distRot(0.0f, Irufemi::Math::TwoPI);
-    std::uniform_real_distribution<float> distTumble(-0.16f, 0.16f);
-    std::uniform_real_distribution<float> distAmp(0.04f, 0.12f);
-    std::uniform_real_distribution<float> distFreq(0.18f, 0.40f);
+    std::uniform_real_distribution<float> distTumble(-kAsteroidTumbleRange, kAsteroidTumbleRange);
+    std::uniform_real_distribution<float> distAmp(kAsteroidDriftAmpMin, kAsteroidDriftAmpMax);
+    std::uniform_real_distribution<float> distFreq(kAsteroidDriftFreqMin, kAsteroidDriftFreqMax);
 
-    const int kAsteroidCount = 42;
     asteroidInstances_.reserve(kAsteroidCount);
 
     for (int i = 0; i < kAsteroidCount; ++i) {
-        // Z座標を奥へ均等かつ自然に分散（Z=12m〜210m）
+        // Z座標を奥へ均等かつ自然に分散
         float progress = static_cast<float>(i) / static_cast<float>(kAsteroidCount);
-        float z = std::lerp(12.0f, 210.0f, progress) + (distZ(rng) - 120.0f) * 0.08f;
+        float z = std::lerp(kAsteroidZStart, kAsteroidZEnd, progress) +
+                  (distZ(rng) - kAsteroidZCenterOffset) * kAsteroidZJitterRatio;
 
         // 奥行き z に応じて視野が広がる（円錐・扇状の広がり）
-        float depthFactor = std::sqrt(z / 12.0f);
-        float minRadius = 3.0f + depthFactor * 0.7f; // 自機周辺（中央トンネル）は必ずクリアに保つ
-        float maxRadius = 5.0f + depthFactor * 5.5f;
+        float depthFactor = std::sqrt(z / kAsteroidZStart);
+        float minRadius = kAsteroidMinRadiusBase + depthFactor * kAsteroidMinRadiusDepthGain;
+        float maxRadius = kAsteroidMaxRadiusBase + depthFactor * kAsteroidMaxRadiusDepthGain;
 
         std::uniform_real_distribution<float> distR(minRadius, maxRadius);
         float r = distR(rng);
         float angle = distAngle(rng);
 
         // 楕円状の広がり（左右に広く、上下はやや引き締めてシネマティックスコープ比に合致）
-        float x = std::cos(angle) * r * 1.55f;
-        float y = 0.52f + std::sin(angle) * r * 0.75f;
+        float x = std::cos(angle) * r * kAsteroidEllipseScaleX;
+        float y = kAsteroidSingularityY + std::sin(angle) * r * kAsteroidEllipseScaleY;
 
         Irufemi::Vector3 pos{x, y, z};
 
         // スケール決定（手前はシャープな岩塊、奥の巨石は雄大に巨大化）
         float baseScale = distScale(rng);
-        if (z < 35.0f) {
-            baseScale = std::clamp(baseScale, 1.2f, 2.5f);
-        } else if (z > 90.0f) {
-            baseScale *= 1.5f; // 遥か遠景の小惑星は雄大に巨大化
+        if (z < kAsteroidNearZThreshold) {
+            baseScale = std::clamp(baseScale, kAsteroidNearScaleMin, kAsteroidNearScaleMax);
+        } else if (z > kAsteroidFarZThreshold) {
+            baseScale *= kAsteroidFarScaleMultiplier; // 遥か遠景の小惑星は雄大に巨大化
         }
         // 各軸にわずかな非対称性を持たせてゴツゴツ感を強調
-        Irufemi::Vector3 scale{baseScale * (1.0f + (distTumble(rng) * 1.5f)),
-                               baseScale * (1.0f + (distTumble(rng) * 1.5f)),
-                               baseScale * (1.0f + (distTumble(rng) * 1.5f))};
+        Irufemi::Vector3 scale{baseScale * (1.0f + (distTumble(rng) * kAsteroidAxisAsymmetryFactor)),
+                               baseScale * (1.0f + (distTumble(rng) * kAsteroidAxisAsymmetryFactor)),
+                               baseScale * (1.0f + (distTumble(rng) * kAsteroidAxisAsymmetryFactor))};
 
-        // 星雲の流動速度に完全同期した角速度（1周 約20〜45秒、角速度 0.14〜0.28 rad/s）
-        // 星雲の渦潮（Cosmic Nebula Swirl）に乗ってグングン流れるダイナミックなペース
-        float orbitSpeed = 0.26f * std::sqrt(5.5f / (r + 1.8f));
+        // 星雲の流動速度に完全同期した角速度
+        float orbitSpeed = kAsteroidOrbitSpeedBase * std::sqrt(kAsteroidOrbitSpeedRefDist / (r + kAsteroidOrbitSpeedOffset));
 
         AsteroidInstanceData ast;
         ast.basePos = pos;
@@ -394,8 +507,8 @@ void TitleSceneDirectorComponent::SetupThrusterEffect() {
 
     if (thruster) {
         thrusterObj_ = thruster;
-        currentThrusterScaleZ_ = 0.85f;
-        targetThrusterScaleZ_ = 0.85f;
+        currentThrusterScaleZ_ = kInitialThrusterScaleZ;
+        targetThrusterScaleZ_ = kInitialThrusterScaleZ;
 
         // タイトル画面で確実に反重力オーラ粒子を点火
         auto emitters = thruster->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
@@ -418,7 +531,7 @@ void TitleSceneDirectorComponent::SetIdleFootFloatWeight(float weight) {
         return;
     }
 
-    if (currentFootFloatWeight_ <= 0.001f) {
+    if (currentFootFloatWeight_ <= kMinBoneWeightEpsilon) {
         animator->ClearBoneRotationOffset("mixamorig:LeftFoot");
         animator->ClearBoneRotationOffset("mixamorig:RightFoot");
         animator->ClearBoneRotationOffset("mixamorig:LeftToeBase");
@@ -427,11 +540,11 @@ void TitleSceneDirectorComponent::SetIdleFootFloatWeight(float weight) {
     }
 
     // 待機中の無重力呼吸に合わせて足首をわずかに揺らす（自然な浮遊感）
-    const float sway = std::sin(idleTimer_ * 1.6f) * 0.045f * currentFootFloatWeight_;
+    const float sway = std::sin(idleTimer_ * kIdleFootSwayFreq) * kIdleFootSwayAmp * currentFootFloatWeight_;
     const Irufemi::Vector3 leftFootEuler{idleFootOffset_.x * currentFootFloatWeight_ + sway,
                                          idleFootOffset_.y * currentFootFloatWeight_,
                                          idleFootOffset_.z * currentFootFloatWeight_};
-    const Irufemi::Vector3 rightFootEuler{idleFootOffset_.x * currentFootFloatWeight_ - sway * 0.8f,
+    const Irufemi::Vector3 rightFootEuler{idleFootOffset_.x * currentFootFloatWeight_ - sway * kIdleRightFootSwayScale,
                                           -idleFootOffset_.y * currentFootFloatWeight_,
                                           -idleFootOffset_.z * currentFootFloatWeight_};
     const Irufemi::Vector3 toeEuler{idleToeOffset_.x * currentFootFloatWeight_,
@@ -476,7 +589,7 @@ void TitleSceneDirectorComponent::SetLaunchPitchWeight(float weight) {
         return;
     }
 
-    if (w <= 0.001f) {
+    if (w <= kMinBoneWeightEpsilon) {
         animator->ClearBoneRotationOffset(rootBone);
         return;
     }
@@ -523,14 +636,15 @@ void TitleSceneDirectorComponent::TriggerDebrisExplosion() {
     }
     hasExplodedDebris_ = true;
 
-    // 手前の小惑星（Z < 45m）にスラスター点火の衝撃波による外向き速度を付与
+    // 手前の小惑星にスラスター点火の衝撃波による外向き速度を付与
     for (size_t i = 0; i < asteroidInstances_.size(); ++i) {
         auto& ast = asteroidInstances_[i];
-        if (ast.currentPos.z < 45.0f) {
+        if (ast.currentPos.z < kBlastMaxZ) {
             float angle = static_cast<float>(i) * Irufemi::Math::PIDiv4;
-            float outwardSpeed = 3.5f + static_cast<float>(i % 3) * 1.5f;
-            ast.blastVelocity =
-                Irufemi::Vector3{std::cos(angle) * outwardSpeed, std::sin(angle) * outwardSpeed * 0.6f, -2.0f};
+            float outwardSpeed = kBlastSpeedBase + static_cast<float>(i % kBlastSpeedVariantCount) * kBlastSpeedStep;
+            ast.blastVelocity = Irufemi::Vector3{std::cos(angle) * outwardSpeed,
+                                                 std::sin(angle) * outwardSpeed * kBlastVelocityYScale,
+                                                 kBlastVelocityZ};
         }
     }
 }
@@ -550,17 +664,17 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
         if (auto engine = GetEngine()) {
             if (auto voxelMgr = engine->GetVoxelParticleManager()) {
                 Irufemi::VoxelEmitter p{};
-                p.particleType = 5;                              // DebrisExplosive
-                p.lifeTime = 1.1f;                               // 儚く消え入る1.1秒
-                p.gravity = 1.0f;                                // 宇宙空間の微弱重力
-                p.dispersion = 8.5f;                             // ふわっと優しく広がる拡散
-                p.scale = {0.35f, 0.35f, 0.35f};                 // 繊細なクリスタル状微細キューブ
-                p.startColor = {4.5f, 4.5f, 5.0f, 1.0f};         // 純白の星光（白熱エミッシブ）
-                p.endColor = {0.15f, 0.35f, 0.55f, 0.0f};        // 深宇宙シアンの儚いフェードアウト
-                p.dissolveEdgeColor = {8.0f, 8.0f, 10.0f, 1.0f}; // 散華時の白熱グローエッジ
+                p.particleType = kEtherealVoxelParticleType;
+                p.lifeTime = kEtherealVoxelLifeTime;
+                p.gravity = 1.0f; // 宇宙空間の微弱重力
+                p.dispersion = kEtherealVoxelDispersion;
+                p.scale = {kEtherealVoxelScale, kEtherealVoxelScale, kEtherealVoxelScale};
+                p.startColor = kEtherealVoxelStartColor;
+                p.endColor = kEtherealVoxelEndColor;
+                p.dissolveEdgeColor = kEtherealVoxelEdgeColor;
 
                 voxelMgr->PlayExplosion(debrisVoxelModelPath_, ast.currentPos, Irufemi::Vector3{0.0f, 0.0f, 0.0f},
-                                        ast.rotation, ast.currentScale, p, Irufemi::Vector3Int{3, 3, 3});
+                                        ast.rotation, ast.currentScale, p, kDebrisVoxelResolution);
             }
         }
         // 破砕した小惑星は非表示化（極小スケールへ）
@@ -577,7 +691,7 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
             if (!debrisShatterSePath_.empty()) {
                 const auto* fb = SoundHelper::GetDescriptor(GameSE::MenuDecide);
                 std::string fallback = fb ? fb->path : "";
-                am->PlayByFile(debrisShatterSePath_, 0.95f, 1.0f, AudioCategory::SE, fallback);
+                am->PlayByFile(debrisShatterSePath_, kDebrisShatterSeVolume, 1.0f, AudioCategory::SE, fallback);
             }
             // B: 推進点火・ドップラー遠ざかり音
             if (!playerBoostSePath_.empty()) {
@@ -586,10 +700,10 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
         }
     }
 
-    // 3. カメラの大激震シェイク発火（振幅 0.045m, 継続1.8秒, 22Hz）
+    // 3. カメラの大激震シェイク発火
     if (auto camObj = cameraObj_.lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(0.045f, kDurationAccelerate_, 22.0f);
+            shake->PlayShakeSeconds(kImpactCameraShakeAmplitude, kDurationAccelerate_, kImpactCameraShakeFrequency);
         }
     }
 }
@@ -626,9 +740,9 @@ void TitleSceneDirectorComponent::UpdateIdling(float deltaTime) {
 
     // 2. 自機のホバリング浮遊（上下微動 + クォータニオン基準のロール/ピッチ揺らぎ：180°向きでも象限反転しない）
     if (shipTransform) {
-        float hoverY = initialShipPos_.y + std::sin(idleTimer_ * 1.8f) * 0.07f;
-        float rollDelta = std::sin(idleTimer_ * 1.2f) * 0.035f;
-        float pitchDelta = std::cos(idleTimer_ * 1.5f) * 0.020f;
+        float hoverY = initialShipPos_.y + std::sin(idleTimer_ * kIdleShipHoverFreq) * kIdleShipHoverAmp;
+        float rollDelta = std::sin(idleTimer_ * kIdleShipRollFreq) * kIdleShipRollAmp;
+        float pitchDelta = std::cos(idleTimer_ * kIdleShipPitchFreq) * kIdleShipPitchAmp;
         Irufemi::Quaternion swayQuat = Irufemi::Math::ToQuaternionFromEuler({pitchDelta, 0.0f, rollDelta});
 
         shipTransform->SetPosition({initialShipPos_.x, hoverY, initialShipPos_.z});
@@ -637,8 +751,8 @@ void TitleSceneDirectorComponent::UpdateIdling(float deltaTime) {
 
     // 3. カメラの呼吸揺れ
     if (cameraTransform) {
-        float swayX = initialCameraPos_.x + std::sin(idleTimer_ * 0.8f) * 0.03f;
-        float swayY = initialCameraPos_.y + std::cos(idleTimer_ * 0.9f) * 0.025f;
+        float swayX = initialCameraPos_.x + std::sin(idleTimer_ * kIdleCameraSwayXFreq) * kIdleCameraSwayXAmp;
+        float swayY = initialCameraPos_.y + std::cos(idleTimer_ * kIdleCameraSwayYFreq) * kIdleCameraSwayYAmp;
         cameraTransform->SetPosition({swayX, swayY, initialCameraPos_.z});
     }
 
@@ -659,30 +773,33 @@ void TitleSceneDirectorComponent::UpdateAsteroidSimulation(float deltaTime) {
 
         // 差動公転角の更新（星雲の反時計回り渦流に同期して緩やかに公転）
         ast.orbitAngle += ast.orbitSpeed * deltaTime;
-        if (ast.orbitAngle > Irufemi::Math::TwoPI * 100.0f) {
-            ast.orbitAngle -= Irufemi::Math::TwoPI * 100.0f;
+        constexpr float kOrbitAngleWrap = Irufemi::Math::TwoPI * kAsteroidOrbitWrapMultiplier;
+        if (ast.orbitAngle > kOrbitAngleWrap) {
+            ast.orbitAngle -= kOrbitAngleWrap;
         }
 
-        // 楕円軌道（シネマティックスコープ比: X=1.55, Y=0.75, 星雲重力特異点中心 Y=0.52m）
-        float orbitX = std::cos(ast.orbitAngle) * ast.orbitRadius * 1.55f;
-        float orbitY = 0.52f + std::sin(ast.orbitAngle) * ast.orbitRadius * 0.75f;
+        // 楕円軌道（シネマティックスコープ比）
+        float orbitX = std::cos(ast.orbitAngle) * ast.orbitRadius * kAsteroidEllipseScaleX;
+        float orbitY = kAsteroidSingularityY + std::sin(ast.orbitAngle) * ast.orbitRadius * kAsteroidEllipseScaleY;
 
         // 微小な宇宙波打ち（深宇宙の揺らぎ）
         float timeVal = idleTimer_ + ast.phase;
         float driftX = std::sin(timeVal * ast.driftFreq.x) * ast.driftAmp.x +
-                       std::cos(timeVal * ast.driftFreq.x * 0.45f) * (ast.driftAmp.x * 0.35f);
+                       std::cos(timeVal * ast.driftFreq.x * kAsteroidDriftXSubFreq) *
+                           (ast.driftAmp.x * kAsteroidDriftXSubAmp);
         float driftY = std::cos(timeVal * ast.driftFreq.y) * ast.driftAmp.y +
-                       std::sin(timeVal * ast.driftFreq.y * 0.55f) * (ast.driftAmp.y * 0.30f);
+                       std::sin(timeVal * ast.driftFreq.y * kAsteroidDriftYSubFreq) *
+                           (ast.driftAmp.y * kAsteroidDriftYSubAmp);
         float driftZ = std::sin(timeVal * ast.driftFreq.z) * ast.driftAmp.z;
 
         ast.currentPos = Irufemi::Vector3{orbitX + driftX, orbitY + driftY, ast.basePos.z + driftZ};
 
         // 重力パルス衝撃波による外向きラジアル押し出し変位
         if (shockwaveIntensity_ > 0.0f) {
-            float push = shockwaveIntensity_ * 2.2f;
-            Irufemi::Vector3 dir = {ast.currentPos.x, ast.currentPos.y - 0.52f, 0.0f};
+            float push = shockwaveIntensity_ * kAsteroidShockwavePushScale;
+            Irufemi::Vector3 dir = {ast.currentPos.x, ast.currentPos.y - kAsteroidSingularityY, 0.0f};
             float lenSq = dir.LengthSquared();
-            if (lenSq > 0.01f) {
+            if (lenSq > kAsteroidShockwaveMinLenSq) {
                 float invLen = 1.0f / std::sqrt(lenSq);
                 ast.currentPos.x += dir.x * invLen * push;
                 ast.currentPos.y += dir.y * invLen * push * 0.5f;
@@ -697,7 +814,7 @@ void TitleSceneDirectorComponent::UpdateAsteroidSimulation(float deltaTime) {
 
     // 衝撃波強度の毎フレーム指数的減衰
     if (shockwaveIntensity_ > 0.0f) {
-        shockwaveIntensity_ = (std::max)(0.0f, shockwaveIntensity_ - deltaTime * 2.5f);
+        shockwaveIntensity_ = (std::max)(0.0f, shockwaveIntensity_ - deltaTime * kAsteroidShockwaveDecayRate);
     }
 }
 
@@ -728,8 +845,8 @@ void TitleSceneDirectorComponent::SkipLaunchSequence() {
         }
         if (auto sm = engine->GetSceneManager()) {
             // 世界観に合致した重力シアンブラックで空間を吸い込み暗転
-            sm->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur, 0.35f, EaseType::EaseInQuad,
-                             Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+            sm->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur, kSkipTransitionDuration,
+                             EaseType::EaseInQuad, kSkipTransitionColor);
         }
     }
 }
@@ -785,7 +902,7 @@ void TitleSceneDirectorComponent::TriggerSceneTransition(float fadeDuration) {
         if (auto sm = engine->GetSceneManager()) {
             // 深遠な特異点ブラック（Fade）でスッと暗転・明転させ、インゲーム側の突入演出とのエフェクト二重重複を完全排除
             sm->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::Fade, duration, EaseType::EaseInOutQuad,
-                             Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f});
+                             kSingularityFadeColor);
         }
     }
 }
@@ -793,8 +910,8 @@ void TitleSceneDirectorComponent::TriggerSceneTransition(float fadeDuration) {
 void TitleSceneDirectorComponent::UpdateLaunchSequence(float deltaTime) {
     launchTimer_ += deltaTime;
 
-    // プレイヤーによるクイック・スキップ判定（出撃開始から0.25秒後以降、決定キーまたはクリックで即フェード突入）
-    if (launchTimer_ > 0.25f && !hasTriggeredSceneTransition_) {
+    // プレイヤーによるクイック・スキップ判定（出撃開始から一定時間後、決定キーまたはクリックで即フェード突入）
+    if (launchTimer_ > kQuickSkipMinDelay && !hasTriggeredSceneTransition_) {
         if (auto engine = GetEngine()) {
             if (auto input = engine->GetInputManager()) {
                 if (InputHelper::IsActionPressed(input, GameAction::UI_Submit) || input->IsCursorActionPressed()) {
@@ -850,65 +967,60 @@ void TitleSceneDirectorComponent::UpdateLaunchPostProcess(float deltaTime) {
     float targetVignetteRadius = 1.0f;
     float targetChroma = 0.0f;
 
-    // 星雲シェーダー（CosmicNebula.PS.hlsl）および重力特異点跳躍（GravitySingularity）と完全合致した焦点
-    const Irufemi::Vector2 kSingularityCenter{0.50f, 0.42f};
-
     if (currentLaunchStateType_ == LaunchState::Accelerate) {
         // [Phase 2: 咆哮・点火急加速]
-        // 臨界蓄圧（マイクロフリーズ 0.045s）中は身震いのみとし、光学的歪みは保留
+        // 臨界蓄圧（マイクロフリーズ）中は身震いのみとし、光学的歪みは保留
         float effectiveTimer = (std::max)(0.0f, stateTimer_ - kDurationFreeze_);
-        float duration = (std::max)(0.001f, kDurationAccelerate_ - kDurationFreeze_);
+        float duration = (std::max)(kMinPhaseDuration, kDurationAccelerate_ - kDurationFreeze_);
         float p = std::clamp(effectiveTimer / duration, 0.0f, 1.0f);
 
         // 自機の超推力急加速曲線（4次急加速）に自然に呼応する3次イーズイン
         float curve = p * p * p;
 
-        // トンネル視野狭窄: 外周から徐々に重力シアンブラックの暗がりが絞り込まれる (1.00 -> 0.70)
-        targetVignetteRadius = std::lerp(1.00f, 0.70f, curve);
+        // トンネル視野狭窄: 外周から徐々に重力シアンブラックの暗がりが絞り込まれる
+        targetVignetteRadius = std::lerp(1.00f, kAccelerateVignetteEnd, curve);
 
-        // 特異点ラジアルブラー: 自機の推進力に合わせて外周の星雲がじわじわと流れる (0.00 -> 0.016)
-        targetBlurWidth = std::lerp(0.0f, 0.016f, curve);
+        // 特異点ラジアルブラー: 自機の推進力に合わせて外周の星雲がじわじわと流れる
+        targetBlurWidth = std::lerp(0.0f, kAccelerateBlurEnd, curve);
 
-        // 速度ドップラー色収差: わずかなレンズ周辺赤方偏移 (0.00 -> 0.006)
-        targetChroma = std::lerp(0.0f, 0.006f, curve);
+        // 速度ドップラー色収差: わずかなレンズ周辺赤方偏移
+        targetChroma = std::lerp(0.0f, kAccelerateChromaEnd, curve);
 
     } else if (currentLaunchStateType_ == LaunchState::Break) {
         // [Phase 3: 突破・超光速ダイブ]
-        float p = std::clamp(stateTimer_ / (std::max)(0.001f, kDurationBreak_), 0.0f, 1.0f);
+        float p = std::clamp(stateTimer_ / (std::max)(kMinPhaseDuration, kDurationBreak_), 0.0f, 1.0f);
 
         // 超光速の極点へ向けてサインカーブで滑らかに飽和
-        float curve = std::sin(p * 1.5707963f);
+        float curve = std::sin(p * Irufemi::Math::PIDiv2);
 
-        // トンネル最深部: 事象の地平線トンネルに飛び込む (0.70 -> 0.52)
-        targetVignetteRadius = std::lerp(0.70f, 0.52f, curve);
+        // トンネル最深部: 事象の地平線トンネルに飛び込む
+        targetVignetteRadius = std::lerp(kAccelerateVignetteEnd, kBreakVignetteEnd, curve);
 
-        // ラジアルブラー最大ピーク (0.016 -> 0.032)
-        targetBlurWidth = std::lerp(0.016f, 0.032f, curve);
+        // ラジアルブラー最大ピーク
+        targetBlurWidth = std::lerp(kAccelerateBlurEnd, kBreakBlurEnd, curve);
 
-        // レンズ色収差ピーク (0.006 -> 0.014)
-        targetChroma = std::lerp(0.006f, 0.014f, curve);
+        // レンズ色収差ピーク
+        targetChroma = std::lerp(kAccelerateChromaEnd, kBreakChromaEnd, curve);
 
     } else if (currentLaunchStateType_ == LaunchState::Afterglow) {
         // [Phase 4: 余韻・自機消失後]
-        // 自機が特異点へ消滅した直後、ピークのワープ歪みを維持し、
-        // 1.25秒後に発火する GravitySingularity シーン遷移（暗転）へシームレスにバトンタッチ
-        targetVignetteRadius = 0.52f;
-        targetBlurWidth = 0.032f;
-        targetChroma = 0.014f;
+        targetVignetteRadius = kBreakVignetteEnd;
+        targetBlurWidth = kBreakBlurEnd;
+        targetChroma = kBreakChromaEnd;
     }
 
     // --- 各ポストプロセスパラメータの安全な適用 ---
     // 1. トンネル視野狭窄 (Vignette): 深遠な重力シアンブラックで外周を包み込み、中央の特異点へ視線を誘導
     auto& vig = ppm->GetVignetteParams();
-    vig.color = Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f}; // 世界観に合致した重力シアンブラック
+    vig.color = kSingularityFadeColor;
     vig.radius = targetVignetteRadius;
-    vig.softness = 0.45f;
+    vig.softness = kLaunchVignetteSoftness;
 
-    // 2. 特異点ラジアルブラー (RadialBlur): 中心(0.50, 0.42)の特異点に向けて周辺星雲を吸い込み歪曲
+    // 2. 特異点ラジアルブラー (RadialBlur): 特異点に向けて周辺星雲を吸い込み歪曲
     auto& rb = ppm->GetRadialBlurParams();
     rb.center = kSingularityCenter;
     rb.blurWidth = targetBlurWidth;
-    rb.numSamples = 24;
+    rb.numSamples = kLaunchRadialBlurSamples;
 
     // 3. 光学的赤方偏移 (ChromaticAberration): 超光速突破に伴う繊細な波長ズレ
     auto& ca = ppm->GetChromaticAberrationParams();
@@ -952,14 +1064,14 @@ bool TitleSceneDirectorComponent::GetClosestFrontDebrisScreenPos(Irufemi::Vector
     }
 
     Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    float bestZ = 9999.0f;
+    float bestZ = kInitialBestClipZ;
     bool found = false;
 
     for (const auto& ast : asteroidInstances_) {
         Irufemi::Vector3 clipPos = Irufemi::Math::Transform(ast.currentPos, viewProj);
 
         // 画面手前にあり、カメラ視野内
-        if (clipPos.z > 0.05f && clipPos.z < 1.0f) {
+        if (clipPos.z > kMinFrontDebrisClipZ && clipPos.z < 1.0f) {
             // より手前（カメラに近いもの）を優先
             if (clipPos.z < bestZ) {
                 bestZ = clipPos.z;

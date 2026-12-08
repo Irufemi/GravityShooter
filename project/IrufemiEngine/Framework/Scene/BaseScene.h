@@ -2,6 +2,8 @@
 #include "Framework/Scene/IScene.h"
 #include <memory>
 #include <vector>
+#include <deque>
+#include <functional>
 #include <cstdint>
 #include <string>
 #include <mutex>
@@ -70,6 +72,14 @@ public:
      * @return 完了していれば true
      */
     virtual bool IsPrimingCompleted() const override;
+
+    /**
+     * @brief ロード画面中のタイムスライス（StepPriming）で段階的に実行するプリウォームタスクを登録する
+     * @details ObjectPool::Prewarm(1) 等の重い事前生成をフレーム予算内（例: 4ms/frame）に分散実行し、
+     *          ローディング画面の60fps維持とゲームプレイ中のゼロアロケーションを両立します。
+     * @param stepFunc 1ステップ実行し、タスク全体が完了したら true、継続が必要なら false を返す関数
+     */
+    void EnqueuePrimingTask(std::function<bool()> stepFunc);
 
     /**
      * @brief シーンに GameObject を追加する
@@ -269,6 +279,7 @@ private:
     std::vector<std::shared_ptr<GameObject>> pendingAdds_;
     std::vector<std::shared_ptr<GameObject>> pendingRemoves_;
     size_t primingIndex_ = 0; ///< タイムスライス初期化（StepPriming）の進行カーソル
+    std::deque<std::function<bool()>> primingTasks_; ///< 時分割プリウォームタスクキュー（StepPriming で消化）
 
     // オブジェクトインデックス管理レジストリ
     std::unique_ptr<SceneObjectRegistry> objectRegistry_;

@@ -1221,4 +1221,70 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     }
 }
 
+void GPUParticleSystem::AllocateOrResetEmitterSlot(uint32_t index) {
+    if (index >= emittersData_.size()) {
+        emittersData_.resize(index + 1);
+    }
+    emittersData_[index] = GPUParticleEmitter();
+
+    if (index >= meshEmitterSources_.size()) {
+        meshEmitterSources_.resize(index + 1);
+    }
+    meshEmitterSources_[index] = MeshEmitterSource{};
+}
+
+void GPUParticleSystem::DeactivateEmitterSlot(uint32_t index) {
+    if (index < emittersData_.size()) {
+        emittersData_[index].emit = 0;
+    }
+    if (index < meshEmitterSources_.size()) {
+        meshEmitterSources_[index] = MeshEmitterSource{};
+    }
+}
+
+void GPUParticleSystem::UpdateEmitterSlot(uint32_t index, const GPUParticleEmitter& data) {
+    if (index >= emittersData_.size()) {
+        return;
+    }
+
+    auto& current = emittersData_[index];
+    uint32_t burst = current.burstCount + data.burstCount;
+    float residue = current.emissionResidue;
+
+    // 前フレーム位置を保持（初回・停止復帰・瞬間移動時は現在位置にリセットして飛び跳ね防止）
+    float prevX = current.translateX;
+    float prevY = current.translateY;
+    float prevZ = current.translateZ;
+    float dx = data.translateX - prevX;
+    float dy = data.translateY - prevY;
+    float dz = data.translateZ - prevZ;
+    float distSq = dx * dx + dy * dy + dz * dz;
+
+    // テレポート判定用のしきい値（1フレームで100unit以上離れた場合はワープとみなし補間をリセット）
+    constexpr float kMaxTeleportDistanceSq = 10000.0f; // 100.0f * 100.0f
+
+    if (current.emit == 0 || distSq > kMaxTeleportDistanceSq) {
+        prevX = data.translateX;
+        prevY = data.translateY;
+        prevZ = data.translateZ;
+    }
+
+    current = data;
+    current.burstCount = burst;
+    current.emissionResidue = residue;
+    current.prevTranslateX = prevX;
+    current.prevTranslateY = prevY;
+    current.prevTranslateZ = prevZ;
+}
+
+void GPUParticleSystem::SetMeshEmitterSourceAt(uint32_t index, const MeshEmitterSource& source) {
+    if (index >= emittersData_.size()) {
+        return;
+    }
+    if (meshEmitterSources_.size() <= index) {
+        meshEmitterSources_.resize(index + 1);
+    }
+    meshEmitterSources_[index] = source;
+}
+
 } // namespace Irufemi

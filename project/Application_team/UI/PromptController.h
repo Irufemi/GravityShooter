@@ -41,9 +41,9 @@ public:
     /**
      * @brief 更新処理（アニメーション進行、キー入力判定）
      * @param input InputManagerへのポインタ
-     * @param dt デルタ時間（秒、デフォルト: 1/60秒）
+     * @param dt デルタ時間（秒。エンジンから動的に取得した値を渡すこと）
      */
-    void Update(Irufemi::InputManager* input, float dt = 1.0f / 60.0f);
+    void Update(Irufemi::InputManager* input, float dt);
 
     /**
      * @brief 描画処理（対象オブジェクトの Draw を呼び出す。フラッシュ時のスキップも行う）

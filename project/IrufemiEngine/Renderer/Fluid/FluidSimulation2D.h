@@ -43,10 +43,13 @@ public: // 内部定数・構造体
      * @struct SimulationParams
      * @brief 定数バッファ (HLSL b0 整合用)
      */
+    static constexpr float kMinDeltaTime = 0.0001f;             ///< 数値発散・ゼロ除算防止用の最小タイムステップ閾値
+    static constexpr float kDefaultFluidTimestep = 1.0f / 60.0f; ///< 初期値および極小dt時の安定化フォールバックステップ
+
     struct alignas(256) SimulationParams {
         Irufemi::Vector2 resolution{256.0f, 256.0f};
         Irufemi::Vector2 invResolution{1.0f / 256.0f, 1.0f / 256.0f};
-        float deltaTime = 1.0f / 60.0f;
+        float deltaTime = kDefaultFluidTimestep;
         float dissipationVel = 0.995f;
         float dissipationDen = 0.990f;
         float vorticityScale = 2.5f;
@@ -188,7 +191,7 @@ private: // メンバ変数
     Irufemi::DirectXCommon* dxCommon_ = nullptr;
     uint32_t width_ = 256;
     uint32_t height_ = 256;
-    float deltaTime_ = 1.0f / 60.0f;
+    float deltaTime_ = kDefaultFluidTimestep;
     float dissipationVel_ = 0.995f;
     float dissipationDen_ = 0.990f;
     float vorticityScale_ = 2.5f;

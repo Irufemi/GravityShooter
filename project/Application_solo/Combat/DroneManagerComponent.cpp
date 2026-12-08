@@ -14,6 +14,7 @@
 #include "Framework/Scene/SceneSerializer.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "RailMechanics/SplineFollowerComponent.h"
+#include <algorithm>
 
 DroneManagerComponent::DroneManagerComponent() {}
 
@@ -244,6 +245,32 @@ void DroneManagerComponent::WarmupPool() {
         return obj;
     };
     dronePool_ = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(maxDrones_, factory);
+
+    // ロード画面のフレーム予算内（StepPriming）で初期展開分を1体ずつ時分割プリウォームし、
+    // ボス出現時の戦闘中 Instantiate をゼロ化
+    if (auto* scene = gameObject_->GetScene()) {
+        constexpr size_t kInitialDronePrewarmCount = 10;
+        const size_t targetCount = (std::min)(static_cast<size_t>(maxDrones_), kInitialDronePrewarmCount);
+        auto remaining = std::make_shared<size_t>(targetCount);
+        std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
+        scene->EnqueuePrimingTask([weakSelf, remaining]() -> bool {
+            auto owner = weakSelf.lock();
+            if (!owner || owner->IsDestroyed()) {
+                return true;
+            }
+            auto* mgr = owner->GetComponent<DroneManagerComponent>();
+            if (!mgr || !mgr->dronePool_ || *remaining == 0) {
+                return true;
+            }
+            size_t generated = mgr->dronePool_->Prewarm(1);
+            if (generated == 0 || *remaining <= generated) {
+                *remaining = 0;
+                return true;
+            }
+            *remaining -= generated;
+            return false;
+        });
+    }
 }
 
 void DroneManagerComponent::DeployDrones(std::weak_ptr<Irufemi::GameObject> boss, int count,

@@ -468,19 +468,49 @@ bool BaseScene::StepPriming(float maxTimeMs) {
                 return false; // 未完了（次フレームへ継続）
             }
         }
+
+        // 2.5. 時分割プリウォームタスク（ObjectPool::Prewarm等）を同一フレーム予算内で段階消化
+        while (!primingTasks_.empty()) {
+            auto elapsedMs =
+                std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - startTime).count();
+            if (elapsedMs >= maxTimeMs) {
+                return false; // 未完了（次フレームへ継続）
+            }
+
+            bool taskDone = true;
+            if (primingTasks_.front()) {
+                taskDone = primingTasks_.front()();
+            }
+            if (taskDone) {
+                primingTasks_.pop_front();
+            }
+
+            elapsedMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - startTime).count();
+            if (elapsedMs >= maxTimeMs) {
+                return false; // 未完了（次フレームへ継続）
+            }
+        }
     } else {
         primingIndex_ = gameObjects_.size();
+        primingTasks_.clear();
     }
 
-    // 3. 全てのオブジェクトの Start() が完了（最終確定 WarmUp は全アセット完了時に SceneManager から呼び出し）
+    // 3. 全てのオブジェクトの Start() およびプリウォームタスクが完了
     return true; // 完了
 }
 
 bool BaseScene::IsPrimingCompleted() const {
     if (engine_ && engine_->IsPlayMode()) {
-        return primingIndex_ >= gameObjects_.size();
+        return primingIndex_ >= gameObjects_.size() && primingTasks_.empty();
     }
     return true;
+}
+
+void BaseScene::EnqueuePrimingTask(std::function<bool()> stepFunc) {
+    if (!stepFunc) {
+        return;
+    }
+    primingTasks_.push_back(std::move(stepFunc));
 }
 
 void BaseScene::AddGameObject(std::shared_ptr<GameObject> obj) {

@@ -264,7 +264,7 @@ void DirectXCommon::CreateDevice() {
             std::wstring adapterName = adapterDesc.Description;
             gpuAdapterName_ = ConvertString(adapterName);
             dedicatedVideoMemoryMB_ = static_cast<uint64_t>(adapterDesc.DedicatedVideoMemory / (1024ULL * 1024ULL));
-            Log::OutPutLog(log_->GetLogStream(), "use Adapter:" + gpuAdapterName_ + "\n");
+            Log::Write("use Adapter:" + gpuAdapterName_ + "\n");
             break;
         }
         useAdapter = nullptr;
@@ -277,12 +277,12 @@ void DirectXCommon::CreateDevice() {
     for (size_t i = 0; i < _countof(featureLevels); ++i) {
         HRESULT hr = D3D12CreateDevice(useAdapter.Get(), featureLevels[i], IID_PPV_ARGS(device_.GetAddressOf()));
         if (SUCCEEDED(hr)) {
-            Log::OutPutLog(log_->GetLogStream(), std::string("FeatureLevel : ") + featureLevelStrings[i] + "\n");
+            Log::Write(std::string("FeatureLevel : ") + featureLevelStrings[i] + "\n");
             break;
         }
     }
     IRUFEMI_ASSERT(device_ != nullptr);
-    Log::OutPutLog(log_->GetLogStream(), "Complete create D3D12Device!!!\n");
+    Log::Write("Complete create D3D12Device!!!\n");
 
     if (useAdapter) {
         useAdapter.Reset();

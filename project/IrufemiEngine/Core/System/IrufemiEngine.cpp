@@ -1022,7 +1022,7 @@ void IrufemiEngine::StartFrame() {
     // ホットリロードの発火チェック
     if (shouldReloadShaders_.exchange(false)) {
         if (log_) {
-            Log::OutPutLog(log_->GetLogStream(), "[Shader Hot Reload] Changes detected. Recompiling shaders...\n");
+            Log::Write("[Shader Hot Reload] Changes detected. Recompiling shaders...\n");
         }
         if (dxCommon_ && dxCommon_->GetPSOManager() && dxCommon_->GetShaderManager()) {
             // 安全のためにGPU処理を待機（使用中のシェーダーを破棄しないようにする）
@@ -1040,7 +1040,7 @@ void IrufemiEngine::StartFrame() {
             dxCommon_->GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
 
             if (log_) {
-                Log::OutPutLog(log_->GetLogStream(), "[Shader Hot Reload] Compilation finished.\n");
+                Log::Write("[Shader Hot Reload] Compilation finished.\n");
             }
         }
     }

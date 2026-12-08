@@ -232,7 +232,7 @@ void FluidSimulation2D::CreatePipelines() {
 }
 
 void FluidSimulation2D::Update(float deltaTime) {
-    deltaTime_ = (deltaTime > 0.0001f) ? deltaTime : (1.0f / 60.0f);
+    deltaTime_ = (deltaTime > kMinDeltaTime) ? deltaTime : kDefaultFluidTimestep;
 
     // CPU側キャッシュのみ更新し、GPU定数バッファへの書き込みは PreDraw 完了後の DispatchCompute() で安全に実行
     globalParams_.resolution = {static_cast<float>(width_), static_cast<float>(height_)};

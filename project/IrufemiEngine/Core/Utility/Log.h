@@ -30,13 +30,12 @@ public: // メンバ関数
     /// </summary>
     void Initialize();
 
-    // ゲッター
     /**
-     * @brief LogStream を取得する。
-     * @return 取得された LogStream
+     * @brief 内部ログストリームへメッセージを書き出す（カプセル化用ラッパー）
+     * @param[in] message 出力メッセージ
      */
-    std::ofstream& GetLogStream() {
-        return logStream_;
+    static void Write(const std::string& message) {
+        OutPutLog(logStream_, message);
     }
 
     // 出力ウィンドウに文字を出す

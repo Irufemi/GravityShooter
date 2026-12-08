@@ -44,11 +44,14 @@ void GameScene::Initialize(IrufemiEngine* engine) {
             fm->PrecacheText(hudFontId,
                              L"[R / B]  ロック解除    [WASD / Lスティック] 機体移動    [ESC / START] ポーズ");
 
-            // 2. スコアHUD & ポップアップ & プレイヤーHUD - NotoSansJP
+            // 2. スコアHUD & ポップアップ & プレイヤーHUD & ボス戦センターバナー - NotoSansJP
             fm->PrecacheText(hudFontId, L"// DATA: SCORE 0123456789 KILLS: +pts CHAIN x HIT!!");
             fm->PrecacheText(hudFontId, L"// HULL INTEGRITY DEBRIS % (0123456789/10)");
             fm->PrecacheText(hudFontId,
                              L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
+            fm->PrecacheText(hudFontId, L"WARNING // BOSS APPROACHING GRAVITY SINGULARITY DETECTED — STRIP ITS SHIELD!");
+            fm->PrecacheText(hudFontId, L"SHIELD BREAK! CORE EXPOSED - ATTACK NOW! TARGET ESCAPING 30 SECONDS LEFT");
+            fm->PrecacheText(hudFontId, L"CRITICAL // FINAL 10 SECONDS! ESCAPE BOUNDARY! MISSION FAILED LOST...");
 
             // 3. リザルト画面 & ゲームオーバー - toro_glitch
             fm->PrecacheText(resultFontId,

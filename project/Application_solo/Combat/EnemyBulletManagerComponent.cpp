@@ -8,6 +8,7 @@
 #include "Physics/CollisionManager.h"
 #include "Resource/Model/ModelManager.h"
 #include "Core/System/IrufemiEngine.h"
+#include <algorithm>
 
 EnemyBulletManagerComponent::EnemyBulletManagerComponent() {
     instance_ = this;
@@ -134,6 +135,30 @@ void EnemyBulletManagerComponent::WarmupPool() {
     });
 
     isWarmedUp_ = true;
+
+    // ロード画面のフレーム予算内（StepPriming）で初回戦闘分の弾丸を1体ずつ時分割プリウォームし、
+    // 戦闘中の初回射撃時 Instantiate をゼロ化
+    constexpr size_t kInitialBulletPrewarmCount = 16;
+    const size_t targetCount = (std::min)(static_cast<size_t>(maxBullets_), kInitialBulletPrewarmCount);
+    auto remaining = std::make_shared<size_t>(targetCount);
+    std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
+    initialScene->EnqueuePrimingTask([weakSelf, remaining]() -> bool {
+        auto owner = weakSelf.lock();
+        if (!owner || owner->IsDestroyed()) {
+            return true;
+        }
+        auto* mgr = owner->GetComponent<EnemyBulletManagerComponent>();
+        if (!mgr || !mgr->bulletPool_ || *remaining == 0) {
+            return true;
+        }
+        size_t generated = mgr->bulletPool_->Prewarm(1);
+        if (generated == 0 || *remaining <= generated) {
+            *remaining = 0;
+            return true;
+        }
+        *remaining -= generated;
+        return false;
+    });
 }
 
 Irufemi::GameObject* EnemyBulletManagerComponent::FireBullet(const Irufemi::Vector3& origin,

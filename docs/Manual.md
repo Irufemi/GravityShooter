@@ -568,6 +568,23 @@ DirectX 12 では、GPU がまだ参照している `ID3D12Resource` を CPU 側
               modelHandle_ = mm->LoadModel(modelPath_);
           }
       }
+
+      // 3. 戦闘中の初回 Instantiate をゼロ化したい場合:
+      //    BaseScene::EnqueuePrimingTask() を使ってロード画面のフレーム予算（4ms/frame）内で1体ずつ時分割プリウォーム
+      if (auto* scene = gameObject_->GetScene()) {
+          auto remaining = std::make_shared<size_t>(10);
+          std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
+          scene->EnqueuePrimingTask([weakSelf, remaining]() -> bool {
+              auto owner = weakSelf.lock();
+              if (!owner || owner->IsDestroyed()) return true;
+              auto* mgr = owner->GetComponent<MySpawnerComponent>();
+              if (!mgr || !mgr->pool_ || *remaining == 0) return true;
+              size_t generated = mgr->pool_->Prewarm(1);
+              if (generated == 0 || *remaining <= generated) { *remaining = 0; return true; }
+              *remaining -= generated;
+              return false;
+          });
+      }
   }
   ```
 

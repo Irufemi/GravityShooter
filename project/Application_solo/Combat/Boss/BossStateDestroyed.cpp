@@ -32,11 +32,106 @@
 namespace {
 
 constexpr float kDefaultFov = 0.785398f;        //!< 通常カメラFOV (45度)
+constexpr float kPreZoomFov = 0.65f;            //!< 第1幕→第2幕境界の予兆FOV (約37度)
 constexpr float kCinematicZoomFov = 0.453786f;  //!< 撃破時シネマティックズームFOV (26度)
 constexpr float kDefaultBossDistance = 80.0f;   //!< 通常時のボス追従距離 (80m)
 constexpr float kCinematicBossDistance = 14.0f; //!< 撃破演出時の至近追従距離 (14m、眼前を埋め尽くす)
 constexpr float kDefaultBossOffsetY = 10.0f;    //!< 通常時のボス高さオフセット (10m)
 constexpr float kCinematicBossOffsetY = 2.4f;   //!< 撃破演出時のアイレベル高さオフセット (2.4m、カメラ正面に配置)
+
+// スクリーンUV投影フォールバック・クランプ定数
+constexpr Irufemi::Vector2 kDefaultScreenUv{0.5f, 0.48f};
+constexpr float kMinClipW = 0.001f;
+constexpr float kScreenUvMin = 0.05f;
+constexpr float kScreenUvMax = 0.95f;
+
+// 第1幕: ヒットストップ・コア白熱定数
+constexpr Irufemi::Vector4 kCoreWhiteHeatColor{6.0f, 6.0f, 7.0f, 1.0f};
+constexpr float kFreezeTimeScale = 0.01f;
+constexpr float kFreezeDuration = 0.15f;
+
+// 第2幕: クレッシェンド放電・連鎖小爆発定数
+constexpr Irufemi::Vector4 kFallbackLightningColor{2.2f, 0.2f, 2.8f, 1.0f};
+constexpr Irufemi::Vector4 kFallbackBlastColor{3.8f, 0.3f, 4.5f, 1.0f};
+constexpr Irufemi::Vector4 kLightningCoreColor{1.5f, 1.3f, 1.5f, 1.0f};
+constexpr float kCrescendoTimeScale = 0.12f;
+constexpr float kCrescendoDuration = 1.10f;
+constexpr float kCrescendoJitterBase = 0.05f;
+constexpr float kCrescendoJitterGain = 0.40f;
+constexpr float kLightningDensityStart = 1.2f;
+constexpr float kLightningDensityEnd = 4.5f;
+constexpr float kLightningBoltStart = 1.5f;
+constexpr float kLightningBoltEnd = 5.0f;
+constexpr float kLightningThicknessStart = 3.5f;
+constexpr float kLightningThicknessEnd = 7.0f;
+constexpr float kLightningSpeedStart = 2.5f;
+constexpr float kLightningSpeedEnd = 10.0f;
+constexpr float kLightningIntensityStart = 0.8f;
+constexpr float kLightningIntensityEnd = 12.0f;
+constexpr float kLightningBranchAmount = 0.6f;
+constexpr float kDissolveStartProgress = 0.20f;
+constexpr float kDissolveSpan = 0.80f;
+constexpr float kDissolveEdgeWidth = 0.08f;
+constexpr float kCrescendoArcEnd = 3.8f;
+constexpr float kCrescendoChromaticEnd = 0.030f;
+constexpr float kCrescendoTimeRate = 3.5f;
+constexpr float kChainBurstInterval = 0.10f;
+constexpr int kChainBurstMaxCount = 9;
+constexpr float kChainBurstRangeXZ = 4.5f;
+constexpr float kChainBurstRangeY = 3.5f;
+constexpr float kChainBurstSeVolume = 0.75f;
+constexpr float kChainBurstSePitch = 1.35f;
+
+// 第3幕: 爆縮・高密度Voxel相転移定数
+constexpr const char* kBossRingModelPath = "resources/model/BossRing/BossRing.obj";
+constexpr Irufemi::Vector3Int kBossVoxelResolution{20, 20, 20};
+constexpr Irufemi::Vector4 kFallbackVoxelColor{9.5f, 2.0f, 8.0f, 1.0f};
+constexpr float kImplosionDuration = 0.45f;
+constexpr float kImplosionVoxelScale = 0.95f;
+constexpr float kImplosionVoxelLifeTime = 3.0f;
+constexpr float kImplosionVoxelDispersion = 0.5f;
+constexpr float kImplosionConvergenceStart = 55.0f;
+constexpr float kImplosionConvergenceEnd = 110.0f;
+constexpr float kImplosionColorBoostStart = 0.7f;
+constexpr float kImplosionColorBoostEnd = 1.4f;
+constexpr float kImplosionEndColorMul = 0.35f;
+constexpr float kImplosionArcStart = 1.0f;
+constexpr float kImplosionArcEnd = 3.0f;
+constexpr float kImplosionChromaticStart = 0.015f;
+constexpr float kImplosionChromaticEnd = 0.035f;
+constexpr float kImplosionTimeRate = 2.0f;
+constexpr float kImplosionWarpSeVolume = 0.85f;
+constexpr float kImplosionWarpSePitch = 1.45f;
+
+// 第4幕: 超爆発・Voxelクーロン大爆散・余韻定数
+constexpr float kCataclysmDuration = 2.40f;
+constexpr Irufemi::Vector3 kFirstSubExplosionOffset{-2.6f, 1.2f, 0.5f};
+constexpr float kFirstSubExplosionVolume = 0.85f;
+constexpr float kFirstSubExplosionPitch = 1.40f;
+constexpr float kExplosionVoxelLifeTime = 3.2f;
+constexpr float kExplosionVoxelGravity = 1.2f;
+constexpr float kExplosionVoxelDispersion = 75.0f;
+constexpr uint32_t kExplosionVoxelParticleType = 5; // DebrisExplosive
+constexpr float kExplosionVoxelScale = 1.1f;
+constexpr Irufemi::Vector4 kExplosionVoxelEndColor{0.05f, 0.05f, 0.08f, 1.0f};
+constexpr float kExplosionEdgeColorMulR = 0.8f;
+constexpr float kExplosionEdgeColorMulG = 0.4f;
+constexpr float kExplosionEdgeColorMulB = 0.5f;
+constexpr float kMainFlashIntensity = 0.50f;
+constexpr float kMainFlashFadeDuration = 0.08f;
+constexpr float kMainArcIntensity = 6.5f;
+constexpr float kMainArcFadeDuration = 0.40f;
+constexpr float kMainArcTimeRate = 5.0f;
+constexpr float kEmpWaveStartRadius = 0.05f;
+constexpr float kEmpWaveEndRadius = 0.65f;
+constexpr float kEmpWaveExpandDuration = 0.35f;
+constexpr float kEmpWaveFadeDuration = 0.38f;
+constexpr float kEmpWaveMaxIntensity = 0.40f;
+constexpr float kEmpWaveEasePower = 3.0f;
+constexpr float kMainImpactSePitch = 0.80f;
+constexpr float kMainShatterSePitch = 0.85f;
+constexpr float kZoomOutDelay = 0.30f;
+constexpr float kZoomOutDuration = 1.30f;
 
 /**
  * @brief レール上のボス追従距離オフセットを動的に変更する
@@ -91,19 +186,19 @@ inline Irufemi::Vector2 CalculateWorldScreenUV(Irufemi::IrufemiEngine* engine, c
         *outIsVisible = false;
     }
     if (!engine) {
-        return Irufemi::Vector2{0.5f, 0.48f};
+        return kDefaultScreenUv;
     }
     auto camMgr = engine->GetCameraManager();
     auto activeCam = camMgr ? camMgr->GetActiveCamera() : nullptr;
     if (!activeCam) {
-        return Irufemi::Vector2{0.5f, 0.48f};
+        return kDefaultScreenUv;
     }
 
     const auto& viewProj = activeCam->GetViewProjectionMatrix3D();
     float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
               viewProj.m[3][3];
-    if (w <= 0.001f) {
-        return Irufemi::Vector2{0.5f, 0.48f};
+    if (w <= kMinClipW) {
+        return kDefaultScreenUv;
     }
 
     if (outIsVisible) {
@@ -111,8 +206,8 @@ inline Irufemi::Vector2 CalculateWorldScreenUV(Irufemi::IrufemiEngine* engine, c
     }
 
     Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
-    return Irufemi::Vector2{std::clamp(clipPos.x * 0.5f + 0.5f, 0.05f, 0.95f),
-                            std::clamp(-clipPos.y * 0.5f + 0.5f, 0.05f, 0.95f)};
+    return Irufemi::Vector2{std::clamp(clipPos.x * 0.5f + 0.5f, kScreenUvMin, kScreenUvMax),
+                            std::clamp(-clipPos.y * 0.5f + 0.5f, kScreenUvMin, kScreenUvMax)};
 }
 
 /**
@@ -120,7 +215,7 @@ inline Irufemi::Vector2 CalculateWorldScreenUV(Irufemi::IrufemiEngine* engine, c
  */
 inline Irufemi::Vector2 CalculateBossScreenUV(BossComponent* boss) {
     if (!boss || !boss->GetGameObject()) {
-        return Irufemi::Vector2{0.5f, 0.48f};
+        return kDefaultScreenUv;
     }
     return CalculateWorldScreenUV(boss->GetEngine(), boss->GetGameObject()->GetTransform()->GetWorldPosition());
 }
@@ -158,7 +253,7 @@ public:
                 }
                 if (auto* em = obj->GetComponent<Irufemi::EffectMaskComponent>()) {
                     auto params = em->GetCustomParams();
-                    params.color1 = Irufemi::Vector4{6.0f, 6.0f, 7.0f, 1.0f}; // 純白白熱
+                    params.color1 = kCoreWhiteHeatColor; // 純白白熱
                     em->SetCustomParams(params);
                     em->SetEnableEffectMask(true);
                 }
@@ -172,7 +267,7 @@ public:
 
             // 0.15秒間の完全ヒットストップ（マイクロフリーズ）
             if (auto engine = boss->GetEngine()) {
-                engine->SetTimeScale(0.01f);
+                engine->SetTimeScale(kFreezeTimeScale);
                 SoundHelper::Play(GameSE::ResultImpact);
             }
         }
@@ -182,8 +277,8 @@ public:
         elapsedTime_ += dt;
         float progress = std::clamp(elapsedTime_ / targetDuration_, 0.0f, 1.0f);
 
-        // カメラズーム初期予兆 (45度 ➔ 38度)
-        float currentFov = std::lerp(kDefaultFov, 0.65f, progress);
+        // カメラズーム初期予兆 (45度 ➔ 予兆角)
+        float currentFov = std::lerp(kDefaultFov, kPreZoomFov, progress);
         SetCinematicCameraFov(visualizer, boss, currentFov);
 
         if (elapsedTime_ >= targetDuration_) {
@@ -197,7 +292,7 @@ public:
 
 private:
     float elapsedTime_ = 0.0f;
-    float targetDuration_ = 0.15f;
+    float targetDuration_ = kFreezeDuration;
     bool isCompleted_ = false;
 };
 
@@ -223,19 +318,19 @@ public:
         auto dxCommon = engine->GetDirectXCommon();
 
         Irufemi::Vector4 lightningColor =
-            visualizer ? visualizer->GetDeathLightningColor() : Irufemi::Vector4{2.2f, 0.2f, 2.8f, 1.0f};
+            visualizer ? visualizer->GetDeathLightningColor() : kFallbackLightningColor;
         Irufemi::Vector4 blastColor =
-            visualizer ? visualizer->GetDeathBlastColor() : Irufemi::Vector4{3.8f, 0.3f, 4.5f, 1.0f};
+            visualizer ? visualizer->GetDeathBlastColor() : kFallbackBlastColor;
 
         if (dxCommon) {
             config_ = Irufemi::LightningConfig{};
-            config_.density = 1.2f;
-            config_.boltCount = 1.5f;
-            config_.thickness = 3.5f;
-            config_.speed = 2.5f;
-            config_.intensity = 0.8f;
-            config_.branchAmount = 0.6f;
-            config_.coreColor = Irufemi::Vector4{1.5f, 1.3f, 1.5f, 1.0f};
+            config_.density = kLightningDensityStart;
+            config_.boltCount = kLightningBoltStart;
+            config_.thickness = kLightningThicknessStart;
+            config_.speed = kLightningSpeedStart;
+            config_.intensity = kLightningIntensityStart;
+            config_.branchAmount = kLightningBranchAmount;
+            config_.coreColor = kLightningCoreColor;
             config_.haloColor = lightningColor;
 
             // ボスおよび子オブジェクトのMeshRendererにBossLightning PSOとCBVアドレスを設定
@@ -273,8 +368,8 @@ public:
             lc.lightningColor = lightningColor;
         }
 
-        // 重厚なスローモーション（0.12f）
-        engine->SetTimeScale(0.12f);
+        // 重厚なスローモーション
+        engine->SetTimeScale(kCrescendoTimeScale);
     }
 
     void Update(BossComponent* boss, BossDamageVisualizerComponent* visualizer, float dt) override {
@@ -290,8 +385,8 @@ public:
         auto engine = boss->GetEngine();
         auto dxCommon = engine->GetDirectXCommon();
 
-        // 1. 【シネマティックズーム】38度 ➔ 26度（kCinematicZoomFov）
-        float currentFov = std::lerp(0.65f, kCinematicZoomFov, smoothProgress);
+        // 1. 【シネマティックズーム】予兆角 ➔ 26度（kCinematicZoomFov）
+        float currentFov = std::lerp(kPreZoomFov, kCinematicZoomFov, smoothProgress);
         SetCinematicCameraFov(visualizer, boss, currentFov);
 
         // 2. ドリーインおよびアイレベル降下（レール追従距離 80m -> 14m、高さ 10m -> 2.4m）
@@ -302,7 +397,7 @@ public:
         SetBossOffsetY(boss, currentOffsetY);
 
         if (auto transform = boss->GetGameObject()->GetComponent<Irufemi::TransformComponent>()) {
-            float jitter = 0.05f + progress * 0.40f;
+            float jitter = kCrescendoJitterBase + progress * kCrescendoJitterGain;
             Irufemi::Vector3 shake{Irufemi::Random::GeneratorFloat(-jitter, jitter),
                                    Irufemi::Random::GeneratorFloat(-jitter, jitter),
                                    Irufemi::Random::GeneratorFloat(-jitter, jitter)};
@@ -310,16 +405,16 @@ public:
         }
 
         // 3. パラメータのクレッシェンド動的補間 ＆ 装甲放電ディゾルブ
-        config_.density = std::lerp(1.2f, 4.5f, progress);
-        config_.boltCount = std::lerp(1.5f, 5.0f, progress);
-        config_.thickness = std::lerp(3.5f, 7.0f, progress);
-        config_.speed = std::lerp(2.5f, 10.0f, progress);
-        config_.intensity = std::lerp(0.8f, 12.0f, progress * progress); // 2次加速で超発光
+        config_.density = std::lerp(kLightningDensityStart, kLightningDensityEnd, progress);
+        config_.boltCount = std::lerp(kLightningBoltStart, kLightningBoltEnd, progress);
+        config_.thickness = std::lerp(kLightningThicknessStart, kLightningThicknessEnd, progress);
+        config_.speed = std::lerp(kLightningSpeedStart, kLightningSpeedEnd, progress);
+        config_.intensity = std::lerp(kLightningIntensityStart, kLightningIntensityEnd, progress * progress); // 2次加速で超発光
 
         // 装甲放電ディゾルブ（後半にかけて徐々に分解・消失）
-        float dissolve = std::clamp((progress - 0.20f) / 0.80f, 0.0f, 1.0f);
+        float dissolve = std::clamp((progress - kDissolveStartProgress) / kDissolveSpan, 0.0f, 1.0f);
         config_.dissolveProgress = dissolve;
-        config_.dissolveEdgeWidth = 0.08f;
+        config_.dissolveEdgeWidth = kDissolveEdgeWidth;
 
         if (dxCommon) {
             const uint32_t frameIndex = dxCommon->GetCurrentBackBufferIndex();
@@ -346,31 +441,31 @@ public:
         if (auto ppm = engine->GetPostProcessManager()) {
             auto& lc = ppm->GetLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
-            lc.arcIntensity = std::lerp(0.0f, 3.8f, progress * progress);
-            lc.electricChromatic = std::lerp(0.0f, 0.030f, progress);
+            lc.arcIntensity = std::lerp(0.0f, kCrescendoArcEnd, progress * progress);
+            lc.electricChromatic = std::lerp(0.0f, kCrescendoChromaticEnd, progress);
             lc.empWaveRadius = 0.0f;
             lc.empWaveIntensity = 0.0f;
-            lc.time += dt * 3.5f;
+            lc.time += dt * kCrescendoTimeRate;
             if (visualizer) {
                 lc.lightningColor = visualizer->GetDeathLightningColor();
                 lc.flameColor = visualizer->GetDeathBlastColor();
             }
         }
 
-        // 5. 連鎖小爆発パーティクル（0.10秒おき）
+        // 5. 連鎖小爆発パーティクル
         burstTimer_ += dt;
-        if (burstTimer_ >= 0.10f && burstCount_ < 9) {
+        if (burstTimer_ >= kChainBurstInterval && burstCount_ < kChainBurstMaxCount) {
             burstTimer_ = 0.0f;
             burstCount_++;
 
             if (auto effectMgr = EffectManagerComponent::GetInstance()) {
                 Irufemi::Vector3 curPos = boss->GetGameObject()->GetTransform()->GetWorldPosition();
-                Irufemi::Vector3 offset{Irufemi::Random::GeneratorFloat(-4.5f, 4.5f),
-                                        Irufemi::Random::GeneratorFloat(-3.5f, 3.5f),
-                                        Irufemi::Random::GeneratorFloat(-4.5f, 4.5f)};
+                Irufemi::Vector3 offset{Irufemi::Random::GeneratorFloat(-kChainBurstRangeXZ, kChainBurstRangeXZ),
+                                        Irufemi::Random::GeneratorFloat(-kChainBurstRangeY, kChainBurstRangeY),
+                                        Irufemi::Random::GeneratorFloat(-kChainBurstRangeXZ, kChainBurstRangeXZ)};
                 effectMgr->PlayEffect("debris_dust_effect", curPos + offset);
             }
-            SoundHelper::Play(GameSE::DebrisShatter, 0.75f, 1.35f);
+            SoundHelper::Play(GameSE::DebrisShatter, kChainBurstSeVolume, kChainBurstSePitch);
         }
 
         if (elapsedTime_ >= targetDuration_) {
@@ -391,7 +486,7 @@ public:
 
 private:
     float elapsedTime_ = 0.0f;
-    float targetDuration_ = 1.10f; // 実時間1.10秒
+    float targetDuration_ = kCrescendoDuration;
     float burstTimer_ = 0.0f;
     int burstCount_ = 0;
     bool isCompleted_ = false;
@@ -446,24 +541,25 @@ public:
         baseScale_ = transform ? transform->GetScale() : Irufemi::Vector3{1.0f, 1.0f, 1.0f};
 
         if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
-            staticHandle_ =
-                voxelMgr->RegisterEmitter("resources/model/BossRing/BossRing.obj", Irufemi::Vector3Int{20, 20, 20});
+            staticHandle_ = voxelMgr->RegisterEmitter(kBossRingModelPath, kBossVoxelResolution);
             if (staticHandle_.IsValid()) {
                 Irufemi::Vector4 voxelColor =
-                    visualizer ? visualizer->GetDeathVoxelColor() : Irufemi::Vector4{9.5f, 2.0f, 8.0f, 1.0f};
+                    visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
                 emitterParams_ = Irufemi::VoxelEmitter{};
                 emitterParams_.emit = 1;
                 emitterParams_.emitPosition = basePos_;
                 emitterParams_.rotate = baseRot_;
-                emitterParams_.scale = {0.95f, 0.95f, 0.95f}; // 超高密度分割（数千個）による緻密な造形美
-                emitterParams_.lifeTime = 3.0f;
-                emitterParams_.dispersion = 0.5f;
-                emitterParams_.convergence = 55.0f; // 中心点へ収束させる爆縮パラメータ
+                emitterParams_.scale = {kImplosionVoxelScale, kImplosionVoxelScale, kImplosionVoxelScale};
+                emitterParams_.lifeTime = kImplosionVoxelLifeTime;
+                emitterParams_.dispersion = kImplosionVoxelDispersion;
+                emitterParams_.convergence = kImplosionConvergenceStart; // 中心点へ収束させる爆縮パラメータ
                 emitterParams_.gravity = 0.0f;
-                emitterParams_.startColor = Irufemi::Vector4{voxelColor.x * 0.7f, voxelColor.y * 0.7f,
-                                                             voxelColor.z * 0.7f, 1.0f}; // ボス固有のヴォイドマゼンタ
+                emitterParams_.startColor =
+                    Irufemi::Vector4{voxelColor.x * kImplosionColorBoostStart, voxelColor.y * kImplosionColorBoostStart,
+                                     voxelColor.z * kImplosionColorBoostStart, 1.0f};
                 emitterParams_.endColor =
-                    Irufemi::Vector4{voxelColor.x * 0.35f, voxelColor.y * 0.35f, voxelColor.z * 0.35f, 1.0f};
+                    Irufemi::Vector4{voxelColor.x * kImplosionEndColorMul, voxelColor.y * kImplosionEndColorMul,
+                                     voxelColor.z * kImplosionEndColorMul, 1.0f};
                 voxelMgr->UpdateEmitterData(staticHandle_, emitterParams_);
             }
         }
@@ -472,17 +568,17 @@ public:
         if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
             auto& lc = ppm->GetLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
-            lc.arcIntensity = 1.0f;
+            lc.arcIntensity = kImplosionArcStart;
             lc.empWaveRadius = 0.0f;
             lc.empWaveIntensity = 0.0f;
-            lc.electricChromatic = 0.015f;
+            lc.electricChromatic = kImplosionChromaticStart;
             if (visualizer) {
                 lc.lightningColor = visualizer->GetDeathLightningColor();
                 lc.flameColor = visualizer->GetDeathBlastColor();
             }
         }
 
-        SoundHelper::Play(GameSE::GravityWarp, 0.85f, 1.45f);
+        SoundHelper::Play(GameSE::GravityWarp, kImplosionWarpSeVolume, kImplosionWarpSePitch);
     }
 
     void Update(BossComponent* boss, BossDamageVisualizerComponent* visualizer, float dt) override {
@@ -492,13 +588,14 @@ public:
 
         if (boss && boss->GetEngine()) {
             Irufemi::Vector4 voxelColor =
-                visualizer ? visualizer->GetDeathVoxelColor() : Irufemi::Vector4{9.5f, 2.0f, 8.0f, 1.0f};
+                visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
 
-            // convergence を 55.0 -> 110.0 へ引き上げ、ボクセルを中心へ収束させる
+            // convergence を引き上げ、ボクセルを中心へ収束させる
             if (staticHandle_.IsValid()) {
                 if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
-                    emitterParams_.convergence = std::lerp(55.0f, 110.0f, progress);
-                    float boost = std::lerp(0.7f, 1.4f, progress);
+                    emitterParams_.convergence =
+                        std::lerp(kImplosionConvergenceStart, kImplosionConvergenceEnd, progress);
+                    float boost = std::lerp(kImplosionColorBoostStart, kImplosionColorBoostEnd, progress);
                     emitterParams_.startColor =
                         Irufemi::Vector4{voxelColor.x * boost, voxelColor.y * boost, voxelColor.z * boost, 1.0f};
                     voxelMgr->UpdateEmitterData(staticHandle_, emitterParams_);
@@ -510,9 +607,9 @@ public:
                 lc.center = CalculateBossScreenUV(boss);
                 lc.empWaveRadius = 0.0f;
                 lc.empWaveIntensity = 0.0f;
-                lc.arcIntensity = std::lerp(1.0f, 3.0f, progress);
-                lc.electricChromatic = std::lerp(0.015f, 0.035f, progress);
-                lc.time += dt * 2.0f;
+                lc.arcIntensity = std::lerp(kImplosionArcStart, kImplosionArcEnd, progress);
+                lc.electricChromatic = std::lerp(kImplosionChromaticStart, kImplosionChromaticEnd, progress);
+                lc.time += dt * kImplosionTimeRate;
                 if (visualizer) {
                     lc.lightningColor = visualizer->GetDeathLightningColor();
                     lc.flameColor = visualizer->GetDeathBlastColor();
@@ -542,7 +639,7 @@ public:
 
 private:
     float elapsedTime_ = 0.0f;
-    float targetDuration_ = 0.45f; // 実時間0.45秒の息を呑むタメ
+    float targetDuration_ = kImplosionDuration;
     bool isCompleted_ = false;
     Irufemi::VoxelParticleManager::EmitterHandle staticHandle_{};
     Irufemi::Vector3 basePos_{};
@@ -586,7 +683,8 @@ public:
         deadPos_ = boss->GetGameObject()->GetTransform()->GetWorldPosition();
 
         // 1. 第1連鎖誘爆（左翼装甲）
-        PlaySubExplosion({-2.6f, 1.2f, 0.5f}, GameSE::DebrisShatter, 0.85f, 1.40f);
+        PlaySubExplosion(kFirstSubExplosionOffset, GameSE::DebrisShatter, kFirstSubExplosionVolume,
+                         kFirstSubExplosionPitch);
     }
 
     void PlaySubExplosion(const Irufemi::Vector3& offset, GameSE se, float volume, float pitch) {
@@ -618,36 +716,36 @@ public:
         // 3. 高密度（20x20x20）ボクセルの全方位飛散（マゼンタから暗色へ減衰）
         if (auto voxelMgr = boss->GetEngine()->GetVoxelParticleManager()) {
             Irufemi::Vector4 voxelColor =
-                visualizer ? visualizer->GetDeathVoxelColor() : Irufemi::Vector4{9.5f, 2.0f, 8.0f, 1.0f};
+                visualizer ? visualizer->GetDeathVoxelColor() : kFallbackVoxelColor;
 
             Irufemi::VoxelEmitter p{};
-            p.lifeTime = 3.2f;
-            p.gravity = 1.2f;
-            p.dispersion = 75.0f; // 全方位へ高速拡散
-            p.particleType = 5;   // DebrisExplosive
-            p.scale = {1.1f, 1.1f, 1.1f};
-            p.startColor = voxelColor;                // ボス固有の暴走マゼンタプラズマ
-            p.endColor = {0.05f, 0.05f, 0.08f, 1.0f}; // 飛散して冷え切った機体の金属煤
-            p.dissolveEdgeColor = {voxelColor.x * 0.8f, voxelColor.y * 0.4f, voxelColor.z * 0.5f, 1.0f};
+            p.lifeTime = kExplosionVoxelLifeTime;
+            p.gravity = kExplosionVoxelGravity;
+            p.dispersion = kExplosionVoxelDispersion; // 全方位へ高速拡散
+            p.particleType = kExplosionVoxelParticleType;
+            p.scale = {kExplosionVoxelScale, kExplosionVoxelScale, kExplosionVoxelScale};
+            p.startColor = voxelColor; // ボス固有の暴走マゼンタプラズマ
+            p.endColor = kExplosionVoxelEndColor; // 飛散して冷え切った機体の金属煤
+            p.dissolveEdgeColor = {voxelColor.x * kExplosionEdgeColorMulR, voxelColor.y * kExplosionEdgeColorMulG,
+                                   voxelColor.z * kExplosionEdgeColorMulB, 1.0f};
 
             auto transform = boss->GetGameObject()->GetTransform();
             Irufemi::Vector3 deadRot = transform ? transform->GetRotation() : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
             Irufemi::Vector3 deadScale = transform ? transform->GetScale() : Irufemi::Vector3{1.0f, 1.0f, 1.0f};
 
-            voxelMgr->PlayExplosion("resources/model/BossRing/BossRing.obj", deadPos_,
-                                    Irufemi::Vector3{0.0f, 0.0f, 0.0f}, deadRot, deadScale, p,
-                                    Irufemi::Vector3Int{20, 20, 20});
+            voxelMgr->PlayExplosion(kBossRingModelPath, deadPos_, Irufemi::Vector3{0.0f, 0.0f, 0.0f}, deadRot,
+                                    deadScale, p, kBossVoxelResolution);
         }
 
         // 4. ポストプロセス LightningCataclysm: 瞬間閃光 ＆ 局所屈折衝撃波リング ＆ 連動アーク放電
-        // （※全画面を歪ませず、ボスの周囲0.5以内の局所リングのみを上品に歪ませ、全画面色収差は0に維持）
+        // （※全画面を歪ませず、ボスの周囲以内の局所リングのみを上品に歪ませ、全画面色収差は0に維持）
         if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
             auto& lc = ppm->GetLightningCataclysmParams();
             lc.center = CalculateWorldScreenUV(boss->GetEngine(), deadPos_);
-            lc.plasmaFlashIntensity = 0.50f; // 瞬間的なプラズマ閃光
-            lc.arcIntensity = 6.5f;
-            lc.empWaveRadius = 0.05f;    // 局所衝撃波リングの起点
-            lc.empWaveIntensity = 0.40f; // 全画面ではなくボスの周囲のみを歪ませる適度な強度
+            lc.plasmaFlashIntensity = kMainFlashIntensity;
+            lc.arcIntensity = kMainArcIntensity;
+            lc.empWaveRadius = kEmpWaveStartRadius;
+            lc.empWaveIntensity = kEmpWaveMaxIntensity;
             lc.electricChromatic = 0.0f; // 全画面色収差は完全オフ（視界・UIを明瞭に維持）
             if (visualizer) {
                 lc.flameColor = visualizer->GetDeathBlastColor();
@@ -656,8 +754,8 @@ public:
         }
 
         // 重低音インパクト ＆ デブリ破砕音の多重再生によるド迫力爆発音
-        SoundHelper::Play(GameSE::ResultImpact, 1.0f, 0.80f);
-        SoundHelper::Play(GameSE::DebrisShatter, 1.0f, 0.85f);
+        SoundHelper::Play(GameSE::ResultImpact, 1.0f, kMainImpactSePitch);
+        SoundHelper::Play(GameSE::DebrisShatter, 1.0f, kMainShatterSePitch);
     }
 
     void Update(BossComponent* boss, BossDamageVisualizerComponent* visualizer, float dt) override {
@@ -695,22 +793,22 @@ public:
                     lc.arcIntensity = 0.0f;
                     lc.plasmaFlashIntensity = 0.0f;
                 } else {
-                    // 1. 瞬間閃光：0.08秒で素早く引き、大爆発の全貌を露出
-                    lc.plasmaFlashIntensity = (std::max)(0.0f, 0.50f * (1.0f - postExplodeTime / 0.08f));
+                    // 1. 瞬間閃光：素早く引き、大爆発の全貌を露出
+                    lc.plasmaFlashIntensity =
+                        (std::max)(0.0f, kMainFlashIntensity * (1.0f - postExplodeTime / kMainFlashFadeDuration));
 
-                    // 2. ボス周囲の局所衝撃波リング：最初の0.35秒でボスの周囲（半径0.65）まで広がり0.38秒でフェード
-                    // （※画面外へ無限拡大させず、全画面色収差は完全オフにして視界とUIを明瞭に維持）
-                    float waveTime = (std::min)(postExplodeTime / 0.35f, 1.0f);
-                    float easeOutWave = 1.0f - std::pow(1.0f - waveTime, 3.0f);
-                    lc.empWaveRadius = std::lerp(0.05f, 0.65f, easeOutWave);
-                    float waveFade = (std::max)(0.0f, 1.0f - postExplodeTime / 0.38f);
-                    lc.empWaveIntensity = waveFade * waveFade * 0.40f;
+                    // 2. ボス周囲の局所衝撃波リング
+                    float waveTime = (std::min)(postExplodeTime / kEmpWaveExpandDuration, 1.0f);
+                    float easeOutWave = 1.0f - std::pow(1.0f - waveTime, kEmpWaveEasePower);
+                    lc.empWaveRadius = std::lerp(kEmpWaveStartRadius, kEmpWaveEndRadius, easeOutWave);
+                    float waveFade = (std::max)(0.0f, 1.0f - postExplodeTime / kEmpWaveFadeDuration);
+                    lc.empWaveIntensity = waveFade * waveFade * kEmpWaveMaxIntensity;
                     lc.electricChromatic = 0.0f;
 
-                    // 3. 連動アーク放電：0.40秒で収束
-                    float arcFade = (std::max)(0.0f, 1.0f - postExplodeTime / 0.40f);
-                    lc.arcIntensity = arcFade * arcFade * 6.5f;
-                    lc.time += dt * 5.0f;
+                    // 3. 連動アーク放電
+                    float arcFade = (std::max)(0.0f, 1.0f - postExplodeTime / kMainArcFadeDuration);
+                    lc.arcIntensity = arcFade * arcFade * kMainArcIntensity;
+                    lc.time += dt * kMainArcTimeRate;
                     if (visualizer) {
                         lc.flameColor = visualizer->GetDeathBlastColor();
                         lc.lightningColor = visualizer->GetDeathLightningColor();
@@ -719,8 +817,8 @@ public:
             }
 
             // 4. カメラFOVを通常角へスムーズにズームアウトしながら余韻を見送る
-            if (postExplodeTime > 0.30f) {
-                float zoomOutProgress = (std::min)((postExplodeTime - 0.30f) / 1.30f, 1.0f);
+            if (postExplodeTime > kZoomOutDelay) {
+                float zoomOutProgress = (std::min)((postExplodeTime - kZoomOutDelay) / kZoomOutDuration, 1.0f);
                 float smoothZoom = SmoothStep(zoomOutProgress);
 
                 float currentFov = std::lerp(kCinematicZoomFov, kDefaultFov, smoothZoom);
@@ -743,7 +841,7 @@ public:
 
 private:
     float elapsedTime_ = 0.0f;
-    float targetDuration_ = 2.40f; // 多段連鎖爆発＋本爆発＋雄大な余韻を見守る2.4秒
+    float targetDuration_ = kCataclysmDuration;
     int chainStep_ = 0;
     bool mainExploded_ = false;
     bool isCompleted_ = false;

@@ -13,6 +13,138 @@
 #include <iomanip>
 #include <sstream>
 
+namespace {
+
+// -------------------------------------------------------------------------
+// レイアウト・サイズ・ソート順定数
+// -------------------------------------------------------------------------
+constexpr float kHudBaseX = 45.0f;
+constexpr float kHudBaseY = 32.0f;
+constexpr float kHpBarY = 20.0f;
+constexpr float kHpBarWidth = 180.0f;
+constexpr float kHpBarHeight = 10.0f;
+constexpr float kHpTextOffsetX = 10.0f;
+constexpr float kHpTextOffsetY = -6.0f;
+
+constexpr float kDebrisRowY = 38.0f;
+constexpr float kDebrisLabelOffsetY = -5.0f;
+constexpr float kPipStartX = 52.0f;
+constexpr float kPipHeight = 8.0f;
+constexpr float kPipAvailableWidth = 126.0f;
+constexpr float kPipDefaultSpacing = 3.5f;
+constexpr float kPipMinWidth = 6.0f;
+constexpr float kPipMinSpacing = 2.0f;
+constexpr float kPipMaxWidth = 18.0f;
+constexpr float kPipMaxSpacing = 5.0f;
+constexpr float kPipInnerPadding = 2.0f;
+constexpr float kPipCountRightMargin = 5.0f;
+constexpr int kDefaultMaxPipCount = 10;
+
+constexpr float kFontScaleHeader = 11.0f;
+constexpr float kFontScaleDebris = 10.0f;
+
+constexpr float kDepthBg = 1.6f;
+constexpr float kDepthText = 1.5f;
+constexpr float kDepthGhostBar = 1.4f;
+constexpr float kDepthPipFill = 1.3f;
+constexpr float kDepthFrontBar = 1.2f;
+
+constexpr int kOrderBg = 5;
+constexpr int kOrderGhostBar = 6;
+constexpr int kOrderFrontBar = 7;
+constexpr int kOrderText = 10;
+
+// -------------------------------------------------------------------------
+// アニメーション・閾値定数
+// -------------------------------------------------------------------------
+constexpr float kHitFlashDuration = 0.12f;
+constexpr float kHpFollowLerpSpeed = 25.0f;
+constexpr float kGhostFollowLerpSpeed = 5.5f;
+constexpr float kHpSafeThreshold = 0.50f;
+constexpr float kHpWarningThreshold = 0.25f;
+constexpr float kPercentScale = 100.0f;
+
+constexpr float kPipPopStartScale = 1.35f;
+constexpr float kPipPopDecaySpeed = 14.0f;
+constexpr float kPipPopSnapEpsilon = 1.005f;
+constexpr float kCriticalPulseSpeed = 7.0f;
+
+// -------------------------------------------------------------------------
+// カラーパレット定数
+// -------------------------------------------------------------------------
+constexpr Irufemi::Vector4 kColorHeaderNormal{0.35f, 0.80f, 1.0f, 0.75f};
+constexpr Irufemi::Vector4 kColorBarBgNormal{0.03f, 0.07f, 0.12f, 0.75f};
+constexpr Irufemi::Vector4 kColorGhostBar{1.0f, 0.40f, 0.15f, 0.85f};
+constexpr Irufemi::Vector4 kColorHpSafe{0.15f, 0.95f, 0.85f, 0.95f};
+constexpr Irufemi::Vector4 kColorHpWarning{1.0f, 0.85f, 0.20f, 0.95f};
+constexpr Irufemi::Vector4 kColorHpCritical{1.0f, 0.15f, 0.20f, 0.95f};
+constexpr Irufemi::Vector4 kColorHpFlash{2.2f, 2.2f, 2.2f, 1.0f};
+constexpr Irufemi::Vector4 kColorHpTextNormal{1.0f, 1.0f, 1.0f, 0.90f};
+constexpr Irufemi::Vector4 kColorHpTextCritical{1.0f, 0.25f, 0.25f, 1.0f};
+
+constexpr Irufemi::Vector4 kColorDebrisHeader{0.30f, 0.75f, 0.95f, 0.70f};
+constexpr Irufemi::Vector4 kColorDebrisCount{0.60f, 0.85f, 1.0f, 0.75f};
+constexpr Irufemi::Vector4 kColorPipFilled{0.15f, 0.90f, 1.0f, 0.95f};
+constexpr Irufemi::Vector4 kColorPipEmpty{0.06f, 0.10f, 0.15f, 0.25f};
+
+constexpr float kCriticalHeaderRgbPeak = 0.25f;
+constexpr float kCriticalHeaderAlpha = 0.95f;
+constexpr float kCriticalBgRedPeak = 0.15f;
+constexpr float kCriticalBgGreen = 0.03f;
+constexpr float kCriticalBgBlue = 0.05f;
+constexpr float kCriticalBgAlpha = 0.85f;
+
+constexpr const char* kHudFontId = "NotoSansJP-Bold";
+
+// -------------------------------------------------------------------------
+// UI 生成ヘルパー (OAOO 共通化)
+// -------------------------------------------------------------------------
+std::pair<std::shared_ptr<Irufemi::GameObject>, Irufemi::TextRendererComponent*>
+CreateTextElement(Irufemi::BaseScene* scene, const std::shared_ptr<Irufemi::GameObject>& parent,
+                  const std::string& name, const Irufemi::Vector3& pos, float scale, const Irufemi::Vector4& color,
+                  const std::wstring& initialText) {
+    auto obj = std::make_shared<Irufemi::GameObject>(name);
+    obj->SetIsSerializable(false);
+    scene->AddGameObject(obj);
+    parent->AddChild(obj);
+    if (auto t = obj->GetTransform()) {
+        t->SetPosition(pos);
+    }
+    auto* text = obj->AddComponent<Irufemi::TextRendererComponent>().get();
+    text->SetFontId(kHudFontId);
+    text->SetAlignment(Irufemi::TextAlignment::Left);
+    text->SetBaseScale(scale);
+    text->SetLayer(Irufemi::UILayer::GameHUD);
+    text->SetSortingOrder(kOrderText);
+    text->SetColor(color);
+    text->SetText(initialText);
+    obj->Initialize();
+    return {obj, text};
+}
+
+std::pair<std::shared_ptr<Irufemi::GameObject>, Irufemi::SpriteRendererComponent*>
+CreateSpriteElement(Irufemi::BaseScene* scene, const std::shared_ptr<Irufemi::GameObject>& parent,
+                    const std::string& name, const Irufemi::Vector3& pos, const Irufemi::Vector2& size,
+                    const Irufemi::Vector2& anchor, const Irufemi::Vector4& color, int sortingOrder) {
+    auto obj = std::make_shared<Irufemi::GameObject>(name);
+    obj->SetIsSerializable(false);
+    scene->AddGameObject(obj);
+    parent->AddChild(obj);
+    if (auto t = obj->GetTransform()) {
+        t->SetPosition(pos);
+    }
+    auto* sprite = obj->AddComponent<Irufemi::SpriteRendererComponent>().get();
+    sprite->SetBaseSize(size);
+    sprite->SetAnchor(anchor);
+    sprite->SetColor(color);
+    sprite->SetLayer(Irufemi::UILayer::GameHUD);
+    sprite->SetSortingOrder(sortingOrder);
+    obj->Initialize();
+    return {obj, sprite};
+}
+
+} // namespace
+
 PlayerStatusHUDComponent::PlayerStatusHUDComponent() = default;
 PlayerStatusHUDComponent::~PlayerStatusHUDComponent() = default;
 
@@ -59,145 +191,53 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
         return;
     }
 
-    constexpr float kBaseX = 45.0f;
-    constexpr float kBaseY = 32.0f;
-
     // 1. ルートコンテナ（透過フレームレスデザイン）
     rootContainerObj_ = std::make_shared<Irufemi::GameObject>("HUD_PlayerStatusRoot");
     rootContainerObj_->SetIsSerializable(false);
     scene->AddGameObject(rootContainerObj_);
     if (auto t = rootContainerObj_->GetTransform()) {
-        t->SetPosition({kBaseX, kBaseY, 0.0f});
+        t->SetPosition({kHudBaseX, kHudBaseY, 0.0f});
     }
 
     // 2. HPヘッダーテキスト
-    hpHeaderObj_ = std::make_shared<Irufemi::GameObject>("HUD_HPHeader");
-    hpHeaderObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpHeaderObj_);
-    rootContainerObj_->AddChild(hpHeaderObj_);
-    if (auto t = hpHeaderObj_->GetTransform()) {
-        t->SetPosition({0.0f, 0.0f, 1.5f});
-    }
-    hpHeaderText_ = hpHeaderObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    hpHeaderText_->SetFontId("NotoSansJP-Bold");
-    hpHeaderText_->SetAlignment(Irufemi::TextAlignment::Left);
-    hpHeaderText_->SetBaseScale(11.0f);
-    hpHeaderText_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpHeaderText_->SetSortingOrder(10);
-    hpHeaderText_->SetColor({0.35f, 0.80f, 1.0f, 0.75f});
-    hpHeaderText_->SetText(L"// HULL INTEGRITY");
-    hpHeaderObj_->Initialize();
+    std::tie(hpHeaderObj_, hpHeaderText_) =
+        CreateTextElement(scene, rootContainerObj_, "HUD_HPHeader", {0.0f, 0.0f, kDepthText}, kFontScaleHeader,
+                          kColorHeaderNormal, L"// HULL INTEGRITY");
 
     // 3. HPゲージ枠（スリット構造）
-    constexpr float kBarY = 20.0f;
-    constexpr float kBarW = 180.0f;
-    constexpr float kBarH = 10.0f;
-
-    hpBarBgObj_ = std::make_shared<Irufemi::GameObject>("HUD_HPBarBg");
-    hpBarBgObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpBarBgObj_);
-    rootContainerObj_->AddChild(hpBarBgObj_);
-    if (auto t = hpBarBgObj_->GetTransform()) {
-        t->SetPosition({0.0f, kBarY, 1.6f});
-    }
-    hpBarBgSprite_ = hpBarBgObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpBarBgSprite_->SetBaseSize({kBarW, kBarH});
-    hpBarBgSprite_->SetAnchor({0.0f, 0.5f});
-    hpBarBgSprite_->SetColor({0.03f, 0.07f, 0.12f, 0.75f});
-    hpBarBgSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpBarBgSprite_->SetSortingOrder(5);
-    hpBarBgObj_->Initialize();
+    std::tie(hpBarBgObj_, hpBarBgSprite_) =
+        CreateSpriteElement(scene, rootContainerObj_, "HUD_HPBarBg", {0.0f, kHpBarY, kDepthBg},
+                            {kHpBarWidth, kHpBarHeight}, {0.0f, 0.5f}, kColorBarBgNormal, kOrderBg);
 
     // 4. HP Ghost Bar（後追い遅延バー）
-    hpGhostBarObj_ = std::make_shared<Irufemi::GameObject>("HUD_HPGhostBar");
-    hpGhostBarObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpGhostBarObj_);
-    rootContainerObj_->AddChild(hpGhostBarObj_);
-    if (auto t = hpGhostBarObj_->GetTransform()) {
-        t->SetPosition({0.0f, kBarY, 1.4f});
-    }
-    hpGhostBarSprite_ = hpGhostBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpGhostBarSprite_->SetBaseSize({kBarW, kBarH});
-    hpGhostBarSprite_->SetAnchor({0.0f, 0.5f});
-    hpGhostBarSprite_->SetColor({1.0f, 0.40f, 0.15f, 0.85f}); // オレンジ/白熱赤
-    hpGhostBarSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpGhostBarSprite_->SetSortingOrder(6);
-    hpGhostBarObj_->Initialize();
+    std::tie(hpGhostBarObj_, hpGhostBarSprite_) =
+        CreateSpriteElement(scene, rootContainerObj_, "HUD_HPGhostBar", {0.0f, kHpBarY, kDepthGhostBar},
+                            {kHpBarWidth, kHpBarHeight}, {0.0f, 0.5f}, kColorGhostBar, kOrderGhostBar);
 
     // 5. HP Front Bar（即時実HPバー）
-    hpFrontBarObj_ = std::make_shared<Irufemi::GameObject>("HUD_HPFrontBar");
-    hpFrontBarObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpFrontBarObj_);
-    rootContainerObj_->AddChild(hpFrontBarObj_);
-    if (auto t = hpFrontBarObj_->GetTransform()) {
-        t->SetPosition({0.0f, kBarY, 1.2f});
-    }
-    hpFrontBarSprite_ = hpFrontBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    hpFrontBarSprite_->SetBaseSize({kBarW, kBarH});
-    hpFrontBarSprite_->SetAnchor({0.0f, 0.5f});
-    hpFrontBarSprite_->SetColor({0.15f, 0.95f, 0.85f, 0.95f}); // ネオンエメラルドシアン
-    hpFrontBarSprite_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpFrontBarSprite_->SetSortingOrder(7);
-    hpFrontBarObj_->Initialize();
+    std::tie(hpFrontBarObj_, hpFrontBarSprite_) =
+        CreateSpriteElement(scene, rootContainerObj_, "HUD_HPFrontBar", {0.0f, kHpBarY, kDepthFrontBar},
+                            {kHpBarWidth, kHpBarHeight}, {0.0f, 0.5f}, kColorHpSafe, kOrderFrontBar);
 
     // 6. HPパーセントテキスト
-    hpTextObj_ = std::make_shared<Irufemi::GameObject>("HUD_HPText");
-    hpTextObj_->SetIsSerializable(false);
-    scene->AddGameObject(hpTextObj_);
-    rootContainerObj_->AddChild(hpTextObj_);
-    if (auto t = hpTextObj_->GetTransform()) {
-        t->SetPosition({kBarW + 10.0f, kBarY - 6.0f, 1.2f});
-    }
-    hpText_ = hpTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    hpText_->SetFontId("NotoSansJP-Bold");
-    hpText_->SetAlignment(Irufemi::TextAlignment::Left);
-    hpText_->SetBaseScale(11.0f);
-    hpText_->SetLayer(Irufemi::UILayer::GameHUD);
-    hpText_->SetSortingOrder(10);
-    hpText_->SetColor({1.0f, 1.0f, 1.0f, 0.90f});
-    hpText_->SetText(L"100%");
-    hpTextObj_->Initialize();
+    std::tie(hpTextObj_, hpText_) = CreateTextElement(
+        scene, rootContainerObj_, "HUD_HPText", {kHpBarWidth + kHpTextOffsetX, kHpBarY + kHpTextOffsetY, kDepthFrontBar},
+        kFontScaleHeader, kColorHpTextNormal, L"100%");
 
-    // 7. デブリヘッダー（HPバー直下、Y: 38px）
-    constexpr float kDebrisY = 38.0f;
-
-    debrisHeaderObj_ = std::make_shared<Irufemi::GameObject>("HUD_DebrisHeader");
-    debrisHeaderObj_->SetIsSerializable(false);
-    scene->AddGameObject(debrisHeaderObj_);
-    rootContainerObj_->AddChild(debrisHeaderObj_);
-    if (auto t = debrisHeaderObj_->GetTransform()) {
-        t->SetPosition({0.0f, kDebrisY - 5.0f, 1.5f});
-    }
-    debrisHeaderText_ = debrisHeaderObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    debrisHeaderText_->SetFontId("NotoSansJP-Bold");
-    debrisHeaderText_->SetAlignment(Irufemi::TextAlignment::Left);
-    debrisHeaderText_->SetBaseScale(10.0f);
-    debrisHeaderText_->SetLayer(Irufemi::UILayer::GameHUD);
-    debrisHeaderText_->SetSortingOrder(10);
-    debrisHeaderText_->SetColor({0.30f, 0.75f, 0.95f, 0.70f});
-    debrisHeaderText_->SetText(L"DEBRIS");
-    debrisHeaderObj_->Initialize();
+    // 7. デブリヘッダー（HPバー直下）
+    std::tie(debrisHeaderObj_, debrisHeaderText_) =
+        CreateTextElement(scene, rootContainerObj_, "HUD_DebrisHeader",
+                          {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText}, kFontScaleDebris, kColorDebrisHeader,
+                          L"DEBRIS");
 
     // 8. デブリカウントテキスト
-    debrisCountObj_ = std::make_shared<Irufemi::GameObject>("HUD_DebrisCount");
-    debrisCountObj_->SetIsSerializable(false);
-    scene->AddGameObject(debrisCountObj_);
-    rootContainerObj_->AddChild(debrisCountObj_);
-    if (auto t = debrisCountObj_->GetTransform()) {
-        t->SetPosition({0.0f, kDebrisY - 5.0f, 1.5f});
-    }
-    debrisCountText_ = debrisCountObj_->AddComponent<Irufemi::TextRendererComponent>().get();
-    debrisCountText_->SetFontId("NotoSansJP-Bold");
-    debrisCountText_->SetAlignment(Irufemi::TextAlignment::Left);
-    debrisCountText_->SetBaseScale(10.0f);
-    debrisCountText_->SetLayer(Irufemi::UILayer::GameHUD);
-    debrisCountText_->SetSortingOrder(10);
-    debrisCountText_->SetColor({0.60f, 0.85f, 1.0f, 0.75f});
-    debrisCountText_->SetText(L"(0/10)");
-    debrisCountObj_->Initialize();
+    std::tie(debrisCountObj_, debrisCountText_) =
+        CreateTextElement(scene, rootContainerObj_, "HUD_DebrisCount",
+                          {0.0f, kDebrisRowY + kDebrisLabelOffsetY, kDepthText}, kFontScaleDebris, kColorDebrisCount,
+                          L"(0/10)");
 
     // 9. 動的Pipスロットの初期構築（10個またはプレイヤー設定）
-    int initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : 10;
+    int initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : kDefaultMaxPipCount;
     SetupDebrisPips(initialMax);
 
     rootContainerObj_->Initialize();
@@ -206,7 +246,7 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
 
 void PlayerStatusHUDComponent::SetupDebrisPips(int maxCount) {
     if (maxCount <= 0) {
-        maxCount = 10;
+        maxCount = kDefaultMaxPipCount;
     }
     if (maxPipCount_ == maxCount && !debrisPipBgObjs_.empty()) {
         return;
@@ -241,69 +281,46 @@ void PlayerStatusHUDComponent::SetupDebrisPips(int maxCount) {
     debrisPipFillSprites_.resize(maxPipCount_, nullptr);
     pipPopScales_.resize(maxPipCount_, 1.0f);
 
-    constexpr float kDebrisY = 38.0f;
-    constexpr float kPipStartX = 52.0f;
-    constexpr float kPipH = 8.0f;
-
-    // HPバーの右端（幅180px）直下にフィットするよう、スロット数に応じて幅・間隔を算出
-    float pipSpacing = 3.5f;
-    float availableWidth = 126.0f;
-    float pipW = (availableWidth - (maxPipCount_ - 1) * pipSpacing) / static_cast<float>(maxPipCount_);
-    if (pipW < 6.0f) {
-        pipW = 6.0f;
-        pipSpacing = 2.0f;
-    } else if (pipW > 18.0f) {
-        pipW = 18.0f;
-        pipSpacing = 5.0f;
+    // HPバーの右端直下にフィットするよう、スロット数に応じて幅・間隔を算出
+    float pipSpacing = kPipDefaultSpacing;
+    float pipW = (kPipAvailableWidth - (maxPipCount_ - 1) * pipSpacing) / static_cast<float>(maxPipCount_);
+    if (pipW < kPipMinWidth) {
+        pipW = kPipMinWidth;
+        pipSpacing = kPipMinSpacing;
+    } else if (pipW > kPipMaxWidth) {
+        pipW = kPipMaxWidth;
+        pipSpacing = kPipMaxSpacing;
     }
     pipWidth_ = pipW;
-    pipHeight_ = kPipH;
+    pipHeight_ = kPipHeight;
 
     for (int i = 0; i < maxPipCount_; ++i) {
         float pipX = kPipStartX + i * (pipW + pipSpacing);
+        float centerX = pipX + pipW * 0.5f;
 
         // Pip背景枠
-        auto bgObj = std::make_shared<Irufemi::GameObject>("HUD_PipBg_" + std::to_string(i));
-        bgObj->SetIsSerializable(false);
-        scene->AddGameObject(bgObj);
-        rootContainerObj_->AddChild(bgObj);
-        if (auto t = bgObj->GetTransform()) {
-            t->SetPosition({pipX + pipW * 0.5f, kDebrisY, 1.5f});
-        }
-        auto bgSprite = bgObj->AddComponent<Irufemi::SpriteRendererComponent>();
-        bgSprite->SetBaseSize({pipW, kPipH});
-        bgSprite->SetAnchor({0.5f, 0.5f});
-        bgSprite->SetColor({0.03f, 0.07f, 0.12f, 0.75f});
-        bgSprite->SetLayer(Irufemi::UILayer::GameHUD);
-        bgSprite->SetSortingOrder(5);
-        bgObj->Initialize();
+        auto [bgObj, bgSprite] =
+            CreateSpriteElement(scene, rootContainerObj_, "HUD_PipBg_" + std::to_string(i),
+                                {centerX, kDebrisRowY, kDepthText}, {pipW, kPipHeight}, {0.5f, 0.5f},
+                                kColorBarBgNormal, kOrderBg);
+        (void)bgSprite;
         debrisPipBgObjs_[i] = bgObj;
 
         // Pip充填バー
-        auto fillObj = std::make_shared<Irufemi::GameObject>("HUD_PipFill_" + std::to_string(i));
-        fillObj->SetIsSerializable(false);
-        scene->AddGameObject(fillObj);
-        rootContainerObj_->AddChild(fillObj);
-        if (auto t = fillObj->GetTransform()) {
-            t->SetPosition({pipX + pipW * 0.5f, kDebrisY, 1.3f});
-        }
-        auto fillSprite = fillObj->AddComponent<Irufemi::SpriteRendererComponent>();
-        fillSprite->SetBaseSize({(std::max)(1.0f, pipW - 2.0f), kPipH - 2.0f});
-        fillSprite->SetAnchor({0.5f, 0.5f});
-        fillSprite->SetColor({0.06f, 0.10f, 0.15f, 0.25f}); // 初期は空スロット
-        fillSprite->SetLayer(Irufemi::UILayer::GameHUD);
-        fillSprite->SetSortingOrder(7);
-        fillObj->Initialize();
+        auto [fillObj, fillSprite] = CreateSpriteElement(
+            scene, rootContainerObj_, "HUD_PipFill_" + std::to_string(i), {centerX, kDebrisRowY, kDepthPipFill},
+            {(std::max)(1.0f, pipW - kPipInnerPadding), kPipHeight - kPipInnerPadding}, {0.5f, 0.5f}, kColorPipEmpty,
+            kOrderFrontBar);
         debrisPipFillObjs_[i] = fillObj;
-        debrisPipFillSprites_[i] = fillSprite.get();
+        debrisPipFillSprites_[i] = fillSprite;
         pipPopScales_[i] = 1.0f;
     }
 
     // デブリカウントテキスト位置の更新（最後のスロットの右横）
-    float countX = kPipStartX + maxPipCount_ * (pipW + pipSpacing) + 5.0f;
+    float countX = kPipStartX + maxPipCount_ * (pipW + pipSpacing) + kPipCountRightMargin;
     if (debrisCountObj_) {
         if (auto t = debrisCountObj_->GetTransform()) {
-            t->SetPosition({countX, kDebrisY - 5.0f, 1.5f});
+            t->SetPosition({countX, kDebrisRowY + kDebrisLabelOffsetY, kDepthText});
         }
     }
     if (debrisCountText_) {
@@ -344,7 +361,7 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
             // 被弾時はGhost Barの遅延タイマーおよび白熱フラッシュを発火
             if (targetHpRatio_ < currentHpRatio_) {
                 ghostDelayTimer_ = kGhostDelayDuration;
-                hitFlashTimer_ = 0.12f;
+                hitFlashTimer_ = kHitFlashDuration;
             }
         });
     }
@@ -394,17 +411,14 @@ void PlayerStatusHUDComponent::Update() {
 }
 
 void PlayerStatusHUDComponent::UpdateHealthAnimation(float dt) {
-    constexpr float kBarW = 180.0f;
-    constexpr float kBarH = 10.0f;
-
     // 1. 実HPバーの即時・滑らかな追従
-    currentHpRatio_ = std::lerp(currentHpRatio_, targetHpRatio_, (std::min)(1.0f, dt * 25.0f));
+    currentHpRatio_ = std::lerp(currentHpRatio_, targetHpRatio_, (std::min)(1.0f, dt * kHpFollowLerpSpeed));
 
     // 2. Ghost Bar（後追いバー）の遅延＆減衰アニメーション
     if (ghostDelayTimer_ > 0.0f) {
         ghostDelayTimer_ -= dt;
     } else {
-        ghostHpRatio_ = std::lerp(ghostHpRatio_, currentHpRatio_, (std::min)(1.0f, dt * 5.5f));
+        ghostHpRatio_ = std::lerp(ghostHpRatio_, currentHpRatio_, (std::min)(1.0f, dt * kGhostFollowLerpSpeed));
     }
     if (ghostHpRatio_ < currentHpRatio_) {
         ghostHpRatio_ = currentHpRatio_;
@@ -412,38 +426,38 @@ void PlayerStatusHUDComponent::UpdateHealthAnimation(float dt) {
 
     // 3. スプライトサイズの更新（左端アンカー基準）
     if (hpFrontBarSprite_) {
-        float frontW = (std::max)(0.0f, kBarW * currentHpRatio_);
-        hpFrontBarSprite_->SetBaseSize({frontW, kBarH});
+        float frontW = (std::max)(0.0f, kHpBarWidth * currentHpRatio_);
+        hpFrontBarSprite_->SetBaseSize({frontW, kHpBarHeight});
 
         // 被弾フラッシュまたはHP残量によるカラー変化
         if (hitFlashTimer_ > 0.0f) {
             hitFlashTimer_ -= dt;
-            hpFrontBarSprite_->SetColor({2.2f, 2.2f, 2.2f, 1.0f}); // 白熱閃光
-        } else if (currentHpRatio_ > 0.50f) {
-            hpFrontBarSprite_->SetColor({0.15f, 0.95f, 0.85f, 0.95f}); // ネオンエメラルドシアン
-        } else if (currentHpRatio_ > 0.25f) {
-            hpFrontBarSprite_->SetColor({1.0f, 0.85f, 0.20f, 0.95f}); // イエロー警告
+            hpFrontBarSprite_->SetColor(kColorHpFlash); // 白熱閃光
+        } else if (currentHpRatio_ > kHpSafeThreshold) {
+            hpFrontBarSprite_->SetColor(kColorHpSafe); // ネオンエメラルドシアン
+        } else if (currentHpRatio_ > kHpWarningThreshold) {
+            hpFrontBarSprite_->SetColor(kColorHpWarning); // イエロー警告
         } else {
             // 危険域：赤色
-            hpFrontBarSprite_->SetColor({1.0f, 0.15f, 0.20f, 0.95f});
+            hpFrontBarSprite_->SetColor(kColorHpCritical);
         }
     }
 
     if (hpGhostBarSprite_) {
-        float ghostW = (std::max)(0.0f, kBarW * ghostHpRatio_);
-        hpGhostBarSprite_->SetBaseSize({ghostW, kBarH});
+        float ghostW = (std::max)(0.0f, kHpBarWidth * ghostHpRatio_);
+        hpGhostBarSprite_->SetBaseSize({ghostW, kHpBarHeight});
     }
 
     // 4. HPパーセント数値テキストの更新
     if (hpText_ && cachedHealthComp_) {
-        int percent = static_cast<int>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * 100.0f));
+        int percent = static_cast<int>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * kPercentScale));
         std::wstring text = std::to_wstring(percent) + L"%";
         hpText_->SetText(text);
 
-        if (currentHpRatio_ <= 0.25f) {
-            hpText_->SetColor({1.0f, 0.25f, 0.25f, 1.0f});
+        if (currentHpRatio_ <= kHpWarningThreshold) {
+            hpText_->SetColor(kColorHpTextCritical);
         } else {
-            hpText_->SetColor({1.0f, 1.0f, 1.0f, 0.90f});
+            hpText_->SetColor(kColorHpTextNormal);
         }
     }
 }
@@ -465,7 +479,7 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
     if (currentCount > lastDebrisCount_) {
         for (int i = lastDebrisCount_; i < currentCount; ++i) {
             if (i < maxPipCount_) {
-                pipPopScales_[i] = 1.35f; // 1.35倍からスナップ
+                pipPopScales_[i] = kPipPopStartScale;
             }
         }
     }
@@ -474,24 +488,24 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
     for (int i = 0; i < maxPipCount_; ++i) {
         // Pop スケールの減衰
         if (pipPopScales_[i] > 1.0f) {
-            pipPopScales_[i] = std::lerp(pipPopScales_[i], 1.0f, (std::min)(1.0f, dt * 14.0f));
-            if (pipPopScales_[i] < 1.005f) {
+            pipPopScales_[i] = std::lerp(pipPopScales_[i], 1.0f, (std::min)(1.0f, dt * kPipPopDecaySpeed));
+            if (pipPopScales_[i] < kPipPopSnapEpsilon) {
                 pipPopScales_[i] = 1.0f;
             }
         }
 
         if (debrisPipFillSprites_[i]) {
             float s = pipPopScales_[i];
-            float fillW = (std::max)(1.0f, pipWidth_ - 2.0f);
-            float fillH = (std::max)(1.0f, pipHeight_ - 2.0f);
+            float fillW = (std::max)(1.0f, pipWidth_ - kPipInnerPadding);
+            float fillH = (std::max)(1.0f, pipHeight_ - kPipInnerPadding);
             debrisPipFillSprites_[i]->SetBaseSize({fillW * s, fillH * s});
 
             if (i < currentCount) {
                 // 保持中：発光ネオンシアン
-                debrisPipFillSprites_[i]->SetColor({0.15f, 0.90f, 1.0f, 0.95f});
+                debrisPipFillSprites_[i]->SetColor(kColorPipFilled);
             } else {
                 // 空スロット：暗色半透明
-                debrisPipFillSprites_[i]->SetColor({0.06f, 0.10f, 0.15f, 0.25f});
+                debrisPipFillSprites_[i]->SetColor(kColorPipEmpty);
             }
         }
     }
@@ -503,25 +517,26 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
 }
 
 void PlayerStatusHUDComponent::UpdateCriticalPulse(float dt) {
-    if (currentHpRatio_ <= 0.25f) {
-        criticalPulseTimer_ += dt * 7.0f;
+    if (currentHpRatio_ <= kHpWarningThreshold) {
+        criticalPulseTimer_ += dt * kCriticalPulseSpeed;
         float pulse = (std::sin(criticalPulseTimer_) * 0.5f + 0.5f); // 0.0 〜 1.0
 
         if (hpHeaderText_) {
-            hpHeaderText_->SetColor({1.0f, 0.25f * pulse, 0.25f * pulse, 0.95f});
+            hpHeaderText_->SetColor(
+                {1.0f, kCriticalHeaderRgbPeak * pulse, kCriticalHeaderRgbPeak * pulse, kCriticalHeaderAlpha});
             hpHeaderText_->SetText(L"// CRITICAL WARNING");
         }
         if (hpBarBgSprite_) {
-            hpBarBgSprite_->SetColor({0.15f * pulse, 0.03f, 0.05f, 0.85f});
+            hpBarBgSprite_->SetColor({kCriticalBgRedPeak * pulse, kCriticalBgGreen, kCriticalBgBlue, kCriticalBgAlpha});
         }
     } else {
         criticalPulseTimer_ = 0.0f;
         if (hpHeaderText_) {
-            hpHeaderText_->SetColor({0.35f, 0.80f, 1.0f, 0.75f});
+            hpHeaderText_->SetColor(kColorHeaderNormal);
             hpHeaderText_->SetText(L"// HULL INTEGRITY");
         }
         if (hpBarBgSprite_) {
-            hpBarBgSprite_->SetColor({0.03f, 0.07f, 0.12f, 0.75f});
+            hpBarBgSprite_->SetColor(kColorBarBgNormal);
         }
     }
 }

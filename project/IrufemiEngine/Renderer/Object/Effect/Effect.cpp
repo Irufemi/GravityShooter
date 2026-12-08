@@ -8,6 +8,7 @@
 #include "Engine/Irufemi.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
 #include "Renderer/Object/PrimitiveManager.h"
+#include <unordered_map>
 
 namespace Irufemi {
 
@@ -19,164 +20,174 @@ Effect::~Effect() = default;
 void Effect::Initialize(EffectType type) {
     type_ = type;
 
-    switch (type_) {
-    case EffectType::kHit: {
-        isBillboard_ = true;
+    using InitHandler = void (Effect::*)();
+    static const std::unordered_map<EffectType, InitHandler> kInitHandlers = {
+        {EffectType::kHit, &Effect::InitializeHit},
+        {EffectType::kImpact, &Effect::InitializeImpact},
+        {EffectType::kAura, &Effect::InitializeAura},
+        {EffectType::kSwing, &Effect::InitializeSwing},
+        {EffectType::kExplosion, &Effect::InitializeExplosion},
+    };
 
-        hitParticle_ = std::make_unique<ParticleObject>();
-        hitParticle_->SetTexturePath(currentTextureName_);
-        hitParticle_->SetBlendMode(blendMode_);
-        hitParticle_->SetBillboardMode(1); // Billboard mode
-        hitParticle_->SetColor(hitConfig_.color);
-        hitParticle_->SetLifeTimeMin(hitConfig_.lifeMin);
-        hitParticle_->SetLifeTimeMax(hitConfig_.lifeMax);
-        hitParticle_->SetStartScale(hitConfig_.startScaleMax);
-        hitParticle_->SetEndScale(hitConfig_.endScaleMax);
-        hitParticle_->SetJitter(hitConfig_.jitter);
-        hitParticle_->SetEmitOnAwake(false);
-        hitParticle_->Initialize();
-        break;
+    if (auto it = kInitHandlers.find(type_); it != kInitHandlers.end()) {
+        (this->*(it->second))();
     }
-    case EffectType::kImpact: {
-        isBillboard_ = false;
+}
 
-        // Planeエミッター (破片) -> ParticleObject
-        impactPlaneParticle_ = std::make_unique<ParticleObject>();
-        impactPlaneParticle_->SetTexturePath(impactConfig_.planeTexture);
-        impactPlaneParticle_->SetBlendMode(blendMode_);
-        impactPlaneParticle_->SetBillboardMode(0); // None
-        impactPlaneParticle_->SetColor(impactConfig_.color);
-        impactPlaneParticle_->SetLifeTimeMin(impactConfig_.lifeMin);
-        impactPlaneParticle_->SetLifeTimeMax(impactConfig_.lifeMax);
-        impactPlaneParticle_->SetStartScale(impactConfig_.planeStartScaleMax);
-        impactPlaneParticle_->SetEndScale(impactConfig_.planeEndScaleMax);
-        impactPlaneParticle_->SetJitter(impactConfig_.jitter);
-        impactPlaneParticle_->SetEmitOnAwake(false);
-        impactPlaneParticle_->Initialize();
+void Effect::InitializeHit() {
+    isBillboard_ = true;
 
-        // Ringエミッター -> Primitive3DObject
-        impactRingObject_ = std::make_unique<Primitive3DObject>();
-        impactRingObject_->Initialize(impactConfig_.ringShape, impactConfig_.ringTexture);
-        impactRingObject_->SetCastShadows(false);
-        impactRingObject_->GetMaterial().enableLighting = false;
-        impactRingObject_->GetMaterial().color = impactConfig_.color;
-        impactRingObject_->GetMaterial().useClampSampler = impactConfig_.useClamp ? 3 : 0;
-        impactRingObject_->SetScale(impactConfig_.ringStartScaleMax);
-        isActive_ = false;
-        break;
+    hitParticle_ = std::make_unique<ParticleObject>();
+    hitParticle_->SetTexturePath(currentTextureName_);
+    hitParticle_->SetBlendMode(blendMode_);
+    hitParticle_->SetBillboardMode(1); // Billboard mode
+    hitParticle_->SetColor(hitConfig_.color);
+    hitParticle_->SetLifeTimeMin(hitConfig_.lifeMin);
+    hitParticle_->SetLifeTimeMax(hitConfig_.lifeMax);
+    hitParticle_->SetStartScale(hitConfig_.startScaleMax);
+    hitParticle_->SetEndScale(hitConfig_.endScaleMax);
+    hitParticle_->SetJitter(hitConfig_.jitter);
+    hitParticle_->SetEmitOnAwake(false);
+    hitParticle_->Initialize();
+}
+
+void Effect::InitializeImpact() {
+    isBillboard_ = false;
+
+    // Planeエミッター (破片) -> ParticleObject
+    impactPlaneParticle_ = std::make_unique<ParticleObject>();
+    impactPlaneParticle_->SetTexturePath(impactConfig_.planeTexture);
+    impactPlaneParticle_->SetBlendMode(blendMode_);
+    impactPlaneParticle_->SetBillboardMode(0); // None
+    impactPlaneParticle_->SetColor(impactConfig_.color);
+    impactPlaneParticle_->SetLifeTimeMin(impactConfig_.lifeMin);
+    impactPlaneParticle_->SetLifeTimeMax(impactConfig_.lifeMax);
+    impactPlaneParticle_->SetStartScale(impactConfig_.planeStartScaleMax);
+    impactPlaneParticle_->SetEndScale(impactConfig_.planeEndScaleMax);
+    impactPlaneParticle_->SetJitter(impactConfig_.jitter);
+    impactPlaneParticle_->SetEmitOnAwake(false);
+    impactPlaneParticle_->Initialize();
+
+    // Ringエミッター -> Primitive3DObject
+    impactRingObject_ = std::make_unique<Primitive3DObject>();
+    impactRingObject_->Initialize(impactConfig_.ringShape, impactConfig_.ringTexture);
+    impactRingObject_->SetCastShadows(false);
+    impactRingObject_->GetMaterial().enableLighting = false;
+    impactRingObject_->GetMaterial().color = impactConfig_.color;
+    impactRingObject_->GetMaterial().useClampSampler = impactConfig_.useClamp ? 3 : 0;
+    impactRingObject_->SetScale(impactConfig_.ringStartScaleMax);
+    isActive_ = false;
+}
+
+void Effect::InitializeAura() {
+    isBillboard_ = false;
+    auraObject_ = std::make_unique<Primitive3DObject>();
+    auraObject_->Initialize(Irufemi::PrimitiveType::Cylinder, auraConfig_.texture);
+
+    // 炎のように立ち上る形状（底面半径0.6f, 上面半径0.05f, 高さ2.5f, 底面原点）を動的生成して適用
+    // 上面をほぼ尖らせることで炎の先端のシルエットを表現。セグメント24で滑らかに。
+    PrimitiveData customAuraData = PrimitiveManager::CreateCylinder(0.6f, 0.05f, 2.5f, 24, false, false, false);
+    engine_->GetPrimitiveManager()->CreateGPUResource(customAuraData, customAuraResource_);
+
+    if (auraObject_->GetMesh().resource) {
+        auraObject_->GetMesh().resource->SetVertexBufferView(customAuraResource_.vertexBufferView);
+        auraObject_->GetMesh().resource->SetIndexBufferView(customAuraResource_.indexBufferView);
+        auraObject_->GetMesh().resource->SetIndexCount(customAuraResource_.indexCount);
     }
-    case EffectType::kAura: {
-        isBillboard_ = false;
-        auraObject_ = std::make_unique<Primitive3DObject>();
-        auraObject_->Initialize(Irufemi::PrimitiveType::Cylinder, auraConfig_.texture);
 
-        // 炎のように立ち上る形状（底面半径0.6f, 上面半径0.05f, 高さ2.5f, 底面原点）を動的生成して適用
-        // 上面をほぼ尖らせることで炎の先端のシルエットを表現。セグメント24で滑らかに。
-        PrimitiveData customAuraData = PrimitiveManager::CreateCylinder(0.6f, 0.05f, 2.5f, 24, false, false, false);
-        engine_->GetPrimitiveManager()->CreateGPUResource(customAuraData, customAuraResource_);
+    auraObject_->SetCastShadows(false);                // エフェクトなので影は不要
+    auraObject_->GetMaterial().enableLighting = false; // ライティング不要
+    auraObject_->GetMaterial().color = auraConfig_.color;
+    auraObject_->GetMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
+    auraObject_->SetScale(auraConfig_.scale);                                  // 初期スケールの適用
+}
 
-        if (auraObject_->GetMesh().resource) {
-            auraObject_->GetMesh().resource->SetVertexBufferView(customAuraResource_.vertexBufferView);
-            auraObject_->GetMesh().resource->SetIndexBufferView(customAuraResource_.indexBufferView);
-            auraObject_->GetMesh().resource->SetIndexCount(customAuraResource_.indexCount);
-        }
+void Effect::InitializeSwing() {
+    isBillboard_ = false;
+    swingObject_ = std::make_unique<Primitive3DObject>();
+    swingObject_->Initialize(Irufemi::PrimitiveType::Ring, swingConfig_.texture);
 
-        auraObject_->SetCastShadows(false);                // エフェクトなので影は不要
-        auraObject_->GetMaterial().enableLighting = false; // ライティング不要
-        auraObject_->GetMaterial().color = auraConfig_.color;
-        auraObject_->GetMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
-        auraObject_->SetScale(auraConfig_.scale);                                  // 初期スケールの適用
-        break;
+    // 風切りスイングに特化したカスタム形状パラメータ（端が尖った半円）
+    RingParams ringParams;
+    ringParams.innerRadius = swingConfig_.innerRadius;
+    ringParams.startOuterRadius = 1.0f;
+    ringParams.endOuterRadius = 1.0f;
+    ringParams.startAngle = swingConfig_.startAngle;
+    ringParams.endAngle = swingConfig_.endAngle;
+    ringParams.segments = 32;
+    ringParams.fadeRangeAngle = swingConfig_.fadeRangeAngle;
+    ringParams.verticalUV = false;
+    ringParams.innerColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    ringParams.outerColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    ringParams.startAlpha = 0.0f;
+    ringParams.endAlpha = 0.0f;
+
+    PrimitiveData ringData = engine_->GetPrimitiveManager()->CreateRing(ringParams);
+
+    // 頂点座標を XZ平面に寝かせる（ハンマーの軌道に沿ったレールにする）
+    for (auto& vertex : ringData.vertices) {
+        float tempY = vertex.position.y;
+        vertex.position.y = 0.0f;  // Y軸を潰してXZ平面に寝かせる
+        vertex.position.z = tempY; // 元のY(上下)をZ(前後)に変換
+
+        float tempNy = vertex.normal.y;
+        vertex.normal.y = 0.0f;
+        vertex.normal.z = tempNy;
     }
-    case EffectType::kSwing: {
-        isBillboard_ = false;
-        swingObject_ = std::make_unique<Primitive3DObject>();
-        swingObject_->Initialize(Irufemi::PrimitiveType::Ring, swingConfig_.texture);
 
-        // 風切りスイングに特化したカスタム形状パラメータ（端が尖った半円）
-        RingParams ringParams;
-        ringParams.innerRadius = swingConfig_.innerRadius;
-        ringParams.startOuterRadius = 1.0f;
-        ringParams.endOuterRadius = 1.0f;
-        ringParams.startAngle = swingConfig_.startAngle;
-        ringParams.endAngle = swingConfig_.endAngle;
-        ringParams.segments = 32;
-        ringParams.fadeRangeAngle = swingConfig_.fadeRangeAngle;
-        ringParams.verticalUV = false;
-        ringParams.innerColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        ringParams.outerColor = {1.0f, 1.0f, 1.0f, 1.0f};
-        ringParams.startAlpha = 0.0f;
-        ringParams.endAlpha = 0.0f;
+    swingObject_->ReinitializeMesh(ringData);
 
-        PrimitiveData ringData = engine_->GetPrimitiveManager()->CreateRing(ringParams);
+    swingObject_->SetCastShadows(false);                // エフェクトなので影は不要
+    swingObject_->GetMaterial().enableLighting = false; // ライティング不要
+    swingObject_->GetMaterial().color = swingConfig_.color;
+    swingObject_->GetMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
+    swingObject_->SetScale(swingConfig_.startScale);
+    isActive_ = false;
+}
 
-        // 頂点座標を XZ平面に寝かせる（ハンマーの軌道に沿ったレールにする）
-        for (auto& vertex : ringData.vertices) {
-            float tempY = vertex.position.y;
-            vertex.position.y = 0.0f;  // Y軸を潰してXZ平面に寝かせる
-            vertex.position.z = tempY; // 元のY(上下)をZ(前後)に変換
+void Effect::InitializeExplosion() {
+    isBillboard_ = false;
 
-            float tempNy = vertex.normal.y;
-            vertex.normal.y = 0.0f;
-            vertex.normal.z = tempNy;
-        }
+    // 1. 3D球体コア
+    explosionObject_ = std::make_unique<Primitive3DObject>();
+    explosionObject_->Initialize(explosionConfig_.coreShape, explosionConfig_.coreTexture);
+    explosionObject_->SetCastShadows(false);
+    explosionObject_->GetMaterial().enableLighting = false;
+    explosionObject_->GetMaterial().color = explosionConfig_.color;
+    explosionObject_->SetScale(explosionConfig_.coreStartScale);
 
-        swingObject_->ReinitializeMesh(ringData);
+    // 2. 3軸衝撃波リング
+    explosionWaveObject_ = std::make_unique<Primitive3DObject>();
+    explosionWaveObject_->Initialize(explosionConfig_.waveShape, explosionConfig_.waveTexture);
+    explosionWaveObject_->SetCastShadows(false);
+    explosionWaveObject_->GetMaterial().enableLighting = false;
+    explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
+    explosionWaveObject_->SetScale(explosionConfig_.waveStartScale);
 
-        swingObject_->SetCastShadows(false);                // エフェクトなので影は不要
-        swingObject_->GetMaterial().enableLighting = false; // ライティング不要
-        swingObject_->GetMaterial().color = swingConfig_.color;
-        swingObject_->GetMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
-        swingObject_->SetScale(swingConfig_.startScale);
-        isActive_ = false;
-        break;
-    }
-    case EffectType::kExplosion: {
-        isBillboard_ = false;
+    // 3. GPUパーティクル（火花用）
+    explosionSparkParticle_ = std::make_unique<ParticleObject>();
+    explosionSparkParticle_->SetTexturePath("resources/circle2.png");
+    explosionSparkParticle_->SetBlendMode(Irufemi::BlendMode::kBlendModeAdd);
+    explosionSparkParticle_->SetBillboardMode(1); // CameraBillboard
 
-        // 1. 3D球体コア
-        explosionObject_ = std::make_unique<Primitive3DObject>();
-        explosionObject_->Initialize(explosionConfig_.coreShape, explosionConfig_.coreTexture);
-        explosionObject_->SetCastShadows(false);
-        explosionObject_->GetMaterial().enableLighting = false;
-        explosionObject_->GetMaterial().color = explosionConfig_.color;
-        explosionObject_->SetScale(explosionConfig_.coreStartScale);
+    // 元の SparkBehavior（白 -> 赤 -> 透明）をシミュレート
+    explosionSparkParticle_->SetColor({1.0f, 1.0f, 0.8f, 1.0f});
+    explosionSparkParticle_->SetMidColor({1.0f, 0.6f, 0.0f, 1.0f});
+    explosionSparkParticle_->SetMidPoint(0.2f);
 
-        // 2. 3軸衝撃波リング
-        explosionWaveObject_ = std::make_unique<Primitive3DObject>();
-        explosionWaveObject_->Initialize(explosionConfig_.waveShape, explosionConfig_.waveTexture);
-        explosionWaveObject_->SetCastShadows(false);
-        explosionWaveObject_->GetMaterial().enableLighting = false;
-        explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
-        explosionWaveObject_->SetScale(explosionConfig_.waveStartScale);
+    explosionSparkParticle_->SetStartScale({0.08f, 0.08f, 0.08f});
+    explosionSparkParticle_->SetMidScale({0.08f, 0.08f, 0.08f});
+    explosionSparkParticle_->SetEndScale({0.0f, 0.0f, 0.0f});
 
-        // 3. GPUパーティクル（火花用）
-        explosionSparkParticle_ = std::make_unique<ParticleObject>();
-        explosionSparkParticle_->SetTexturePath("resources/circle2.png");
-        explosionSparkParticle_->SetBlendMode(Irufemi::BlendMode::kBlendModeAdd);
-        explosionSparkParticle_->SetBillboardMode(1); // CameraBillboard
+    explosionSparkParticle_->SetLifeTimeMin(0.3f);
+    explosionSparkParticle_->SetLifeTimeMax(0.6f);
+    explosionSparkParticle_->SetGravity(0.8f);
+    explosionSparkParticle_->SetDamping(0.05f);
+    explosionSparkParticle_->SetVelocity(0.0f); // 爆風とは別でPlay時に設定する
+    explosionSparkParticle_->SetEmitOnAwake(false);
+    explosionSparkParticle_->Initialize();
 
-        // 元の SparkBehavior（白 -> 赤 -> 透明）をシミュレート
-        explosionSparkParticle_->SetColor({1.0f, 1.0f, 0.8f, 1.0f});
-        explosionSparkParticle_->SetMidColor({1.0f, 0.6f, 0.0f, 1.0f});
-        explosionSparkParticle_->SetMidPoint(0.2f);
-
-        explosionSparkParticle_->SetStartScale({0.08f, 0.08f, 0.08f});
-        explosionSparkParticle_->SetMidScale({0.08f, 0.08f, 0.08f});
-        explosionSparkParticle_->SetEndScale({0.0f, 0.0f, 0.0f});
-
-        explosionSparkParticle_->SetLifeTimeMin(0.3f);
-        explosionSparkParticle_->SetLifeTimeMax(0.6f);
-        explosionSparkParticle_->SetGravity(0.8f);
-        explosionSparkParticle_->SetDamping(0.05f);
-        explosionSparkParticle_->SetVelocity(0.0f); // 爆風とは別でPlay時に設定する
-        explosionSparkParticle_->SetEmitOnAwake(false);
-        explosionSparkParticle_->Initialize();
-
-        isActive_ = false;
-        break;
-    }
-    }
+    isActive_ = false;
 }
 
 void Effect::Update() {
@@ -1005,91 +1016,112 @@ void Effect::Play(const Irufemi::Vector3& position, const Irufemi::Vector3& rota
     baseRotation_ = rotation;
     baseScale_ = scale;
 
-    switch (type_) {
-    case EffectType::kHit:
-        if (hitParticle_) {
-            hitParticle_->SetPosition(position);
-            hitParticle_->SetVelocity(0.0f);
-            hitParticle_->SetRadius(0.0f);
-            hitParticle_->MarkDirty();
-            hitParticle_->EmitBurst(hitConfig_.emitCount);
-        }
-        break;
-    case EffectType::kImpact:
-        if (impactPlaneParticle_) {
-            impactPlaneParticle_->SetPosition(position);
-            impactPlaneParticle_->SetVelocity(0.0f);
-            impactPlaneParticle_->SetRadius(0.0f);
-            impactPlaneParticle_->MarkDirty();
-            impactPlaneParticle_->EmitBurst(impactConfig_.planeEmitCount);
-        }
-        if (impactRingObject_) {
-            isActive_ = true;
-            lifeTimer_ = impactConfig_.lifeMax;
-            currentUVOffset_ = {0.0f, 0.0f};
-            Irufemi::Vector3 ringPos = position;
-            ringPos.y += 0.001f;
-            impactRingObject_->SetPosition(ringPos);
-            impactRingObject_->SetScale(impactConfig_.ringStartScaleMax);
-        }
-        break;
-    case EffectType::kAura:
-        if (auraObject_) {
-            auraObject_->SetPosition(position);
-            auraObject_->SetScale(
-                {auraConfig_.scale.x * scale.x, auraConfig_.scale.y * scale.y, auraConfig_.scale.z * scale.z});
-            auraObject_->SetRotate(rotation);
-        }
-        break;
-    case EffectType::kSwing:
-        if (swingObject_) {
-            isActive_ = true;
-            lifeTimer_ = swingConfig_.lifeTime;
-            currentUVOffset_ = {0.0f, 0.0f};
-            swingObject_->SetPosition(position);
-            swingObject_->SetRotate(rotation);
-            swingObject_->SetScale({swingConfig_.startScale.x * scale.x, swingConfig_.startScale.y * scale.y,
-                                    swingConfig_.startScale.z * scale.z});
-            swingObject_->GetMaterial().color = swingConfig_.color;
-        }
-        break;
-    case EffectType::kExplosion:
+    using PlayHandler =
+        void (Effect::*)(const Irufemi::Vector3&, const Irufemi::Vector3&, const Irufemi::Vector3&);
+    static const std::unordered_map<EffectType, PlayHandler> kPlayHandlers = {
+        {EffectType::kHit, &Effect::PlayHit},
+        {EffectType::kImpact, &Effect::PlayImpact},
+        {EffectType::kAura, &Effect::PlayAura},
+        {EffectType::kSwing, &Effect::PlaySwing},
+        {EffectType::kExplosion, &Effect::PlayExplosion},
+    };
+
+    if (auto it = kPlayHandlers.find(type_); it != kPlayHandlers.end()) {
+        (this->*(it->second))(position, rotation, scale);
+    }
+}
+
+void Effect::PlayHit(const Irufemi::Vector3& position, [[maybe_unused]] const Irufemi::Vector3& rotation,
+                     [[maybe_unused]] const Irufemi::Vector3& scale) {
+    if (hitParticle_) {
+        hitParticle_->SetPosition(position);
+        hitParticle_->SetVelocity(0.0f);
+        hitParticle_->SetRadius(0.0f);
+        hitParticle_->MarkDirty();
+        hitParticle_->EmitBurst(hitConfig_.emitCount);
+    }
+}
+
+void Effect::PlayImpact(const Irufemi::Vector3& position, [[maybe_unused]] const Irufemi::Vector3& rotation,
+                        [[maybe_unused]] const Irufemi::Vector3& scale) {
+    if (impactPlaneParticle_) {
+        impactPlaneParticle_->SetPosition(position);
+        impactPlaneParticle_->SetVelocity(0.0f);
+        impactPlaneParticle_->SetRadius(0.0f);
+        impactPlaneParticle_->MarkDirty();
+        impactPlaneParticle_->EmitBurst(impactConfig_.planeEmitCount);
+    }
+    if (impactRingObject_) {
         isActive_ = true;
-        lifeTimer_ = explosionConfig_.lifeTime;
+        lifeTimer_ = impactConfig_.lifeMax;
         currentUVOffset_ = {0.0f, 0.0f};
-        if (explosionObject_) {
-            explosionObject_->SetPosition(position);
-            explosionObject_->SetScale({explosionConfig_.coreStartScale.x * scale.x,
-                                        explosionConfig_.coreStartScale.y * scale.y,
-                                        explosionConfig_.coreStartScale.z * scale.z});
-            explosionObject_->GetMaterial().color = explosionConfig_.color;
-        }
-        if (explosionWaveObject_) {
-            explosionWaveObject_->SetPosition(position);
-            explosionWaveObject_->SetScale({explosionConfig_.waveStartScale.x * scale.x,
-                                            explosionConfig_.waveStartScale.y * scale.y,
-                                            explosionConfig_.waveStartScale.z * scale.z});
-            explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
-        }
-        if (explosionSparkParticle_) {
-            int sparkCount = (scale.x < 0.5f) ? 15 : 60;
+        Irufemi::Vector3 ringPos = position;
+        ringPos.y += 0.001f;
+        impactRingObject_->SetPosition(ringPos);
+        impactRingObject_->SetScale(impactConfig_.ringStartScaleMax);
+    }
+}
 
-            Irufemi::Vector3 startScale = {0.05f * scale.x, 0.05f * scale.y, 0.05f * scale.z};
-            Irufemi::Vector3 midScale = {0.08f * scale.x, 0.08f * scale.y, 0.08f * scale.z};
+void Effect::PlayAura(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation,
+                      const Irufemi::Vector3& scale) {
+    if (auraObject_) {
+        auraObject_->SetPosition(position);
+        auraObject_->SetScale(
+            {auraConfig_.scale.x * scale.x, auraConfig_.scale.y * scale.y, auraConfig_.scale.z * scale.z});
+        auraObject_->SetRotate(rotation);
+    }
+}
 
-            explosionSparkParticle_->SetStartScale(startScale);
-            explosionSparkParticle_->SetMidScale(midScale);
-            explosionSparkParticle_->SetEndScale({0.0f, 0.0f, 0.0f});
+void Effect::PlaySwing(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation,
+                       const Irufemi::Vector3& scale) {
+    if (swingObject_) {
+        isActive_ = true;
+        lifeTimer_ = swingConfig_.lifeTime;
+        currentUVOffset_ = {0.0f, 0.0f};
+        swingObject_->SetPosition(position);
+        swingObject_->SetRotate(rotation);
+        swingObject_->SetScale({swingConfig_.startScale.x * scale.x, swingConfig_.startScale.y * scale.y,
+                                swingConfig_.startScale.z * scale.z});
+        swingObject_->GetMaterial().color = swingConfig_.color;
+    }
+}
 
-            explosionSparkParticle_->SetPosition(position);
-            explosionSparkParticle_->SetRadius(0.1f);
-            explosionSparkParticle_->SetVelocity(8.0f);
-            explosionSparkParticle_->SetSpread(1.0f);
+void Effect::PlayExplosion(const Irufemi::Vector3& position, [[maybe_unused]] const Irufemi::Vector3& rotation,
+                           const Irufemi::Vector3& scale) {
+    isActive_ = true;
+    lifeTimer_ = explosionConfig_.lifeTime;
+    currentUVOffset_ = {0.0f, 0.0f};
+    if (explosionObject_) {
+        explosionObject_->SetPosition(position);
+        explosionObject_->SetScale({explosionConfig_.coreStartScale.x * scale.x,
+                                    explosionConfig_.coreStartScale.y * scale.y,
+                                    explosionConfig_.coreStartScale.z * scale.z});
+        explosionObject_->GetMaterial().color = explosionConfig_.color;
+    }
+    if (explosionWaveObject_) {
+        explosionWaveObject_->SetPosition(position);
+        explosionWaveObject_->SetScale({explosionConfig_.waveStartScale.x * scale.x,
+                                        explosionConfig_.waveStartScale.y * scale.y,
+                                        explosionConfig_.waveStartScale.z * scale.z});
+        explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
+    }
+    if (explosionSparkParticle_) {
+        int sparkCount = (scale.x < 0.5f) ? 15 : 60;
 
-            explosionSparkParticle_->MarkDirty();
-            explosionSparkParticle_->EmitBurst(sparkCount);
-        }
-        break;
+        Irufemi::Vector3 startScale = {0.05f * scale.x, 0.05f * scale.y, 0.05f * scale.z};
+        Irufemi::Vector3 midScale = {0.08f * scale.x, 0.08f * scale.y, 0.08f * scale.z};
+
+        explosionSparkParticle_->SetStartScale(startScale);
+        explosionSparkParticle_->SetMidScale(midScale);
+        explosionSparkParticle_->SetEndScale({0.0f, 0.0f, 0.0f});
+
+        explosionSparkParticle_->SetPosition(position);
+        explosionSparkParticle_->SetRadius(0.1f);
+        explosionSparkParticle_->SetVelocity(8.0f);
+        explosionSparkParticle_->SetSpread(1.0f);
+
+        explosionSparkParticle_->MarkDirty();
+        explosionSparkParticle_->EmitBurst(sparkCount);
     }
 }
 

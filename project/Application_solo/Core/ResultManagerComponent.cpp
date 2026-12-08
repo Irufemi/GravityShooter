@@ -11,9 +11,129 @@
 #include "Audio/SoundHelper.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace Irufemi;
+
+namespace {
+
+// -------------------------------------------------------------------------
+// レイアウト・サイズ・Z深度定数
+// -------------------------------------------------------------------------
+constexpr float kBackdropDepth = 5.0f;
+constexpr float kPanelBackplateDepth = 2.0f;
+constexpr float kPanelDecorDepth = 1.5f;
+
+constexpr float kReturnTextPosY = 635.0f;
+constexpr float kReturnTextScale = 18.0f;
+constexpr float kPanelCenterY = 375.0f;
+constexpr float kPanelWidth = 620.0f;
+constexpr float kPanelHeight = 370.0f;
+constexpr float kBorderThickness = 2.0f;
+constexpr float kDividerThickness = 1.0f;
+constexpr float kDividerMarginX = 40.0f;
+constexpr float kHeaderDividerY = -150.0f;
+constexpr float kFooterDividerY = 65.0f;
+
+constexpr float kBracketLength = 22.0f;
+constexpr float kBracketThickness = 2.0f;
+constexpr float kBracketPadding = 6.0f;
+
+constexpr float kHeaderTextScale = 13.0f;
+constexpr float kHeaderTextY = -165.0f;
+constexpr float kHeaderSideMargin = 25.0f;
+constexpr float kHeaderTitleOffsetX = 145.0f;
+
+constexpr float kStatsStartLocalY = -120.0f;
+constexpr float kStatsStepLocalY = 35.0f;
+constexpr float kStatsSideMargin = 35.0f;
+constexpr float kStatsLabelScale = 17.0f;
+constexpr float kStatsValueScale = 19.0f;
+constexpr float kRankStampPosY = 120.0f;
+constexpr float kRankStampBaseScale = 46.0f;
+constexpr float kRankStampInitialScaleMultiplier = 2.0f;
+
+// -------------------------------------------------------------------------
+// 演出タイミング・アニメーション・ポストプロセス定数
+// -------------------------------------------------------------------------
+constexpr float kTitleInitialScaleRatio = 1.35f;
+constexpr float kTitleScaleSnapOffset = 0.35f;
+constexpr float kTitleScaleSnapDuration = 0.40f;
+constexpr float kTitleSnapSeThreshold = 0.98f;
+constexpr float kEnterFadeDuration = 0.50f;
+constexpr float kBackdropMaxAlpha = 0.78f;
+constexpr float kMinRecoveryDuration = 0.001f;
+
+constexpr float kGuidePulseSpeed = 4.5f;
+constexpr float kGuidePulseMinAlpha = 0.35f;
+constexpr float kGuidePulseAlphaRange = 0.65f;
+
+constexpr float kBgmFadeOutDuration = 0.75f;
+constexpr float kExitTransitionDuration = 0.8f;
+
+constexpr float kDecorFadeDuration = 0.38f;
+constexpr float kTitleSnapPhaseDuration = 0.45f;
+constexpr float kStatsRollDuration = 0.90f;
+constexpr float kStatsRowFadeWindow = 0.20f;
+constexpr float kStatsRollPhaseDuration = 1.00f;
+constexpr float kPreStampDelayDuration = 0.15f;
+constexpr float kRankStampScaleDuration = 0.25f;
+constexpr float kRankStampAlphaDuration = 0.08f;
+constexpr float kRankStampPhaseDuration = 0.40f;
+constexpr float kCubicDecayPower = 3.0f;
+
+constexpr float kClearRadialBlurWidth = 0.040f;
+constexpr int kClearRadialBlurSamples = 16;
+constexpr float kGameOverChromaticIntensity = 0.035f;
+
+constexpr int kMaxMultiLockDisplayThreshold = 5;
+constexpr int kSecondsPerMinute = 60;
+constexpr float kTenthsScale = 10.0f;
+
+// -------------------------------------------------------------------------
+// カラーパレット・ランク評価テーブル
+// -------------------------------------------------------------------------
+constexpr Vector4 kColorBackdropRgb{0.02f, 0.03f, 0.05f, 0.0f};
+constexpr Vector4 kColorTitleClear{0.4f, 1.0f, 0.7f, 1.0f};
+constexpr Vector4 kColorTitleGameOver{1.0f, 0.25f, 0.25f, 1.0f};
+constexpr Vector4 kColorReturnGuideRgb{0.85f, 0.9f, 1.0f, 0.0f};
+constexpr Vector4 kColorExitTransition{0.01f, 0.03f, 0.06f, 1.0f};
+
+constexpr Vector4 kColorPanelBackplateRgb{0.02f, 0.04f, 0.07f, 0.0f};
+constexpr float kPanelBackplateAlpha = 0.78f;
+constexpr Vector4 kColorBorderCyan{0.30f, 0.90f, 1.00f, 1.0f};
+constexpr float kBorderAlpha = 0.75f;
+constexpr Vector4 kColorDividerCyan{0.20f, 0.55f, 0.75f, 1.0f};
+constexpr float kDividerAlpha = 0.50f;
+constexpr Vector4 kColorBracketRgb{0.40f, 0.95f, 1.00f, 0.0f};
+constexpr float kBracketAlpha = 0.90f;
+
+constexpr Vector4 kColorHdrStatus{0.35f, 1.0f, 0.65f, 1.0f};
+constexpr Vector4 kColorHdrTitle{0.45f, 0.82f, 0.98f, 1.0f};
+constexpr Vector4 kColorHdrVersion{0.55f, 0.62f, 0.72f, 1.0f};
+constexpr float kHdrAlphaNormal = 0.85f;
+constexpr float kHdrAlphaMuted = 0.65f;
+
+constexpr Vector4 kColorStatLabelRgb{0.65f, 0.72f, 0.85f, 0.0f};
+constexpr Vector4 kColorStatValueRgb{0.35f, 0.92f, 1.0f, 0.0f};
+
+struct RankTier {
+    int minScore;
+    const wchar_t* label;
+    Vector4 color;
+};
+
+constexpr std::array<RankTier, 4> kClearRankTable = {{
+    {20000, L"EVALUATION: RANK S", {1.0f, 0.85f, 0.2f, 1.0f}},
+    {12000, L"EVALUATION: RANK A", {0.3f, 0.95f, 1.0f, 1.0f}},
+    {6000, L"EVALUATION: RANK B", {0.4f, 1.0f, 0.6f, 1.0f}},
+    {0, L"EVALUATION: RANK C", {0.8f, 0.85f, 0.9f, 1.0f}},
+}};
+
+constexpr Vector4 kColorRankFailed{1.0f, 0.3f, 0.3f, 1.0f};
+
+} // namespace
 
 ResultManagerComponent::~ResultManagerComponent() {
     RemoveEntryPostProcess(); // ポストプロセスの確実な解除
@@ -52,13 +172,13 @@ void ResultManagerComponent::Initialize() {
             gameObject_->GetScene()->AddGameObject(bgObj);
             Irufemi::Vector2 gameRes = engine->GetGameResolution();
             if (auto t = bgObj->GetTransform()) {
-                t->SetPosition({gameRes.x * 0.5f, gameRes.y * 0.5f, 5.0f});
+                t->SetPosition({gameRes.x * 0.5f, gameRes.y * 0.5f, kBackdropDepth});
             }
             auto sprite = bgObj->AddComponent<Irufemi::SpriteRendererComponent>();
             if (sprite) {
                 sprite->SetBaseSize(gameRes);
                 sprite->SetAnchor({0.5f, 0.5f});
-                sprite->SetColor({0.02f, 0.03f, 0.05f, 0.0f}); // 初期アルファ0
+                sprite->SetColor(kColorBackdropRgb); // 初期アルファ0
             }
             bgObj->Initialize();
             darkBackdropObj_ = bgObj;
@@ -74,31 +194,32 @@ void ResultManagerComponent::Initialize() {
     // ResultScene に渡された静的フラグを使って表示文字を決定
     text->SetFontId(fontId_);
     text->SetText(ResultScene::IsClear() ? L"STAGE CLEAR" : L"GAME OVER");
-    text->SetBaseScale(baseTitleScale_ * 1.35f); // 出現時は拡大から開始
+    text->SetBaseScale(baseTitleScale_ * kTitleInitialScaleRatio); // 出現時は拡大から開始
     text->SetAlignment(TextAlignment::Center);
     // クリア時はネオンシアン・グリーン、失敗時は重力警告レッド
-    text->SetColor(ResultScene::IsClear() ? Irufemi::Vector4{0.4f, 1.0f, 0.7f, 1.0f}
-                                          : Irufemi::Vector4{1.0f, 0.25f, 0.25f, 1.0f});
+    text->SetColor(ResultScene::IsClear() ? kColorTitleClear : kColorTitleGameOver);
 
     // 3. "Press SPACE to Return" 用のテキストオブジェクトを事前に生成し非アクティブ化
     if (gameObject_ && gameObject_->GetScene()) {
-        auto uiObj = std::make_shared<Irufemi::GameObject>("ReturnText");
-        gameObject_->GetScene()->AddGameObject(uiObj);
-        if (auto t = uiObj->GetTransform()) {
-            float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : 640.0f;
-            t->SetPosition({centerX, 635.0f, 0.0f});
+        if (auto engine = GetEngine()) {
+            auto uiObj = std::make_shared<Irufemi::GameObject>("ReturnText");
+            gameObject_->GetScene()->AddGameObject(uiObj);
+            if (auto t = uiObj->GetTransform()) {
+                const float centerX = engine->GetGameResolution().x * 0.5f;
+                t->SetPosition({centerX, kReturnTextPosY, 0.0f});
+            }
+
+            auto returnText = uiObj->AddComponent<Irufemi::TextRendererComponent>().get();
+            returnText->SetFontId(fontId_);
+            returnText->SetText(L"Press SPACE / A to Return");
+            returnText->SetBaseScale(kReturnTextScale);
+            returnText->SetAlignment(TextAlignment::Center);
+            returnText->SetColor(kColorReturnGuideRgb);
+
+            uiObj->Initialize();
+            uiObj->SetActive(false); // 初期状態は非表示
+            pressSpaceObj_ = uiObj;
         }
-
-        auto returnText = uiObj->AddComponent<Irufemi::TextRendererComponent>().get();
-        returnText->SetFontId(fontId_);
-        returnText->SetText(L"Press SPACE / A to Return");
-        returnText->SetBaseScale(18.0f);
-        returnText->SetAlignment(TextAlignment::Center);
-        returnText->SetColor({0.85f, 0.9f, 1.0f, 0.0f});
-
-        uiObj->Initialize();
-        uiObj->SetActive(false); // 初期状態は非表示
-        pressSpaceObj_ = uiObj;
     }
 
     // 4. セッション統計＆ランク判定UIの構築
@@ -120,26 +241,26 @@ void ResultManagerComponent::Update() {
 
     // 画面遷移中（タイトル帰還中、またはデモ自動遷移中）は、システム側の暗転やRadialBlurを破壊しないよう突入ポストプロセス更新を停止
     bool isTransitioning = isExiting_ || (engine->GetSceneManager() && engine->GetSceneManager()->IsTransitioning());
-    float enterProgress = std::clamp(timer_ / 0.50f, 0.0f, 1.0f);
+    float enterProgress = std::clamp(timer_ / kEnterFadeDuration, 0.0f, 1.0f);
     if (!isTransitioning) {
         UpdateEntryPostProcess(enterProgress);
     }
 
     if (auto bgObj = darkBackdropObj_.lock()) {
         if (auto sprite = bgObj->GetComponent<Irufemi::SpriteRendererComponent>()) {
-            float bgAlpha = 0.78f * (enterProgress * enterProgress);
-            sprite->SetColor({0.02f, 0.03f, 0.05f, bgAlpha});
+            float bgAlpha = kBackdropMaxAlpha * (enterProgress * enterProgress);
+            sprite->SetColor({kColorBackdropRgb.x, kColorBackdropRgb.y, kColorBackdropRgb.z, bgAlpha});
         }
     }
 
     // タイトル文字のスケールスナップ演出 (1.35 -> 1.0)
     if (auto text = gameObject_->GetComponent<Irufemi::TextRendererComponent>()) {
-        float scaleProgress = std::clamp(timer_ / 0.40f, 0.0f, 1.0f);
-        float scaleOffset = 0.35f * std::pow(1.0f - scaleProgress, 3.0f);
+        float scaleProgress = std::clamp(timer_ / kTitleScaleSnapDuration, 0.0f, 1.0f);
+        float scaleOffset = kTitleScaleSnapOffset * std::pow(1.0f - scaleProgress, kCubicDecayPower);
         text->SetBaseScale(baseTitleScale_ * (1.0f + scaleOffset));
 
-        // スナップ完了時 (0.40秒) に se_hud_snap.mp3 を再生
-        if (!hasPlayedSnapSE_ && scaleProgress >= 0.98f) {
+        // スナップ完了時に se_hud_snap.mp3 を再生
+        if (!hasPlayedSnapSE_ && scaleProgress >= kTitleSnapSeThreshold) {
             hasPlayedSnapSE_ = true;
             SoundHelper::Play(GameSE::HudSnap);
         }
@@ -155,7 +276,7 @@ void ResultManagerComponent::Update() {
     // イージング中の処理
     if (isRecoveringTimeScale_) {
         timeScaleRecoveryTimer_ += dt;
-        float duration = (std::max)(timeScaleRecoveryDuration_, 0.001f);
+        float duration = (std::max)(timeScaleRecoveryDuration_, kMinRecoveryDuration);
         float t = std::clamp(timeScaleRecoveryTimer_ / duration, 0.0f, 1.0f);
 
         // 滑らかに補間する (Smoothstep: 3t^2 - 2t^3)
@@ -178,8 +299,9 @@ void ResultManagerComponent::Update() {
     if (canReturnToTitle_ && !isExiting_) {
         if (auto uiObj = pressSpaceObj_.lock()) {
             if (auto returnText = uiObj->GetComponent<Irufemi::TextRendererComponent>()) {
-                float pulse = 0.5f + 0.5f * std::sin((timer_ - resultDelayTime_) * 4.5f);
-                returnText->SetColor({0.85f, 0.9f, 1.0f, 0.35f + 0.65f * pulse});
+                float pulse = 0.5f + 0.5f * std::sin((timer_ - resultDelayTime_) * kGuidePulseSpeed);
+                returnText->SetColor({kColorReturnGuideRgb.x, kColorReturnGuideRgb.y, kColorReturnGuideRgb.z,
+                                      kGuidePulseMinAlpha + kGuidePulseAlphaRange * pulse});
             }
         }
     }
@@ -201,12 +323,13 @@ void ResultManagerComponent::Update() {
 
             // BGMの滑らかなフェードアウト (0.75秒で対数減衰し、Titleへ静かに遷移)
             if (auto am = engine->GetAudioManager()) {
-                am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.75f);
+                am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, kBgmFadeOutDuration);
             }
 
             // 重力歪曲（RadialBlur）でタイトルへ帰還 (世界観に合致した重力シアンブラック指定)
-            engine->GetSceneManager()->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur, 0.8f,
-                                                    EaseType::EaseInCubic, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+            engine->GetSceneManager()->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur,
+                                                    kExitTransitionDuration, EaseType::EaseInCubic,
+                                                    kColorExitTransition);
         }
     }
 }
@@ -221,34 +344,32 @@ void ResultManagerComponent::SetupStatsUI() {
         stats_ = scoreMgr->GetStats();
     }
 
-    // ランク判定（クリア時：スコア基準、ゲームオーバー時：D）
+    // ランク判定（クリア時：テーブル駆動でスコア基準判定、ゲームオーバー時：D）
     if (ResultScene::IsClear()) {
-        if (stats_.totalScore >= 20000) {
-            rankText_ = L"EVALUATION: RANK S";
-            rankColor_ = {1.0f, 0.85f, 0.2f, 1.0f}; // ゴールド
-        } else if (stats_.totalScore >= 12000) {
-            rankText_ = L"EVALUATION: RANK A";
-            rankColor_ = {0.3f, 0.95f, 1.0f, 1.0f}; // シアン
-        } else if (stats_.totalScore >= 6000) {
-            rankText_ = L"EVALUATION: RANK B";
-            rankColor_ = {0.4f, 1.0f, 0.6f, 1.0f}; // エメラルドグリーン
-        } else {
-            rankText_ = L"EVALUATION: RANK C";
-            rankColor_ = {0.8f, 0.85f, 0.9f, 1.0f}; // クールホワイト
+        for (const auto& tier : kClearRankTable) {
+            if (stats_.totalScore >= tier.minScore) {
+                rankText_ = tier.label;
+                rankColor_ = tier.color;
+                break;
+            }
         }
     } else {
         rankText_ = L"MISSION FAILED (RANK D)";
-        rankColor_ = {1.0f, 0.3f, 0.3f, 1.0f}; // 警告レッド
+        rankColor_ = kColorRankFailed;
     }
 
     // =========================================================================
-    // 親パネルコンテナの生成（中心: 640.0f, 355.0f）
+    // 親パネルコンテナの生成
     // =========================================================================
+    auto engine = GetEngine();
+    if (!engine) {
+        return;
+    }
     auto panelContainer = std::make_shared<Irufemi::GameObject>("Result_PanelContainer");
     scene->AddGameObject(panelContainer);
     if (auto t = panelContainer->GetTransform()) {
-        float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : 640.0f;
-        t->SetPosition({centerX, 375.0f, 0.0f});
+        const float centerX = engine->GetGameResolution().x * 0.5f;
+        t->SetPosition({centerX, kPanelCenterY, 0.0f});
     }
     panelContainer->Initialize();
     panelContainerObj_ = panelContainer;
@@ -256,35 +377,33 @@ void ResultManagerComponent::SetupStatsUI() {
     panelDecorSprites_.clear();
     panelDecorTexts_.clear();
 
-    const float panelW = 620.0f;
-    const float panelH = 370.0f;
-    const float halfW = panelW * 0.5f;
-    const float halfH = panelH * 0.5f;
+    const float halfW = kPanelWidth * 0.5f;
+    const float halfH = kPanelHeight * 0.5f;
 
-    // 1. 半透明ダークネイビー・バックプレート (Z: 2.0f)
+    // 1. 半透明ダークネイビー・バックプレート
     {
         auto plateObj = std::make_shared<Irufemi::GameObject>("Panel_Backplate");
         scene->AddGameObject(plateObj);
         panelContainer->AddChild(plateObj);
         if (auto t = plateObj->GetTransform()) {
-            t->SetPosition({0.0f, 0.0f, 2.0f});
+            t->SetPosition({0.0f, 0.0f, kPanelBackplateDepth});
         }
         auto sprite = plateObj->AddComponent<Irufemi::SpriteRendererComponent>();
-        sprite->SetBaseSize({panelW, panelH});
+        sprite->SetBaseSize({kPanelWidth, kPanelHeight});
         sprite->SetAnchor({0.5f, 0.5f});
-        sprite->SetColor({0.02f, 0.04f, 0.07f, 0.0f}); // 初期非表示
+        sprite->SetColor(kColorPanelBackplateRgb); // 初期非表示
         plateObj->Initialize();
-        panelDecorSprites_.push_back({sprite, 0.78f});
+        panelDecorSprites_.push_back({sprite, kPanelBackplateAlpha});
     }
 
-    // 2. 上下ネオンシアン・アクセントボーダー (厚さ 2px, Z: 1.5f)
+    // 2. 上下ネオンシアン・アクセントボーダー
     auto createLine = [&](const std::string& name, float localY, float width, float height,
                           const Irufemi::Vector4& color, float baseAlpha) {
         auto lineObj = std::make_shared<Irufemi::GameObject>(name);
         scene->AddGameObject(lineObj);
         panelContainer->AddChild(lineObj);
         if (auto t = lineObj->GetTransform()) {
-            t->SetPosition({0.0f, localY, 1.5f});
+            t->SetPosition({0.0f, localY, kPanelDecorDepth});
         }
         auto sprite = lineObj->AddComponent<Irufemi::SpriteRendererComponent>();
         sprite->SetBaseSize({width, height});
@@ -294,42 +413,49 @@ void ResultManagerComponent::SetupStatsUI() {
         panelDecorSprites_.push_back({sprite, baseAlpha});
     };
 
-    createLine("Panel_TopBorder", -halfH, panelW, 2.0f, {0.30f, 0.90f, 1.00f, 1.0f}, 0.75f);
-    createLine("Panel_BottomBorder", halfH, panelW, 2.0f, {0.30f, 0.90f, 1.00f, 1.0f}, 0.75f);
-    createLine("Panel_HeaderDivider", -150.0f, panelW - 40.0f, 1.0f, {0.20f, 0.55f, 0.75f, 1.0f}, 0.50f);
-    createLine("Panel_FooterDivider", 65.0f, panelW - 40.0f, 1.0f, {0.20f, 0.55f, 0.75f, 1.0f}, 0.50f);
+    createLine("Panel_TopBorder", -halfH, kPanelWidth, kBorderThickness, kColorBorderCyan, kBorderAlpha);
+    createLine("Panel_BottomBorder", halfH, kPanelWidth, kBorderThickness, kColorBorderCyan, kBorderAlpha);
+    createLine("Panel_HeaderDivider", kHeaderDividerY, kPanelWidth - kDividerMarginX, kDividerThickness,
+               kColorDividerCyan, kDividerAlpha);
+    createLine("Panel_FooterDivider", kFooterDividerY, kPanelWidth - kDividerMarginX, kDividerThickness,
+               kColorDividerCyan, kDividerAlpha);
 
-    // 3. 四隅のL字コーナーブラケット (Corner Brackets, 各20px x 2px)
+    // 3. 四隅のL字コーナーブラケット
     auto createBracket = [&](const std::string& name, float posX, float posY, float w, float h) {
         auto bObj = std::make_shared<Irufemi::GameObject>(name);
         scene->AddGameObject(bObj);
         panelContainer->AddChild(bObj);
         if (auto t = bObj->GetTransform()) {
-            t->SetPosition({posX, posY, 1.5f});
+            t->SetPosition({posX, posY, kPanelDecorDepth});
         }
         auto sprite = bObj->AddComponent<Irufemi::SpriteRendererComponent>();
         sprite->SetBaseSize({w, h});
         sprite->SetAnchor({0.5f, 0.5f});
-        sprite->SetColor({0.40f, 0.95f, 1.00f, 0.0f});
+        sprite->SetColor(kColorBracketRgb);
         bObj->Initialize();
-        panelDecorSprites_.push_back({sprite, 0.90f});
+        panelDecorSprites_.push_back({sprite, kBracketAlpha});
     };
 
-    const float brkLen = 22.0f;
-    const float brkThk = 2.0f;
-    const float pad = 6.0f;
     // Top-Left
-    createBracket("Bracket_TL_H", -halfW - pad + brkLen * 0.5f, -halfH - pad, brkLen, brkThk);
-    createBracket("Bracket_TL_V", -halfW - pad, -halfH - pad + brkLen * 0.5f, brkThk, brkLen);
+    createBracket("Bracket_TL_H", -halfW - kBracketPadding + kBracketLength * 0.5f, -halfH - kBracketPadding,
+                  kBracketLength, kBracketThickness);
+    createBracket("Bracket_TL_V", -halfW - kBracketPadding, -halfH - kBracketPadding + kBracketLength * 0.5f,
+                  kBracketThickness, kBracketLength);
     // Top-Right
-    createBracket("Bracket_TR_H", halfW + pad - brkLen * 0.5f, -halfH - pad, brkLen, brkThk);
-    createBracket("Bracket_TR_V", halfW + pad, -halfH - pad + brkLen * 0.5f, brkThk, brkLen);
+    createBracket("Bracket_TR_H", halfW + kBracketPadding - kBracketLength * 0.5f, -halfH - kBracketPadding,
+                  kBracketLength, kBracketThickness);
+    createBracket("Bracket_TR_V", halfW + kBracketPadding, -halfH - kBracketPadding + kBracketLength * 0.5f,
+                  kBracketThickness, kBracketLength);
     // Bottom-Left
-    createBracket("Bracket_BL_H", -halfW - pad + brkLen * 0.5f, halfH + pad, brkLen, brkThk);
-    createBracket("Bracket_BL_V", -halfW - pad, halfH + pad - brkLen * 0.5f, brkThk, brkLen);
+    createBracket("Bracket_BL_H", -halfW - kBracketPadding + kBracketLength * 0.5f, halfH + kBracketPadding,
+                  kBracketLength, kBracketThickness);
+    createBracket("Bracket_BL_V", -halfW - kBracketPadding, halfH + kBracketPadding - kBracketLength * 0.5f,
+                  kBracketThickness, kBracketLength);
     // Bottom-Right
-    createBracket("Bracket_BR_H", halfW + pad - brkLen * 0.5f, halfH + pad, brkLen, brkThk);
-    createBracket("Bracket_BR_V", halfW + pad, halfH + pad - brkLen * 0.5f, brkThk, brkLen);
+    createBracket("Bracket_BR_H", halfW + kBracketPadding - kBracketLength * 0.5f, halfH + kBracketPadding,
+                  kBracketLength, kBracketThickness);
+    createBracket("Bracket_BR_V", halfW + kBracketPadding, halfH + kBracketPadding - kBracketLength * 0.5f,
+                  kBracketThickness, kBracketLength);
 
     // 4. ヘッダー装飾テキスト (SF端末記号論)
     auto createHeaderTxt = [&](const std::string& name, const std::wstring& str, float posX, float posY,
@@ -343,19 +469,19 @@ void ResultManagerComponent::SetupStatsUI() {
         auto text = obj->AddComponent<Irufemi::TextRendererComponent>();
         text->SetFontId(fontId_);
         text->SetText(str);
-        text->SetBaseScale(13.0f);
+        text->SetBaseScale(kHeaderTextScale);
         text->SetAlignment(align);
         text->SetColor({col.x, col.y, col.z, 0.0f});
         obj->Initialize();
         panelDecorTexts_.push_back({text, baseAlpha});
     };
 
-    createHeaderTxt("Hdr_Status", L"[SYS: ONLINE]", -halfW + 25.0f, -165.0f, TextAlignment::Left,
-                    {0.35f, 1.0f, 0.65f, 1.0f}, 0.85f);
-    createHeaderTxt("Hdr_Title", L"// MISSION PERFORMANCE ARCHIVE", -halfW + 145.0f, -165.0f, TextAlignment::Left,
-                    {0.45f, 0.82f, 0.98f, 1.0f}, 0.85f);
-    createHeaderTxt("Hdr_Version", L"[VER 2.0.4]", halfW - 25.0f, -165.0f, TextAlignment::Right,
-                    {0.55f, 0.62f, 0.72f, 1.0f}, 0.65f);
+    createHeaderTxt("Hdr_Status", L"[SYS: ONLINE]", -halfW + kHeaderSideMargin, kHeaderTextY, TextAlignment::Left,
+                    kColorHdrStatus, kHdrAlphaNormal);
+    createHeaderTxt("Hdr_Title", L"// MISSION PERFORMANCE ARCHIVE", -halfW + kHeaderTitleOffsetX, kHeaderTextY,
+                    TextAlignment::Left, kColorHdrTitle, kHdrAlphaNormal);
+    createHeaderTxt("Hdr_Version", L"[VER 2.0.4]", halfW - kHeaderSideMargin, kHeaderTextY, TextAlignment::Right,
+                    kColorHdrVersion, kHdrAlphaMuted);
 
     // 5. 統計データ5行の構築（インデックス [01] 付き）
     struct RowData {
@@ -368,71 +494,70 @@ void ResultManagerComponent::SetupStatsUI() {
     swprintf_s(scoreBuf, L"%08d pts", stats_.totalScore);
     rows.push_back({L"[01] TOTAL SCORE", scoreBuf});
 
-    std::wstring multiStr =
-        stats_.maxMultiKill >= 5 ? L"x5 (MAX)" : (L"x" + std::to_wstring((std::max)(1, stats_.maxMultiKill)));
+    std::wstring multiStr = stats_.maxMultiKill >= kMaxMultiLockDisplayThreshold
+                                ? L"x5 (MAX)"
+                                : (L"x" + std::to_wstring((std::max)(1, stats_.maxMultiKill)));
     rows.push_back({L"[02] MAX MULTI-LOCK", multiStr});
 
     rows.push_back({L"[03] PURGED ENEMIES", std::to_wstring(stats_.enemiesKilled) + L" UNITS"});
     rows.push_back({L"[04] BULLETS BLOCKED", std::to_wstring(stats_.bulletsBlocked) + L" SHOTS"});
 
-    int mins = static_cast<int>(stats_.clearTimeSeconds) / 60;
-    int secs = static_cast<int>(stats_.clearTimeSeconds) % 60;
-    int millis = static_cast<int>((stats_.clearTimeSeconds - static_cast<int>(stats_.clearTimeSeconds)) * 10.0f);
+    int mins = static_cast<int>(stats_.clearTimeSeconds) / kSecondsPerMinute;
+    int secs = static_cast<int>(stats_.clearTimeSeconds) % kSecondsPerMinute;
+    int millis = static_cast<int>((stats_.clearTimeSeconds - static_cast<int>(stats_.clearTimeSeconds)) * kTenthsScale);
     wchar_t timeBuf[32];
     swprintf_s(timeBuf, L"%02d:%02d.%1d", mins, secs, millis);
     rows.push_back({L"[05] CLEAR TIME", timeBuf});
 
     statRows_.clear();
-    const float startLocalY = -120.0f;
-    const float stepLocalY = 35.0f;
 
     for (size_t i = 0; i < rows.size(); ++i) {
-        float y = startLocalY + static_cast<float>(i) * stepLocalY;
+        float y = kStatsStartLocalY + static_cast<float>(i) * kStatsStepLocalY;
 
-        // ラベル列 (左揃え ローカル X: -halfW + 35)
+        // ラベル列 (左揃え)
         auto labelObj = std::make_shared<Irufemi::GameObject>("StatLabel_" + std::to_string(i));
         scene->AddGameObject(labelObj);
         panelContainer->AddChild(labelObj);
         if (auto t = labelObj->GetTransform()) {
-            t->SetPosition({-halfW + 35.0f, y, 0.0f});
+            t->SetPosition({-halfW + kStatsSideMargin, y, 0.0f});
         }
         auto labelText = labelObj->AddComponent<Irufemi::TextRendererComponent>();
         labelText->SetFontId(fontId_);
         labelText->SetText(rows[i].label);
-        labelText->SetBaseScale(17.0f);
+        labelText->SetBaseScale(kStatsLabelScale);
         labelText->SetAlignment(TextAlignment::Left);
-        labelText->SetColor({0.65f, 0.72f, 0.85f, 0.0f}); // 初期非表示
+        labelText->SetColor(kColorStatLabelRgb); // 初期非表示
         labelObj->Initialize();
 
-        // 値列 (右揃え ローカル X: halfW - 35)
+        // 値列 (右揃え)
         auto valObj = std::make_shared<Irufemi::GameObject>("StatVal_" + std::to_string(i));
         scene->AddGameObject(valObj);
         panelContainer->AddChild(valObj);
         if (auto t = valObj->GetTransform()) {
-            t->SetPosition({halfW - 35.0f, y, 0.0f});
+            t->SetPosition({halfW - kStatsSideMargin, y, 0.0f});
         }
         auto valText = valObj->AddComponent<Irufemi::TextRendererComponent>();
         valText->SetFontId(fontId_);
         valText->SetText(rows[i].value);
-        valText->SetBaseScale(19.0f);
+        valText->SetBaseScale(kStatsValueScale);
         valText->SetAlignment(TextAlignment::Right);
-        valText->SetColor({0.35f, 0.92f, 1.0f, 0.0f}); // 初期非表示
+        valText->SetColor(kColorStatValueRgb); // 初期非表示
         valObj->Initialize();
 
         statRows_.push_back({labelObj, valObj, rows[i].value});
     }
 
-    // 6. ランクスタンプUI (ローカル中央 Y: 120.0f)
+    // 6. ランクスタンプUI
     auto rankObj = std::make_shared<Irufemi::GameObject>("RankStampText");
     scene->AddGameObject(rankObj);
     panelContainer->AddChild(rankObj);
     if (auto t = rankObj->GetTransform()) {
-        t->SetPosition({0.0f, 120.0f, 0.0f});
+        t->SetPosition({0.0f, kRankStampPosY, 0.0f});
     }
     auto rankText = rankObj->AddComponent<Irufemi::TextRendererComponent>();
     rankText->SetFontId(fontId_);
     rankText->SetText(rankText_);
-    rankText->SetBaseScale(46.0f);
+    rankText->SetBaseScale(kRankStampBaseScale);
     rankText->SetAlignment(TextAlignment::Center);
     rankText->SetColor({rankColor_.x, rankColor_.y, rankColor_.z, 0.0f}); // 初期非表示
     rankObj->Initialize();
@@ -440,10 +565,10 @@ void ResultManagerComponent::SetupStatsUI() {
 }
 
 void ResultManagerComponent::UpdateStatsRoll(float dt) {
-    // パネルフレーム＆装飾のフェードイン同期 (0.0s〜0.40s)
+    // パネルフレーム＆装飾のフェードイン同期
     if (phase_ == ResultPhase::TitleSnap) {
         phaseTimer_ += dt;
-        float decorProgress = std::clamp(phaseTimer_ / 0.38f, 0.0f, 1.0f);
+        float decorProgress = std::clamp(phaseTimer_ / kDecorFadeDuration, 0.0f, 1.0f);
 
         // スプライト装飾のアルファ更新
         for (auto& item : panelDecorSprites_) {
@@ -462,7 +587,7 @@ void ResultManagerComponent::UpdateStatsRoll(float dt) {
             }
         }
 
-        if (phaseTimer_ >= 0.45f) {
+        if (phaseTimer_ >= kTitleSnapPhaseDuration) {
             phase_ = ResultPhase::RollStats;
             phaseTimer_ = 0.0f;
             if (!hasPlayedDataSyncSE_) {
@@ -472,50 +597,49 @@ void ResultManagerComponent::UpdateStatsRoll(float dt) {
         }
     } else if (phase_ == ResultPhase::RollStats) {
         phaseTimer_ += dt;
-        float rollDuration = 0.90f;
-        float progress = std::clamp(phaseTimer_ / rollDuration, 0.0f, 1.0f);
+        float progress = std::clamp(phaseTimer_ / kStatsRollDuration, 0.0f, 1.0f);
 
         for (size_t i = 0; i < statRows_.size(); ++i) {
             float rowThreshold = static_cast<float>(i) / static_cast<float>(statRows_.size());
-            float rowAlpha = std::clamp((progress - rowThreshold) / 0.20f, 0.0f, 1.0f);
+            float rowAlpha = std::clamp((progress - rowThreshold) / kStatsRowFadeWindow, 0.0f, 1.0f);
 
             if (auto label = statRows_[i].labelObj.lock()) {
                 if (auto text = label->GetComponent<Irufemi::TextRendererComponent>()) {
-                    text->SetColor({0.65f, 0.72f, 0.85f, rowAlpha});
+                    text->SetColor({kColorStatLabelRgb.x, kColorStatLabelRgb.y, kColorStatLabelRgb.z, rowAlpha});
                 }
             }
             if (auto val = statRows_[i].valueObj.lock()) {
                 if (auto text = val->GetComponent<Irufemi::TextRendererComponent>()) {
-                    text->SetColor({0.35f, 0.92f, 1.0f, rowAlpha});
+                    text->SetColor({kColorStatValueRgb.x, kColorStatValueRgb.y, kColorStatValueRgb.z, rowAlpha});
                 }
             }
         }
 
-        if (phaseTimer_ >= 1.00f) {
+        if (phaseTimer_ >= kStatsRollPhaseDuration) {
             phase_ = ResultPhase::PreStamp;
             phaseTimer_ = 0.0f;
         }
     } else if (phase_ == ResultPhase::PreStamp) {
         phaseTimer_ += dt;
-        if (phaseTimer_ >= 0.15f) { // 0.15秒のタメ
+        if (phaseTimer_ >= kPreStampDelayDuration) {
             phase_ = ResultPhase::StampRank;
             phaseTimer_ = 0.0f;
             TriggerRankStamp();
         }
     } else if (phase_ == ResultPhase::StampRank) {
         phaseTimer_ += dt;
-        float stampProgress = std::clamp(phaseTimer_ / 0.25f, 0.0f, 1.0f);
-        float scaleOffset = 1.0f * std::pow(1.0f - stampProgress, 3.0f); // 2.0 -> 1.0
-        float alpha = std::clamp(phaseTimer_ / 0.08f, 0.0f, 1.0f);
+        float stampProgress = std::clamp(phaseTimer_ / kRankStampScaleDuration, 0.0f, 1.0f);
+        float scaleOffset = std::pow(1.0f - stampProgress, kCubicDecayPower); // 2.0 -> 1.0
+        float alpha = std::clamp(phaseTimer_ / kRankStampAlphaDuration, 0.0f, 1.0f);
 
         if (auto rankObj = rankValueObj_.lock()) {
             if (auto text = rankObj->GetComponent<Irufemi::TextRendererComponent>()) {
-                text->SetBaseScale(46.0f * (1.0f + scaleOffset));
+                text->SetBaseScale(kRankStampBaseScale * (1.0f + scaleOffset));
                 text->SetColor({rankColor_.x, rankColor_.y, rankColor_.z, alpha});
             }
         }
 
-        if (phaseTimer_ >= 0.40f) {
+        if (phaseTimer_ >= kRankStampPhaseDuration) {
             phase_ = ResultPhase::Ready;
             canReturnToTitle_ = true;
             if (auto uiObj = pressSpaceObj_.lock()) {
@@ -532,7 +656,7 @@ void ResultManagerComponent::TriggerRankStamp() {
     }
     if (auto rankObj = rankValueObj_.lock()) {
         if (auto text = rankObj->GetComponent<Irufemi::TextRendererComponent>()) {
-            text->SetBaseScale(46.0f * 2.0f);
+            text->SetBaseScale(kRankStampBaseScale * kRankStampInitialScaleMultiplier);
             text->SetColor({rankColor_.x, rankColor_.y, rankColor_.z, 1.0f});
         }
     }
@@ -562,12 +686,12 @@ void ResultManagerComponent::SkipToReady() {
     for (size_t i = 0; i < statRows_.size(); ++i) {
         if (auto label = statRows_[i].labelObj.lock()) {
             if (auto text = label->GetComponent<Irufemi::TextRendererComponent>()) {
-                text->SetColor({0.65f, 0.72f, 0.85f, 1.0f});
+                text->SetColor({kColorStatLabelRgb.x, kColorStatLabelRgb.y, kColorStatLabelRgb.z, 1.0f});
             }
         }
         if (auto val = statRows_[i].valueObj.lock()) {
             if (auto text = val->GetComponent<Irufemi::TextRendererComponent>()) {
-                text->SetColor({0.35f, 0.92f, 1.0f, 1.0f});
+                text->SetColor({kColorStatValueRgb.x, kColorStatValueRgb.y, kColorStatValueRgb.z, 1.0f});
             }
         }
     }
@@ -579,7 +703,7 @@ void ResultManagerComponent::SkipToReady() {
     }
     if (auto rankObj = rankValueObj_.lock()) {
         if (auto text = rankObj->GetComponent<Irufemi::TextRendererComponent>()) {
-            text->SetBaseScale(46.0f);
+            text->SetBaseScale(kRankStampBaseScale);
             text->SetColor({rankColor_.x, rankColor_.y, rankColor_.z, 1.0f});
         }
     }
@@ -607,8 +731,8 @@ void ResultManagerComponent::ApplyEntryPostProcess() {
         ppm->AddActiveMode(PostProcessMode::RadialBlur, PostProcessManager::Layer::PreUI);
         auto& rb = ppm->GetRadialBlurParams();
         rb.center = {0.5f, 0.5f};
-        rb.blurWidth = 0.040f;
-        rb.numSamples = 16;
+        rb.blurWidth = kClearRadialBlurWidth;
+        rb.numSamples = kClearRadialBlurSamples;
 
         // KOインパクト・ホワイトフラッシュ（PreUIレイヤーで背景を眩く包む）
         ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
@@ -619,7 +743,7 @@ void ResultManagerComponent::ApplyEntryPostProcess() {
         // ゲームオーバー: 重力異常グリッチ・色収差 (PreUIレイヤー)
         ppm->AddActiveMode(PostProcessMode::ChromaticAberration, PostProcessManager::Layer::PreUI);
         auto& ca = ppm->GetChromaticAberrationParams();
-        ca.intensity = 0.035f;
+        ca.intensity = kGameOverChromaticIntensity;
 
         // スーパーノヴァ爆発の全画面白光を引き継ぎ、暗幕へと滑らかに収束させる
         ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
@@ -648,15 +772,15 @@ void ResultManagerComponent::UpdateEntryPostProcess(float progress) {
 
     if (ResultScene::IsClear()) {
         auto& rb = ppm->GetRadialBlurParams();
-        rb.blurWidth = 0.040f * factor;
+        rb.blurWidth = kClearRadialBlurWidth * factor;
     } else {
         auto& ca = ppm->GetChromaticAberrationParams();
-        ca.intensity = 0.035f * factor;
+        ca.intensity = kGameOverChromaticIntensity * factor;
     }
 
     // クリア・ゲームオーバー問わず、前シーンからの白光を3次減衰カーブでスッと収束
     if (hasWhiteFlash_) {
-        ppm->GetFadeParams().intensity = std::pow(1.0f - progress, 3.0f);
+        ppm->GetFadeParams().intensity = std::pow(1.0f - progress, kCubicDecayPower);
     }
 
     if (progress >= 1.0f) {
