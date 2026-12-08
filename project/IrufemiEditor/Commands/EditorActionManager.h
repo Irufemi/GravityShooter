@@ -10,7 +10,6 @@
 namespace Irufemi {
 class GameObject;
 }
-using Irufemi::GameObject;
 class EditorManager;
 
 /**
@@ -61,12 +60,12 @@ public:
     /**
      * @brief 指定したGameObjectを複製する
      */
-    void DuplicateObject(std::shared_ptr<GameObject> target);
+    void DuplicateObject(std::shared_ptr<Irufemi::GameObject> target);
 
     /**
      * @brief 指定したGameObjectをシーンから削除し、選択を解除する
      */
-    void DeleteObject(std::shared_ptr<GameObject> target);
+    void DeleteObject(std::shared_ptr<Irufemi::GameObject> target);
     ///@}
 
 private:

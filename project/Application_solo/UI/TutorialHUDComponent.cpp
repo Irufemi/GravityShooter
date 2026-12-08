@@ -42,29 +42,30 @@ void TutorialHUDComponent::PrecacheTutorialFonts() {
         return;
     }
 
-    // チュートリアル中に切り替わる全文字列を事前キャッシュし、初回文字生成ヒッチを根絶
-    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 01 / 03 : 重力捕捉");
-    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 02 / 03 : 質量投擲");
-    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射");
-    fm->PrecacheTextSync(fontId_, L"// FCS CALIBRATION COMPLETE");
-    fm->PrecacheTextSync(fontId_, L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ");
-    fm->PrecacheTextSync(fontId_, L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ");
-    fm->PrecacheTextSync(fontId_, L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲");
-    fm->PrecacheTextSync(fontId_, L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲");
-    fm->PrecacheTextSync(fontId_, L"火器管制システム較正完了 — STAGE 1 へ出撃");
-    fm->PrecacheTextSync(fontId_, L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
-    fm->PrecacheTextSync(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
-    fm->PrecacheTextSync(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
-    fm->PrecacheTextSync(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
-    fm->PrecacheTextSync(fontId_, L"浮遊質量を捕捉して回収せよ CALIBRATION COMPLETE TARGET DESTROYED");
-    fm->PrecacheTextSync(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
-    fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
-    fm->PrecacheTextSync(fontId_, L">> PRESS [SPACE / ENTER / A] STAGE 1 へ出撃 <<");
-    fm->PrecacheTextSync(fontId_, L"// FCS TACTICAL ALERT : SHIELDED TARGET");
-    fm->PrecacheTextSync(fontId_, L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ");
-    fm->PrecacheTextSync(fontId_, L"SHIELD DETECTED // 強奪すれば自機の弾として即座に撃ち返せる");
-    fm->PrecacheTextSync(fontId_, L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
-    fm->PrecacheTextSync(fontId_, L"[TAB / BACK 長押し] スキップ");
+    // チュートリアル中に切り替わる全文字列を非同期スレッドプールで並列事前キャッシュ
+    // （Engine::IsAssetLoading() -> FontManager::IsAllLoaded() によりローディング画面描画と並行して完了待機）
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 01 / 03 : 重力捕捉");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 02 / 03 : 質量投擲");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION COMPLETE");
+    fm->PrecacheText(fontId_, L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ");
+    fm->PrecacheText(fontId_, L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ");
+    fm->PrecacheText(fontId_, L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲");
+    fm->PrecacheText(fontId_, L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲");
+    fm->PrecacheText(fontId_, L"火器管制システム較正完了 — STAGE 1 へ出撃");
+    fm->PrecacheText(fontId_, L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
+    fm->PrecacheText(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
+    fm->PrecacheText(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
+    fm->PrecacheText(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
+    fm->PrecacheText(fontId_, L"浮遊質量を捕捉して回収せよ CALIBRATION COMPLETE TARGET DESTROYED");
+    fm->PrecacheText(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
+    fm->PrecacheText(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
+    fm->PrecacheText(fontId_, L">> PRESS [SPACE / ENTER / A] STAGE 1 へ出撃 <<");
+    fm->PrecacheText(fontId_, L"// FCS TACTICAL ALERT : SHIELDED TARGET");
+    fm->PrecacheText(fontId_, L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ");
+    fm->PrecacheText(fontId_, L"SHIELD DETECTED // 強奪すれば自機の弾として即座に撃ち返せる");
+    fm->PrecacheText(fontId_, L">> PRESS [E / LT] / [SPACE] 戦闘再開 <<");
+    fm->PrecacheText(fontId_, L"[TAB / BACK 長押し] スキップ");
 }
 
 void TutorialHUDComponent::EnsureUIElements() {

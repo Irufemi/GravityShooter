@@ -7,7 +7,6 @@
 namespace Irufemi {
 class Component;
 }
-using Irufemi::Component;
 class IrufemiEngine;
 class EditorActionManager;
 
@@ -37,7 +36,7 @@ public:
      * @param[in] component 描画対象の基底コンポーネントポインタ
      * @param[in] actionManager Undo/Redo 用のアクションマネージャ
      */
-    virtual void Draw(Component* component, EditorActionManager* actionManager) = 0;
+    virtual void Draw(Irufemi::Component* component, EditorActionManager* actionManager) = 0;
 
     /**
      * @brief エディタ編集中（非PlayMode）かつオブジェクト選択時に3Dシーンビュー用ギズモを描画する
@@ -45,7 +44,7 @@ public:
      * @param[in] component 描画対象の基底コンポーネントポインタ
      * @param[in] engine エンジンインスタンス（DebugPrimitiveRenderer 等へのアクセス用）
      */
-    virtual void OnDrawGizmos(Component* component, IrufemiEngine* engine) {
+    virtual void OnDrawGizmos(Irufemi::Component* component, IrufemiEngine* engine) {
         (void)component;
         (void)engine;
     }
@@ -55,8 +54,8 @@ public:
      * @details Unity の CustomEditor::OnSceneGUI / UE5 の FComponentVisualizer::HandleClick に相当します。
      * @return クリックやハンドルドラッグ入力を消費した場合 true（SceneViewの通常オブジェクト選択を抑制）
      */
-    virtual bool OnSceneViewGUI(Component* component, IrufemiEngine* engine, EditorActionManager* actionManager,
-                                const SceneViewGUIContext& ctx) {
+    virtual bool OnSceneViewGUI(Irufemi::Component* component, IrufemiEngine* engine,
+                                EditorActionManager* actionManager, const SceneViewGUIContext& ctx) {
         (void)component;
         (void)engine;
         (void)actionManager;

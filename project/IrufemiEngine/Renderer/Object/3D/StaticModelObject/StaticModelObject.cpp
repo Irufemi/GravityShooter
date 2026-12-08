@@ -266,11 +266,17 @@ void StaticModelObject::Draw() {
     }
 
     // モデル内の全メッシュを描画
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    const bool hasSkinCluster = (m->cpuModel && !m->cpuModel->skinClusterData.empty());
+    if (hasSkinCluster) {
+        // Update() がスキップされるフレームでも今フレーム用の skinnedVertexResource[frameIndex] を確実に更新
+        engine_->GetDrawManager()->RegisterComputeTask(this);
+    }
     for (auto& res : meshResources_) {
-        if (m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
+        if (hasSkinCluster) {
             engine_->GetDrawManager()->SubmitStandard3D(
-                res.get(), &skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_], castShadows_,
-                skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
+                res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex], castShadows_,
+                skinCluster_.skinnedVertexResource[frameIndex].Get());
         } else {
             engine_->GetDrawManager()->SubmitStandard3D(res.get(), nullptr, castShadows_);
         }
@@ -282,11 +288,12 @@ void StaticModelObject::DrawOutlineMask() {
     if (!m || !engine_ || !engine_->GetDrawManager() || meshResources_.empty()) {
         return;
     }
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
     for (auto& res : meshResources_) {
         if (m->cpuModel && !m->cpuModel->skinClusterData.empty()) {
             engine_->GetDrawManager()->SubmitOutlineMask(
-                res.get(), &skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_],
-                skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
+                res.get(), &skinCluster_.skinnedVertexBufferView[frameIndex],
+                skinCluster_.skinnedVertexResource[frameIndex].Get());
         } else {
             engine_->GetDrawManager()->SubmitOutlineMask(res.get(), nullptr);
         }

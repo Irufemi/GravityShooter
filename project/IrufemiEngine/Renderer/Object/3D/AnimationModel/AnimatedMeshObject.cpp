@@ -21,7 +21,12 @@
 namespace Irufemi {
 
 AnimatedMeshObject::AnimatedMeshObject() {}
-AnimatedMeshObject::~AnimatedMeshObject() {}
+AnimatedMeshObject::~AnimatedMeshObject() {
+    if (engine_ && transformCbIndex_ != static_cast<uint32_t>(-1)) {
+        engine_->GetTransformBufferManager()->Free(transformCbIndex_);
+        transformCbIndex_ = static_cast<uint32_t>(-1);
+    }
+}
 
 void AnimatedMeshObject::Initialize(const std::string& filename) {
     filename_ = filename;
@@ -45,6 +50,7 @@ void AnimatedMeshObject::Initialize(const std::string& filename) {
 void AnimatedMeshObject::InitializeResources() {
     isResourceInitialized_ = true;
     samplingRegionCache_.clear();
+    skinCluster_.Reset();
     fallbackCombinedVertexResource_.Reset();
     fallbackCombinedVertexCount_ = 0;
     auto m = engine_ ? engine_->GetObjModelManager()->Resolve(modelHandle_) : nullptr;
@@ -230,8 +236,13 @@ void AnimatedMeshObject::Draw() {
         (std::memcmp(&lastViewMatrix_, &activeCam->GetViewMatrix(), sizeof(Irufemi::Matrix4x4)) != 0 ||
          std::memcmp(&lastProjectionMatrix_, &activeCam->GetPerspectiveFovMatrix(), sizeof(Irufemi::Matrix4x4)) != 0);
 
-    if (isDirtyBuffer_[BaseResource::GetDirectXCommon()->GetFrameIndex()] || cameraChanged) {
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    if (isDirtyBuffer_[frameIndex] || cameraChanged) {
         Update(currentPose_);
+    } else if (!m->cpuModel->skinClusterData.empty()) {
+        // Update() がスキップされるフレーム（フェードイン中等）でも今フレーム用の
+        // skinnedVertexResource[frameIndex] が ComputePass で確実に更新・状態遷移されるよう登録
+        engine_->GetDrawManager()->RegisterComputeTask(this);
     }
 
     SyncBeforeDraw();
@@ -241,13 +252,13 @@ void AnimatedMeshObject::Draw() {
     for (size_t i = 0; i < meshResources_.size(); ++i) {
         auto& res = meshResources_[i];
         if (!m->cpuModel->skinClusterData.empty()) {
-            drawVbvs_[i] = skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_];
+            drawVbvs_[i] = skinCluster_.skinnedVertexBufferView[frameIndex];
             drawVbvs_[i].BufferLocation += vertexOffset * sizeof(VertexData);
             drawVbvs_[i].SizeInBytes = static_cast<UINT>(m->cpuModel->meshes[i].vertices.size() * sizeof(VertexData));
 
             engine_->GetDrawManager()->SubmitStandard3D(
                 res.get(), &drawVbvs_[i], castShadows_,
-                skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
+                skinCluster_.skinnedVertexResource[frameIndex].Get());
 
             vertexOffset += static_cast<uint32_t>(m->cpuModel->meshes[i].vertices.size());
         } else {
@@ -261,18 +272,19 @@ void AnimatedMeshObject::DrawOutlineMask() {
     if (!m || !engine_ || !engine_->GetDrawManager() || meshResources_.empty() || isCulled_) {
         return;
     }
+    uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
     uint32_t vertexOffset = 0;
     outlineVbvs_.resize(meshResources_.size());
     for (size_t i = 0; i < meshResources_.size(); ++i) {
         auto& res = meshResources_[i];
         if (!m->cpuModel->skinClusterData.empty()) {
-            outlineVbvs_[i] = skinCluster_.skinnedVertexBufferView[lastSkinnedFrameIndex_];
+            outlineVbvs_[i] = skinCluster_.skinnedVertexBufferView[frameIndex];
             outlineVbvs_[i].BufferLocation += vertexOffset * sizeof(VertexData);
             outlineVbvs_[i].SizeInBytes =
                 static_cast<UINT>(m->cpuModel->meshes[i].vertices.size() * sizeof(VertexData));
 
             engine_->GetDrawManager()->SubmitOutlineMask(
-                res.get(), &outlineVbvs_[i], skinCluster_.skinnedVertexResource[lastSkinnedFrameIndex_].Get());
+                res.get(), &outlineVbvs_[i], skinCluster_.skinnedVertexResource[frameIndex].Get());
 
             vertexOffset += static_cast<uint32_t>(m->cpuModel->meshes[i].vertices.size());
         } else {

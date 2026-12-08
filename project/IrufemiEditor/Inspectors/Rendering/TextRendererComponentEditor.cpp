@@ -164,12 +164,12 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(
                 actionManager, &scale,
-                std::function<void(const float&)>([comp](const float& v) { comp->SetBaseScale(v); }));
+                [comp](float v) { comp->SetBaseScale(v); });
             ComponentUIHelpers::DrawPropertyResetButton("##ScaleReset", scale != 100.0f, [&]() {
                 float oldS = comp->GetBaseScale();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldS, 100.0f,
-                    std::function<void(const float&)>([comp](const float& v) { comp->SetBaseScale(v); }));
+                    [comp](float v) { comp->SetBaseScale(v); });
             });
 
             // Color
@@ -201,13 +201,13 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             if (ImGui::Checkbox("##TopMost", &isTopMost)) {
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, comp->IsTopMost(), isTopMost,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", isTopMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldTopMost, false,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             ComponentUIHelpers::EndPropertyTable();

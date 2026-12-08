@@ -79,30 +79,11 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 }
             }
 
-            if (ImGui::BeginDragDropTarget()) {
-                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
-                    std::string droppedPathStr = static_cast<const char*>(payload->Data);
-                    std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
-                    std::string ext = droppedPath.extension().string();
-                    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-
-                    if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".dds" || ext == ".tga") {
-                        std::string newTexName = droppedPathStr;
-                        std::replace(newTexName.begin(), newTexName.end(), '\\', '/');
-                        std::string lowerPath = newTexName;
-                        std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), ::tolower);
-                        if (lowerPath.find("resources/texture/") == 0) {
-                            newTexName = newTexName.substr(18); // length of "resources/texture/"
-                        } else if (lowerPath.find("resources/") == 0) {
-                            newTexName = newTexName.substr(10);
-                        }
-                        std::string oldTex = comp->GetTexturePath();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldTex, newTexName,
-                                                            std::function<void(const std::string&)>(
-                                                                [comp](const std::string& v) { comp->SetTexture(v); }));
-                    }
-                }
-                ImGui::EndDragDropTarget();
+            if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath(
+                    {".png", ".jpg", ".jpeg", ".dds", ".tga"}, {"resources/texture/", "resources/"})) {
+                std::string oldTex = comp->GetTexturePath();
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTex, *newTexName,
+                                                    [comp](const std::string& v) { comp->SetTexture(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton(
                 "##TexReset", !comp->GetTexturePath().empty() && comp->GetTexturePath() != "whiteTexture.png", [&]() {
@@ -119,13 +100,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             if (ImGui::Checkbox("##TopMost", &isTopMost)) {
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, comp->IsTopMost(), isTopMost,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", isTopMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldTopMost, false,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             bool isFlipX = comp->IsFlipX();
@@ -135,13 +116,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             if (ImGui::Checkbox("##Flip X", &isFlipX)) {
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, comp->IsFlipX(), isFlipX,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetFlipX(v); }));
+                    [comp](bool v) { comp->SetFlipX(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##FlipXReset", isFlipX, [&]() {
                 bool oldFlipX = comp->IsFlipX();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldFlipX, false,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetFlipX(v); }));
+                    [comp](bool v) { comp->SetFlipX(v); });
             });
 
             bool isFlipY = comp->IsFlipY();
@@ -151,13 +132,13 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
             if (ImGui::Checkbox("##Flip Y", &isFlipY)) {
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, comp->IsFlipY(), isFlipY,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetFlipY(v); }));
+                    [comp](bool v) { comp->SetFlipY(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##FlipYReset", isFlipY, [&]() {
                 bool oldFlipY = comp->IsFlipY();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldFlipY, false,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetFlipY(v); }));
+                    [comp](bool v) { comp->SetFlipY(v); });
             });
 
             ImGui::TableNextRow();

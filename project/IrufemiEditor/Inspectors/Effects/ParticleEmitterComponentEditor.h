@@ -14,9 +14,9 @@ struct SkeletonData;
 
 class ParticleEmitterComponentEditor : public IComponentEditor {
 public:
-    void Draw(Component* component, EditorActionManager* actionManager) override;
-    void OnDrawGizmos(Component* component, IrufemiEngine* engine) override;
-    bool OnSceneViewGUI(Component* component, IrufemiEngine* engine, EditorActionManager* actionManager,
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
+    void OnDrawGizmos(Irufemi::Component* component, IrufemiEngine* engine) override;
+    bool OnSceneViewGUI(Irufemi::Component* component, IrufemiEngine* engine, EditorActionManager* actionManager,
                         const SceneViewGUIContext& ctx) override;
 
 private:

@@ -139,7 +139,7 @@ private:
     bool isResourceInitialized_ = false;
 
     std::unordered_map<uint64_t, std::shared_ptr<MeshSamplingRegion>> samplingRegionCache_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> fallbackCombinedVertexResource_;
+    DeferredResource fallbackCombinedVertexResource_;
     uint32_t fallbackCombinedVertexCount_ = 0;
 };
 

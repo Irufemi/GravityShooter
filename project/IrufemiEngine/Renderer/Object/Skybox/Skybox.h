@@ -15,6 +15,7 @@
 #include <array>
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/ConstantBuffer.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include "Core/System/ResourceHandle.h"
 
 // 前方宣言
@@ -127,14 +128,14 @@ private: // メンバ変数(resource)
     Irufemi::VertexData* vertexData_ = nullptr;
     // 頂点データバッファ
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
+    DeferredResource vertexResource_ = nullptr;
 
     /// index
     std::vector<uint32_t> indexDataList_{};
     uint32_t* indexData_ = nullptr;
     // 頂点インデックスバッファ
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
-    Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_ = nullptr;
+    DeferredResource indexResource_ = nullptr;
 
     /// Irufemi::Transform
     // transform(scale,rotate,translate)

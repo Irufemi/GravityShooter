@@ -9,6 +9,7 @@
 #include "Framework/Component/Utility/LifetimeComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/Scene/BaseScene.h"
+#include "Framework/Scene/SceneSerializer.h"
 #include "Core/Utility/Log.h"
 
 EffectManagerComponent::EffectManagerComponent() {
@@ -58,6 +59,9 @@ Irufemi::ObjectPool<Irufemi::GameObject>* EffectManagerComponent::GetOrCreatePoo
     if (prefabPath.empty()) {
         return nullptr;
     }
+
+    // 遅延生成プールでもプレハブおよび依存アセットをロード画面中に先行ロード
+    Irufemi::SceneSerializer::PreloadPrefab(prefabPath, gameObject_ ? gameObject_->GetScene() : nullptr);
 
     int poolCapacity = (effectKey == "Hit")              ? maxHitEffects_
                        : (effectKey == "BossExplosion")  ? maxBossExplosions_

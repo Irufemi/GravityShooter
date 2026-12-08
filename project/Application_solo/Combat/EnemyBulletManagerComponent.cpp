@@ -6,6 +6,7 @@
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
 #include "Framework/Component/Collider/SphereColliderComponent.h"
 #include "Physics/CollisionManager.h"
+#include "Resource/Model/ModelManager.h"
 #include "Core/System/IrufemiEngine.h"
 
 EnemyBulletManagerComponent::EnemyBulletManagerComponent() {
@@ -29,6 +30,14 @@ void EnemyBulletManagerComponent::Start() {
 void EnemyBulletManagerComponent::OnDestroy() {
     if (instance_ == this) {
         instance_ = nullptr;
+    }
+    if (bulletModelHandle_.IsValid()) {
+        if (auto engine = GetEngine()) {
+            if (auto mm = engine->GetObjModelManager()) {
+                mm->ReleaseModel(bulletModelHandle_);
+            }
+        }
+        bulletModelHandle_ = {};
     }
     bulletPool_.reset();
 }
@@ -65,6 +74,15 @@ void EnemyBulletManagerComponent::WarmupPool() {
     auto initialScene = gameObject_->GetScene();
     if (!initialScene) {
         return;
+    }
+
+    // ObjectPool の遅延生成（initialPrewarm = 0）運用でも、モデルだけはロード画面中に非同期先行ロードしておく
+    if (!bulletModelPath_.empty() && !bulletModelHandle_.IsValid()) {
+        if (auto engine = GetEngine()) {
+            if (auto mm = engine->GetObjModelManager()) {
+                bulletModelHandle_ = mm->LoadModel(bulletModelPath_);
+            }
+        }
     }
 
     // ラムダ式内では scene ポインタをキャプチャせず、gameObject_ から最新の有効なシーンを取得する（ダングリング防止）

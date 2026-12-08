@@ -6,6 +6,7 @@
 #include <string>
 #include "Core/Math/Vector4.h"
 #include "RHI/DirectX12/DescriptorAllocator.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 namespace Irufemi {
 
@@ -100,7 +101,7 @@ public:
     }
 
 private:
-    Microsoft::WRL::ComPtr<ID3D12Resource> resource_;
+    DeferredResource resource_;
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle_{};
     D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE imGuiSrvHandleGPU_{};

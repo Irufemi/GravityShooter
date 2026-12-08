@@ -5,6 +5,6 @@
 
 class MeshRendererComponentEditor : public IComponentEditor {
 public:
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 #endif // EditorMode

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cassert>
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 namespace Irufemi {
 
@@ -16,13 +17,6 @@ public:
     ConstantBuffer() = default;
     ~ConstantBuffer() {
         Unmap();
-        if (dxCommon_) {
-            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-                if (resources_[i]) {
-                    dxCommon_->ReleaseAfterFence(resources_[i]);
-                }
-            }
-        }
     }
 
     ConstantBuffer(const ConstantBuffer&) = delete;
@@ -37,13 +31,6 @@ public:
     ConstantBuffer& operator=(ConstantBuffer&& other) noexcept {
         if (this != &other) {
             Unmap();
-            if (dxCommon_) {
-                for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-                    if (resources_[i]) {
-                        dxCommon_->ReleaseAfterFence(resources_[i]);
-                    }
-                }
-            }
             resources_ = std::move(other.resources_);
             mappedData_ = other.mappedData_;
             dxCommon_ = other.dxCommon_;
@@ -137,7 +124,7 @@ private:
     }
 
 private:
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kMaxFramesInFlight> resources_;
+    std::array<DeferredResource, kMaxFramesInFlight> resources_;
     std::array<T*, kMaxFramesInFlight> mappedData_ = {nullptr};
     DirectXCommon* dxCommon_ = nullptr;
 };

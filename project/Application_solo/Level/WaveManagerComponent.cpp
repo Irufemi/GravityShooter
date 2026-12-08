@@ -18,6 +18,7 @@
 #include "Audio/AudioManager.h"
 #include "Audio/SoundHelper.h"
 #include <filesystem>
+#include <unordered_set>
 
 WaveManagerComponent::WaveManagerComponent() {
     // デフォルトハンドラの登録（コンポーネント自身のストラテジーとして自己完結カプセル化）
@@ -36,7 +37,6 @@ void WaveManagerComponent::OnRegisterProperties() {
 
 void WaveManagerComponent::Deserialize(const nlohmann::json& j) {
     Irufemi::Component::Deserialize(j);
-    ReloadLevelData();
 }
 
 void WaveManagerComponent::Initialize() {
@@ -63,11 +63,14 @@ void WaveManagerComponent::PreloadWaveAssets() {
     auto audioManager = engine->GetAudioManager();
     auto enemySpawner = GetEnemySpawner();
 
+    std::unordered_set<std::string> preloadedTracks;
+    std::unordered_set<std::string> preloadedPrefabs;
+
     for (const auto& ev : allEvents_) {
         // 1. PlayBGM イベントの先行ロード（戦闘中のファイル探索・デコードを完全排除）
         if (ev.eventType == "PlayBGM" && audioManager) {
             std::string track = ev.parameters.value("Track", ev.parameters.value("track", ""));
-            if (!track.empty()) {
+            if (!track.empty() && preloadedTracks.insert(track).second) {
                 namespace fs = std::filesystem;
                 const std::vector<std::string> searchDirs = {"resources/audio/BGM/", "resources/audio/",
                                                              "resources/audio/SE/"};
@@ -118,7 +121,7 @@ void WaveManagerComponent::PreloadWaveAssets() {
             if (prefab.empty()) {
                 prefab = ev.parameters.value("enemyPrefab", "");
             }
-            if (!prefab.empty()) {
+            if (!prefab.empty() && preloadedPrefabs.insert(prefab).second) {
                 enemySpawner->PreloadPrefab(prefab);
             }
         }

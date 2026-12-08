@@ -3,6 +3,8 @@
 #ifdef EditorMode
 #include <memory>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -14,10 +16,6 @@
 #include "Framework/Component/Collider/SphereColliderComponent.h"
 #include "Framework/Component/Collider/AABBColliderComponent.h"
 #include "Framework/Component/Collider/OBBColliderComponent.h"
-
-using Irufemi::ColliderComponent;
-using Irufemi::Component;
-using Irufemi::GameObject;
 
 namespace Irufemi::Editor::UI {
 
@@ -273,6 +271,15 @@ bool DrawPrefabHeaderBanner(const std::string& prefabPath, std::shared_ptr<GameO
  * @return コンポーネントが削除された場合 true（呼び出し元は直ちに描画を終了すべき）
  */
 bool DrawComponentContextMenu(Component* comp, EditorActionManager* actionManager);
+
+/**
+ * @brief ImGui ドラッグ＆ドロップターゲットを受け付け、拡張子検証とプレフィックス除去を行ったアセットパスを返す
+ * @param[in] allowedExtensions 許可する小文字拡張子一覧（例: {".png", ".jpg"}）
+ * @param[in] stripPrefixes 先頭から除去する相対プレフィックス一覧（例: {"resources/texture/", "resources/"}）
+ * @return 条件に合致するアセットがドロップされた場合は正規化済みパス文字列、それ以外は std::nullopt
+ */
+std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const char*> allowedExtensions,
+                                                  std::initializer_list<const char*> stripPrefixes = {});
 
 } // namespace Irufemi::Editor::UI
 

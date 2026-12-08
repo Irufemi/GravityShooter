@@ -11,6 +11,7 @@
 #include "Combat/BossBulletManagerComponent.h"
 #include "Renderer/System/Core/BaseModel.h"
 #include "Framework/Scene/BaseScene.h"
+#include "Framework/Scene/SceneSerializer.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "RailMechanics/SplineFollowerComponent.h"
 
@@ -220,6 +221,9 @@ void DroneManagerComponent::WarmupPool() {
     if (dronePool_ || !gameObject_ || dronePrefabPath_.empty()) {
         return;
     }
+
+    // 遅延生成プールでもプレハブおよび依存アセットをロード画面中に先行ロード
+    Irufemi::SceneSerializer::PreloadPrefab(dronePrefabPath_, gameObject_->GetScene());
 
     auto factory = [this]() {
         auto obj = GetGameObject()->Instantiate(dronePrefabPath_);

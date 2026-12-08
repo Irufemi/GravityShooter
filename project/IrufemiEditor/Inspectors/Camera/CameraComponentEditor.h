@@ -18,7 +18,7 @@ public:
     CameraComponentEditor();
     ~CameraComponentEditor() override;
 
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 
 private:
     std::unique_ptr<Irufemi::Line3DBatch> debugLineBatch_;

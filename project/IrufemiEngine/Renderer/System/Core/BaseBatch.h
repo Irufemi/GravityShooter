@@ -8,6 +8,7 @@
 #include <d3d12.h>
 #include <array>
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "Renderer/Data/Material.h"
 #include "Core/Math/Math.h"
@@ -413,7 +414,7 @@ protected:
     bool hasCustomColor_ = false;
     Irufemi::ResourceHandle textureHandle_{};
 
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> instanceBuffer_{};
+    std::array<DeferredResource, Irufemi::kMaxFramesInFlight> instanceBuffer_{};
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> instancingSrvCPU_{};
     std::array<D3D12_GPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> instancingSrvGPU_{};
     std::array<uint32_t, Irufemi::kMaxFramesInFlight> instancingSrvIndex_{};
@@ -432,7 +433,7 @@ protected:
     uint32_t visibleInstanceCount_ = 0;
 
     // --- GPU Culling Resources ---
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> outputInstanceBuffer_{};
+    std::array<DeferredResource, Irufemi::kMaxFramesInFlight> outputInstanceBuffer_{};
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> outputInstanceSrvCPU_{};
     std::array<D3D12_GPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> outputInstanceSrvGPU_{};
     std::array<uint32_t, Irufemi::kMaxFramesInFlight> outputInstanceSrvIndex_{};
@@ -441,14 +442,14 @@ protected:
     std::array<D3D12_GPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> outputInstanceUavGPU_{};
     std::array<uint32_t, Irufemi::kMaxFramesInFlight> outputInstanceUavIndex_{};
 
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> indirectCommandBuffer_{};
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> indirectCommandUploadBuffer_{};
+    std::array<DeferredResource, Irufemi::kMaxFramesInFlight> indirectCommandBuffer_{};
+    std::array<DeferredResource, Irufemi::kMaxFramesInFlight> indirectCommandUploadBuffer_{};
 
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> indirectCommandUavCPU_{};
     std::array<D3D12_GPU_DESCRIPTOR_HANDLE, Irufemi::kMaxFramesInFlight> indirectCommandUavGPU_{};
     std::array<uint32_t, Irufemi::kMaxFramesInFlight> indirectCommandUavIndex_{};
 
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, Irufemi::kMaxFramesInFlight> cullingDataBuffer_{};
+    std::array<DeferredResource, Irufemi::kMaxFramesInFlight> cullingDataBuffer_{};
 
     uint32_t lastUpdateFrameIndex_ = 0;
     bool isDirty_ = true;

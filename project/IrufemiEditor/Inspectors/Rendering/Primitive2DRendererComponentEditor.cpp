@@ -33,17 +33,15 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##Shape Type", &typeIndex, typeNames, IM_ARRAYSIZE(typeNames))) {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex,
-                                                    std::function<void(const int&)>([comp](const int& v) {
-                                                        comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
-                                                    }));
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int v) {
+                    comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
+                });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", typeIndex != 0, [&]() {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0,
-                                                    std::function<void(const int&)>([comp](const int& v) {
-                                                        comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
-                                                    }));
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int v) {
+                    comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
+                });
             });
 
             Irufemi::Primitive2DType type = static_cast<Irufemi::Primitive2DType>(typeIndex);
@@ -102,12 +100,12 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::CheckUndoRedoDrag(
                     actionManager, &sub,
-                    std::function<void(const int&)>([comp](const int& v) { comp->SetSubdivision(v); }));
+                    [comp](int v) { comp->SetSubdivision(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", sub != 32, [&]() {
                     int oldSub = comp->GetSubdivision();
                     ComponentUIHelpers::PushInstantUndo(
                         actionManager, oldSub, 32,
-                        std::function<void(const int&)>([comp](const int& v) { comp->SetSubdivision(v); }));
+                        [comp](int v) { comp->SetSubdivision(v); });
                 });
             } break;
             default:
@@ -128,12 +126,12 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::CheckUndoRedoDrag(
                     actionManager, &thick,
-                    std::function<void(const float&)>([comp](const float& v) { comp->SetThickness(v); }));
+                    [comp](float v) { comp->SetThickness(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##ThicknessReset", thick != 1.0f, [&]() {
                     float oldT = comp->GetThickness();
                     ComponentUIHelpers::PushInstantUndo(
                         actionManager, oldT, 1.0f,
-                        std::function<void(const float&)>([comp](const float& v) { comp->SetThickness(v); }));
+                        [comp](float v) { comp->SetThickness(v); });
                 });
             } break;
             default:
@@ -157,13 +155,13 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
             if (ImGui::Checkbox("##TopMost", &topMost)) {
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, comp->IsTopMost(), topMost,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", topMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldTopMost, false,
-                    std::function<void(const bool&)>([comp](const bool& v) { comp->SetTopMost(v); }));
+                    [comp](bool v) { comp->SetTopMost(v); });
             });
 
             // Color
@@ -225,32 +223,11 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 }
                 ImGui::PopItemWidth();
 
-                if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
-                        std::string droppedPathStr = static_cast<const char*>(payload->Data);
-                        std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
-                        std::string ext = droppedPath.extension().string();
-                        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-
-                        if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".dds" || ext == ".tga") {
-                            std::string newTexName = droppedPathStr;
-                            std::replace(newTexName.begin(), newTexName.end(), '\\', '/');
-                            std::string lowerPath = newTexName;
-                            std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), ::tolower);
-                            if (lowerPath.find("resources/texture/") == 0) {
-                                newTexName = newTexName.substr(18);
-                            } else if (lowerPath.find("resources/") == 0) {
-                                newTexName = newTexName.substr(10);
-                            }
-
-                            std::string oldTex = comp->GetTexture();
-                            ComponentUIHelpers::PushInstantUndo(
-                                actionManager, oldTex, newTexName,
-                                std::function<void(const std::string&)>(
-                                    [comp](const std::string& v) { comp->SetTexture(v); }));
-                        }
-                    }
-                    ImGui::EndDragDropTarget();
+                if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath(
+                        {".png", ".jpg", ".jpeg", ".dds", ".tga"}, {"resources/texture/", "resources/"})) {
+                    std::string oldTex = comp->GetTexture();
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldTex, *newTexName,
+                                                        [comp](const std::string& v) { comp->SetTexture(v); });
                 }
 
                 ComponentUIHelpers::DrawPropertyResetButton(

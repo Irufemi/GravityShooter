@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/Vector3.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include <cstdint>
 #include <d3d12.h>
 #include <memory>
@@ -73,7 +74,7 @@ struct MeshSamplingFilter {
  * @brief 事前抽出された部位サンプリング用頂点インデックスバッファ（O(1) GPU参照用）
  */
 struct MeshSamplingRegion {
-    Microsoft::WRL::ComPtr<ID3D12Resource> indexBuffer; ///< StructuredBuffer<uint> 用GPUバッファ
+    DeferredResource indexBuffer;                    ///< StructuredBuffer<uint> 用GPUバッファ
     D3D12_GPU_VIRTUAL_ADDRESS gpuVirtualAddress = 0;    ///< Root SRV (t4) バインド用アドレス
     uint32_t sampleCount = 0;                           ///< 条件に一致した頂点数
     uint32_t totalVertexCount = 0;                      ///< モデルの全頂点数

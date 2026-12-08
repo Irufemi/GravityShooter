@@ -10,6 +10,7 @@
 #include <iostream>
 #include <string>
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 namespace Irufemi {
 
@@ -24,13 +25,6 @@ public:
     DynamicConstantBuffer() = default;
     ~DynamicConstantBuffer() {
         Unmap();
-        if (dxCommon_) {
-            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-                if (resources_[i]) {
-                    dxCommon_->ReleaseAfterFence(resources_[i]);
-                }
-            }
-        }
     }
 
     DynamicConstantBuffer(const DynamicConstantBuffer&) = delete;
@@ -191,7 +185,7 @@ private:
         uint32_t index = 0;
     };
 
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kMaxFramesInFlight> resources_;
+    std::array<DeferredResource, kMaxFramesInFlight> resources_;
     std::array<uint8_t*, kMaxFramesInFlight> mappedRawData_ = {nullptr};
     std::vector<uint32_t> freeIndices_;
     std::vector<PendingFree> pendingFree_;

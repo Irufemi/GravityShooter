@@ -2,6 +2,7 @@
 
 #include "Framework/Component/Component.h"
 #include "RHI/DirectX12/ConstantBuffer.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
@@ -74,8 +75,8 @@ private: // メンバ変数
     NebulaSeaParams params_{};
 
     // カメラ追従グリッドメッシュリソース
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexBuffer_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> indexBuffer_;
+    Irufemi::DeferredResource vertexBuffer_;
+    Irufemi::DeferredResource indexBuffer_;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
     uint32_t indexCount_ = 0;

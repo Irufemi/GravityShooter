@@ -1,5 +1,7 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
+#include <atomic>
 
 #include "Resource/Texture/TextureUtility.h"
 #include <string>
@@ -22,6 +24,29 @@
 #include "Core/Profiler/GpuProfiler.h"
 
 namespace Irufemi {
+
+namespace {
+std::atomic<DirectXCommon*> gDeferredReleaseSink{nullptr};
+} // namespace
+
+void DeferredResource::SetReleaseSink(DirectXCommon* dxCommon) noexcept {
+    gDeferredReleaseSink.store(dxCommon, std::memory_order_release);
+}
+
+DirectXCommon* DeferredResource::GetReleaseSink() noexcept {
+    return gDeferredReleaseSink.load(std::memory_order_acquire);
+}
+
+void DeferredResource::Reset() noexcept {
+    if (!resource_) {
+        return;
+    }
+    if (auto* sink = gDeferredReleaseSink.load(std::memory_order_acquire)) {
+        sink->ReleaseAfterFence(std::move(resource_));
+    } else {
+        resource_.Reset();
+    }
+}
 
 ID3D12CommandQueue* DirectXCommon::GetCommandQueue() {
     return commandManager_->GetCommandQueue();
@@ -85,6 +110,9 @@ void DirectXCommon::Finalize() {
         commandManager_->Finalize();
         commandManager_.reset();
     }
+
+    // 以降の破棄では遅延解放キューへ積まず直接解放させる（Finalize 後のダングリング参照防止）
+    DeferredResource::SetReleaseSink(nullptr);
 
     // GPUプロファイラのクエリヒープ・リードバックバッファを解放
     if (gpuProfiler_) {
@@ -151,6 +179,7 @@ void DirectXCommon::Initialize(HWND hwnd, int32_t w, int32_t h) {
     hwnd_ = hwnd;
     clientWidth_ = w;
     clientHeight_ = h;
+    DeferredResource::SetReleaseSink(this);
 
     // 制御用クラスの生成
     fpsController_ = std::make_unique<FrameRateController>();

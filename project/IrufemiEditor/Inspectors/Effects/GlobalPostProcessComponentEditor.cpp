@@ -75,13 +75,13 @@ void GlobalPostProcessComponentEditor::DrawFloatProperty(const char* label, floa
     ImGui::PopItemWidth();
 
     ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &value,
-                                          std::function<void(const float&)>([&value](const float& v) { value = v; }));
+                                          [&value](float v) { value = v; });
 
     std::string resetId = std::string("##Reset") + label;
     ComponentUIHelpers::DrawPropertyResetButton(resetId.c_str(), value != defaultValue, [&]() {
         float oldVal = value;
         ComponentUIHelpers::PushInstantUndo(actionManager, oldVal, defaultValue,
-                                            std::function<void(const float&)>([&value](const float& v) { value = v; }));
+                                            [&value](float v) { value = v; });
     });
 }
 

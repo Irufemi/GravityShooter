@@ -10,6 +10,7 @@
 
 #include "Core/Type/BlendMode.h"
 #include "Core/Utility/JsonUtility.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 namespace Irufemi {
 
@@ -942,7 +943,7 @@ private:
     // ModelAssetOnly モード用の静的モデルキャッシュ
     SkeletonData staticModelSkeletonData_;
     bool hasStaticModelSkeleton_ = false;
-    Microsoft::WRL::ComPtr<ID3D12Resource> staticCombinedVertexResource_;
+    DeferredResource staticCombinedVertexResource_;
     uint32_t staticCombinedVertexCount_ = 0;
     std::shared_ptr<MeshSamplingRegion> staticSamplingRegion_;
     uint64_t staticRegionHash_ = 0;

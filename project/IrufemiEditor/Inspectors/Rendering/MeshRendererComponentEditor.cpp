@@ -78,28 +78,11 @@ void MeshRendererComponentEditor::Draw(Component* component, EditorActionManager
                 ImGui::Text("%s", comp->GetModelName().c_str());
             }
 
-            if (ImGui::BeginDragDropTarget()) {
-                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
-                    std::string droppedPathStr = static_cast<const char*>(payload->Data);
-                    std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
-                    std::string ext = droppedPath.extension().string();
-                    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-
-                    if (ext == ".obj" || ext == ".gltf" || ext == ".fbx" || ext == ".glb") {
-                        std::string newModelName = droppedPathStr;
-                        std::replace(newModelName.begin(), newModelName.end(), '\\', '/');
-                        std::string lowerPath = newModelName;
-                        std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), ::tolower);
-                        if (lowerPath.find("resources/model/") == 0) {
-                            newModelName = newModelName.substr(16);
-                        }
-                        std::string oldModel = comp->GetModelName();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldModel, newModelName,
-                                                            std::function<void(const std::string&)>(
-                                                                [comp](const std::string& v) { comp->LoadModel(v); }));
-                    }
-                }
-                ImGui::EndDragDropTarget();
+            if (auto newModelName = ComponentUIHelpers::AcceptDroppedAssetPath(
+                    {".obj", ".gltf", ".fbx", ".glb"}, {"resources/model/"})) {
+                std::string oldModel = comp->GetModelName();
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldModel, *newModelName,
+                                                    [comp](const std::string& v) { comp->LoadModel(v); });
             }
 
             ComponentUIHelpers::DrawPropertyResetButton("##ModelReset", !comp->GetModelName().empty(), [&]() {

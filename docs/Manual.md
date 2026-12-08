@@ -411,6 +411,42 @@ void DXCommandManager::CreateRenderTargetViews() {
   Log::OutPutLog(std::cerr, "Error: Failed to load file.\n");
   ```
 
+#### GPUリソースの自動遅延解放（`Irufemi::DeferredResource`）
+DirectX 12 では、GPU がまだ参照している `ID3D12Resource` を CPU 側で即座に解放すると `D3D12 ERROR #921 (OBJECT_DELETED_WHILE_STILL_IN_USE)` や `DXGI_ERROR_DEVICE_HUNG` を引き起こします。
+手動でデストラクタごとに `dxCommon->ReleaseAfterFence(...)` を書く方式は解放漏れの原因になるため、**描画パイプラインやコンピュートシェーダーから参照される `ID3D12Resource` をメンバに持つ場合は、生の `ComPtr<ID3D12Resource>` ではなく `Irufemi::DeferredResource` を使用してください**。
+
+- **ヘッダー**: `#include "RHI/DirectX12/DeferredResource.h"`
+- **仕組み**: サイズ 8 バイトの Move-Only RAII ラッパー。デストラクタ・再代入・`Reset()`・`ReleaseAndGetAddressOf()` のいずれの経路でも、現在フレームの GPU フェンス完了後に自動解放されるキューへ安全に委譲されます。
+  ```cpp
+  #include "RHI/DirectX12/DeferredResource.h"
+
+  class MyGpuEffect {
+  private:
+      // デストラクタに手動の ReleaseAfterFence を書く必要はありません
+      Irufemi::DeferredResource vertexBuffer_;
+      Irufemi::DeferredResource constantBuffer_;
+
+  public:
+      void Initialize(DirectXCommon* dxCommon) {
+          // ComPtr<ID3D12Resource> をそのまま代入可能（既存リソースは自動で遅延解放）
+          vertexBuffer_ = dxCommon->CreateBufferResource(sizeof(Vertex) * 64);
+
+          // CreateCommittedResource へ直接渡す場合は ReleaseAndGetAddressOf() を使用
+          HRESULT hr = dxCommon->GetDevice()->CreateCommittedResource(
+              &heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+              D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+              IID_PPV_ARGS(constantBuffer_.ReleaseAndGetAddressOf()));
+          IRUFEMI_ASSERT_HR(hr);
+      }
+
+      // 通常の ComPtr と同様に -> / .Get() / bool 判定が使用可能
+      D3D12_GPU_VIRTUAL_ADDRESS GetCbvAddress() const {
+          return constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
+      }
+  };
+  ```
+  > **注意**: 永続マップ（`Map()`）している定数バッファ等で破棄前に `Unmap()` が必要な場合は、デストラクタ内で `Unmap()` だけを行ってください（その後のメンバ破棄時に `DeferredResource` が自動で遅延解放を行います）。
+
 #### GPUリソースの事前確保（Pre-warming）によるラグ防止
 リアルタイム性が命のゲームにおいて、実行中のテクスチャ読み込みやシェーダー・VRAMバッファの構築（遅延評価）は**画面のカクつき（Hitch / Stutter）を生む最大の原因**となります。一線級のエンジンと同様に、ゲーム開始前の初期化フェーズ（ロード画面や `Start()` のタイミング）で重い処理を強制的に終わらせる**プレウォーム（事前確保）**を徹底してください。
 
@@ -512,6 +548,28 @@ void DXCommandManager::CreateRenderTargetViews() {
   }
   ```
   ※プール対応コンポーネントはゲーム終了時にプールから安全にメモリ解放されるため、手動の解放処理は不要です。
+
+- **遅延生成 `ObjectPool` とアセット事前ロード（`SceneSerializer::PreloadPrefab`）**:
+  `ObjectPool<T>` はロード画面でのメインスレッドブロックを防ぐため、デフォルトで **`initialPrewarm = 0`（初回 `Acquire()` 時のオンデマンド生成）** となっています。
+  そのため、プールを使うマネージャー側で何も事前ロードを行わないと、戦闘中の初回生成時にモデルやプレハブのディスク I/O が走ってしまいます。
+  `Start()` や `WarmupPool()` のタイミングで、必ず以下のいずれかで**アセットの非同期読み込みだけを先行投入**してください（ロード画面の `IsAssetLoading()` が完了を自動待機します）：
+  ```cpp
+  #include "Framework/Scene/SceneSerializer.h"
+
+  void MySpawnerComponent::WarmupPool() {
+      // 1. プレハブをプール運用する場合: テンプレート生成経由でJSON・依存モデル/テクスチャを先行ロード
+      //    （シーンのオブジェクトリストは汚染せず、初回 Instantiate も高速クローンになる）
+      Irufemi::SceneSerializer::PreloadPrefab(prefabPath_, gameObject_->GetScene());
+
+      // 2. モデルパス直指定のプールの場合: ModelManager::LoadModel() で非同期先行ロードしハンドルを保持
+      //    （OnDestroy() で ReleaseModel() する）
+      if (auto engine = GetEngine()) {
+          if (auto mm = engine->GetObjModelManager()) {
+              modelHandle_ = mm->LoadModel(modelPath_);
+          }
+      }
+  }
+  ```
 
 ---
 

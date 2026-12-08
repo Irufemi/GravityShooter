@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer/System/Core/BaseResource.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include <vector>
 #include <wrl.h>
 #include <d3d12.h>
@@ -59,17 +60,17 @@ public:
     }
 
     Microsoft::WRL::ComPtr<ID3D12Resource> GetVertexResource() const {
-        return vertexResource_;
+        return vertexResource_.GetComPtr();
     }
     void SetVertexResource(Microsoft::WRL::ComPtr<ID3D12Resource> res) {
-        vertexResource_ = res;
+        vertexResource_ = std::move(res);
     }
 
     Microsoft::WRL::ComPtr<ID3D12Resource> GetIndexResource() const {
-        return indexResource_;
+        return indexResource_.GetComPtr();
     }
     void SetIndexResource(Microsoft::WRL::ComPtr<ID3D12Resource> res) {
-        indexResource_ = res;
+        indexResource_ = std::move(res);
     }
 
     Irufemi::VertexData* GetVertexData() {
@@ -130,12 +131,12 @@ public:
 protected:
     // --- 頂点バッファ ---
     Irufemi::VertexData* vertexData_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_ = nullptr;
+    DeferredResource vertexResource_ = nullptr;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
 
     // --- インデックスバッファ ---
     uint32_t* indexData_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_ = nullptr;
+    DeferredResource indexResource_ = nullptr;
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
     uint32_t indexCount_ = 0;
 

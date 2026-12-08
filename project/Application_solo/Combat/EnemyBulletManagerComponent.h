@@ -2,6 +2,7 @@
 #include "Framework/Component/Component.h"
 #include "Core/Utility/ObjectPool.h"
 #include "Core/Math/Vector3.h"
+#include "Core/System/ResourceHandle.h"
 #include <memory>
 #include <string>
 
@@ -85,6 +86,7 @@ private:
 
     int maxBullets_ = 64;                                                         //!< プール最大容量
     std::string bulletModelPath_ = "resources/model/EnemyBullet/EnemyBullet.obj"; //!< 弾の3Dモデルパス
+    Irufemi::ResourceHandle bulletModelHandle_;                                   //!< 事前ロードした弾モデルハンドル
     std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>> bulletPool_;        //!< 弾のオブジェクトプール
     bool isWarmedUp_ = false;                                                     //!< 事前ウォームアップ完了フラグ
 };

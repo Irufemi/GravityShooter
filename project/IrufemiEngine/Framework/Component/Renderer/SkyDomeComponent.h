@@ -4,6 +4,7 @@
 #include "Core/Math/Vector4.h"
 #include "Core/Math/Vector2.h"
 #include "Renderer/Data/Material.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <string>
@@ -114,7 +115,7 @@ private:
     Irufemi::Vector2 uvTiling_ = {1.0f, 1.0f};                      ///< UVタイリング
 
     uint32_t textureIndex_ = 0;                                         ///< [Bindless] テクスチャインデックス
-    Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_ = nullptr; ///< マテリアル定数バッファ
+    DeferredResource materialResource_ = nullptr; ///< マテリアル定数バッファ
     Irufemi::Material* mappedMaterialData_ = nullptr;                   ///< マップポインタ
     bool isDirty_ = true;                                               ///< マテリアル定数バッファ同期フラグ
 };

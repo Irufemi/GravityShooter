@@ -667,12 +667,14 @@ void GameObject::Deserialize(const nlohmann::json& j) {
     // シリアライズから復元された＝シーンに保存されている静的オブジェクトである
     SetIsSerializable(true);
 
-    nlohmann::json baseJ = j;
-    if (j.contains("prefabPath")) {
+    const bool hasPrefabBase = j.contains("prefabPath");
+    nlohmann::json prefabBaseStorage;
+    if (hasPrefabBase) {
         sourcePrefabPath_ = j["prefabPath"];
         // プレハブのベースデータを取得
-        baseJ = SceneSerializer::GetPrefabJson(sourcePrefabPath_, scene_);
+        prefabBaseStorage = SceneSerializer::GetPrefabJson(sourcePrefabPath_, scene_);
     }
+    const nlohmann::json& baseJ = hasPrefabBase ? prefabBaseStorage : j;
 
     // まずベース(またはローカル)データから基本情報を復元
     if (baseJ.contains("name")) {
@@ -694,24 +696,26 @@ void GameObject::Deserialize(const nlohmann::json& j) {
         isLocked_ = baseJ["isLocked"];
     }
 
-    // ローカル上書き情報がある場合はそれで上書き
-    if (j.contains("name")) {
-        name_ = j["name"];
-    }
-    if (j.contains("instanceId")) {
-        instanceId_ = j["instanceId"];
-    }
-    if (j.contains("tag")) {
-        tag_ = j["tag"];
-    }
-    if (j.contains("isActive")) {
-        isActive_ = j["isActive"];
-    }
-    if (j.contains("isFolder")) {
-        isFolder_ = j["isFolder"];
-    }
-    if (j.contains("isLocked")) {
-        isLocked_ = j["isLocked"];
+    // プレハブ由来の場合のみ、ローカル上書き情報で上書き
+    if (hasPrefabBase) {
+        if (j.contains("name")) {
+            name_ = j["name"];
+        }
+        if (j.contains("instanceId")) {
+            instanceId_ = j["instanceId"];
+        }
+        if (j.contains("tag")) {
+            tag_ = j["tag"];
+        }
+        if (j.contains("isActive")) {
+            isActive_ = j["isActive"];
+        }
+        if (j.contains("isFolder")) {
+            isFolder_ = j["isFolder"];
+        }
+        if (j.contains("isLocked")) {
+            isLocked_ = j["isLocked"];
+        }
     }
 
     if (baseJ.contains("components")) {
@@ -755,8 +759,8 @@ void GameObject::Deserialize(const nlohmann::json& j) {
                     newComp->Deserialize(cj["data"]);
                 }
 
-                // ローカルの上書き情報があれば反映
-                if (j.contains("components")) {
+                // プレハブ由来の場合のみ、ローカルの上書き情報を反映（非プレハブ時の二重Deserializeを防止）
+                if (hasPrefabBase && j.contains("components")) {
                     for (const auto& localCj : j["components"]) {
                         if (localCj.contains("type") && localCj["type"] == type) {
                             if (localCj.contains("data")) {
@@ -771,8 +775,8 @@ void GameObject::Deserialize(const nlohmann::json& j) {
             }
         }
 
-        // プレハブには存在しないが、ローカルデータで追加された新規コンポーネントを復元
-        if (j.contains("components")) {
+        // プレハブ由来の場合のみ、ローカルデータで追加された新規コンポーネントを復元
+        if (hasPrefabBase && j.contains("components")) {
             for (const auto& localCj : j["components"]) {
                 if (!localCj.contains("type")) {
                     Log::OutPutLog(std::cerr, "[GameObject] Warning: Component in local data missing 'type' field.\n");

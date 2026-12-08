@@ -24,6 +24,7 @@ ParticleObject::~ParticleObject() {
     if (emitterHandle_.IsValid() && gpuParticleManager_) {
         gpuParticleManager_->UnregisterEmitter(emitterHandle_);
     }
+    ClearStaticModelCache();
 }
 
 void ParticleObject::Initialize() {

@@ -1,5 +1,6 @@
 #include "UI/ComponentUIHelpers.h"
 #include "UI/PropertyDrawer.h"
+#include "UI/EditorDragDrop.h"
 
 #ifdef EditorMode
 #include "Core/System/IrufemiEngine.h"
@@ -747,6 +748,45 @@ bool DrawComponentContextMenu(Component* comp, EditorActionManager* actionManage
         return true;
     }
     return false;
+}
+
+std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const char*> allowedExtensions,
+                                                  std::initializer_list<const char*> stripPrefixes) {
+    std::optional<std::string> result;
+    if (ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
+            std::string droppedPathStr = static_cast<const char*>(payload->Data);
+            std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
+            std::string ext = droppedPath.extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+            bool extMatched = (allowedExtensions.size() == 0);
+            for (const char* allowed : allowedExtensions) {
+                if (ext == allowed) {
+                    extMatched = true;
+                    break;
+                }
+            }
+
+            if (extMatched) {
+                std::replace(droppedPathStr.begin(), droppedPathStr.end(), '\\', '/');
+                std::string lowerPath = droppedPathStr;
+                std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                for (const char* prefix : stripPrefixes) {
+                    std::string prefixStr(prefix);
+                    if (lowerPath.rfind(prefixStr, 0) == 0) {
+                        droppedPathStr = droppedPathStr.substr(prefixStr.size());
+                        break;
+                    }
+                }
+                result = std::move(droppedPathStr);
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    return result;
 }
 
 } // namespace Irufemi::Editor::UI

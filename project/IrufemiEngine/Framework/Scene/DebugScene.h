@@ -14,6 +14,7 @@
 #include "Renderer/Object/2D/Primitive/Primitive2DObject.h"
 #include "Engine/Irufemi.h"
 #include "Renderer/Data/LightningParams.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 #include <memory>
 #include <vector>
@@ -131,7 +132,7 @@ private: // メンバ変数(ゲーム)
     // --- 電撃エフェクトデモ ---
     bool isActiveLightningCrawl_ = false;
     std::unique_ptr<Irufemi::Primitive3DObject> lightningCylinder_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Resource> lightningParamsResource_ = nullptr;
+    DeferredResource lightningParamsResource_ = nullptr;
     Irufemi::LightningParams* lightningParamsData_ = nullptr;
 
 private: // メンバ変数(システム)

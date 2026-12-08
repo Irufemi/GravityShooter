@@ -13,7 +13,6 @@ class GameObject;
 class Camera;
 class SkinnedMeshRendererComponent;
 } // namespace Irufemi
-using Irufemi::GameObject;
 class IEditorPanel;
 class EditorActionManager;
 class EditorShortcutManager;
@@ -68,8 +67,8 @@ public:
         return componentEditorRegistry_.get();
     }
 
-    std::shared_ptr<GameObject> GetSelectedObject() const;
-    void SetSelectedObject(std::shared_ptr<GameObject> obj);
+    std::shared_ptr<Irufemi::GameObject> GetSelectedObject() const;
+    void SetSelectedObject(std::shared_ptr<Irufemi::GameObject> obj);
     void ClearSelectedObject();
 
     PlayState GetPlayState() const {
@@ -91,7 +90,7 @@ public:
     bool IsPrefabMode() const {
         return editContext_ == EditContext::Prefab;
     }
-    std::shared_ptr<GameObject> GetEditingPrefabRoot() const {
+    std::shared_ptr<Irufemi::GameObject> GetEditingPrefabRoot() const {
         return editingPrefabRoot_;
     }
     const std::string& GetEditingPrefabPath() const {
@@ -203,8 +202,8 @@ private:
     float cameraFrameRadius_ = 2.0f;
     std::string playModeStartSceneName_ = "";
     std::string editingPrefabPath_ = "";
-    std::shared_ptr<GameObject> editingPrefabRoot_ = nullptr;  ///< 編集中のプレハブルートオブジェクト（明示的保持）
-    std::shared_ptr<GameObject> prefabPreviewActor_ = nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
+    std::shared_ptr<Irufemi::GameObject> editingPrefabRoot_ = nullptr; ///< 編集中のプレハブルートオブジェクト（明示的保持）
+    std::shared_ptr<Irufemi::GameObject> prefabPreviewActor_ = nullptr; ///< PrefabMode専用非保存プレビューモデルアクター
     std::string prefabPreviewModelPath_ = "";
     std::string prefabPreviewAnimationPath_ = "";
     bool isPrefabPreviewAnimPlaying_ = true;

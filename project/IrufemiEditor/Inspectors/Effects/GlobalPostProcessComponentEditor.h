@@ -4,11 +4,6 @@
 #include "Core/IComponentEditor.h"
 #include <string>
 
-namespace Irufemi {
-class GlobalPostProcessComponent;
-}
-using Irufemi::GlobalPostProcessComponent;
-
 /**
  * @class GlobalPostProcessComponentEditor
  * @brief GlobalPostProcessComponent の専用エディタ UI
@@ -18,7 +13,7 @@ public:
     GlobalPostProcessComponentEditor() = default;
     ~GlobalPostProcessComponentEditor() override = default;
 
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 
 private:
     void DrawFloatProperty(const char* label, float& value, float defaultValue, float minVal, float maxVal,

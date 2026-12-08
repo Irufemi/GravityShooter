@@ -58,7 +58,7 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
 
     if (auto engine = GetEngine()) {
         if (auto fm = engine->GetFontManager()) {
-            fm->PrecacheTextSync("NotoSansJP-Bold", L"[E] STEAL [E]");
+            fm->PrecacheText("NotoSansJP-Bold", L"[E] STEAL [E]");
         }
     }
 

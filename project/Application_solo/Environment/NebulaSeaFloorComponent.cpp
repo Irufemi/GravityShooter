@@ -24,16 +24,7 @@ constexpr float kGridHalfExtent = 1800.0f; //!< 半径 1800m (全幅 3600m)
 constexpr float kCellSize = (kGridHalfExtent * 2.0f) / static_cast<float>(kGridResolution); //!< 1セルの幅 (約56.25m)
 } // namespace
 
-NebulaSeaFloorComponent::~NebulaSeaFloorComponent() {
-    if (dxCommon_) {
-        if (vertexBuffer_) {
-            dxCommon_->ReleaseAfterFence(std::move(vertexBuffer_));
-        }
-        if (indexBuffer_) {
-            dxCommon_->ReleaseAfterFence(std::move(indexBuffer_));
-        }
-    }
-}
+NebulaSeaFloorComponent::~NebulaSeaFloorComponent() = default;
 
 void NebulaSeaFloorComponent::Initialize() {
     CreateConstantBuffer();

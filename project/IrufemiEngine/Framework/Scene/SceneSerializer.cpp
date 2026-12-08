@@ -114,6 +114,17 @@ std::shared_ptr<GameObject> SceneSerializer::LoadPrefab(const std::string& filep
     return pm->Instantiate(filepath);
 }
 
+bool SceneSerializer::PreloadPrefab(const std::string& filepath, IScene* scene) {
+    if (filepath.empty()) {
+        return false;
+    }
+    auto* pm = GetEffectivePrefabManager(scene);
+    if (!pm) {
+        return false;
+    }
+    return pm->GetTemplate(filepath) != nullptr;
+}
+
 void SceneSerializer::ClearCache() {
     if (prefabManager_) {
         prefabManager_->ClearCache();

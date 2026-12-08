@@ -7,6 +7,7 @@
 #include <random>
 #include <array>
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
@@ -188,7 +189,7 @@ private:
     size_t maxInstances_ = 65535;
 
     // インスタンシング用 StructuredBuffer と SRV
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kMaxFramesInFlight> instanceBuffer_;
+    std::array<DeferredResource, kMaxFramesInFlight> instanceBuffer_;
     std::array<InstanceData*, kMaxFramesInFlight> instanceData_{};
     std::array<uint32_t, kMaxFramesInFlight> instanceCapacity_{};
 

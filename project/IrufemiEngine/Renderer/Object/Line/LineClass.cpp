@@ -139,7 +139,7 @@ void Line3DBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
 
         HRESULT hr = dx_->GetDevice()->CreateCommittedResource(
             &heapProps, D3D12_HEAP_FLAG_NONE, &resDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-            IID_PPV_ARGS(instanceBuffer_[frameIndex].GetAddressOf()));
+            IID_PPV_ARGS(instanceBuffer_[frameIndex].ReleaseAndGetAddressOf()));
         if (FAILED(hr)) {
             instanceBuffer_[frameIndex].Reset();
             instanceCapacity_[frameIndex] = 0;

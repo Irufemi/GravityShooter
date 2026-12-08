@@ -37,27 +37,27 @@ void GameScene::Initialize(IrufemiEngine* engine) {
             const std::string hudFontId = "NotoSansJP-Bold";
             const std::string resultFontId = "toro_glitch";
 
-            // 1. 操作ガイドHUD（日本語・記号）- NotoSansJP
-            fm->PrecacheTextSync(hudFontId, L"// FCS CONTROLS: 操作システム");
-            fm->PrecacheTextSync(hudFontId,
-                                 L"[E / LT] ガレキ引寄    [右クリック / RB] ロックオン    [左クリック / RT] 一斉射撃");
-            fm->PrecacheTextSync(hudFontId,
-                                 L"[R / B]  ロック解除    [WASD / Lスティック] 機体移動    [ESC / START] ポーズ");
+            // 1. 操作ガイドHUD（日本語・記号）- NotoSansJP（非同期並列プリキャッシュ）
+            fm->PrecacheText(hudFontId, L"// FCS CONTROLS: 操作システム");
+            fm->PrecacheText(hudFontId,
+                             L"[E / LT] ガレキ引寄    [右クリック / RB] ロックオン    [左クリック / RT] 一斉射撃");
+            fm->PrecacheText(hudFontId,
+                             L"[R / B]  ロック解除    [WASD / Lスティック] 機体移動    [ESC / START] ポーズ");
 
             // 2. スコアHUD & ポップアップ & プレイヤーHUD - NotoSansJP
-            fm->PrecacheTextSync(hudFontId, L"// DATA: SCORE 0123456789 KILLS: +pts CHAIN x HIT!!");
-            fm->PrecacheTextSync(hudFontId, L"// HULL INTEGRITY DEBRIS % (0123456789/10)");
-            fm->PrecacheTextSync(hudFontId,
-                                 L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
+            fm->PrecacheText(hudFontId, L"// DATA: SCORE 0123456789 KILLS: +pts CHAIN x HIT!!");
+            fm->PrecacheText(hudFontId, L"// HULL INTEGRITY DEBRIS % (0123456789/10)");
+            fm->PrecacheText(hudFontId,
+                             L"// SINGULARITY CORE : SHIELD ACTIVE CORE EXPOSED VULNERABLE HP [STRIP TO]");
 
             // 3. リザルト画面 & ゲームオーバー - toro_glitch
-            fm->PrecacheTextSync(resultFontId,
-                                 L"STAGE CLEAR GAME OVER Press SPACE to Return MISSION RESULT FINAL EVALUATION");
-            fm->PrecacheTextSync(resultFontId, L"RANK: S A B C D [SYS: ONLINE]");
-            fm->PrecacheTextSync(
+            fm->PrecacheText(resultFontId,
+                             L"STAGE CLEAR GAME OVER Press SPACE to Return MISSION RESULT FINAL EVALUATION");
+            fm->PrecacheText(resultFontId, L"RANK: S A B C D [SYS: ONLINE]");
+            fm->PrecacheText(
                 resultFontId,
                 L"[01] TOTAL SCORE [02] ENEMIES DESTROYED [03] DEBRIS SHATTERED [04] MAX COMBO [05] CLEAR TIME");
-            fm->PrecacheTextSync(resultFontId, L"0123456789:.,/%+-");
+            fm->PrecacheText(resultFontId, L"0123456789:.,/%+-");
         }
     }
 

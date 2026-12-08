@@ -9,6 +9,7 @@
 #include "Resource/Model/Data/VertexInfluence.h"
 #include "Resource/Model/Data/WellForGPU.h"
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "RHI/DirectX12/DeferredResource.h"
 
 namespace Irufemi {
 
@@ -33,7 +34,7 @@ struct SkinCluster {
     std::vector<Irufemi::Matrix4x4> inverseBindPoseMatrices;
 
     /** @brief 頂点ごとの影響ボーンインデックスとウェイトを保持するGPUリソース */
-    Microsoft::WRL::ComPtr<ID3D12Resource> influenceResource;
+    DeferredResource influenceResource;
 
     /** @brief 上記リソースの頂点バッファビュー */
     D3D12_VERTEX_BUFFER_VIEW influenceBufferView;
@@ -42,7 +43,7 @@ struct SkinCluster {
     std::span<VertexInfluence> mappedInfluence;
 
     /** @brief スキニング行列パレット用のバッファリソース（フレームバッファごとの配列） */
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kMaxFramesInFlight> paletteResource;
+    std::array<DeferredResource, kMaxFramesInFlight> paletteResource;
 
     /** @brief マップされた行列パレットデータのスパン */
     std::array<std::span<WellForGPU>, kMaxFramesInFlight> mappedPalette;
@@ -51,20 +52,38 @@ struct SkinCluster {
     std::array<std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE>, kMaxFramesInFlight>
         paletteSrvHandle;
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> inputVertexResource;
+    DeferredResource inputVertexResource;
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> inputVertexSrvHandle;
 
     // コンピュートシェーダー用リソース
-    Microsoft::WRL::ComPtr<ID3D12Resource> skinningInformationResource;
+    DeferredResource skinningInformationResource;
     SkinningInformation* mappedSkinningInformation = nullptr;
 
-    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kMaxFramesInFlight> skinnedVertexResource;
+    std::array<DeferredResource, kMaxFramesInFlight> skinnedVertexResource;
     std::array<D3D12_VERTEX_BUFFER_VIEW, kMaxFramesInFlight> skinnedVertexBufferView;
     std::array<std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE>, kMaxFramesInFlight>
         skinnedVertexSrvHandle;
     std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE> influenceSrvHandle;
     std::array<std::pair<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE>, kMaxFramesInFlight>
         skinnedVertexUavHandle;
+
+    /**
+     * @brief 保持しているすべてのGPUリソースをリセット（DeferredResource により自動遅延解放）
+     */
+    void Reset() {
+        influenceResource.Reset();
+        for (auto& res : paletteResource) {
+            res.Reset();
+        }
+        inputVertexResource.Reset();
+        skinningInformationResource.Reset();
+        for (auto& res : skinnedVertexResource) {
+            res.Reset();
+        }
+        mappedInfluence = {};
+        mappedPalette = {};
+        mappedSkinningInformation = nullptr;
+    }
 };
 
 } // namespace Irufemi

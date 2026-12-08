@@ -5,17 +5,17 @@
 
 class AABBColliderComponentEditor : public IComponentEditor {
 public:
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 
 class OBBColliderComponentEditor : public IComponentEditor {
 public:
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 
 class SphereColliderComponentEditor : public IComponentEditor {
 public:
-    void Draw(Component* component, EditorActionManager* actionManager) override;
+    void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 
 #endif // EditorMode

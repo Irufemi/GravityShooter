@@ -6,10 +6,6 @@
 #include <unordered_map>
 #include "Framework/Component/Component.h"
 
-using Irufemi::Component;
-using Irufemi::ComponentProperty;
-using Irufemi::ComponentPropertyType;
-
 class EditorActionManager;
 
 /**
@@ -28,8 +24,8 @@ public:
      * @param actionManager エディタ操作（Undo/Redo）マネージャ
      * @return 値が変更されたかどうか
      */
-    virtual bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* component,
-                      EditorActionManager* actionManager) = 0;
+    virtual bool Draw(const std::string& hiddenName, const Irufemi::ComponentProperty& prop,
+                      Irufemi::Component* component, EditorActionManager* actionManager) = 0;
 };
 
 /**
@@ -43,18 +39,18 @@ public:
     /**
      * @brief 指定したプロパティ型に Drawer を登録する
      */
-    void RegisterDrawer(ComponentPropertyType type, std::unique_ptr<IPropertyDrawer> drawer);
+    void RegisterDrawer(Irufemi::ComponentPropertyType type, std::unique_ptr<IPropertyDrawer> drawer);
 
     /**
      * @brief 指定したプロパティ型に対応する Drawer を取得する
      */
-    IPropertyDrawer* GetDrawer(ComponentPropertyType type) const;
+    IPropertyDrawer* GetDrawer(Irufemi::ComponentPropertyType type) const;
 
 private:
     PropertyDrawerRegistry();
     void RegisterDefaultDrawers();
 
-    std::unordered_map<ComponentPropertyType, std::unique_ptr<IPropertyDrawer>> drawers_;
+    std::unordered_map<Irufemi::ComponentPropertyType, std::unique_ptr<IPropertyDrawer>> drawers_;
 };
 
 #endif

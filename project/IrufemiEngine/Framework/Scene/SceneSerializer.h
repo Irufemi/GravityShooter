@@ -63,6 +63,16 @@ public:
     static std::shared_ptr<GameObject> LoadPrefab(const std::string& filepath, IScene* scene = nullptr);
 
     /**
+     * @brief プレハブのJSON・テンプレートおよび依存アセット（モデル・テクスチャ等）を事前ロードする
+     * @details ObjectPool の遅延生成（initialPrewarm = 0）運用時に、ロード画面中でアセットの非同期読み込みだけを
+     *          完了させておくための汎用プリロードAPIです。シーンのオブジェクトリストは汚染しません。
+     * @param filepath プレハブファイルのパス
+     * @param scene 展開先のシーン（任意。指定時はシーンからPrefabManagerを取得）
+     * @return プリロードに成功（テンプレート準備完了）していれば true
+     */
+    static bool PreloadPrefab(const std::string& filepath, IScene* scene = nullptr);
+
+    /**
      * @brief キャッシュされているプレハブのJSONデータをクリアする
      */
     static void ClearCache();
