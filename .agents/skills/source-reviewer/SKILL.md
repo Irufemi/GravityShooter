@@ -19,6 +19,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`01_02`** | **ポリモーフィズム (Polymorphism)** | [01_02_polymorphism.md](references/01_02_polymorphism.md) | 4大成立要件（virtual関数、override、基底ポインタ呼出、virtualデストラクタ）、is-a関係遵守、無理な基底拡張禁止 |
 | **`01_03`** | **State Pattern (状態遷移パターン)** | [01_03_state_pattern.md](references/01_03_state_pattern.md) | 先生・AI診断4大合格要件、switch-caseベタ書き脱却、ポリモーフィズム呼び出し |
 | **`01_04`** | **デザインパターン (Design Patterns)** | [01_04_design_patterns.md](references/01_04_design_patterns.md) | State/Singleton以外の各種パターン活用（Object Pool, Dirty Flag, Observer, Command, Factory等） |
+| **`01_05`** | **UMLクラス図 (UML Class Diagram)** | [01_05_uml_class_diagram.md](references/01_05_uml_class_diagram.md) | 継承（extends）、集約（Aggregation）、コンポジション（Composition）の専用記号の正確な適用、関係性の整合 |
 | **`02_01`** | **データドリブン (Data-driven)** | [02_01_data_driven.md](references/02_01_data_driven.md) | 余分なif-else/switch排除、構造体・データテーブル化、共通初期化・処理の関数化 |
 | **`02_02`** | **調整データの外部ファイル化 (External Data & Tooling)** | [02_02_external_data.md](references/02_02_external_data.md) | 配置・敵出現・ゲームバランス値の外部ファイル化（JSON/CSV）、エディタ/ツールの提供 |
 | **`02_03`** | **関数化 (Functionalization & OAOO)** | [02_03_functionalization.md](references/02_03_functionalization.md) | OAOO原則、コピペ実装の根絶、重複ロジックの関数・ラムダ式抽出 |
