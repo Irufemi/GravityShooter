@@ -21,6 +21,11 @@
           "Key_R",
           "Pad_B"
         ],
+        "GravityShift": [
+          "Key_Shift",
+          "Key_Space",
+          "Pad_X"
+        ],
         "Pause": [
           "Key_Escape",
           "Pad_Start"

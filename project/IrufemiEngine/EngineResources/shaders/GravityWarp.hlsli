@@ -329,6 +329,105 @@ GravityRippleResult EvaluateLocalGravityRipple(float2 uv, float2 center, float a
 }
 
 /**
+ * @brief 3D局所マスク用・不定形重力裂け目（Gravity Shift / Slipstream Rift）を評価する
+ * @details 正方形Planeの内接円内に完全に収めつつ、進行方向への非等方スリット座標と
+ *          2系統流動Simplexノイズによる境界変調・中心線うねりを組み合わせ、
+ *          四角い見切れも機械的な正円/楕円もない有機的・不定形な空間の裂け目を生成する。
+ * @param uv 正規化スクリーンUV [0..1]
+ * @param center 発動中心UV [0..1]
+ * @param aspect レンダーターゲットのアスペクト比 (width / height)
+ * @param maxRadiusUV 正方形Plane内に収まる高さ基準の等方最大半径
+ * @param intensity 歪曲強度
+ * @param progress 再生進捗 [0..1]
+ * @param seed 個体位相シード
+ * @param chromaticRatio RGB色収差比率
+ * @param angleRad 進行方向角（ラジアン: 右=0, 上=+PI/2）
+ */
+GravityRippleResult EvaluateLocalGravityRift(float2 uv, float2 center, float aspect, float maxRadiusUV,
+                                             float intensity, float progress, float seed, float chromaticRatio,
+                                             float angleRad) {
+    GravityRippleResult result;
+    result.uvOffset = float2(0.0f, 0.0f);
+    result.chromaticOffset = float2(0.0f, 0.0f);
+    result.prismGlow = float3(0.0f, 0.0f, 0.0f);
+    result.isActive = false;
+
+    if (intensity <= 0.0001f || maxRadiusUV <= 0.0001f) {
+        return result;
+    }
+
+    float safeAspect = max(aspect, 0.0001f);
+    float2 invAspect = float2(rcp(safeAspect), 1.0f);
+    float2 delta = (uv - center) * float2(safeAspect, 1.0f);
+    float dist = length(delta);
+    float rCircle = dist / maxRadiusUV;
+
+    // 正方形Plane内接円の外側は完全に無加工バイパス（四角い見切れを1pxも出さない）
+    if (rCircle >= 1.0f || dist <= 0.0001f) {
+        return result;
+    }
+
+    // 進行方向軸（スクリーンUVは下向き+Yのため sin を反転）
+    float s, c;
+    sincos(angleRad, s, c);
+    float2 uAxis = float2(c, -s);
+    float2 vAxis = float2(s, c);
+
+    float2 rotP = float2(dot(delta, uAxis), dot(delta, vAxis)) / maxRadiusUV;
+
+    // 1. 流動Simplexノイズによる有機的な不定形歪み（境界・中心線ともにうねる）
+    float p = saturate(progress);
+    float flowT = p * 3.2f + seed * 11.3f;
+    float2 noiseGrad = float2(0.0f, 0.0f);
+    float turb = EvaluateDualFlowGravityNoise(rotP * 1.45f, flowT, seed, noiseGrad);
+    float bendWave = snoise(float2(rotP.x * 2.4f - flowT * 0.9f, seed * 4.7f));
+    float edgeRipple = snoise(float2(rotP.x * 4.5f + flowT * 1.2f, rotP.y * 4.5f - flowT * 0.8f));
+
+    // スリット中心線をうねらせ、進行方向へ伸びる非等方空間へ写像（時間経過で伸びてから閉じる）
+    float openEase = (p < 0.20f) ? sin((p / 0.20f) * 1.5707963f) : pow(1.0f - saturate((p - 0.20f) / 0.80f), 1.55f);
+    float majorHalf = lerp(0.55f, 0.86f, smoothstep(0.0f, 0.35f, p));
+    float minorHalf = lerp(0.28f, 0.14f, p) * (0.75f + 0.25f * openEase);
+    float warpedY = rotP.y + bendWave * 0.11f;
+    float2 slitP = float2(rotP.x / max(majorHalf, 0.05f), warpedY / max(minorHalf, 0.05f));
+
+    // 不定形距離場（境界そのものがSimplexノイズで有機的に揺らぐ）
+    float organicR = length(slitP) + turb * 0.34f + edgeRipple * 0.14f;
+    float outerSafe = 1.0f - smoothstep(0.76f, 0.98f, rCircle);
+    outerSafe = outerSafe * outerSafe;
+
+    float shapeMask = (1.0f - smoothstep(0.32f, 1.02f, organicR)) * outerSafe;
+    if (shapeMask <= 0.0001f) {
+        return result;
+    }
+
+    // 2. 不定形エッジ帯（裂け目の縁がシアン〜プリズムに揺らぐ）
+    float rimBand = saturate(1.0f - abs(organicR - 0.72f) / 0.32f);
+    rimBand = rimBand * rimBand * outerSafe;
+
+    // 3. 空間の引きずり（進行方向シアー）＋ 法線揺らぎによる重力レンズ屈折
+    float2 radDir = delta / dist;
+    float2 rawDisp = uAxis * (shapeMask * openEase * intensity * 0.95f)
+                   + vAxis * (sign(warpedY) * rimBand * openEase * intensity * 0.55f)
+                   + noiseGrad * (shapeMask * openEase * intensity * 0.45f)
+                   + radDir * (rimBand * openEase * intensity * 0.25f);
+    result.uvOffset = rawDisp * invAspect;
+
+    // 4. RGB色収差（不定形エッジ沿いのみに繊細に分散）
+    float2 rawChromatic = uAxis * (shapeMask * 0.65f + rimBand * 0.85f) + noiseGrad * (rimBand * 0.40f);
+    result.chromaticOffset = rawChromatic * invAspect * (openEase * chromaticRatio * outerSafe);
+
+    // 5. 重力シアン光彩 ＋ 繊細なスペクトルフリンジ
+    float3 auraGlow = GetGravityAuraColor(openEase * 0.90f).rgb * (rimBand * 0.62f + shapeMask * 0.14f) * openEase;
+    float3 fringe = EvaluateGravitySpectrumFringe(
+        (turb + edgeRipple * 0.5f) * openEase, float3(1.20f, 0.65f, 1.75f), float3(0.45f, 0.85f, 1.35f),
+        rimBand * 0.55f);
+
+    result.prismGlow = (auraGlow + fringe) * outerSafe;
+    result.isActive = true;
+    return result;
+}
+
+/**
  * @struct BlackHoleSupernovaResult
  * @brief ブラックホール＆スーパーノヴァ（自機撃沈・大規模重力崩壊）の評価結果
  */

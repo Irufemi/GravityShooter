@@ -4,17 +4,22 @@
 #include <functional>
 #include <vector>
 
+namespace Irufemi {
+class AnimatorComponent;
+} // namespace Irufemi
+
 /**
  * @enum PlayerFlightState
  * @brief 自機の飛行・機動ステート（一線級シューターのStateパターン）
  */
 enum class PlayerFlightState {
-    WarpEntry, ///< 【ワープ突入射出】特異点から戦場へ超光速で滑り込んでくる進入状態
-    Idle,      ///< 静止ホバリング中（微小呼吸振動）
-    Cruise,    ///< 通常移動中（標準バンク・ピッチ）
-    Boost,     ///< 急加速中（前傾姿勢、アフターバーナー点火）
-    Brake,     ///< 急制動中（ノーズアップ、減速）
-    Dying      ///< 撃破・制御不能
+    WarpEntry,    ///< 【ワープ突入射出】特異点から戦場へ超光速で滑り込んでくる進入状態
+    Idle,         ///< 静止ホバリング中（微小呼吸振動）
+    Cruise,       ///< 通常移動中（標準バンク・ピッチ）
+    Boost,        ///< 急加速中（前傾姿勢、アフターバーナー点火）
+    Brake,        ///< 急制動中（ノーズアップ、減速）
+    GravityShift, ///< 重力位相スライド（能動回避・高初速スライド機動）
+    Dying         ///< 撃破・制御不能
 };
 
 /**
@@ -30,6 +35,8 @@ public:
     RailShooterPlayerComponent() = default;
     ~RailShooterPlayerComponent() override = default;
 
+    void Initialize() override;
+    void Start() override;
     void Update() override;
     void OnRegisterProperties() override;
     std::string GetComponentName() const override {
@@ -99,8 +106,32 @@ public:
         return inputEnabled_;
     }
 
+    /**
+     * @brief 現在グラビティ・シフト（重力位相スライド）中かどうか
+     */
+    bool IsGravityShifting() const {
+        return shiftTimer_ > 0.0f;
+    }
+
+    /**
+     * @brief グラビティ・シフトの残りクールダウン比率を取得する（0.0 = 使用可能, 1.0 = クールダウン開始直後）
+     */
+    float GetShiftCooldownRatio() const {
+        return (shiftCooldown_ > 0.0f) ? (shiftCooldownTimer_ / shiftCooldown_) : 0.0f;
+    }
+
+    /**
+     * @brief 直近（または実行中）のグラビティ・シフト方向ベクトル（正規化済み）を取得する
+     */
+    const Irufemi::Vector3& GetLastShiftDirection() const {
+        return shiftDir_;
+    }
+
 private:
     void UpdateStateTransitions(float inputLen, float currentSpeed);
+    void TriggerGravityShift(const Irufemi::Vector3& shiftDir);
+    void UpdateShiftBodyPose(float dt);
+    void ClearShiftBodyPose();
 
     bool inputEnabled_ = true; ///< プレイヤー操作入力の受付可否（ステージ開始演出時はfalse）
     PlayerFlightState currentState_ = PlayerFlightState::WarpEntry; ///< 初期状態はワープ進入
@@ -146,4 +177,25 @@ private:
     float hoverTimer_ = 0.0f;      ///< 浮遊アニメーション用の経過時間
     float hoverAmplitude_ = 0.25f; ///< 浮遊の揺れ幅
     float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
+
+    // --- グラビティ・シフト（GRAVITY DAZE風 重力位相スライド）パラメータ ---
+    float shiftDuration_ = 0.16f;              ///< 重力スライド加速・滑走持続時間（秒）
+    float slideBrakeDuration_ = 0.22f;         ///< スライド終了後の低摩擦ドリフト制動余韻時間（秒）
+    float slideBrakeFriction_ = 5.2f;          ///< 制動余韻中の低摩擦係数（通常の急制動より滑らかに減速）
+    float shiftCooldown_ = 0.65f;              ///< シフト再使用クールダウン（秒）
+    float shiftInvincibilityDuration_ = 0.22f; ///< シフト時の回避無敵時間（秒）
+    float shiftSpeedMultiplier_ = 2.2f;        ///< 最高速度に対するシフト初速倍率
+    float shiftMaxRollBonus_ = 0.15f;          ///< シフト中の最大バンク強調角（ラジアン）
+    float shiftTimer_ = 0.0f;                  ///< 現在のスライド滑走残り時間
+    float slideBrakeTimer_ = 0.0f;             ///< 現在の制動余韻残り時間
+    float shiftCooldownTimer_ = 0.0f;          ///< 現在のクールダウン残り時間
+    Irufemi::Vector3 shiftDir_ = {1.0f, 0.0f, 0.0f};    ///< 実行中のシフト方向（正規化済み）
+    Irufemi::Vector3 lastMoveDir_ = {1.0f, 0.0f, 0.0f}; ///< 無入力シフト用の直前移動方向
+
+    // --- 人型プロシージャル体幹ボーン制御（スライド前傾→ブレーキ起こし） ---
+    Irufemi::AnimatorComponent* animatorComp_ = nullptr;
+    Irufemi::Vector3 currentSpine1Euler_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
+    bool hasActiveShiftBodyPose_ = false;
 };

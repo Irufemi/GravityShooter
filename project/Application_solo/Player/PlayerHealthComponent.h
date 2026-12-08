@@ -96,8 +96,32 @@ public:
     }
 
     void TakeDamage(int damage);
+
+    /**
+     * @brief グラビティ・シフト等の能動回避による短時間無敵を付与する（被弾赤点滅は発生させない）
+     * @param[in] duration 付与する回避無敵時間（秒）
+     */
+    void GrantEvasionInvincibility(float duration);
+
+    /**
+     * @brief 被弾無敵・回避無敵のいずれかが有効かどうか（全ダメージ判定共通）
+     */
     bool IsInvincible() const {
+        return invincibilityTimer_ > 0.0f || evasionInvincibilityTimer_ > 0.0f;
+    }
+
+    /**
+     * @brief 被弾後の無敵時間中かどうか（赤点滅・発光競合回避用）
+     */
+    bool IsDamageInvincible() const {
         return invincibilityTimer_ > 0.0f;
+    }
+
+    /**
+     * @brief 能動回避アクションによる無敵時間中かどうか
+     */
+    bool IsEvasionInvincible() const {
+        return evasionInvincibilityTimer_ > 0.0f;
     }
     float GetInvincibilityTimer() const {
         return invincibilityTimer_;
@@ -144,6 +168,7 @@ private:
     // 被弾・無敵時間
     float invincibilityTimer_ = 0.0f;
     float maxInvincibilityTime_ = 1.0f;
+    float evasionInvincibilityTimer_ = 0.0f; ///< 能動回避（グラビティ・シフト等）による無敵時間
 
     struct PlayerDiedListenerEntry {
         ListenerId id;

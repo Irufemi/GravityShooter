@@ -3,6 +3,7 @@
 #include <memory>
 
 namespace Irufemi {
+class CameraComponent;
 class EffectMaskComponent;
 class GameObject;
 } // namespace Irufemi
@@ -64,8 +65,26 @@ private:
     /// @param oldState 遷移前のステート
     void OnStateChanged(PlayerFlightState newState, PlayerFlightState oldState);
 
-    /// @brief スロットル・ブースト連動の全身重力リム発光（EffectMask）を更新する
+    /// @brief スロットル・ブースト・グラビティシフト連動の全身重力リム発光（EffectMask）を更新する
     void UpdateGravityAuraGlow(float dt);
+
+    /// @brief ブースト・グラビティシフト連動の控えめなカメラFOVを更新する
+    void UpdateFlightCameraFeedback(float dt);
+
+    /// @brief 本コンポーネントが適用したFOVおよび3D局所歪曲を安全に復元・停止する
+    void CleanupFlightCameraFeedback();
+
+    /// @brief 進行方向へ引き伸ばされた楕円スリット3D局所重力歪曲ノードを初期化する
+    void EnsureShiftRiftObject();
+
+    /// @brief 発動地点へ楕円スリット3D局所重力歪曲（案①）を発生させる
+    void TriggerShiftRiftDistortion();
+
+    /// @brief 楕円スリット3D局所重力歪曲の毎フレーム更新（ビルボード＋進行方向ロール＋レール追従）
+    void UpdateShiftRiftDistortion(float dt);
+
+    /// @brief シーン内のメインカメラコンポーネントを取得する
+    Irufemi::CameraComponent* ResolveMainCameraComponent();
 
 private:
     std::weak_ptr<Irufemi::GameObject> thrusterObj_; ///< アタッチされたスラスター/重力オーラGameObject
@@ -88,6 +107,28 @@ private:
     float currentThrottle_ = 0.0f;
     float currentAuraGlowFactor_ = 0.0f;
     bool isBoosting_ = false;
+    bool isGravityShifting_ = false;
+    bool isWarpEntry_ = true;
     Irufemi::Vector4 baseRimColor_{0.15f, 0.90f, 1.0f, 1.0f};
     bool hasCachedBaseRimColor_ = false;
+
+    // --- 速度感・重力シフト連動（控えめFOV ＆ 案①: 進行方向楕円スリット3D局所重力歪曲） ---
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;
+    float baseCameraFovRad_ = 0.0f;
+    bool hasCachedBaseFov_ = false;
+    float currentFovOffsetRad_ = 0.0f;
+
+    std::shared_ptr<Irufemi::GameObject> shiftRiftObj_;
+    Irufemi::EffectMaskComponent* shiftRiftMask_ = nullptr;
+    bool isShiftRiftActive_ = false;
+    float shiftRiftElapsed_ = 0.0f;
+    float shiftRiftDuration_ = 0.28f;
+    float shiftRiftWorldRadius_ = 2.1f;
+    float shiftRiftIntensity_ = 0.095f;
+    float shiftRiftChromatic_ = 0.025f;
+    float shiftRiftRollAngle_ = 0.0f;
+    float shiftRiftSeed_ = 1.0f;
+    Irufemi::Vector3 shiftRiftWorldPos_ = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 lastParentWorldPos_ = {0.0f, 0.0f, 0.0f};
+    bool hasLastParentWorldPos_ = false;
 };

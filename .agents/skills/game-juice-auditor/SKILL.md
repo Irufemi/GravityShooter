@@ -11,6 +11,16 @@ description: "Audits the codebase for missing game feel, micro-interactions, com
 
 ---
 
+## 0. 世界観・表現ガードレール（Worldview Guardrails）★必読
+
+監査および改善提案を行う際は、必ず `project/Application_solo/GameDesignDocument.md` の世界観と実際のキャラクターモデルを前提とすること。
+- **プレイヤー像**: 戦闘機ではなく「**重力を操って滑空する人型キャラクター**（`Flying.gltf` ＋ 上半身ボーンマスク ＋ 右手ボーンソケットVFX）」。戦闘機前提の演出・機動（例: 360度バレルロール等）を提案してはならない。
+- **世界観の軸**: 『DEATH STRANDING』的退廃・重厚感 × 『グラビティデイズ』的重力操作 × バンド・デシネ調マルチレイヤーアウトライン。
+- **エネルギー対比**: プレイヤー＝**重力**（時空歪曲・求心吸引・エレクトリックシアン）、敵勢力＝**高圧電磁**（中点変位アーク放電・マゼンタ）。
+- **音響設計の厳守**: `resources/config/sound_actions.json` の尺（`Duration` / `FadeOut`）を必ず確認し、演出用の長尺SE（例: `GravityWarp` 等）を高頻度アクションへ安易に流用する提案は行わないこと。
+
+---
+
 ## 1. スコープと参照ファイル
 
 デフォルトの対象は **`project/Application_solo`** です。
@@ -18,20 +28,30 @@ description: "Audits the codebase for missing game feel, micro-interactions, com
 
 ### 主要参照コード & データ
 1. **仕様書要件**:
-   - `project/Application_solo/GameDesignDocument.md`（浮遊感、慣性、Voxel破砕演出の仕様）
+   - `project/Application_solo/GameDesignDocument.md`（世界観、人型重力滑空、慣性、Voxel破砕演出の仕様）
 2. **戦闘 & 被弾ロジック**:
    - `project/Application_solo/Combat/IDamageable.h`
+   - `project/Application_solo/Combat/EnemyBulletComponent.cpp`
    - `project/Application_solo/Combat/EnemyBulletManagerComponent.cpp`
    - `project/Application_solo/Combat/BossBulletManagerComponent.cpp`
-   - `project/Application_solo/Combat/BossComponent.cpp`
+   - `project/Application_solo/Combat/Boss/BossComponent.cpp`
    - `project/Application_solo/RailMechanics/RailShooterEnemyComponent.cpp`
-3. **演出 & 視覚効果**:
+3. **演出 & 視覚・音響効果**:
    - `project/Application_solo/Effects/EffectManagerComponent.h/.cpp`
    - `project/Application_solo/Combat/Boss/BossDamageVisualizerComponent.h/.cpp`
+   - `project/Application_solo/Player/PlayerDamageVisualizerComponent.h/.cpp`
+   - `project/Application_solo/Player/PlayerThrusterVisualizerComponent.h/.cpp`
+   - `project/Application_solo/Audio/SoundHelper.h/.cpp`
+   - `project/Application_solo/resources/config/sound_actions.json`
    - `project/Application_solo/resources/prefabs/`（各種エフェクトプレハブ）
-4. **カメラ & プレイヤー挙動**:
+4. **プレイヤー挙動 & 照準UI**:
    - `project/Application_solo/Player/GravityPlayerComponent.h/.cpp`
+   - `project/Application_solo/Player/PlayerTargetingComponent.h/.cpp`
+   - `project/Application_solo/Player/PlayerHealthComponent.h/.cpp`
    - `project/Application_solo/RailMechanics/RailShooterPlayerComponent.h/.cpp`
+   - `project/Application_solo/UI/LockonMarkerUIComponent.cpp`
+   - `project/Application_solo/UI/DebrisPullHintUIComponent.cpp`
+   - `project/Application_solo/UI/BossStatusHUDComponent.cpp`
 
 ---
 
@@ -55,12 +75,18 @@ description: "Audits the codebase for missing game feel, micro-interactions, com
   - **第2層**: `VoxelParticleComponent` による機体のバラバラ破砕飛散
   - **第3層**: GPUパーティクルによる衝撃波と火花・残煙
 
-### ⑤ 速度感・視野角演出（FOV Warping & Radial Blur）
-- レール高速滑走時やブースト時に、カメラFOVがフワッと広がり、画面端にラジアルブラーが適用されているか？
+### ⑤ 速度感・視野角・空間歪曲演出（FOV Warping & Gravity Distortion）
+- レール高速滑走時や重力加速・回避時に、カメラFOVがフワッと広がり、空間歪曲や画面端ラジアルブラーが世界観に沿った強度で適用されているか？
 
 ### ⑥ UI・照準のマイクロアニメーション（HUD Micro-interactions）
 - ロックオンマーカーが敵を捕捉した瞬間のスケール縮小スナップ（「ガチッ」とハマる感触）。
-- 危険接近警告や、ボスHP減少バーのスムーズな後追い減少表現。
+- 引き寄せガイド、危険接近警告、ボスHP減少バーのスムーズな後追い減少表現。
+
+### ⑦ 聴覚フィードバック（Audio Juice & SE 接続・尺の適正性）
+- 引き寄せ・シールド強奪・ガレキ射出・ロックオン・着弾・自機被弾といった高頻度アクションに、世界観に合致した適切な尺（0.2〜0.3秒前後）のSEが接続されているか？（`// TODO` 放置や長尺SEの誤流用がないか？）
+
+### ⑧ 人型アニメーション＆ソケットVFX連動（Character Motion Polish）
+- 投擲・引き寄せ・被弾時に、人型モデルのレイヤードボーンマスク（上半身オーバーレイ）、プロシージャル減衰スプリング（3関節のけぞり）、手元ボーンソケットからのVFX放出が破綻なく連動しているか？
 
 ---
 

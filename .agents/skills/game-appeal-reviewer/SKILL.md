@@ -33,6 +33,10 @@ description: "Evaluates the overall appeal, core hook, pacing, and technical sho
    - ベクトル計算（内積、外積、局所基底、Catmull-Rom補間等）が既に正しく書かれている箇所を「未実装」と誤認しないこと。
    - すでに動いている実装資産（例: スポーン時のレール相対計算など）を正確に評価・保護し、本当に修正が必要なピンポイントの箇所だけを特定して報告すること。
 
+### 【世界観厳守】提案・評価のファンタジー整合性（Worldview Alignment）
+- 審査および改善ロードマップの提案は、必ず `GameDesignDocument.md` と実際のプレイヤーモデル（**人型キャラクターの重力滑空**・『DEATH STRANDING』的退廃重厚感 × 『グラビティデイズ』的重力操作・バンド・デシネ調・**重力シアン vs 高圧電磁マゼンタ**）に厳密に整合させること。
+- 一般的な戦闘機シューターの定番要素（360度バレルロール、ミサイルや3WAY弾の追加等）を世界観を無視して提案することを禁ずる。アクションや演出の拡張を提案する場合は、常に**「重力操作の応用」**として成立する案に限定すること。
+
 ---
 
 ## 2. スコープと参照ファイル
@@ -42,17 +46,25 @@ description: "Evaluates the overall appeal, core hook, pacing, and technical sho
 
 ### 主要参照ドキュメント & コード
 1. **ゲーム仕様書**:
-   - `project/Application_solo/GameDesignDocument.md`（企画意図の把握用）
-2. **シーンデータ**:
+   - `project/Application_solo/GameDesignDocument.md`（世界観・企画意図・エネルギー対比構造の把握用）
+2. **シーン・設定データ**:
    - `project/Application_solo/resources/scenes/InGame.json`（実際の配置・コライダー・スポナー設定）
-3. **戦闘・敵制御コード（実態精査対象）**:
+   - `project/Application_solo/resources/config/input_actions.json`（アクション入力定義）
+   - `project/Application_solo/resources/config/sound_actions.json`（SE/BGM定義と尺の確認）
+3. **戦闘・敵制御・進行コード（実態精査対象）**:
    - `project/Application_solo/RailMechanics/RailShooterEnemyComponent.cpp`
    - `project/Application_solo/Combat/Boss/BossComponent.cpp`
    - `project/Application_solo/Combat/EnemySpawnerComponent.cpp`
    - `project/Application_solo/Combat/EnemyBeamComponent.cpp`
+   - `project/Application_solo/Combat/EnemyBulletComponent.cpp`
+   - `project/Application_solo/Level/WaveManagerComponent.cpp`
 4. **プレイヤー・ガレキ・当たり判定コード（実態精査対象）**:
+   - `project/Application_solo/RailMechanics/RailShooterPlayerComponent.cpp`
    - `project/Application_solo/Player/GravityPlayerComponent.cpp`
+   - `project/Application_solo/Player/PlayerTargetingComponent.cpp`
    - `project/Application_solo/Player/PlayerHealthComponent.cpp`
+   - `project/Application_solo/Player/PlayerDamageVisualizerComponent.cpp`
+   - `project/Application_solo/Player/PlayerThrusterVisualizerComponent.cpp`
    - `project/Application_solo/Environment/DebrisComponent.cpp`
    - `project/Application_solo/Environment/DebrisManagerComponent.cpp`
 5. **演出・エンジン基盤**:
@@ -64,9 +76,10 @@ description: "Evaluates the overall appeal, core hook, pacing, and technical sho
 
 ## 3. 審査の4大評価軸
 
-### 軸1: コアフックと独自性（Core Hook & Novelty）
-- **操作の手触りと実装の真実**: ガレキの引き寄せ・投擲が気持ちよく動いているか？ 敵や障害物にぶつけたときの判定とリアクションが成立しているか？
-- **ゲームサイクルの成立度**: 「ガレキを引き寄せる ➔ 狙う ➔ ぶつけて倒す ➔ 新たな敵が現れる」という最小ゲームループが実際に遊べる状態になっているか？
+### 軸1: コアフック・独自性・世界観の一貫性（Core Hook & Worldview Alignment）
+- **操作の手触りと実装の真実**: ガレキの引き寄せ・2段Halo周回・敵シールド強奪・投擲が気持ちよく動いているか？ 敵や障害物にぶつけたときの判定とリアクションが成立しているか？
+- **世界観との一体感**: 人型重力使いとしての動作（上半身ボーンマスク、重力歪曲、重力シアン vs 電磁マゼンタの対比）がゲームプレイの気持ちよさと直結しているか？
+- **ゲームサイクルの成立度**: 「ガレキを引き寄せる／奪う ➔ 狙う ➔ ぶつけて倒す ➔ 新たな敵が現れる」という最小ゲームループが実際に遊べる状態になっているか？
 
 ### 軸2: 敵AI・レベルデザインの実装度（AI & Level Reality）★重要
 - **敵の脅威度と駆け引き**: 敵がただの置物や直進する的になっていないか？ プレイヤーを脅かす弾幕、突撃、レーザーなどの行動ルーチンが本当に稼働しているか？
@@ -96,14 +109,14 @@ description: "Evaluates the overall appeal, core hook, pacing, and technical sho
 - **総合ランク**: 【 S / A / B / C / D 】
 - **一言要約**: （現状の実態を端的に突いた総括）
 
-## ■ 実装リアリティ・チェック結果（動いているもの vs ダミー・未実装）
+## ■ 実装リアリティ・チェック結果（動いているもの vs 抜け漏れ・未実装）
 | 要素 | 状態 | コード実態の診断結果 |
 | :--- | :---: | :--- |
-| **プレイヤー（重力アクション）** | ⭕ 実装済 | 引き寄せ、オービット、手動ロックオン、時間差投擲が動作 |
-| **敵AI（行動・攻撃）** | ❌ 未実装 | 直進のみで攻撃ルーチン・弾発射処理が完全欠落（ただの的） |
-| **当たり判定（コリジョン）** | ⚠️ 片道/不完全 | ガレキ➔敵は判定あるが、敵の衝突コールバックや地形判定が未実装 |
-| **敵ウェーブ・進行** | ❌ 未実装 | DebugEnemySpawner の単発出現のみでウェーブ未稼働 |
-| **自作エンジン演出（GPU/Voxel）** | ⭕ 実装済 | ComputeパーティクルとVoxel破砕がデータ駆動で正常稼働 |
+| **プレイヤー（重力アクション）** | ⭕ 実装済 | 3軸重力滑空、引き寄せ・シールド強奪、2段Halo周回、マルチロック時間差投擲が動作 |
+| **敵AI（行動・攻撃）** | ⭕ / ⚠️ / ❌ | 実際の `Update()` / State / Strategy に基づく攻撃・回避の実態を記載 |
+| **当たり判定（コリジョン）** | ⭕ / ⚠️ / ❌ | 双方向の衝突コールバック・無敵・シールド防御・遮蔽の実態を記載 |
+| **敵ウェーブ・進行** | ⭕ / ⚠️ / ❌ | `WaveManagerComponent`・クリア/ゲームオーバー遷移の稼働実態を記載 |
+| **自作エンジン演出（GPU/Voxel/音響）** | ⭕ / ⚠️ / ❌ | Computeパーティクル・Voxel破砕・SE接続（`TODO`有無）の実態を記載 |
 
 ## ■ 4大評価軸の詳細採点
 | 評価軸 | ランク | 厳密な評価コメント |

@@ -270,7 +270,7 @@ PixelShaderOutput main(VertexShaderOutput input) {
                 break;
             case kPostProcessMode_GravityDistortion:
                 if (instanceID > 0 && cParams.param3 > 0.0f) {
-                    color.rgb = ApplyLocalGravityDistortion(uv, cParams.color1.xy, cParams.param2, cParams.param1, cParams.color1.z, cParams.color1.w, cParams.param4, gTexture, gSampler);
+                    color.rgb = ApplyLocalGravityDistortion(uv, cParams.color1.xy, cParams.param2, cParams.param1, cParams.color1.z, cParams.color1.w, cParams.param4, cParams.param3, gTexture, gSampler);
                 } else {
                     color.rgb = ApplyGravityDistortion(uv, gParams.gravityDistortionCenter, gParams.gravityDistortionRadius, instanceID > 0 ? cParams.param1 : gParams.gravityDistortionIntensity, gParams.gravityDistortionWaveWidth, gParams.gravityDistortionChromaticRatio, gParams.gravityDistortionTime, gTexture, gSampler);
                 }

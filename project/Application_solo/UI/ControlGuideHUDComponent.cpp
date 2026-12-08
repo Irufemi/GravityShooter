@@ -28,7 +28,7 @@ ControlGuideHUDComponent* ControlGuideHUDComponent::GetOrCreate(Irufemi::BaseSce
     auto hudObj = std::make_shared<Irufemi::GameObject>("HUD_ControlGuideContainer");
     scene->AddGameObject(hudObj);
     if (auto t = hudObj->GetTransform()) {
-        t->SetPosition({285.0f, 665.0f, 0.0f});
+        t->SetPosition({315.0f, 665.0f, 0.0f});
     }
     auto comp = hudObj->AddComponent<ControlGuideHUDComponent>();
     hudObj->Initialize();
@@ -46,7 +46,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
 
     containerObj_ = gameObject_->shared_from_this();
 
-    const float panelW = 540.0f;
+    const float panelW = 600.0f;
     const float panelH = 76.0f;
     const float halfW = panelW * 0.5f;
     const float halfH = panelH * 0.5f;
@@ -133,7 +133,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     }
     row2Text_ = row2TextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     row2Text_->SetFontId(fontId_);
-    row2Text_->SetText(L"[R / B]  ロック解除    [WASD / Lスティック] 飛行移動    [ESC / START] ポーズ");
+    row2Text_->SetText(L"[Shift / Space / X] 重力シフト   [R / B] ロック解除   [WASD / L] 移動   [ESC] ポーズ");
     row2Text_->SetBaseScale(11.0f);
     row2Text_->SetLayer(Irufemi::UILayer::GameHUD);
     row2Text_->SetSortingOrder(5);

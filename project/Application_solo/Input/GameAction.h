@@ -12,6 +12,7 @@ enum class GameAction : uint32_t {
     Fire,             ///< ガレキ射出
     LockOn,           ///< ロックオンマーキング
     ClearLock,        ///< ロックオン全解除
+    GravityShift,     ///< 重力位相スライド（能動回避）
     Pause,            ///< ポーズ画面開閉
     ToggleFullscreen, ///< 全画面/ウィンドウモード切り替え
     UI_Submit,        ///< メニュー決定
@@ -41,6 +42,7 @@ inline constexpr const char* GameActionToString(GameAction action) noexcept {
         "Fire",             // Fire
         "LockOn",           // LockOn
         "ClearLock",        // ClearLock
+        "GravityShift",     // GravityShift
         "Pause",            // Pause
         "ToggleFullscreen", // ToggleFullscreen
         "UI_Submit",        // UI_Submit

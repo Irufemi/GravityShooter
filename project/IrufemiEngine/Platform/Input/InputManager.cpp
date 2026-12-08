@@ -69,62 +69,88 @@ void InputManager::Update() {
         pair.second = InputActionValue{};
     }
 
-    // 現在のキーボード修飾キー状態を取得
+    // 現在のキーボード修飾キー状態を取得（左右修飾キーも確実に統合）
     InputModifier currentModifiers = InputModifier::None;
     if (keyboard_) {
-        if (keyboard_->IsKeyDown(VK_MENU)) {
+        if (keyboard_->IsKeyDown(VK_MENU) || keyboard_->IsKeyDown(VK_LMENU) || keyboard_->IsKeyDown(VK_RMENU)) {
             currentModifiers = currentModifiers | InputModifier::Alt;
         }
-        if (keyboard_->IsKeyDown(VK_CONTROL)) {
+        if (keyboard_->IsKeyDown(VK_CONTROL) || keyboard_->IsKeyDown(VK_LCONTROL) ||
+            keyboard_->IsKeyDown(VK_RCONTROL)) {
             currentModifiers = currentModifiers | InputModifier::Ctrl;
         }
-        if (keyboard_->IsKeyDown(VK_SHIFT)) {
+        if (keyboard_->IsKeyDown(VK_SHIFT) || keyboard_->IsKeyDown(VK_LSHIFT) || keyboard_->IsKeyDown(VK_RSHIFT)) {
             currentModifiers = currentModifiers | InputModifier::Shift;
         }
     }
 
-    // 評価済みアクションを記録（上位コンテキストで定義・評価されたアクションは下位で上書きしない）
-    std::unordered_set<std::string> evaluatedActions;
+    // 1. 優先度降順で各アクションの有効バインディング（最上位コンテキスト）を確定する
+    struct ResolvedActionBindings {
+        const std::string* actionName = nullptr;
+        const std::vector<InputBinding>* bindings = nullptr;
+    };
+    std::unordered_set<std::string> resolvedActionNames;
+    std::vector<ResolvedActionBindings> resolvedActions;
+    resolvedActions.reserve(currentActionValues_.size());
 
-    // activeContexts_ は priority 降順でソートされている
     for (const auto& entry : activeContexts_) {
         if (!entry.context) {
             continue;
         }
-
         for (const auto& [actionName, bindings] : entry.context->GetMappings()) {
-            if (evaluatedActions.find(actionName) != evaluatedActions.end()) {
-                // すでに上位コンテキストで評価済み
+            if (resolvedActionNames.insert(actionName).second) {
+                resolvedActions.push_back({&actionName, &bindings});
+            }
+        }
+    }
+
+    auto accumulateBinding = [](InputActionValue& totalValue, const InputBinding& binding, float rawValue) {
+        if (binding.id == InputId::GamePad_LeftStickY || binding.id == InputId::GamePad_RightStickY ||
+            binding.id == InputId::Mouse_Y) {
+            totalValue.y += rawValue * binding.scaleY;
+        } else if (binding.id == InputId::GamePad_LeftStickX || binding.id == InputId::GamePad_RightStickX ||
+                   binding.id == InputId::Mouse_X) {
+            totalValue.x += rawValue * binding.scaleX;
+        } else {
+            totalValue.x += rawValue * binding.scaleX;
+        }
+    };
+
+    // 2. 2パス評価（UE Enhanced Input / Unity Input System 準拠: 修飾付き優先評価 ＋ Input Consumption）
+    // Pass 1: 修飾キー付きバインディング（例: Alt+Enter）を先に評価し、成立した主キーを消費済みとしてマークする
+    std::unordered_set<InputId> consumedInputs;
+    for (const auto& resolved : resolvedActions) {
+        auto& totalValue = currentActionValues_[*resolved.actionName];
+        for (const auto& binding : *resolved.bindings) {
+            if (binding.requiredModifiers == InputModifier::None) {
                 continue;
             }
-
-            InputActionValue totalValue;
-
-            for (const auto& binding : bindings) {
-                // キーボード入力の場合は厳格なモディファイアマッチング（Strict Modifier Matching）を適用
-                // 要求された修飾キーと現在の修飾キー状態が完全一致しない場合は無視（Alt押下中の単体Enter等を除外）
-                if (IsKeyboardInput(binding.id)) {
-                    if (binding.requiredModifiers != currentModifiers) {
-                        continue;
-                    }
-                }
-
-                float rawValue = GetPhysicalInputValue(binding.id);
-                // 簡易的に X 軸にマッピング（2Dスティックなどは別途分岐が必要な場合がありますが、今回は共通化）
-                if (binding.id == InputId::GamePad_LeftStickY || binding.id == InputId::GamePad_RightStickY ||
-                    binding.id == InputId::Mouse_Y) {
-                    totalValue.y += rawValue * binding.scaleY;
-                } else if (binding.id == InputId::GamePad_LeftStickX || binding.id == InputId::GamePad_RightStickX ||
-                           binding.id == InputId::Mouse_X) {
-                    totalValue.x += rawValue * binding.scaleX;
-                } else {
-                    // デフォルトはX軸（1D入力やボタン）
-                    totalValue.x += rawValue * binding.scaleX;
-                }
+            if ((currentModifiers & binding.requiredModifiers) != binding.requiredModifiers) {
+                continue;
             }
+            float rawValue = GetPhysicalInputValue(binding.id);
+            if (rawValue != 0.0f) {
+                accumulateBinding(totalValue, binding, rawValue);
+                consumedInputs.insert(binding.id);
+            }
+        }
+    }
 
-            currentActionValues_[actionName] = totalValue;
-            evaluatedActions.insert(actionName);
+    // Pass 2: 通常バインディング（修飾なし）を評価する
+    // Pass 1 で修飾付きアクションに消費された主キーのみスキップし、Shift単体アクションや同時押し操作は阻害しない
+    for (const auto& resolved : resolvedActions) {
+        auto& totalValue = currentActionValues_[*resolved.actionName];
+        for (const auto& binding : *resolved.bindings) {
+            if (binding.requiredModifiers != InputModifier::None) {
+                continue;
+            }
+            if (consumedInputs.find(binding.id) != consumedInputs.end()) {
+                continue;
+            }
+            float rawValue = GetPhysicalInputValue(binding.id);
+            if (rawValue != 0.0f) {
+                accumulateBinding(totalValue, binding, rawValue);
+            }
         }
     }
 }
@@ -372,6 +398,11 @@ const char* InputIdToString(InputId id) {
         {InputId::Keyboard_Space, "Key_Space"},
         {InputId::Keyboard_Enter, "Key_Enter"},
         {InputId::Keyboard_Escape, "Key_Escape"},
+        {InputId::Keyboard_Tab, "Key_Tab"},
+        {InputId::Keyboard_Shift, "Key_Shift"},
+        {InputId::Keyboard_Ctrl, "Key_Ctrl"},
+        {InputId::Keyboard_Alt, "Key_Alt"},
+        {InputId::Keyboard_Backspace, "Key_Backspace"},
         {InputId::Mouse_Left, "Mouse_Left"},
         {InputId::Mouse_Right, "Mouse_Right"},
         {InputId::GamePad_A, "Pad_A"},
@@ -544,8 +575,23 @@ float InputManager::GetPhysicalInputValue(InputId id) const {
         return keyboard_->IsKeyDown(VK_RETURN) ? 1.0f : 0.0f;
     case InputId::Keyboard_Escape:
         return keyboard_->IsKeyDown(VK_ESCAPE) ? 1.0f : 0.0f;
+    case InputId::Keyboard_Tab:
+        return keyboard_->IsKeyDown(VK_TAB) ? 1.0f : 0.0f;
     case InputId::Keyboard_Shift:
-        return (keyboard_->IsKeyDown(VK_LSHIFT) || keyboard_->IsKeyDown(VK_RSHIFT)) ? 1.0f : 0.0f;
+        return (keyboard_->IsKeyDown(VK_SHIFT) || keyboard_->IsKeyDown(VK_LSHIFT) || keyboard_->IsKeyDown(VK_RSHIFT))
+                   ? 1.0f
+                   : 0.0f;
+    case InputId::Keyboard_Ctrl:
+        return (keyboard_->IsKeyDown(VK_CONTROL) || keyboard_->IsKeyDown(VK_LCONTROL) ||
+                keyboard_->IsKeyDown(VK_RCONTROL))
+                   ? 1.0f
+                   : 0.0f;
+    case InputId::Keyboard_Alt:
+        return (keyboard_->IsKeyDown(VK_MENU) || keyboard_->IsKeyDown(VK_LMENU) || keyboard_->IsKeyDown(VK_RMENU))
+                   ? 1.0f
+                   : 0.0f;
+    case InputId::Keyboard_Backspace:
+        return keyboard_->IsKeyDown(VK_BACK) ? 1.0f : 0.0f;
     case InputId::Keyboard_Up:
         return keyboard_->IsKeyDown(VK_UP) ? 1.0f : 0.0f;
     case InputId::Keyboard_Down:

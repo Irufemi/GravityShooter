@@ -44,6 +44,7 @@ void PlayerHealthComponent::Initialize() {
     deathTimer_ = 0.0f;
     hasTriggeredDeathSequenceFinished_ = false;
     invincibilityTimer_ = 0.0f;
+    evasionInvincibilityTimer_ = 0.0f;
     onDamageTakenListeners_.clear();
     onPlayerDiedListeners_.clear();
 }
@@ -99,6 +100,11 @@ void PlayerHealthComponent::Update() {
         return;
     }
 
+    // 能動回避による無敵タイマーの更新（被弾赤点滅は発火させない）
+    if (evasionInvincibilityTimer_ > 0.0f) {
+        evasionInvincibilityTimer_ = (std::max)(0.0f, evasionInvincibilityTimer_ - dt);
+    }
+
     // 無敵タイマーの更新 & ブリンク演出 (Juice)
     if (invincibilityTimer_ > 0.0f) {
         invincibilityTimer_ -= dt;
@@ -129,6 +135,13 @@ void PlayerHealthComponent::Update() {
             }
         }
     }
+}
+
+void PlayerHealthComponent::GrantEvasionInvincibility(float duration) {
+    if (isDead_ || duration <= 0.0f) {
+        return;
+    }
+    evasionInvincibilityTimer_ = (std::max)(evasionInvincibilityTimer_, duration);
 }
 
 void PlayerHealthComponent::TakeDamage(int damage) {

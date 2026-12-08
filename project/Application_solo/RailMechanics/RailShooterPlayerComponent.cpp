@@ -1,11 +1,35 @@
 #include "RailMechanics/RailShooterPlayerComponent.h"
+#include "Player/PlayerHealthComponent.h"
+#include "Input/GameAction.h"
 #include "Framework/GameObject/GameObject.h"
+#include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/TransformComponent.h"
+#include "Framework/Component/Camera/CameraShakeComponent.h"
+#include "Framework/Component/Logic/AnimatorComponent.h"
+#include "Core/Math/MathFunction.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Platform/Input/InputManager.h"
 #include "Core/AttractDemoManager.h"
 #include <algorithm>
 #include <cmath>
+
+void RailShooterPlayerComponent::Initialize() {
+    shiftTimer_ = 0.0f;
+    slideBrakeTimer_ = 0.0f;
+    shiftCooldownTimer_ = 0.0f;
+    shiftDir_ = {1.0f, 0.0f, 0.0f};
+    lastMoveDir_ = {1.0f, 0.0f, 0.0f};
+    currentSpine1Euler_ = {0.0f, 0.0f, 0.0f};
+    currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
+    currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
+    hasActiveShiftBodyPose_ = false;
+}
+
+void RailShooterPlayerComponent::Start() {
+    if (gameObject_) {
+        animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    }
+}
 
 void RailShooterPlayerComponent::OnRegisterProperties() {
     RegisterProperty("XYSpeed", &xySpeed_);
@@ -20,6 +44,13 @@ void RailShooterPlayerComponent::OnRegisterProperties() {
     RegisterProperty("MaxYawAngle", &maxYawAngle_);
     RegisterProperty("HoverAmplitude", &hoverAmplitude_);
     RegisterProperty("HoverFrequency", &hoverFrequency_);
+    RegisterPropertyRange("Shift Duration", &shiftDuration_, 0.1f, 0.6f);
+    RegisterPropertyRange("Slide Brake Duration", &slideBrakeDuration_, 0.05f, 0.8f);
+    RegisterPropertyRange("Slide Brake Friction", &slideBrakeFriction_, 0.5f, 10.0f);
+    RegisterPropertyRange("Shift Cooldown", &shiftCooldown_, 0.2f, 3.0f);
+    RegisterPropertyRange("Shift Invincibility", &shiftInvincibilityDuration_, 0.05f, 0.5f);
+    RegisterPropertyRange("Shift Speed Multiplier", &shiftSpeedMultiplier_, 1.5f, 5.0f);
+    RegisterPropertyRange("Shift Max Roll Bonus", &shiftMaxRollBonus_, 0.0f, 0.8f);
 }
 
 bool RailShooterPlayerComponent::RemoveOnStateChangeListener(ListenerId id) {
@@ -57,9 +88,123 @@ void RailShooterPlayerComponent::SetState(PlayerFlightState newState) {
     }
 }
 
+void RailShooterPlayerComponent::TriggerGravityShift(const Irufemi::Vector3& shiftDir) {
+    shiftDir_ = shiftDir;
+    shiftTimer_ = shiftDuration_;
+    slideBrakeTimer_ = 0.0f;
+    shiftCooldownTimer_ = shiftCooldown_;
+
+    // 能動回避用の短時間無敵を付与（被弾赤点滅は発生させない）
+    if (gameObject_) {
+        if (auto health = gameObject_->GetComponent<PlayerHealthComponent>()) {
+            health->GrantEvasionInvincibility(shiftInvincibilityDuration_);
+        }
+
+        // 重力加速の立ち上がりを伝えるシャープキックシェイク
+        if (auto scene = gameObject_->GetScene()) {
+            if (auto mainCam = scene->FindGameObject("MainCamera")) {
+                if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
+                    constexpr float kShiftShakeIntensity = 0.12f;
+                    constexpr int kShiftShakeFrames = 5;
+                    constexpr float kShiftShakeFrequency = 28.0f;
+                    shake->PlayShake(kShiftShakeIntensity, kShiftShakeFrames, kShiftShakeFrequency);
+                }
+            }
+        }
+    }
+
+    // TODO: グラビティ・シフト専用の短尺SEアセット（se_gravity_shift.mp3 等、0.25s前後）を用意して接続する
+
+    SetState(PlayerFlightState::GravityShift);
+}
+
+void RailShooterPlayerComponent::ClearShiftBodyPose() {
+    if (!hasActiveShiftBodyPose_) {
+        return;
+    }
+    hasActiveShiftBodyPose_ = false;
+    currentSpine1Euler_ = {0.0f, 0.0f, 0.0f};
+    currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
+    currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
+    if (animatorComp_) {
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Spine1");
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Spine2");
+        animatorComp_->ClearBoneRotationOffset("mixamorig:Neck");
+    }
+}
+
+void RailShooterPlayerComponent::UpdateShiftBodyPose(float dt) {
+    if (!animatorComp_ && gameObject_) {
+        animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+    }
+    if (!animatorComp_) {
+        return;
+    }
+
+    const bool isShifting = (shiftTimer_ > 0.0f);
+    const bool isBraking = (!isShifting && slideBrakeTimer_ > 0.0f);
+
+    if (!isShifting && !isBraking && !hasActiveShiftBodyPose_) {
+        return;
+    }
+
+    Irufemi::Vector3 targetSpine1 = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 targetSpine2 = {0.0f, 0.0f, 0.0f};
+    Irufemi::Vector3 targetNeck = {0.0f, 0.0f, 0.0f};
+
+    if (isShifting) {
+        // スライド滑走中：横倒しにならない範囲で進行方向へ軽く肩を入れ、自然なしなりを作る
+        const float dirX = shiftDir_.x;
+        const float dirY = shiftDir_.y;
+        targetSpine1 = {0.06f - dirY * 0.06f, dirX * 0.10f, -dirX * 0.08f};
+        targetSpine2 = {0.05f - dirY * 0.05f, dirX * 0.08f, -dirX * 0.06f};
+        targetNeck = {-0.05f + dirY * 0.04f, -dirX * 0.09f, dirX * 0.04f};
+        hasActiveShiftBodyPose_ = true;
+    } else if (isBraking) {
+        // GRAVITY DAZE 風の制動余韻：慣性で滑りながらスッと胸を起こして通常滑空へ戻す
+        const float brakeRatio =
+            (slideBrakeDuration_ > 0.001f) ? std::clamp(slideBrakeTimer_ / slideBrakeDuration_, 0.0f, 1.0f) : 0.0f;
+        const float dirX = shiftDir_.x;
+        targetSpine1 = {-0.08f * brakeRatio, dirX * 0.04f * brakeRatio, -dirX * 0.03f * brakeRatio};
+        targetSpine2 = {-0.06f * brakeRatio, dirX * 0.03f * brakeRatio, -dirX * 0.02f * brakeRatio};
+        targetNeck = {0.05f * brakeRatio, -dirX * 0.04f * brakeRatio, 0.0f};
+        hasActiveShiftBodyPose_ = true;
+    }
+
+    const float lerpSpeed = isShifting ? 22.0f : 10.0f;
+    const float blend = 1.0f - std::exp(-lerpSpeed * dt);
+    currentSpine1Euler_ = {std::lerp(currentSpine1Euler_.x, targetSpine1.x, blend),
+                           std::lerp(currentSpine1Euler_.y, targetSpine1.y, blend),
+                           std::lerp(currentSpine1Euler_.z, targetSpine1.z, blend)};
+    currentSpine2Euler_ = {std::lerp(currentSpine2Euler_.x, targetSpine2.x, blend),
+                           std::lerp(currentSpine2Euler_.y, targetSpine2.y, blend),
+                           std::lerp(currentSpine2Euler_.z, targetSpine2.z, blend)};
+    currentNeckEuler_ = {std::lerp(currentNeckEuler_.x, targetNeck.x, blend),
+                         std::lerp(currentNeckEuler_.y, targetNeck.y, blend),
+                         std::lerp(currentNeckEuler_.z, targetNeck.z, blend)};
+
+    // 十分ゼロへ収束したらオフセットをクリア（被弾のけぞり等との不要な干渉を防止）
+    const float residual = std::abs(currentSpine1Euler_.x) + std::abs(currentSpine1Euler_.y) +
+                           std::abs(currentSpine1Euler_.z) + std::abs(currentSpine2Euler_.x) +
+                           std::abs(currentSpine2Euler_.y) + std::abs(currentSpine2Euler_.z);
+    if (!isShifting && !isBraking && residual < 0.005f) {
+        ClearShiftBodyPose();
+        return;
+    }
+
+    animatorComp_->SetBoneRotationOffset("mixamorig:Spine1", Irufemi::Math::ToQuaternionFromEuler(currentSpine1Euler_));
+    animatorComp_->SetBoneRotationOffset("mixamorig:Spine2", Irufemi::Math::ToQuaternionFromEuler(currentSpine2Euler_));
+    animatorComp_->SetBoneRotationOffset("mixamorig:Neck", Irufemi::Math::ToQuaternionFromEuler(currentNeckEuler_));
+}
+
 void RailShooterPlayerComponent::UpdateStateTransitions(float inputLen, float currentSpeed) {
     if (currentState_ == PlayerFlightState::Dying || currentState_ == PlayerFlightState::WarpEntry) {
         return; // 死亡状態およびワープ進入中は固定
+    }
+
+    if (shiftTimer_ > 0.0f) {
+        SetState(PlayerFlightState::GravityShift);
+        return;
     }
 
     PlayerFlightState nextState = currentState_;
@@ -109,6 +254,7 @@ void RailShooterPlayerComponent::Update() {
 
     // 撃破状態（Dying）の場合は入力と通常姿勢制御をスキップ
     if (currentState_ == PlayerFlightState::Dying) {
+        ClearShiftBodyPose();
         return;
     }
 
@@ -163,9 +309,51 @@ void RailShooterPlayerComponent::Update() {
         len = 1.0f;
     }
 
-    // --- 慣性と速度の計算 ---
     constexpr float kInputThreshold = 0.1f;
     if (len > kInputThreshold) {
+        lastMoveDir_ = {moveDir.x / len, moveDir.y / len, 0.0f};
+    }
+
+    // --- グラビティ・シフト（重力位相スライド）のクールダウン・発動判定 ---
+    if (shiftCooldownTimer_ > 0.0f) {
+        shiftCooldownTimer_ = (std::max)(0.0f, shiftCooldownTimer_ - deltaTime);
+    }
+
+    if (allowInput && shiftTimer_ <= 0.0f && shiftCooldownTimer_ <= 0.0f &&
+        InputHelper::IsActionPressed(input, GameAction::GravityShift)) {
+        Irufemi::Vector3 dir = (len > kInputThreshold) ? Irufemi::Vector3{moveDir.x / len, moveDir.y / len, 0.0f}
+                                                       : lastMoveDir_;
+        TriggerGravityShift(dir);
+    }
+
+    // --- 慣性と速度の計算 ---
+    if (shiftTimer_ > 0.0f) {
+        // 1. グラビティ・シフト滑走フェーズ：鋭い初速で空間を切り裂き、終了時に低摩擦制動余韻へ接続
+        shiftTimer_ = (std::max)(0.0f, shiftTimer_ - deltaTime);
+        float duration = (std::max)(shiftDuration_, 0.001f);
+        float progress = 1.0f - (shiftTimer_ / duration);
+        float speedCurve = 1.0f - 0.38f * progress * progress;
+        float shiftSpeed = maxSpeed_ * shiftSpeedMultiplier_ * speedCurve;
+        currentVelocity_.x = shiftDir_.x * shiftSpeed;
+        currentVelocity_.y = shiftDir_.y * shiftSpeed;
+
+        if (shiftTimer_ <= 0.0f) {
+            slideBrakeTimer_ = slideBrakeDuration_;
+        }
+    } else if (slideBrakeTimer_ > 0.0f) {
+        // 2. GRAVITY DAZE 風の低摩擦ドリフト制動余韻フェーズ：
+        //    急停止せず慣性を残して「シュゥゥ…」と滑らかに減速（入力があれば弧を描いて切り返し可能）
+        slideBrakeTimer_ = (std::max)(0.0f, slideBrakeTimer_ - deltaTime);
+        float brakeDecay = std::exp(-slideBrakeFriction_ * deltaTime);
+        currentVelocity_.x *= brakeDecay;
+        currentVelocity_.y *= brakeDecay;
+
+        if (len > kInputThreshold) {
+            constexpr float kBrakeSteerFactor = 0.55f;
+            currentVelocity_.x += moveDir.x * acceleration_ * kBrakeSteerFactor * deltaTime;
+            currentVelocity_.y += moveDir.y * acceleration_ * kBrakeSteerFactor * deltaTime;
+        }
+    } else if (len > kInputThreshold) {
         // 入力がある場合、加速度を足して加速
         currentVelocity_.x += moveDir.x * acceleration_ * deltaTime;
         currentVelocity_.y += moveDir.y * acceleration_ * deltaTime;
@@ -206,20 +394,34 @@ void RailShooterPlayerComponent::Update() {
     }
 
     // --- 3軸姿勢制御（Pitch / Yaw / Roll）の計算 ---
-    // 1. ロール（左右移動時の動的バンク）
-    float targetRoll = -(currentVelocity_.x / maxSpeed_) * maxRollAngle_;
+    const bool isShifting = (currentState_ == PlayerFlightState::GravityShift);
+    const float speedNormBase = isShifting ? (maxSpeed_ * shiftSpeedMultiplier_) : maxSpeed_;
+    const float normVx = (speedNormBase > 0.001f) ? std::clamp(currentVelocity_.x / speedNormBase, -1.0f, 1.0f) : 0.0f;
+    const float normVy = (speedNormBase > 0.001f) ? std::clamp(currentVelocity_.y / speedNormBase, -1.0f, 1.0f) : 0.0f;
+
+    // 1. ロール（左右移動時の動的バンク：人型が横倒しにならない約37度以内に制限）
+    constexpr float kMaxHumanoidShiftRoll = 0.65f;
+    const float effectiveMaxRoll =
+        isShifting ? (std::min)(maxRollAngle_ + shiftMaxRollBonus_, kMaxHumanoidShiftRoll) : maxRollAngle_;
+    float targetRoll = -normVx * effectiveMaxRoll;
     // 2. ピッチ（上下移動入力によるノーズアップ/ノーズダウン: 上昇時に体を起こす）
-    float targetPitch = baseFlightPitch_ - (currentVelocity_.y / maxSpeed_) * maxPitchAngle_;
+    const float effectiveMaxPitch = isShifting ? (maxPitchAngle_ + 0.08f) : maxPitchAngle_;
+    float targetPitch = baseFlightPitch_ - normVy * effectiveMaxPitch;
 
     // 3. ヨー（左右移動時のスリップ角・首振り）
-    float targetYaw = (currentVelocity_.x / maxSpeed_) * maxYawAngle_;
+    float targetYaw = normVx * maxYawAngle_;
 
     // フレームレート非依存のLerp補間
+    constexpr float kShiftRollPitchLerpSpeed = 22.0f;
     constexpr float kBoostRollPitchLerpSpeed = 14.0f;
     constexpr float kNormalRollPitchLerpSpeed = 10.0f;
     constexpr float kYawLerpSpeed = 8.0f;
-    float rollPitchLerpSpeed =
-        (currentState_ == PlayerFlightState::Boost) ? kBoostRollPitchLerpSpeed : kNormalRollPitchLerpSpeed;
+    float rollPitchLerpSpeed = kNormalRollPitchLerpSpeed;
+    if (isShifting) {
+        rollPitchLerpSpeed = kShiftRollPitchLerpSpeed;
+    } else if (currentState_ == PlayerFlightState::Boost) {
+        rollPitchLerpSpeed = kBoostRollPitchLerpSpeed;
+    }
     float rollPitchLerpFactor = 1.0f - std::exp(-rollPitchLerpSpeed * deltaTime);
     float yawLerpFactor = 1.0f - std::exp(-kYawLerpSpeed * deltaTime);
 
@@ -241,4 +443,7 @@ void RailShooterPlayerComponent::Update() {
     float currentZ = transform->GetPosition().z;
     transform->SetPosition({currentOffset_.x, currentOffset_.y + hoverY, currentZ});
     transform->SetRotation({pitchAngle_ + hoverPitchWobble, yawAngle_, rollAngle_ + hoverRollWobble});
+
+    // --- 人型プロシージャル体幹ボーン制御（スライド前傾→ブレーキ起こし） ---
+    UpdateShiftBodyPose(deltaTime);
 }

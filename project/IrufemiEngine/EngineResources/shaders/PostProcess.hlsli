@@ -682,13 +682,20 @@ float32_t3 ApplyGravityDistortion(float32_t2 uv, float32_t2 center, float32_t ra
 }
 
 // 29-b. Local 3D Mask Gravity Distortion (3D局所ビルボードPlane用・重力異常ディストーション)
-// 既存の全画面 ApplyGravityDistortion とは完全分離し、GravityWarp.hlsli の EvaluateLocalGravityRipple を使用
-float32_t3 ApplyLocalGravityDistortion(float32_t2 uv, float32_t2 center, float32_t maxRadiusUV, float32_t intensity, float32_t progress, float32_t seed, float32_t chromaticRatio, Texture2D<float32_t4> tex, SamplerState smp) {
+// 既存の全画面 ApplyGravityDistortion とは完全分離し、GravityWarp.hlsli の EvaluateLocalGravityRipple / EvaluateLocalGravityRift を使用
+float32_t3 ApplyLocalGravityDistortion(float32_t2 uv, float32_t2 center, float32_t maxRadiusUV, float32_t intensity, float32_t progress, float32_t seed, float32_t chromaticRatio, float32_t modeParam, Texture2D<float32_t4> tex, SamplerState smp) {
     uint32_t texWidth, texHeight;
     tex.GetDimensions(texWidth, texHeight);
     float32_t aspect = float32_t(texWidth) / max(float32_t(texHeight), 1.0f);
 
-    GravityRippleResult ripple = EvaluateLocalGravityRipple(uv, center, aspect, maxRadiusUV, intensity, progress, seed, chromaticRatio);
+    GravityRippleResult ripple;
+    if (modeParam >= 2.0f) {
+        // 不定形・進行方向スリット重力裂け目モード（modeParam = 10.0f + angleRad）
+        float32_t angleRad = modeParam - 10.0f;
+        ripple = EvaluateLocalGravityRift(uv, center, aspect, maxRadiusUV, intensity, progress, seed, chromaticRatio, angleRad);
+    } else {
+        ripple = EvaluateLocalGravityRipple(uv, center, aspect, maxRadiusUV, intensity, progress, seed, chromaticRatio);
+    }
     if (!ripple.isActive) {
         return tex.Sample(smp, uv).rgb;
     }
