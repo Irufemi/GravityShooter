@@ -51,6 +51,7 @@ void PostProcessManager::Reset(Layer layer) {
         gravityDistortionActive_ = false;
         gravityDistortionTimer_ = 0.0f;
         isOutlineMuted_ = false;
+        ResetCustomEffectSlots();
     }
 }
 
@@ -218,11 +219,12 @@ uint32_t PostProcessManager::AllocateCustomEffectSlot(uint64_t objectId) {
     }
 
     if (freeSlots_.empty()) {
-        return 0; // スロット枯渇時のフォールバック
+        return 0; // スロット枯渇時のフォールバック（既存スロットを破壊・共有しない）
     }
 
     uint32_t slot = freeSlots_.back();
     freeSlots_.pop_back();
+    slotOccupied_[slot] = true;
     objectToSlotMap_[objectId] = slot;
     persistentCustomParams_[slot] = CustomEffectParams();
     return slot;
@@ -233,7 +235,8 @@ void PostProcessManager::FreeCustomEffectSlot(uint64_t objectId) {
     auto it = objectToSlotMap_.find(objectId);
     if (it != objectToSlotMap_.end()) {
         uint32_t slot = it->second;
-        if (slot > 0 && slot < kMaxCustomEffectParams) {
+        if (slot > 0 && slot < kMaxCustomEffectParams && slotOccupied_[slot]) {
+            slotOccupied_[slot] = false;
             persistentCustomParams_[slot] = CustomEffectParams();
             freeSlots_.push_back(slot);
         }
@@ -260,6 +263,7 @@ void PostProcessManager::ResetCustomEffectSlots() {
     std::lock_guard<std::mutex> lock(customParamsMutex_);
     objectToSlotMap_.clear();
     freeSlots_.clear();
+    slotOccupied_.fill(false);
     for (uint32_t i = 1; i < kMaxCustomEffectParams; ++i) {
         freeSlots_.push_back(i);
     }
@@ -471,13 +475,14 @@ uint32_t PostProcessManager::RegisterCustomEffectParams(uint64_t objectId, const
         }
     }
 
-    uint32_t slot = 1;
-    if (!freeSlots_.empty()) {
-        slot = freeSlots_.back();
-        freeSlots_.pop_back();
-    } else {
-        slot = kMaxCustomEffectParams - 1;
+    // 空きスロット枯渇時は共有破壊や二重解放を防ぐため安全に 0（無効スロット）を返す
+    if (freeSlots_.empty()) {
+        return 0;
     }
+
+    uint32_t slot = freeSlots_.back();
+    freeSlots_.pop_back();
+    slotOccupied_[slot] = true;
 
     if (objectId != 0) {
         objectToSlotMap_[objectId] = slot;
@@ -494,8 +499,11 @@ void PostProcessManager::UnregisterCustomEffectParams(uint64_t objectId) {
     auto it = objectToSlotMap_.find(objectId);
     if (it != objectToSlotMap_.end()) {
         uint32_t slot = it->second;
-        persistentCustomParams_[slot] = CustomEffectParams{};
-        freeSlots_.push_back(slot);
+        if (slot > 0 && slot < kMaxCustomEffectParams && slotOccupied_[slot]) {
+            slotOccupied_[slot] = false;
+            persistentCustomParams_[slot] = CustomEffectParams{};
+            freeSlots_.push_back(slot);
+        }
         objectToSlotMap_.erase(it);
     }
 }

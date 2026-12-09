@@ -52,6 +52,7 @@ void PlayerThrusterVisualizerComponent::Initialize() {
     hasLastParentWorldPos_ = false;
     shiftVignetteTimer_ = 0.0f;
     hasCachedBaseVignette_ = false;
+    didEnableVignetteMode_ = false;
 }
 
 void PlayerThrusterVisualizerComponent::Start() {
@@ -130,6 +131,9 @@ void PlayerThrusterVisualizerComponent::Start() {
                 }
             });
     }
+
+    // 3. 回避用3D局所重力歪曲ノードを Start() 時点で事前生成・非アクティブ待機（実行時ヒッチ・遅延生成を排除）
+    EnsureShiftRiftObject();
 }
 
 void PlayerThrusterVisualizerComponent::OnDestroy() {
@@ -252,6 +256,10 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
                             baseVignetteRadius_ = vp.radius;
                             baseVignetteSoftness_ = vp.softness;
                             hasCachedBaseVignette_ = true;
+                            if (!ppm->HasActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI)) {
+                                ppm->AddActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+                                didEnableVignetteMode_ = true;
+                            }
                         }
                         shiftVignetteTimer_ = shiftVignetteDuration_;
                     }
@@ -316,7 +324,7 @@ void PlayerThrusterVisualizerComponent::TriggerShiftRiftDistortion() {
         dir = playerComp->GetLastShiftDirection();
     }
     shiftRiftRollAngle_ = std::atan2(dir.y, dir.x);
-    shiftRiftSeed_ += 1.37f;
+    shiftRiftSeed_ = std::fmod(shiftRiftSeed_ + 1.37f, 100.0f);
     shiftRiftWorldPos_ = transform->GetWorldPosition();
     shiftRiftElapsed_ = 0.0f;
     isShiftRiftActive_ = true;
@@ -450,9 +458,13 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
                 vp.color = baseVignetteColor_;
                 vp.radius = baseVignetteRadius_;
                 vp.softness = baseVignetteSoftness_;
+                if (didEnableVignetteMode_) {
+                    ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                }
             }
         }
         hasCachedBaseVignette_ = false;
+        didEnableVignetteMode_ = false;
     }
     shiftVignetteTimer_ = 0.0f;
 }
@@ -497,6 +509,14 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
     // 3. 回避時・画面縁シアン重力ビネットの減衰補間（被弾時は被弾演出を優先して即時終了）
     if (shiftVignetteTimer_ > 0.0f || hasCachedBaseVignette_) {
         if (healthComp_ && healthComp_->IsDamageInvincible()) {
+            if (didEnableVignetteMode_) {
+                if (auto engine = GetEngine()) {
+                    if (auto ppm = engine->GetPostProcessManager()) {
+                        ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                    }
+                }
+                didEnableVignetteMode_ = false;
+            }
             shiftVignetteTimer_ = 0.0f;
             hasCachedBaseVignette_ = false;
             return;
@@ -521,6 +541,10 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
                     vp.color = baseVignetteColor_;
                     vp.radius = baseVignetteRadius_;
                     vp.softness = baseVignetteSoftness_;
+                    if (didEnableVignetteMode_) {
+                        ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                        didEnableVignetteMode_ = false;
+                    }
                     hasCachedBaseVignette_ = false;
                 }
             }
@@ -581,10 +605,6 @@ void PlayerThrusterVisualizerComponent::Update() {
         return;
     }
 
-    if (!isThrusterActive_) {
-        return;
-    }
-
     auto engine = GetEngine();
     if (!engine) {
         return;
@@ -594,18 +614,20 @@ void PlayerThrusterVisualizerComponent::Update() {
         return;
     }
 
-    // フレームレート非依存の滑らかなスケール補間
-    float lerpFactor = 1.0f - std::exp(-12.0f * dt);
-    currentScaleZ_ = std::lerp(currentScaleZ_, targetScaleZ_, lerpFactor);
+    // スラスター本体の補間更新（スラスター有効時のみ）
+    if (isThrusterActive_) {
+        float lerpFactor = 1.0f - std::exp(-12.0f * dt);
+        currentScaleZ_ = std::lerp(currentScaleZ_, targetScaleZ_, lerpFactor);
 
-    if (auto thruster = thrusterObj_.lock()) {
-        if (auto transform = thruster->GetComponent<Irufemi::TransformComponent>()) {
-            // 全身ボリューム放出の自然な軌道トレイルを維持するためスケールは等倍固定
-            transform->SetScale({1.0f, 1.0f, 1.0f});
+        if (auto thruster = thrusterObj_.lock()) {
+            if (auto transform = thruster->GetComponent<Irufemi::TransformComponent>()) {
+                // 全身ボリューム放出の自然な軌道トレイルを維持するためスケールは等倍固定
+                transform->SetScale({1.0f, 1.0f, 1.0f});
+            }
         }
     }
 
-    // 全身重力リム発光の強弱およびFOV・ラジアルブラーを更新（dt > 0 保証済み）
+    // 全身重力リム発光・カメラFOV・3D重力裂け目・シアンビネットはスラスター状態から分離して独立更新
     UpdateGravityAuraGlow(dt);
     UpdateFlightCameraFeedback(dt);
 }

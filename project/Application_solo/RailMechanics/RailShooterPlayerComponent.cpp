@@ -23,11 +23,14 @@ void RailShooterPlayerComponent::Initialize() {
     currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
     currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
     hasActiveShiftBodyPose_ = false;
+    animatorComp_ = nullptr;
+    healthComp_ = nullptr;
 }
 
 void RailShooterPlayerComponent::Start() {
     if (gameObject_) {
         animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
+        healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
     }
 }
 
@@ -147,7 +150,20 @@ void RailShooterPlayerComponent::UpdateShiftBodyPose(float dt) {
     if (!animatorComp_ && gameObject_) {
         animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
     }
+    if (!healthComp_ && gameObject_) {
+        healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
+    }
     if (!animatorComp_) {
+        return;
+    }
+
+    // 姿勢レイヤー優先度調停（Damage > Evasion > Locomotion）:
+    // 被弾のけぞり中は体幹3関節の制御権を PlayerDamageVisualizerComponent へ譲り、競合によるガクつきを根絶する
+    if (healthComp_ && healthComp_->IsDamageInvincible()) {
+        hasActiveShiftBodyPose_ = false;
+        currentSpine1Euler_ = {0.0f, 0.0f, 0.0f};
+        currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
+        currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
         return;
     }
 
@@ -394,9 +410,17 @@ void RailShooterPlayerComponent::Update() {
     currentOffset_.x += currentVelocity_.x * deltaTime;
     currentOffset_.y += currentVelocity_.y * deltaTime;
 
-    // 指定した画面内の限界範囲（クランプ範囲）を超えないように制限する
+    // 指定した画面内の限界範囲（クランプ範囲）を超えないように制限し、壁へ押し付ける速度成分を投影消去
     currentOffset_.x = std::clamp(currentOffset_.x, moveLimitMin_.x, moveLimitMax_.x);
     currentOffset_.y = std::clamp(currentOffset_.y, moveLimitMin_.y, moveLimitMax_.y);
+    if ((currentOffset_.x <= moveLimitMin_.x && currentVelocity_.x < 0.0f) ||
+        (currentOffset_.x >= moveLimitMax_.x && currentVelocity_.x > 0.0f)) {
+        currentVelocity_.x = 0.0f;
+    }
+    if ((currentOffset_.y <= moveLimitMin_.y && currentVelocity_.y < 0.0f) ||
+        (currentOffset_.y >= moveLimitMax_.y && currentVelocity_.y > 0.0f)) {
+        currentVelocity_.y = 0.0f;
+    }
 
     // --- 現在の速度とスロットル開度の算出 ---
     float currentSpeed = currentVelocity_.Length();

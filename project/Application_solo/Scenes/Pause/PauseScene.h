@@ -109,6 +109,10 @@ private:
     ModalTransition::Controller transition_{.openDuration = 0.14f, .closeDuration = 0.09f};
 
     bool isPostProcessActive_ = false;
+    bool prevVignetteActive_ = false;
+    Irufemi::Vector4 prevVignetteColor_ = {0.0f, 0.0f, 0.0f, 1.0f};
+    float prevVignetteRadius_ = 0.8f;
+    float prevVignetteSoftness_ = 0.5f;
     std::weak_ptr<Irufemi::GameObject> darkOverlayObj_;
     std::weak_ptr<Irufemi::GameObject> titleObj_;
     std::weak_ptr<Irufemi::SpriteRendererComponent> darkOverlaySprite_;

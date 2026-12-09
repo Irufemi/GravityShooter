@@ -136,6 +136,7 @@ private:
     float shiftVignetteTimer_ = 0.0f;
     float shiftVignetteDuration_ = 0.30f;
     bool hasCachedBaseVignette_ = false;
+    bool didEnableVignetteMode_ = false;
     Irufemi::Vector4 baseVignetteColor_ = {0.0f, 0.0f, 0.0f, 1.0f};
     float baseVignetteRadius_ = 0.8f;
     float baseVignetteSoftness_ = 0.5f;

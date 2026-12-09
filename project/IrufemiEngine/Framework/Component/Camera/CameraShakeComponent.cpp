@@ -45,7 +45,9 @@ void CameraShakeComponent::PlayShakeSeconds(float intensity, float durationSecon
     ev.frequency = frequency;
     // X, Y, Z の揺れやすさにバラツキを持たせる
     ev.axisIntensity = {1.0f, 1.0f, 0.5f};
-    ev.seed = static_cast<unsigned int>(Irufemi::Random::GeneratorUint64(0, UINT_MAX));
+    // float 加算時の仮数部精度（2^24 付近での小数部消失）を防ぐため安全な位相オフセット範囲に制限
+    constexpr uint64_t kMaxSafeNoiseSeed = 4095;
+    ev.seed = static_cast<unsigned int>(Irufemi::Random::GeneratorUint64(0, kMaxSafeNoiseSeed));
 
     activeShakes_.push_back(ev);
 }

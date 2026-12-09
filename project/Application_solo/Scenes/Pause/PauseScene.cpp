@@ -487,8 +487,17 @@ void PauseScene::ApplyPausePostProcess() {
     kawase.intensity = 1.0f;
     kawase.iterationCount = 3;
 
-    // 2. ビネット (PreUIレイヤー: 画面端をほのかに引き締める)
-    ppm->AddActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+    // 2. ビネット (PreUIレイヤー: 下位シーンの既存ビネット状態を退避し、非破壊にオーバーライド)
+    prevVignetteActive_ = ppm->HasActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+    {
+        const auto& currentVig = ppm->GetVignetteParams();
+        prevVignetteColor_ = currentVig.color;
+        prevVignetteRadius_ = currentVig.radius;
+        prevVignetteSoftness_ = currentVig.softness;
+    }
+    if (!prevVignetteActive_) {
+        ppm->AddActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+    }
     auto& vig = ppm->GetVignetteParams();
     vig.radius = 0.85f;
     vig.softness = 0.45f;
@@ -504,9 +513,16 @@ void PauseScene::RemovePausePostProcess() {
     if (engine_) {
         if (auto ppm = engine_->GetPostProcessManager()) {
             ppm->RemoveActiveMode(PostProcessMode::DualKawaseBlur);
-            ppm->RemoveActiveMode(PostProcessMode::Vignette);
+            auto& vig = ppm->GetVignetteParams();
+            vig.color = prevVignetteColor_;
+            vig.radius = prevVignetteRadius_;
+            vig.softness = prevVignetteSoftness_;
+            if (!prevVignetteActive_) {
+                ppm->RemoveActiveMode(PostProcessMode::Vignette);
+            }
         }
     }
+    prevVignetteActive_ = false;
     isPostProcessActive_ = false;
 }
 
@@ -525,7 +541,17 @@ void PauseScene::ApplyTransition(float progress) {
                 kawase.blurRadius = 1.35f * progress;
 
                 auto& vig = ppm->GetVignetteParams();
-                vig.color = {0.0f, 0.0f, 0.0f, 0.65f * progress};
+                if (prevVignetteActive_) {
+                    constexpr Irufemi::Vector4 kPauseVigColor = {0.0f, 0.0f, 0.0f, 0.65f};
+                    vig.color = {std::lerp(prevVignetteColor_.x, kPauseVigColor.x, progress),
+                                 std::lerp(prevVignetteColor_.y, kPauseVigColor.y, progress),
+                                 std::lerp(prevVignetteColor_.z, kPauseVigColor.z, progress),
+                                 std::lerp(prevVignetteColor_.w, kPauseVigColor.w, progress)};
+                    vig.radius = std::lerp(prevVignetteRadius_, 0.85f, progress);
+                    vig.softness = std::lerp(prevVignetteSoftness_, 0.45f, progress);
+                } else {
+                    vig.color = {0.0f, 0.0f, 0.0f, 0.65f * progress};
+                }
             }
         }
     }

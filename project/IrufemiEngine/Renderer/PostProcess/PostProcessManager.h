@@ -534,6 +534,7 @@ private:
 
     std::mutex customParamsMutex_;
     std::array<CustomEffectParams, kMaxCustomEffectParams> persistentCustomParams_{};
+    std::array<bool, kMaxCustomEffectParams> slotOccupied_{};
     std::unordered_map<uint64_t, uint32_t> objectToSlotMap_;
     std::vector<uint32_t> freeSlots_;
     Microsoft::WRL::ComPtr<ID3D12Resource> customEffectParamsCB_;

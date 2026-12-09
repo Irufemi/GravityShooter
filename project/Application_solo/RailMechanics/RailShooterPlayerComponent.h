@@ -7,6 +7,7 @@
 namespace Irufemi {
 class AnimatorComponent;
 } // namespace Irufemi
+class PlayerHealthComponent;
 
 /**
  * @enum PlayerFlightState
@@ -224,6 +225,7 @@ private:
 
     // --- 人型プロシージャル体幹ボーン制御（スライド前傾→ブレーキ起こし） ---
     Irufemi::AnimatorComponent* animatorComp_ = nullptr;
+    PlayerHealthComponent* healthComp_ = nullptr;
     Irufemi::Vector3 currentSpine1Euler_ = {0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 currentSpine2Euler_ = {0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 currentNeckEuler_ = {0.0f, 0.0f, 0.0f};
