@@ -629,20 +629,20 @@ bool IsValidPrefabPath(const std::string& path) {
         return false;
     }
     // 毎フレームの同期ディスクアクセス（exists / is_regular_file）を排除するためのキャッシュ
-    static std::unordered_map<std::string, bool> s_pathCache;
-    static uint32_t s_frameCounter = 0;
-    if (++s_frameCounter >= 60) {
-        s_frameCounter = 0;
-        s_pathCache.clear();
+    static std::unordered_map<std::string, bool> sPathCache;
+    static uint32_t sFrameCounter = 0;
+    if (++sFrameCounter >= 60) {
+        sFrameCounter = 0;
+        sPathCache.clear();
     }
 
-    auto it = s_pathCache.find(path);
-    if (it != s_pathCache.end()) {
+    auto it = sPathCache.find(path);
+    if (it != sPathCache.end()) {
         return it->second;
     }
 
     bool exists = std::filesystem::exists(p) && std::filesystem::is_regular_file(p);
-    s_pathCache[path] = exists;
+    sPathCache[path] = exists;
     return exists;
 }
 

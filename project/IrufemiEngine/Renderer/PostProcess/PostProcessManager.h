@@ -43,7 +43,7 @@ enum class PostProcessMode { IRUFEMI_POSTPROCESS_EFFECT_LIST(IRUFEMI_GEN_ENUM_EN
  */
 struct PostProcessModeInfo {
     PostProcessMode mode;
-    int priority = 0; // 大きいほど後（手前）に描画される
+    int32_t priority = 0; // 大きいほど後（手前）に描画される
 
     bool operator<(const PostProcessModeInfo& other) const {
         return priority < other.priority;
@@ -228,7 +228,7 @@ public:
      * @param layer 追加先のレイヤー
      * @param priority 描画優先度（大きいほど手前に描画される）
      */
-    void AddActiveMode(Mode mode, Layer layer = Layer::PreUI, int priority = 0);
+    void AddActiveMode(Mode mode, Layer layer = Layer::PreUI, int32_t priority = 0);
 
     /**
      * @brief 指定したポストプロセスモードを解除する
@@ -250,7 +250,7 @@ public:
      * @param priority 描画優先度
      * @return Irufemi::ScopedEffectHandle 所有権を持つRAIIハンドル
      */
-    Irufemi::ScopedEffectHandle ActivateScoped(Mode mode, Layer layer = Layer::All, int priority = 0);
+    Irufemi::ScopedEffectHandle ActivateScoped(Mode mode, Layer layer = Layer::All, int32_t priority = 0);
 
     /**
      * @brief ポストプロセスモードの一覧を一括設定する
@@ -454,7 +454,7 @@ public:
     PosterizationParams& GetPosterizationParams();
     const PosterizationParams& GetPosterizationParams() const;
 
-    void SetDissolveNoiseIndex(int index, uint32_t srvIndex) {
+    void SetDissolveNoiseIndex(int32_t index, uint32_t srvIndex) {
         if (index >= 0 && index < 2) {
             dissolveNoiseIndex_[index] = srvIndex;
         }

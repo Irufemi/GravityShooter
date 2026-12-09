@@ -53,12 +53,12 @@ struct FontManager::Impl {
     Microsoft::WRL::ComPtr<ID3D12Resource> atlasTexture;
     ResourceHandle atlasHandle{};
 
-    static const int ATLAS_WIDTH = 2048;
-    static const int ATLAS_HEIGHT = 2048;
-    static const int GLYPH_SIZE = static_cast<int>(FontManager::BASE_GLYPH_SIZE);
-    static const int PADDING = FontManager::PADDING;
-    static const int GUTTER = FontManager::GUTTER;
-    static constexpr double PX_RANGE = static_cast<double>(FontManager::PX_RANGE);
+    static constexpr int32_t kAtlasWidth = 2048;
+    static constexpr int32_t kAtlasHeight = 2048;
+    static constexpr int32_t kGlyphSize = static_cast<int32_t>(FontManager::kBaseGlyphSize);
+    static constexpr int32_t kPadding = FontManager::kPadding;
+    static constexpr int32_t kGutter = FontManager::kGutter;
+    static constexpr double kPxRange = static_cast<double>(FontManager::kPxRange);
 
     // 非同期生成用スレッドプールとタスクグループ
     std::unique_ptr<ThreadPool> threadPool;
@@ -84,17 +84,17 @@ void FontManager::Initialize(IrufemiEngine* engine) {
     impl_->ftLibrary = msdfgen::initializeFreetype();
 
     // CPUアトラスの初期化
-    impl_->cpuAtlasData.resize(Impl::ATLAS_WIDTH * Impl::ATLAS_HEIGHT * 4, 0); // 0クリア(RGBA)
+    impl_->cpuAtlasData.resize(Impl::kAtlasWidth * Impl::kAtlasHeight * 4, 0); // 0クリア(RGBA)
 
     // stb_rect_pack のコンテキスト初期化
-    impl_->packNodes.resize(Impl::ATLAS_WIDTH);
-    stbrp_init_target(&impl_->packContext, Impl::ATLAS_WIDTH, Impl::ATLAS_HEIGHT, impl_->packNodes.data(),
+    impl_->packNodes.resize(Impl::kAtlasWidth);
+    stbrp_init_target(&impl_->packContext, Impl::kAtlasWidth, Impl::kAtlasHeight, impl_->packNodes.data(),
                       static_cast<int>(impl_->packNodes.size()));
 
     // 2048x2048 のアトラステクスチャ生成 (DirectX12)
     DirectX::TexMetadata metadata{};
-    metadata.width = Impl::ATLAS_WIDTH;
-    metadata.height = Impl::ATLAS_HEIGHT;
+    metadata.width = Impl::kAtlasWidth;
+    metadata.height = Impl::kAtlasHeight;
     metadata.depth = 1;
     metadata.arraySize = 1;
     metadata.mipLevels = 1;
@@ -257,7 +257,7 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
         std::lock_guard<std::mutex> ftLock(impl_->freeTypeMutex);
         msdfgen::getFontMetrics(metrics, font, msdfgen::FONT_SCALING_NONE);
     }
-    double scale = static_cast<double>(Impl::GLYPH_SIZE) / (metrics.emSize > 0.0 ? metrics.emSize : 1.0);
+    double scale = static_cast<double>(Impl::kGlyphSize) / (metrics.emSize > 0.0 ? metrics.emSize : 1.0);
 
     // 2. 一線級エンジンのベストプラクティス:
     // FreeTypeからのアウトライン抽出（1文字あたり10マイクロ秒）のみ専用ミューテックスで保護し、
@@ -307,8 +307,8 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
             double width = bounds.r - bounds.l;
             double height = bounds.t - bounds.b;
 
-            int texWidth = static_cast<int>(width * scale) + Impl::PADDING * 2;
-            int texHeight = static_cast<int>(height * scale) + Impl::PADDING * 2;
+            int texWidth = static_cast<int>(width * scale) + Impl::kPadding * 2;
+            int texHeight = static_cast<int>(height * scale) + Impl::kPadding * 2;
 
             if (texWidth > 0 && texHeight > 0) {
                 gen.isSpace = false;
@@ -317,12 +317,12 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
                 gen.texHeight = texHeight;
                 gen.bounds = bounds;
 
-                msdfgen::Vector2 translate(-bounds.l + (Impl::PADDING / scale), -bounds.b + (Impl::PADDING / scale));
+                msdfgen::Vector2 translate(-bounds.l + (Impl::kPadding / scale), -bounds.b + (Impl::kPadding / scale));
                 gen.msdf = msdfgen::Bitmap<float, 3>(texWidth, texHeight);
 
                 // 高負荷なMSDF距離場計算はロックを一切保持せず並行実行（メインスレッドを1ミリ秒も止めない）
                 msdfgen::generateMSDF(gen.msdf, shape, msdfgen::Projection(msdfgen::Vector2(scale), translate),
-                                      Impl::PX_RANGE, msdfgen::MSDFGeneratorConfig());
+                                      Impl::kPxRange, msdfgen::MSDFGeneratorConfig());
 
                 generatedGlyphs.push_back(std::move(gen));
             }
@@ -335,8 +335,8 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
 
     // 3. アトラスへのパッキングおよびキャッシュ登録の瞬間のみ、極小スコープでWriteロックを取得
     bool hasNewGlyphs = false;
-    int dirtyMinX = Impl::ATLAS_WIDTH;
-    int dirtyMinY = Impl::ATLAS_HEIGHT;
+    int dirtyMinX = Impl::kAtlasWidth;
+    int dirtyMinY = Impl::kAtlasHeight;
     int dirtyMaxX = 0;
     int dirtyMaxY = 0;
 
@@ -354,12 +354,12 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
             }
 
             stbrp_rect rect{};
-            rect.w = gen.texWidth + Impl::GUTTER * 2;
-            rect.h = gen.texHeight + Impl::GUTTER * 2;
+            rect.w = gen.texWidth + Impl::kGutter * 2;
+            rect.h = gen.texHeight + Impl::kGutter * 2;
             if (stbrp_pack_rects(&impl_->packContext, &rect, 1) == 1) {
                 // 安全マージン（Gutter）の内側にグリフデータを書き込む（周囲は完全透明の黒のまま保護）
-                int glyphX = rect.x + Impl::GUTTER;
-                int glyphY = rect.y + Impl::GUTTER;
+                int glyphX = rect.x + Impl::kGutter;
+                int glyphY = rect.y + Impl::kGutter;
 
                 // CPUアトラスにコピー (上下反転に対応するためY座標を反転しながらコピー)
                 for (int y = 0; y < gen.texHeight; ++y) {
@@ -367,7 +367,7 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
                         const float* pixel = gen.msdf(x, gen.texHeight - 1 - y); // Y反転
                         int destX = glyphX + x;
                         int destY = glyphY + y;
-                        int destIndex = (destY * Impl::ATLAS_WIDTH + destX) * 4;
+                        int destIndex = (destY * Impl::kAtlasWidth + destX) * 4;
                         // msdfgen::generateMSDF で既に [0.0, 1.0] (0.5=エッジ) に正規化されているため、
                         // 二重正規化を廃止し、そのまま [0, 255] へ変換
                         impl_->cpuAtlasData[destIndex + 0] =
@@ -382,15 +382,15 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
 
                 GlyphInfo info{};
                 info.character = gen.char32;
-                info.uvTopLeft = Irufemi::Vector2(static_cast<float>(glyphX) / Impl::ATLAS_WIDTH,
-                                                  static_cast<float>(glyphY) / Impl::ATLAS_HEIGHT);
-                info.uvBottomRight = Irufemi::Vector2(static_cast<float>(glyphX + gen.texWidth) / Impl::ATLAS_WIDTH,
-                                                      static_cast<float>(glyphY + gen.texHeight) / Impl::ATLAS_HEIGHT);
+                info.uvTopLeft = Irufemi::Vector2(static_cast<float>(glyphX) / Impl::kAtlasWidth,
+                                                  static_cast<float>(glyphY) / Impl::kAtlasHeight);
+                info.uvBottomRight = Irufemi::Vector2(static_cast<float>(glyphX + gen.texWidth) / Impl::kAtlasWidth,
+                                                      static_cast<float>(glyphY + gen.texHeight) / Impl::kAtlasHeight);
                 info.width = static_cast<float>(gen.texWidth);
                 info.height = static_cast<float>(gen.texHeight);
-                info.offsetX = static_cast<float>(gen.bounds.l * scale) - Impl::PADDING;
+                info.offsetX = static_cast<float>(gen.bounds.l * scale) - Impl::kPadding;
                 info.offsetY = static_cast<float>((metrics.ascenderY - gen.bounds.t) * scale) -
-                               Impl::PADDING; // ベースライン基準のオフセット
+                               Impl::kPadding; // ベースライン基準のオフセット
                 info.advanceX = static_cast<float>(gen.advance * scale);
 
                 fontCache[gen.char32] = info;
@@ -425,7 +425,7 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
                 if (SUCCEEDED(intermediateResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedData)))) {
                     for (int y = 0; y < dirtyH; ++y) {
                         int srcY = dirtyMinY + y;
-                        int srcIndex = (srcY * Impl::ATLAS_WIDTH + dirtyMinX) * 4;
+                        int srcIndex = (srcY * Impl::kAtlasWidth + dirtyMinX) * 4;
                         std::memcpy(mappedData + y * alignedRowPitch, &impl_->cpuAtlasData[srcIndex], dirtyW * 4);
                     }
                     intermediateResource->Unmap(0, nullptr);
@@ -512,7 +512,7 @@ std::optional<GlyphInfo> FontManager::GetGlyph(const std::string& fontId, char32
         {
             std::lock_guard<std::mutex> ftLock(impl_->freeTypeMutex);
             msdfgen::getFontMetrics(metrics, font, msdfgen::FONT_SCALING_NONE);
-            scale = static_cast<double>(Impl::GLYPH_SIZE) / (metrics.emSize > 0.0 ? metrics.emSize : 1.0);
+            scale = static_cast<double>(Impl::kGlyphSize) / (metrics.emSize > 0.0 ? metrics.emSize : 1.0);
             if (character == U' ') {
                 double spaceAdvance = 0.0, tabAdvance = 0.0;
                 msdfgen::getFontWhitespaceWidth(spaceAdvance, tabAdvance, font, msdfgen::FONT_SCALING_NONE);

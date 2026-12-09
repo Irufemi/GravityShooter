@@ -13,12 +13,12 @@
 #include "Core/Utility/Log.h"
 
 EffectManagerComponent::EffectManagerComponent() {
-    s_instance_ = this;
+    sInstance = this;
 }
 
 void EffectManagerComponent::OnDestroy() {
-    if (s_instance_ == this) {
-        s_instance_ = nullptr;
+    if (sInstance == this) {
+        sInstance = nullptr;
     }
 }
 

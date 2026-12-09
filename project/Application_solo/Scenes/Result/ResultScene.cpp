@@ -6,24 +6,24 @@
 
 // ライフサイクル管理と状態クリーンアップ
 ResultScene::~ResultScene() {
-    s_isClearPending_ = false;
-    s_currentSessionClear_ = false;
+    sIsClearPending = false;
+    sCurrentSessionClear = false;
     isClearResult_ = false;
 }
 
 void ResultScene::OnExit() {
     Irufemi::BaseScene::OnExit();
-    s_isClearPending_ = false;
-    s_currentSessionClear_ = false;
+    sIsClearPending = false;
+    sCurrentSessionClear = false;
 }
 
 void ResultScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // 静的保留フラグからインスタンス状態へ引き渡し、静的フラグはワンタイム消費して初期化（状態残留防止）
-    isClearResult_ = s_isClearPending_;
-    s_currentSessionClear_ = isClearResult_;
-    s_isClearPending_ = false;
+    isClearResult_ = sIsClearPending;
+    sCurrentSessionClear = isClearResult_;
+    sIsClearPending = false;
 
     // 本来は "Result.json" などから DataDriven にロードすべきですが、
     // 今回は空のシーンに対して、UI・進行を管理する ResultManagerComponent を持った

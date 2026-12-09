@@ -81,8 +81,8 @@ void GPUParticleSystem::Initialize(const std::string& textureName) {
     CreateBuffersAndViews();
 
     // 各GPUParticleSystemインスタンスごとに異なるシードを持たせて、乱数系列が完全に被るのを防ぐ
-    static std::atomic<uint32_t> s_uniqueSeed{0};
-    emittersData_[0].randomSeed = ++s_uniqueSeed;
+    static std::atomic<uint32_t> sUniqueSeed{0};
+    emittersData_[0].randomSeed = ++sUniqueSeed;
 
     // 形状の初期設定 (デフォルトは Quad/Irufemi::Plane)
     SetPrimitive(Irufemi::PrimitiveType::Plane);

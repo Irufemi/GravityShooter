@@ -170,8 +170,8 @@ void SpotlightFocusUIComponent::FocusMultipleWorldObjects(
     trackedWorldObj_.reset();
     multiSpots_.clear();
 
-    // Secondary（文脈対象：敵本体）を先に登録し、Primary（各シールド）を後続登録（最大 kMaxSpots_）
-    if (secondaryObj && static_cast<int>(multiSpots_.size()) < kMaxSpots_) {
+    // Secondary（文脈対象：敵本体）を先に登録し、Primary（各シールド）を後続登録（最大 kMaxSpots）
+    if (secondaryObj && static_cast<int>(multiSpots_.size()) < kMaxSpots) {
         MultiSpotEntry entry{};
         entry.obj = secondaryObj;
         entry.radiusPx = secondaryRadiusPx;
@@ -183,7 +183,7 @@ void SpotlightFocusUIComponent::FocusMultipleWorldObjects(
     }
 
     for (const auto& obj : primaryObjs) {
-        if (!obj || static_cast<int>(multiSpots_.size()) >= kMaxSpots_) {
+        if (!obj || static_cast<int>(multiSpots_.size()) >= kMaxSpots) {
             continue;
         }
         MultiSpotEntry entry{};
@@ -285,7 +285,7 @@ void SpotlightFocusUIComponent::Update() {
     if (trackingMode_ == TrackingMode::MultipleWorldObjects) {
         int activeSpotCount = 0;
         for (auto& entry : multiSpots_) {
-            if (activeSpotCount >= kMaxSpots_) {
+            if (activeSpotCount >= kMaxSpots) {
                 break;
             }
             if (auto target = entry.obj.lock()) {

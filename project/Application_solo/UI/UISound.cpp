@@ -20,16 +20,16 @@ constexpr float kBaseVolDecide = 0.9f;
 constexpr const char* kNameCancel = "se_menu_cancel";
 constexpr float kBaseVolCancel = 0.6f;
 
-AudioManager* s_audioManager = nullptr;
-std::unordered_map<std::string, std::string> s_pathCache;
-std::shared_mutex s_pathCacheMutex;
+AudioManager* sAudioManager = nullptr;
+std::unordered_map<std::string, std::string> sPathCache;
+std::shared_mutex sPathCacheMutex;
 
 // 拡張子に依存しないスマートパス解決（.mp3, .wav, .wma等を自動検出 & キャッシュ）
 std::string ResolveAudioPath(const std::string& baseName) {
     {
-        std::shared_lock<std::shared_mutex> lock(s_pathCacheMutex);
-        auto it = s_pathCache.find(baseName);
-        if (it != s_pathCache.end()) {
+        std::shared_lock<std::shared_mutex> lock(sPathCacheMutex);
+        auto it = sPathCache.find(baseName);
+        if (it != sPathCache.end()) {
             return it->second;
         }
     }
@@ -66,53 +66,53 @@ std::string ResolveAudioPath(const std::string& baseName) {
     }
 
     {
-        std::unique_lock<std::shared_mutex> lock(s_pathCacheMutex);
-        s_pathCache[baseName] = resolved;
+        std::unique_lock<std::shared_mutex> lock(sPathCacheMutex);
+        sPathCache[baseName] = resolved;
     }
     return resolved;
 }
 
 // スティック高速操作時のマシンガン鳴り（音割れ・連続再生）防止用リミッター
-auto s_lastCursorPlayTime = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+auto sLastCursorPlayTime = std::chrono::steady_clock::now() - std::chrono::seconds(10);
 constexpr auto kCursorThrottlingInterval = std::chrono::milliseconds(45); // 45ms以内の再発音はスキップ
 
 void PlayOneShot(const std::string& baseName, float baseVolume, float multiplier) {
-    if (!s_audioManager) {
+    if (!sAudioManager) {
         return;
     }
 
     std::string resolvedPath = ResolveAudioPath(baseName);
-    auto soundData = s_audioManager->GetOrLoadSoundByFile(resolvedPath, baseName);
+    auto soundData = sAudioManager->GetOrLoadSoundByFile(resolvedPath, baseName);
     if (!soundData) {
         return;
     }
 
     float finalVol = std::clamp(baseVolume * multiplier, 0.0f, 1.0f);
     // AudioCategory::UI を指定することで、UIBus（サブミックス）経由でハードウェア一括制御
-    s_audioManager->Play(soundData, false, finalVol, AudioCategory::UI);
+    sAudioManager->Play(soundData, false, finalVol, AudioCategory::UI);
 }
 } // namespace
 
 namespace UISound {
 
 void Initialize(AudioManager* audioManager) {
-    s_audioManager = audioManager;
+    sAudioManager = audioManager;
 }
 
 void Preload() {
-    if (s_audioManager) {
-        s_audioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCursor), kNameCursor);
-        s_audioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameDecide), kNameDecide);
-        s_audioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCancel), kNameCancel);
+    if (sAudioManager) {
+        sAudioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCursor), kNameCursor);
+        sAudioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameDecide), kNameDecide);
+        sAudioManager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCancel), kNameCancel);
     }
 }
 
 void PlayCursor(float volumeMultiplier) {
     auto now = std::chrono::steady_clock::now();
-    if (now - s_lastCursorPlayTime < kCursorThrottlingInterval) {
+    if (now - sLastCursorPlayTime < kCursorThrottlingInterval) {
         return; // 連続入力ノイズを間引く
     }
-    s_lastCursorPlayTime = now;
+    sLastCursorPlayTime = now;
 
     PlayOneShot(kNameCursor, kBaseVolCursor, volumeMultiplier);
 }

@@ -24,7 +24,7 @@ class SpriteRendererComponent;
  */
 class SpotlightFocusUIComponent : public Irufemi::Component {
 public:
-    static constexpr int kMaxSpots_ = 8;
+    static constexpr int32_t kMaxSpots = 8;
 
     /// @brief HLSL register(b6) と完全一致する256バイト整列定数バッファ構造体（Multi-Spot SDF対応）
     struct alignas(256) SpotlightParamsCB {
@@ -37,9 +37,9 @@ public:
         float ringGlowPx = 14.0f;
         float intensity = 0.0f;
         float time = 0.0f;
-        int spotCount = 1;
-        std::array<Irufemi::Vector4, kMaxSpots_> spotRects{};  ///< xy = centerPx, zw = halfSizePx
-        std::array<Irufemi::Vector4, kMaxSpots_> spotStyles{}; ///< x = cornerRadiusPx, y = ringMult, z = isSecondary
+        int32_t spotCount = 1;
+        std::array<Irufemi::Vector4, kMaxSpots> spotRects{};  ///< xy = centerPx, zw = halfSizePx
+        std::array<Irufemi::Vector4, kMaxSpots> spotStyles{}; ///< x = cornerRadiusPx, y = ringMult, z = isSecondary
     };
 
     static_assert(sizeof(SpotlightParamsCB) % 256 == 0,

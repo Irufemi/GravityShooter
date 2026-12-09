@@ -1,4 +1,4 @@
-#include "Scenes/inGame/ParticleShowcaseDirectorComponent.h"
+#include "Scenes/InGame/ParticleShowcaseDirectorComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"

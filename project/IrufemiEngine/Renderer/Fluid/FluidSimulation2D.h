@@ -146,12 +146,12 @@ public: // メンバ関数
     /**
      * @brief 速度テクスチャリソースを取得（RenderGraph自動バリア用、index = -1 の場合は現在の読み取り面）
      */
-    ID3D12Resource* GetVelocityResource(int index = -1) const;
+    ID3D12Resource* GetVelocityResource(int32_t index = -1) const;
 
     /**
      * @brief 濃度テクスチャリソースを取得（RenderGraph自動バリア用、index = -1 の場合は現在の読み取り面）
      */
-    ID3D12Resource* GetDensityResource(int index = -1) const;
+    ID3D12Resource* GetDensityResource(int32_t index = -1) const;
 
     /**
      * @brief 速度減衰率を設定する [0.90 - 1.00]

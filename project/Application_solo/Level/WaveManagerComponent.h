@@ -88,10 +88,10 @@ public:
         editorPreviewDistance_ = dist;
     }
 
-    int GetSelectedEventIndex() const {
+    int32_t GetSelectedEventIndex() const {
         return selectedEventIndex_;
     }
-    void SetSelectedEventIndex(int index) {
+    void SetSelectedEventIndex(int32_t index) {
         selectedEventIndex_ = index;
     }
 
@@ -110,7 +110,7 @@ private:
     std::string levelDataPath_ = "resources/GameData/WaveData_Stage1.json";
 
     float editorPreviewDistance_ = 0.0f;
-    int selectedEventIndex_ = -1;
+    int32_t selectedEventIndex_ = -1;
     std::string currentPreviewModelPath_ = "";
     std::shared_ptr<Irufemi::ModelBatchRendererComponent> previewBatch_;
     uint64_t targetSplineID_ = 0;

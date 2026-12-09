@@ -7,9 +7,9 @@
 namespace Irufemi {
 namespace {
 // AABBのマージン（オブジェクトが少し動いてもRebuildを避けるための「太らせる」余白）
-const float AABB_MARGIN = 0.5f;
+const float kAabbMargin = 0.5f;
 // 実際にAABBがこの倍率以上外にはみ出したらRebuild（Remove -> Insert）する
-const float AABB_BOUNDS_MULTIPLIER = 1.2f;
+const float kAabbBoundsMultiplier = 1.2f;
 } // namespace
 
 DynamicBVH::DynamicBVH() {
@@ -92,12 +92,12 @@ int32_t DynamicBVH::Insert(ColliderComponent* collider, const AABB& aabb) {
 
     // マージンを持たせて太らせる
     AABB fattenedAABB;
-    fattenedAABB.min.x = aabb.min.x - AABB_MARGIN;
-    fattenedAABB.min.y = aabb.min.y - AABB_MARGIN;
-    fattenedAABB.min.z = aabb.min.z - AABB_MARGIN;
-    fattenedAABB.max.x = aabb.max.x + AABB_MARGIN;
-    fattenedAABB.max.y = aabb.max.y + AABB_MARGIN;
-    fattenedAABB.max.z = aabb.max.z + AABB_MARGIN;
+    fattenedAABB.min.x = aabb.min.x - kAabbMargin;
+    fattenedAABB.min.y = aabb.min.y - kAabbMargin;
+    fattenedAABB.min.z = aabb.min.z - kAabbMargin;
+    fattenedAABB.max.x = aabb.max.x + kAabbMargin;
+    fattenedAABB.max.y = aabb.max.y + kAabbMargin;
+    fattenedAABB.max.z = aabb.max.z + kAabbMargin;
 
     nodes_[nodeId].aabb = fattenedAABB;
     nodes_[nodeId].collider = collider;
@@ -136,12 +136,12 @@ void DynamicBVH::Update(int32_t nodeId, const AABB& newAABB) {
 
     // 新たに太らせる
     AABB fattenedAABB;
-    fattenedAABB.min.x = newAABB.min.x - AABB_MARGIN;
-    fattenedAABB.min.y = newAABB.min.y - AABB_MARGIN;
-    fattenedAABB.min.z = newAABB.min.z - AABB_MARGIN;
-    fattenedAABB.max.x = newAABB.max.x + AABB_MARGIN;
-    fattenedAABB.max.y = newAABB.max.y + AABB_MARGIN;
-    fattenedAABB.max.z = newAABB.max.z + AABB_MARGIN;
+    fattenedAABB.min.x = newAABB.min.x - kAabbMargin;
+    fattenedAABB.min.y = newAABB.min.y - kAabbMargin;
+    fattenedAABB.min.z = newAABB.min.z - kAabbMargin;
+    fattenedAABB.max.x = newAABB.max.x + kAabbMargin;
+    fattenedAABB.max.y = newAABB.max.y + kAabbMargin;
+    fattenedAABB.max.z = newAABB.max.z + kAabbMargin;
 
     nodes_[nodeId].aabb = fattenedAABB;
     nodes_[nodeId].collider = collider;

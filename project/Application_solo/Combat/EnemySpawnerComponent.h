@@ -147,7 +147,7 @@ private:
     PrefabPoolData* GetOrCreatePrefabPool(const std::string& prefabPath, uint32_t poolSize = 0);
 
 private:
-    int maxEnemies_ = 50;
+    int32_t maxEnemies_ = 50;
     std::string enemyModelPath_ = "Enemy_GravityGolem_A/SM_Enemy_GravityGolem_A.obj";
     std::string enemyPrefabPath_ = "resources/prefabs/Enemy_GravityGolem.json";
     Irufemi::Vector3 baseEnemyScale_ = {1.2f, 1.2f, 1.2f};

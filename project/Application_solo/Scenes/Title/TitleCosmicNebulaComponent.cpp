@@ -1,4 +1,4 @@
-#include "Scenes/title/TitleCosmicNebulaComponent.h"
+#include "Scenes/Title/TitleCosmicNebulaComponent.h"
 
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"

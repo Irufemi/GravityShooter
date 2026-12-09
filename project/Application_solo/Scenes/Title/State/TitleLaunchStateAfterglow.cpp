@@ -1,6 +1,6 @@
 #include "TitleLaunchStateAfterglow.h"
-#include "Scenes/title/TitleSceneDirectorComponent.h"
-#include "Scenes/title/TitleCosmicNebulaComponent.h"
+#include "Scenes/Title/TitleSceneDirectorComponent.h"
+#include "Scenes/Title/TitleCosmicNebulaComponent.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/GameObject/GameObject.h"
 

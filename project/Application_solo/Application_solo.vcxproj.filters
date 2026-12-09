@@ -49,16 +49,16 @@
     <Filter Include="Scenes\Benchmark">
       <UniqueIdentifier>{7b4e1a2c-9d3f-48b1-a5c2-6e8f01234567}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scenes\inGame">
+    <Filter Include="Scenes\InGame">
       <UniqueIdentifier>{70cf6b71-bc0b-24a1-7757-108f03c67d4a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scenes\stageSelect">
+    <Filter Include="Scenes\StageSelect">
       <UniqueIdentifier>{d6907c24-b812-888c-2cbe-d574891193a8}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scenes\title">
+    <Filter Include="Scenes\Title">
       <UniqueIdentifier>{f64a4eda-87c3-415f-e7ee-463d72828382}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scenes\title\State">
+    <Filter Include="Scenes\Title\State">
       <UniqueIdentifier>{f64a4edb-87c3-415f-e7ee-463d72828383}</UniqueIdentifier>
     </Filter>
     <Filter Include="Scenes\HowToPlay">
@@ -84,8 +84,8 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Scenes\inGame\GameScene.cpp">
-      <Filter>Scenes\inGame</Filter>
+    <ClCompile Include="Scenes\InGame\GameScene.cpp">
+      <Filter>Scenes\InGame</Filter>
     </ClCompile>
     <ClCompile Include="Scenes\Result\ResultScene.cpp">
       <Filter>Scenes\Result</Filter>
@@ -117,47 +117,47 @@
     <ClCompile Include="Scenes\TL1\MagicBrushClient.cpp">
       <Filter>Scenes\TL1</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\stageSelect\SelectScene.cpp">
-      <Filter>Scenes\stageSelect</Filter>
+    <ClCompile Include="Scenes\StageSelect\SelectScene.cpp">
+      <Filter>Scenes\StageSelect</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\TitleScene.cpp">
-      <Filter>Scenes\title</Filter>
+    <ClCompile Include="Scenes\Title\TitleScene.cpp">
+      <Filter>Scenes\Title</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\TitleMenuControllerComponent.cpp">
-      <Filter>Scenes\title</Filter>
+    <ClCompile Include="Scenes\Title\TitleMenuControllerComponent.cpp">
+      <Filter>Scenes\Title</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleMenuStateIdle.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleMenuStateIdle.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleMenuStateOpeningModal.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleMenuStateOpeningModal.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleMenuStateSuspended.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleMenuStateSuspended.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleMenuStateLaunching.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleMenuStateLaunching.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\TitleCosmicNebulaComponent.cpp">
-      <Filter>Scenes\title</Filter>
+    <ClCompile Include="Scenes\Title\TitleCosmicNebulaComponent.cpp">
+      <Filter>Scenes\Title</Filter>
     </ClCompile>
     <ClCompile Include="Environment\NebulaSeaFloorComponent.cpp">
       <Filter>Environment</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\TitleSceneDirectorComponent.cpp">
-      <Filter>Scenes\title</Filter>
+    <ClCompile Include="Scenes\Title\TitleSceneDirectorComponent.cpp">
+      <Filter>Scenes\Title</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleLaunchStateCharge.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleLaunchStateCharge.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleLaunchStateAccelerate.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleLaunchStateAccelerate.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleLaunchStateBreak.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleLaunchStateBreak.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\title\State\TitleLaunchStateAfterglow.cpp">
-      <Filter>Scenes\title\State</Filter>
+    <ClCompile Include="Scenes\Title\State\TitleLaunchStateAfterglow.cpp">
+      <Filter>Scenes\Title\State</Filter>
     </ClCompile>
     <ClCompile Include="Scenes\HowToPlay\HowToPlayScene.cpp">
       <Filter>Scenes\HowToPlay</Filter>
@@ -360,8 +360,8 @@
     <ClInclude Include="scene\GameOver\GameOverScene.h">
       <Filter>scene\GameOver</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\inGame\GameScene.h">
-      <Filter>Scenes\inGame</Filter>
+    <ClInclude Include="Scenes\InGame\GameScene.h">
+      <Filter>Scenes\InGame</Filter>
     </ClInclude>
     <ClInclude Include="Scenes\Result\ResultScene.h">
       <Filter>Scenes\Result</Filter>
@@ -396,53 +396,53 @@
     <ClInclude Include="Scenes\TL1\MagicBrushClient.h">
       <Filter>Scenes\TL1</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\stageSelect\SelectScene.h">
-      <Filter>Scenes\stageSelect</Filter>
+    <ClInclude Include="Scenes\StageSelect\SelectScene.h">
+      <Filter>Scenes\StageSelect</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\TitleScene.h">
-      <Filter>Scenes\title</Filter>
+    <ClInclude Include="Scenes\Title\TitleScene.h">
+      <Filter>Scenes\Title</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\TitleMenuControllerComponent.h">
-      <Filter>Scenes\title</Filter>
+    <ClInclude Include="Scenes\Title\TitleMenuControllerComponent.h">
+      <Filter>Scenes\Title</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\ITitleMenuState.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\ITitleMenuState.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleMenuStateIdle.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleMenuStateIdle.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleMenuStateOpeningModal.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleMenuStateOpeningModal.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleMenuStateSuspended.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleMenuStateSuspended.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleMenuStateLaunching.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleMenuStateLaunching.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\TitleCosmicNebulaComponent.h">
-      <Filter>Scenes\title</Filter>
+    <ClInclude Include="Scenes\Title\TitleCosmicNebulaComponent.h">
+      <Filter>Scenes\Title</Filter>
     </ClInclude>
     <ClInclude Include="Environment\NebulaSeaFloorComponent.h">
       <Filter>Environment</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\TitleSceneDirectorComponent.h">
-      <Filter>Scenes\title</Filter>
+    <ClInclude Include="Scenes\Title\TitleSceneDirectorComponent.h">
+      <Filter>Scenes\Title</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\ITitleLaunchState.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\ITitleLaunchState.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleLaunchStateCharge.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleLaunchStateCharge.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleLaunchStateAccelerate.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleLaunchStateAccelerate.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleLaunchStateBreak.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleLaunchStateBreak.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\title\State\TitleLaunchStateAfterglow.h">
-      <Filter>Scenes\title\State</Filter>
+    <ClInclude Include="Scenes\Title\State\TitleLaunchStateAfterglow.h">
+      <Filter>Scenes\Title\State</Filter>
     </ClInclude>
     <ClInclude Include="Scenes\HowToPlay\HowToPlayScene.h">
       <Filter>Scenes\HowToPlay</Filter>

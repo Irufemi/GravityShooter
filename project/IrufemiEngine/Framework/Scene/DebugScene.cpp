@@ -522,13 +522,13 @@ void DebugScene::DrawDebugTabItem() {
 void DebugScene::DrawStandaloneDebugWindows() {
 #ifdef USE_IMGUI
     if (ImGui::Begin("DebugScene Global Settings")) {
-        static bool s_showAllBones = false;
-        static bool s_showAllAxes = false;
+        static bool sShowAllBones = false;
+        static bool sShowAllAxes = false;
         bool changed = false;
-        if (ImGui::Checkbox("Show All Debug Bones", &s_showAllBones)) {
+        if (ImGui::Checkbox("Show All Debug Bones", &sShowAllBones)) {
             changed = true;
         }
-        if (ImGui::Checkbox("Show All Debug Axes", &s_showAllAxes)) {
+        if (ImGui::Checkbox("Show All Debug Axes", &sShowAllAxes)) {
             changed = true;
         }
 
@@ -538,8 +538,8 @@ void DebugScene::DrawStandaloneDebugWindows() {
                     return;
                 }
                 if (auto comp = go->GetComponent<SkeletonDebugRendererComponent>()) {
-                    comp->SetShowBones(s_showAllBones);
-                    comp->SetShowAxes(s_showAllAxes);
+                    comp->SetShowBones(sShowAllBones);
+                    comp->SetShowAxes(sShowAllAxes);
                 }
             };
             setDebugProps(animatedCube_.get());

@@ -34,7 +34,7 @@ public:
         return "BossBulletManagerComponent";
     }
 
-    static constexpr int kDefaultMaxBullets = 2000;
+    static constexpr int32_t kDefaultMaxBullets = 2000;
     static constexpr float kDefaultLifeTime = 5.0f;
     static constexpr float kDefaultHitRadius = 0.5f;
 
@@ -56,7 +56,7 @@ public:
     /**
      * @brief 弾の回収（寿命や被弾など）
      */
-    void ReleaseBullet(int virtualId);
+    void ReleaseBullet(int32_t virtualId);
 
     /**
      * @brief 自機撃破時、アクティブな全ボス弾を一括回収・消滅させる
@@ -69,8 +69,8 @@ private:
         float lifeTimer = 0.0f;
     };
 
-    int maxBullets_ = kDefaultMaxBullets;
-    int bulletDamage_ = 8; ///< プレイヤー命中時のダメージ量
+    int32_t maxBullets_ = kDefaultMaxBullets;
+    int32_t bulletDamage_ = 8; ///< プレイヤー命中時のダメージ量
     float defaultLifeTime_ = kDefaultLifeTime;
     Irufemi::Vector3 bulletScale_ = {0.5f, 0.5f, 0.5f};
     float hitRadius_ = kDefaultHitRadius;

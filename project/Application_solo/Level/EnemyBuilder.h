@@ -64,7 +64,7 @@ public:
     /**
      * @brief 敵周囲に展開する瓦礫シールド枚数・公転半径を設定
      */
-    EnemyBuilder& WithShield(int count, float radius = 3.5f);
+    EnemyBuilder& WithShield(int32_t count, float radius = 3.5f);
 
     /**
      * @brief レール追従パラメータを一括設定
@@ -92,7 +92,7 @@ private:
     float bulletSpeed_ = 32.0f;
     float speed_ = 15.0f;
     std::optional<EnemyBehaviorType> behaviorType_;
-    int shieldCount_ = 0;
+    int32_t shieldCount_ = 0;
     float shieldRadius_ = 3.5f;
 
     // レール追従パラメータ

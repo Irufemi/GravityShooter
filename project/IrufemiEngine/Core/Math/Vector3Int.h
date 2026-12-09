@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 namespace Irufemi {
 /**
@@ -6,9 +7,9 @@ namespace Irufemi {
  * @brief 3次元整数ベクトル（グリッド座標・解像度用）
  */
 struct Vector3Int {
-    int x = 0;
-    int y = 0;
-    int z = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t z = 0;
 
     constexpr bool operator==(const Vector3Int& other) const noexcept {
         return x == other.x && y == other.y && z == other.z;

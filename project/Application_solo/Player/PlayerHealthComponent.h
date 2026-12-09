@@ -50,14 +50,14 @@ public:
     /**
      * @brief 被弾時のイベントリスナーを追加する
      */
-    void AddOnDamageTakenListener(std::function<void(int damage)> callback) {
+    void AddOnDamageTakenListener(std::function<void(int32_t damage)> callback) {
         onDamageTakenListeners_.push_back(std::move(callback));
     }
 
     /**
      * @brief 体力変動（現在値/最大値）のイベントリスナーを追加する
      */
-    void AddOnHealthChangedListener(std::function<void(int currentHp, int maxHp)> callback) {
+    void AddOnHealthChangedListener(std::function<void(int32_t currentHp, int32_t maxHp)> callback) {
         onHealthChangedListeners_.push_back(std::move(callback));
     }
 
@@ -95,7 +95,7 @@ public:
         statusDataPath_ = path;
     }
 
-    void TakeDamage(int damage);
+    void TakeDamage(int32_t damage);
 
     /**
      * @brief グラビティ・シフト等の能動回避による短時間無敵を付与する（被弾赤点滅は発生させない）
@@ -133,10 +133,10 @@ public:
         isGodMode_ = godMode;
     }
 
-    int GetHp() const {
+    int32_t GetHp() const {
         return hp_;
     }
-    int GetMaxHp() const {
+    int32_t GetMaxHp() const {
         return maxHp_;
     }
     float GetDeathSequenceDuration() const {
@@ -154,8 +154,8 @@ public:
 
 private:
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json";
-    int hp_ = 100;
-    int maxHp_ = 100;
+    int32_t hp_ = 100;
+    int32_t maxHp_ = 100;
     bool isDead_ = false;
     bool isGodMode_ = false;
 

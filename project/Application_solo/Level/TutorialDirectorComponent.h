@@ -78,8 +78,8 @@ private:
     void SpawnTutorialEnemy(const Irufemi::Vector2& formationOffset, float targetDist);
     void SpawnTutorialAnomalyCluster(float forwardOffsetDist = 23.0f);
     bool AreAllTutorialEnemiesDefeated() const;
-    int CountAliveTutorialEnemies() const;
-    void EnsureDebrisAvailable(int minStockPlusField);
+    int32_t CountAliveTutorialEnemies() const;
+    void EnsureDebrisAvailable(int32_t minStockPlusField);
 
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     std::weak_ptr<Irufemi::GameObject> bossObj_;
@@ -114,7 +114,7 @@ private:
     bool hasSpawnedInitialCluster_ = false;
     bool isSpotlightFocusedOnDebris_ = false;
     bool achievedMultiLockThrow_ = false;
-    int maxLockObservedInStep3_ = 0;
+    int32_t maxLockObservedInStep3_ = 0;
 
     // Step 4（ボスビーム回避チュートリアル）進行フラグ
     bool hasFiredTutorialBeam_ = false;
@@ -122,7 +122,7 @@ private:
     bool hasEvadedTutorialBeam_ = false;
     float postEvadeTimer_ = 0.0f;
 
-    static constexpr int kStep1TargetDebrisCount_ = 3;
+    static constexpr int32_t kStep1TargetDebrisCount = 3;
     static constexpr float kStep1FocusDelaySec_ = 0.55f;
     static constexpr float kMinPromptDisplaySec_ = 0.6f;
     static constexpr float kStep4BeamDelaySec_ = 0.40f;

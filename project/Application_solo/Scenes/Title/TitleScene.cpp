@@ -1,4 +1,4 @@
-#include "Scenes/title/TitleScene.h"
+#include "Scenes/Title/TitleScene.h"
 
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Scene/SceneSerializer.h"
@@ -7,7 +7,7 @@
 #include "Renderer/Font/FontManager.h"
 #include "Platform/Input/InputManager.h"
 #include "Framework/GameObject/GameObject.h"
-#include "Scenes/title/TitleMenuControllerComponent.h"
+#include "Scenes/Title/TitleMenuControllerComponent.h"
 #include "Audio/SoundHelper.h"
 
 TitleScene::~TitleScene() {}

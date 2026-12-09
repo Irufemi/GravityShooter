@@ -660,7 +660,7 @@ public:
     /**
      * @brief 2Dオブジェクト（スプライト等）の標準描画 (Sprite.hlsl)
      */
-    void SubmitSprite(const class Object2DResource* resource, int sortingOrder = 0, UILayer layer = UILayer::GameHUD);
+    void SubmitSprite(const class Object2DResource* resource, int32_t sortingOrder = 0, UILayer layer = UILayer::GameHUD);
     /**
      * @brief DrawSprite を実行する。
      */
@@ -687,18 +687,18 @@ public:
     /**
      * @brief SubmitTopMostSprite を実行する。
      */
-    void SubmitTopMostSprite(const class Object2DResource* resource, int sortingOrder = 0,
+    void SubmitTopMostSprite(const class Object2DResource* resource, int32_t sortingOrder = 0,
                              UILayer layer = UILayer::SystemOverlay);
 
     // --- Text ---
     /**
      * @brief SubmitText を実行する。
      */
-    void SubmitText(const class Object2DResource* resource, int sortingOrder = 0, UILayer layer = UILayer::GameHUD);
+    void SubmitText(const class Object2DResource* resource, int32_t sortingOrder = 0, UILayer layer = UILayer::GameHUD);
     /**
      * @brief SubmitTopMostText を実行する。
      */
-    void SubmitTopMostText(const class Object2DResource* resource, int sortingOrder = 0,
+    void SubmitTopMostText(const class Object2DResource* resource, int32_t sortingOrder = 0,
                            UILayer layer = UILayer::SystemOverlay);
     /**
      * @brief DrawText を実行する。

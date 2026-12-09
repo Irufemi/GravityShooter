@@ -1,4 +1,4 @@
-#include "Scenes/inGame/GameScene.h"
+#include "Scenes/InGame/GameScene.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Irufemi.h"
 

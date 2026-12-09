@@ -43,14 +43,14 @@ public:
 
     // --- クリア結果受け渡し用のフラグ ---
     static void SetIsClear(bool isClear) {
-        s_isClearPending_ = isClear;
+        sIsClearPending = isClear;
     }
     static bool IsClear() {
-        return s_currentSessionClear_;
+        return sCurrentSessionClear;
     }
 
 private:
-    inline static bool s_isClearPending_ = false;
-    inline static bool s_currentSessionClear_ = false;
+    inline static bool sIsClearPending = false;
+    inline static bool sCurrentSessionClear = false;
     bool isClearResult_ = false;
 };

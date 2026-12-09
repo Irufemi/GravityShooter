@@ -1,5 +1,5 @@
-#include "Scenes/title/State/TitleMenuStateSuspended.h"
-#include "Scenes/title/TitleMenuControllerComponent.h"
+#include "Scenes/Title/State/TitleMenuStateSuspended.h"
+#include "Scenes/Title/TitleMenuControllerComponent.h"
 
 void TitleMenuStateSuspended::Enter(TitleMenuControllerComponent* menu) {
     if (!menu) {

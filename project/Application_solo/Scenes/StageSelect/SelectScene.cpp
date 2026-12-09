@@ -1,4 +1,4 @@
-#include "Scenes/stageSelect/SelectScene.h"
+#include "Scenes/StageSelect/SelectScene.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Irufemi.h"
 

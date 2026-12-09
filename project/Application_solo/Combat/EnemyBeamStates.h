@@ -17,7 +17,7 @@ struct BeamConfig {
     float chargeDuration = 1.5f;       //!< 溜め時間（秒）
     float fireDuration = 0.8f;         //!< 発射時間（秒）
     float lockLeadTime = 0.4f;         //!< 発射前何秒で射線を固定するか
-    int beamDamage = 30;               //!< 直撃ダメージ
+    int32_t beamDamage = 30;           //!< 直撃ダメージ
     float hitCheckRadiusMargin = 0.5f; //!< 当たり判定マージン
 
     Irufemi::Vector4 telegraphColor = {1.0f, 0.1f, 0.1f, 0.7f}; //!< 予兆円柱の基本色

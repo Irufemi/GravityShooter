@@ -1,6 +1,7 @@
 #pragma once
 #include "Framework/Component/Component.h"
 #include "Core/Math/Vector3.h"
+#include <cstdint>
 #include <string>
 
 namespace Irufemi {
@@ -9,12 +10,12 @@ class BaseScene;
 
 /// @brief セッション全体のゲームプレイ統計（ResultSceneへの引き渡しデータ）
 struct GameplaySessionStats {
-    int totalScore = 0;
-    int maxMultiKill = 0;     //!< 最大同時撃破数 (1〜5)
-    int multiKillCount = 0;   //!< マルチキル(2機以上一斉)を達成した総回数
-    int enemiesKilled = 0;    //!< 撃破総数
-    int bulletsBlocked = 0;   //!< ガレキで防御した敵弾数
-    int damageTakenCount = 0; //!< 被弾回数
+    int32_t totalScore = 0;
+    int32_t maxMultiKill = 0;     //!< 最大同時撃破数 (1〜5)
+    int32_t multiKillCount = 0;   //!< マルチキル(2機以上一斉)を達成した総回数
+    int32_t enemiesKilled = 0;    //!< 撃破総数
+    int32_t bulletsBlocked = 0;   //!< ガレキで防御した敵弾数
+    int32_t damageTakenCount = 0; //!< 被弾回数
     float clearTimeSeconds = 0.0f;
 };
 
@@ -31,8 +32,8 @@ enum class CombatPopupType {
 /// @brief 戦闘ポップアップ通知データ
 struct CombatPopupData {
     CombatPopupType type = CombatPopupType::None;
-    int killCount = 0;                 //!< 1〜5 (Kill用)
-    int scoreGained = 0;               //!< 今回の獲得スコア / 変動量
+    int32_t killCount = 0;             //!< 1〜5 (Kill用)
+    int32_t scoreGained = 0;           //!< 今回の獲得スコア / 変動量
     float remainingDisplayTime = 0.0f; //!< ポップ表示残時間（秒）
     bool isNew = false;
 };
@@ -62,19 +63,19 @@ public:
     void OnRegisterProperties() override;
 
     // --- イベントリスナー通知関数（戦闘アクターから呼ばれる疎結合API） ---
-    void NotifyEnemyKilled(int baseScore = 100, bool isMultiLock = false, int batchCount = 1);
+    void NotifyEnemyKilled(int32_t baseScore = 100, bool isMultiLock = false, int32_t batchCount = 1);
     void NotifyBulletBlocked();
     void NotifyBossCoreDamaged(float damage);
     void NotifyPlayerDamaged();
 
     // --- ゲッター（HUD表示およびリザルト集計用） ---
-    int GetCurrentScore() const {
+    int32_t GetCurrentScore() const {
         return currentScore_;
     }
-    int GetTotalKills() const {
+    int32_t GetTotalKills() const {
         return stats_.enemiesKilled;
     }
-    int GetMaxMultiKill() const {
+    int32_t GetMaxMultiKill() const {
         return stats_.maxMultiKill;
     }
     const GameplaySessionStats& GetStats() const {
@@ -92,7 +93,7 @@ public:
     }
 
     /// @brief 汎用戦闘ポップアップを発生させる
-    void TriggerPopup(CombatPopupType type, int scoreDelta = 0, float duration = 0.65f);
+    void TriggerPopup(CombatPopupType type, int32_t scoreDelta = 0, float duration = 0.65f);
 
     /// @brief 画面中央の特大バナー通知を発生させる
     void TriggerCenterBanner(const std::wstring& title, const std::wstring& subTitle = L"",
@@ -103,20 +104,20 @@ public:
 
 private:
     void FinalizeMultiKillBatch();
-    int CalculateMultiKillScore(int count) const;
+    int32_t CalculateMultiKillScore(int32_t count) const;
 
     inline static ScoreManagerComponent* instance_ = nullptr;
 
-    int currentScore_ = 0;
+    int32_t currentScore_ = 0;
 
     // 時間差投擲（0.15秒間隔）を吸収するマルチキル集計ウィンドウ
     float multiKillWindowTimer_ = 0.0f;
-    int pendingBatchKills_ = 0;
+    int32_t pendingBatchKills_ = 0;
     float multiKillWindowDuration_ = 0.50f;
 
     // ゲームバランス・スコア配点パラメータ（外部化・エディタ調整対応）
-    int guardBonusScore_ = 50;
-    int damagePenaltyScore_ = 500;
+    int32_t guardBonusScore_ = 50;
+    int32_t damagePenaltyScore_ = 500;
     float bossCoreDamageMultiplier_ = 10.0f;
     std::vector<int> multiKillScores_ = {100, 300, 700, 1500, 3500};
 

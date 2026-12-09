@@ -51,7 +51,7 @@ struct SpritePacket {
     ID3D12PipelineState* customPSO = nullptr;
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
     UILayer layer = UILayer::GameHUD;
-    int sortingOrder = 0;
+    int32_t sortingOrder = 0;
 };
 
 struct LinePacket {
@@ -170,7 +170,7 @@ struct SpriteBatchPacket {
     ID3D12PipelineState* customPSO = nullptr;
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
     UILayer layer = UILayer::GameHUD;
-    int sortingOrder = 0;
+    int32_t sortingOrder = 0;
 };
 
 struct DebugPrimitivePacket {

@@ -52,10 +52,10 @@ private:
         Irufemi::Vector3 previousSize;
         Irufemi::Vector3 collisionOffset;
         Irufemi::Vector3 previousOffset;
-        int placementType = 0; // 0: Building (スナップ), 1: Floating (そのまま)
-        int previousPlacementType = 0;
+        int32_t placementType = 0; // 0: Building (スナップ), 1: Floating (そのまま)
+        int32_t previousPlacementType = 0;
         bool isDestructible = false;
-        int debrisSpawnCount = 3;
+        int32_t debrisSpawnCount = 3;
         Irufemi::Vector3 pushbackMask = {1.0f, 1.0f, 1.0f};
         Irufemi::Vector3 previousPushbackMask = {1.0f, 1.0f, 1.0f};
     };

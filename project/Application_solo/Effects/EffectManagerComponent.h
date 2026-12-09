@@ -34,7 +34,7 @@ public:
      * @return EffectManagerComponent のポインタ（未登録時は nullptr）
      */
     static EffectManagerComponent* GetInstance() {
-        return s_instance_;
+        return sInstance;
     }
 
     /**
@@ -57,7 +57,7 @@ public:
                                                             const Irufemi::Vector3& localOffset = {0.0f, 0.0f, 0.0f});
 
 private:
-    static inline EffectManagerComponent* s_instance_ = nullptr; //!< 静的サービスロケータインスタンス
+    static inline EffectManagerComponent* sInstance = nullptr; //!< 静的サービスロケータインスタンス
     // エディタから設定する、代表的なエフェクトのPrefabパス
     std::string hitEffectPath_ = "resources/prefabs/normal_attack_hit_effect.json";
     std::string dustEffectPath_ = "resources/prefabs/debris_dust_effect.json";
@@ -79,10 +79,10 @@ private:
     Irufemi::ObjectPool<Irufemi::GameObject>* GetOrCreatePool(const std::string& effectKey,
                                                               const std::string& prefabPath);
 
-    int maxHitEffects_ = 50;
-    int maxDustEffects_ = 50;
-    int maxBossExplosions_ = 5;
-    int maxEnemyExplosions_ = 40;
+    int32_t maxHitEffects_ = 50;
+    int32_t maxDustEffects_ = 50;
+    int32_t maxBossExplosions_ = 5;
+    int32_t maxEnemyExplosions_ = 40;
     float effectDuration_ = 2.0f; // エフェクトの生存時間
     std::unordered_map<std::string, std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>>> effectPools_;
 

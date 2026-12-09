@@ -807,18 +807,18 @@ void TutorialDirectorComponent::Update() {
 
         // 進捗表示更新
         if (tutorialHud_) {
-            int clamped = (std::min)(currentCount, kStep1TargetDebrisCount_);
+            int clamped = (std::min)(currentCount, kStep1TargetDebrisCount);
             std::wstring bars;
-            for (int i = 0; i < kStep1TargetDebrisCount_; ++i) {
+            for (int i = 0; i < kStep1TargetDebrisCount; ++i) {
                 bars += (i < clamped) ? L"■ " : L"□ ";
             }
             tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                       L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
                                       L"PROGRESS  [ " + bars + L"]  " + std::to_wstring(clamped) + L" / " +
-                                          std::to_wstring(kStep1TargetDebrisCount_));
+                                          std::to_wstring(kStep1TargetDebrisCount));
         }
 
-        if (currentCount >= kStep1TargetDebrisCount_) {
+        if (currentCount >= kStep1TargetDebrisCount) {
             EnterStep(TutorialStep::Step1_GaugeTip);
         }
         break;

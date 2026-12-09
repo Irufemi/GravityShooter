@@ -19,7 +19,7 @@ struct SkeletonData;
  * @enum MeshBindingMode
  * @brief Mesh / SkinnedMesh エミッターの対象メッシュ解決方式
  */
-enum class MeshBindingMode : int {
+enum class MeshBindingMode : int32_t {
     AutoParentOrSelf = 0, ///< バインド対象（明示指定、または自身・親階層の SkinnedMeshRendererComponent）に追従
     ModelAssetOnly = 1,   ///< 指定モデルアセット（静的メッシュ）から放出
 };

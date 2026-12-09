@@ -11,18 +11,18 @@ using namespace Irufemi;
 
 namespace {
 
-AudioManager* s_audioManager = nullptr;
-std::unordered_map<std::string, SoundActionDescriptor> s_seMap;
-std::unordered_map<std::string, SoundActionDescriptor> s_bgmMap;
-std::shared_mutex s_soundMutex;
+AudioManager* sAudioManager = nullptr;
+std::unordered_map<std::string, SoundActionDescriptor> sSeMap;
+std::unordered_map<std::string, SoundActionDescriptor> sBgmMap;
+std::shared_mutex sSoundMutex;
 
 } // namespace
 
 namespace SoundHelper {
 
 bool Initialize(AudioManager* audioManager, const std::string& configPath) {
-    s_audioManager = audioManager;
-    if (!s_audioManager) {
+    sAudioManager = audioManager;
+    if (!sAudioManager) {
         Log::OutPutLog(std::cerr, "[SoundHelper] AudioManager is null.\n");
         return false;
     }
@@ -45,9 +45,9 @@ bool Initialize(AudioManager* audioManager, const std::string& configPath) {
     }
     std::string loadedPath = resolvedPath;
 
-    std::unique_lock<std::shared_mutex> lock(s_soundMutex);
-    s_seMap.clear();
-    s_bgmMap.clear();
+    std::unique_lock<std::shared_mutex> lock(sSoundMutex);
+    sSeMap.clear();
+    sBgmMap.clear();
 
     if (root.contains("SE") && root["SE"].is_object()) {
         for (auto& [key, val] : root["SE"].items()) {
@@ -58,7 +58,7 @@ bool Initialize(AudioManager* audioManager, const std::string& configPath) {
             desc.loop = val.value("Loop", false);
             desc.duration = val.value("Duration", 0.0f);
             desc.fadeOut = val.value("FadeOut", 0.0f);
-            s_seMap[key] = desc;
+            sSeMap[key] = desc;
         }
     }
 
@@ -69,47 +69,47 @@ bool Initialize(AudioManager* audioManager, const std::string& configPath) {
             desc.volume = val.value("Volume", 1.0f);
             desc.pitch = val.value("Pitch", 1.0f);
             desc.loop = val.value("Loop", true);
-            s_bgmMap[key] = desc;
+            sBgmMap[key] = desc;
         }
     }
 
     Log::OutPutLog(std::cout, "[SoundHelper] Initialized successfully from " + loadedPath + " (SE: " +
-                                  std::to_string(s_seMap.size()) + ", BGM: " + std::to_string(s_bgmMap.size()) + ")\n");
+                                  std::to_string(sSeMap.size()) + ", BGM: " + std::to_string(sBgmMap.size()) + ")\n");
     return true;
 }
 
 void PreloadAll() {
-    if (!s_audioManager) {
+    if (!sAudioManager) {
         return;
     }
-    std::shared_lock<std::shared_mutex> lock(s_soundMutex);
-    for (const auto& [name, desc] : s_seMap) {
+    std::shared_lock<std::shared_mutex> lock(sSoundMutex);
+    for (const auto& [name, desc] : sSeMap) {
         if (!desc.path.empty()) {
-            s_audioManager->GetOrLoadSoundByFile(desc.path);
+            sAudioManager->GetOrLoadSoundByFile(desc.path);
         }
     }
-    for (const auto& [name, desc] : s_bgmMap) {
+    for (const auto& [name, desc] : sBgmMap) {
         if (!desc.path.empty()) {
-            s_audioManager->GetOrLoadSoundByFile(desc.path);
+            sAudioManager->GetOrLoadSoundByFile(desc.path);
         }
     }
 }
 
 const SoundActionDescriptor* GetDescriptor(GameSE se) {
-    std::shared_lock<std::shared_mutex> lock(s_soundMutex);
+    std::shared_lock<std::shared_mutex> lock(sSoundMutex);
     const char* key = GameSEToString(se);
-    auto it = s_seMap.find(key);
-    if (it != s_seMap.end()) {
+    auto it = sSeMap.find(key);
+    if (it != sSeMap.end()) {
         return &it->second;
     }
     return nullptr;
 }
 
 const SoundActionDescriptor* GetDescriptor(GameBGM bgm) {
-    std::shared_lock<std::shared_mutex> lock(s_soundMutex);
+    std::shared_lock<std::shared_mutex> lock(sSoundMutex);
     const char* key = GameBGMToString(bgm);
-    auto it = s_bgmMap.find(key);
-    if (it != s_bgmMap.end()) {
+    auto it = sBgmMap.find(key);
+    if (it != sBgmMap.end()) {
         return &it->second;
     }
     return nullptr;
@@ -118,7 +118,7 @@ const SoundActionDescriptor* GetDescriptor(GameBGM bgm) {
 namespace {
 void PlaySoundDescriptor(const SoundActionDescriptor& desc, std::optional<float> volumeMultiplier,
                          std::optional<float> pitchMultiplier) {
-    if (desc.path.empty() || !s_audioManager) {
+    if (desc.path.empty() || !sAudioManager) {
         return;
     }
     float finalVol = volumeMultiplier.has_value() ? (desc.volume * (*volumeMultiplier)) : desc.volume;
@@ -126,15 +126,15 @@ void PlaySoundDescriptor(const SoundActionDescriptor& desc, std::optional<float>
 
     if (desc.duration > 0.0f) {
         float fade = desc.fadeOut > 0.0f ? desc.fadeOut : 0.3f;
-        s_audioManager->PlayByFileWithFade(desc.path, desc.duration, fade, finalVol, AudioCategory::SE);
+        sAudioManager->PlayByFileWithFade(desc.path, desc.duration, fade, finalVol, AudioCategory::SE);
     } else {
-        s_audioManager->PlayByFile(desc.path, finalVol, finalPitch, AudioCategory::SE);
+        sAudioManager->PlayByFile(desc.path, finalVol, finalPitch, AudioCategory::SE);
     }
 }
 } // namespace
 
 void Play(GameSE se, std::optional<float> volumeMultiplier, std::optional<float> pitchMultiplier) {
-    if (!s_audioManager) {
+    if (!sAudioManager) {
         return;
     }
     const auto* desc = GetDescriptor(se);
@@ -145,19 +145,19 @@ void Play(GameSE se, std::optional<float> volumeMultiplier, std::optional<float>
 }
 
 void PlayByName(std::string_view name, std::optional<float> volumeMultiplier, std::optional<float> pitchMultiplier) {
-    if (!s_audioManager) {
+    if (!sAudioManager) {
         return;
     }
-    std::shared_lock<std::shared_mutex> lock(s_soundMutex);
-    auto it = s_seMap.find(std::string(name));
-    if (it == s_seMap.end()) {
+    std::shared_lock<std::shared_mutex> lock(sSoundMutex);
+    auto it = sSeMap.find(std::string(name));
+    if (it == sSeMap.end()) {
         return;
     }
     PlaySoundDescriptor(it->second, volumeMultiplier, pitchMultiplier);
 }
 
 void PlayBGM(GameBGM bgm, std::optional<float> volumeMultiplier) {
-    if (!s_audioManager) {
+    if (!sAudioManager) {
         return;
     }
     const auto* desc = GetDescriptor(bgm);
@@ -166,15 +166,15 @@ void PlayBGM(GameBGM bgm, std::optional<float> volumeMultiplier) {
     }
 
     float finalVol = volumeMultiplier.has_value() ? (desc->volume * (*volumeMultiplier)) : desc->volume;
-    auto soundData = s_audioManager->GetOrLoadSoundByFile(desc->path);
+    auto soundData = sAudioManager->GetOrLoadSoundByFile(desc->path);
     if (soundData) {
-        s_audioManager->Play(soundData, desc->loop, finalVol, AudioCategory::BGM);
+        sAudioManager->Play(soundData, desc->loop, finalVol, AudioCategory::BGM);
     }
 }
 
 void StopBGM() {
-    if (s_audioManager) {
-        s_audioManager->StopCategory(AudioCategory::BGM);
+    if (sAudioManager) {
+        sAudioManager->StopCategory(AudioCategory::BGM);
     }
 }
 

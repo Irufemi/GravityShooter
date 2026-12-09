@@ -935,9 +935,9 @@ void PSOManager::SaveCachedBlob(const std::string& cacheFileName, ID3D12Pipeline
     Microsoft::WRL::ComPtr<ID3DBlob> blob;
     HRESULT hr = pso->GetCachedBlob(&blob);
     if (FAILED(hr) || !blob) {
-        static bool s_warned = false;
-        if (!s_warned) {
-            s_warned = true;
+        static bool sWarned = false;
+        if (!sWarned) {
+            sWarned = true;
             Log::OutPutLog(std::cout,
                            "[PSOManager] Note: GPU driver does not support ID3D12PipelineState::GetCachedBlob (HR: " +
                                std::to_string(hr) + "). Manifest-based auto-prewarming is active.\n");

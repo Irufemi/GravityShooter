@@ -1,5 +1,5 @@
-#include "Scenes/title/State/TitleMenuStateIdle.h"
-#include "Scenes/title/TitleMenuControllerComponent.h"
+#include "Scenes/Title/State/TitleMenuStateIdle.h"
+#include "Scenes/Title/TitleMenuControllerComponent.h"
 
 void TitleMenuStateIdle::Enter(TitleMenuControllerComponent* menu) {
     if (!menu) {

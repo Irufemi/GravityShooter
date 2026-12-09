@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace Irufemi {
 
 class RenderGraphBuilder;
@@ -8,7 +10,7 @@ class RenderGraphBuilder;
  * @enum ComputePhase
  * @brief ComputePass内でのタスク実行フェーズ優先度（昇順で実行され、フェーズ境界でUAVバリアを挿入）
  */
-enum class ComputePhase : int {
+enum class ComputePhase : int32_t {
     Skinning = 0,   ///< GPUスキニング（変形後頂点を生成）
     Default = 50,   ///< 汎用コンピュートタスク（流体シミュレーション等）
     Particle = 100, ///< GPUパーティクル（スキニング済み頂点バッファを参照可能）

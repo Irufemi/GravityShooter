@@ -16,7 +16,7 @@ namespace Irufemi {
 
 namespace {
 // 静的破棄順序問題（Static Destruction Order Fiasco）を防止する生存フラグ
-std::atomic<bool> g_cpuProfilerAlive{false};
+std::atomic<bool> gCpuProfilerAlive{false};
 
 thread_local uint32_t t_scopeDepth = 0;
 } // namespace
@@ -32,13 +32,13 @@ struct CpuProfiler::ThreadLocalBuffer {
 
     ThreadLocalBuffer() {
         events.reserve(2048);
-        if (g_cpuProfilerAlive.load(std::memory_order_acquire)) {
+        if (gCpuProfilerAlive.load(std::memory_order_acquire)) {
             CpuProfiler::GetInstance().RegisterThreadBuffer(this);
         }
     }
 
     ~ThreadLocalBuffer() {
-        if (g_cpuProfilerAlive.load(std::memory_order_acquire)) {
+        if (gCpuProfilerAlive.load(std::memory_order_acquire)) {
             CpuProfiler::GetInstance().UnregisterThreadBuffer(this);
         }
     }
@@ -57,14 +57,14 @@ CpuProfiler& CpuProfiler::GetInstance() {
 }
 
 CpuProfiler::CpuProfiler() {
-    g_cpuProfilerAlive.store(true, std::memory_order_release);
+    gCpuProfilerAlive.store(true, std::memory_order_release);
 }
 
 CpuProfiler::~CpuProfiler() {
     if (IsSessionActive()) {
         EndSession();
     }
-    g_cpuProfilerAlive.store(false, std::memory_order_release);
+    gCpuProfilerAlive.store(false, std::memory_order_release);
 }
 
 void CpuProfiler::RegisterThreadBuffer(ThreadLocalBuffer* buffer) {

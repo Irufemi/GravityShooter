@@ -36,7 +36,7 @@ public:
      * @enum TransitionType
      * @brief シーン遷移エフェクトの種別
      */
-    enum class TransitionType : int { Fade = 0, Dissolve = 1, Slide = 2, RadialBlur = 3 };
+    enum class TransitionType : int32_t { Fade = 0, Dissolve = 1, Slide = 2, RadialBlur = 3 };
 
 private:
     std::string onClickLoadScene_ = ""; // クリック時に自動で遷移するシーン名

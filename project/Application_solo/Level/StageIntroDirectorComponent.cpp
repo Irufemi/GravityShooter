@@ -380,7 +380,7 @@ struct StageIntroDirectorComponent::PhaseConfig {
 };
 
 const StageIntroDirectorComponent::PhaseConfig& StageIntroDirectorComponent::GetPhaseConfig(StageIntroState state) {
-    static const std::unordered_map<StageIntroState, PhaseConfig> s_phaseConfigs = {
+    static const std::unordered_map<StageIntroState, PhaseConfig> sPhaseConfigs = {
         {StageIntroState::WarpIn,
          {&StageIntroDirectorComponent::warpInDuration_, 3.8f, 3.8f, true, false, false, false, nullptr, nullptr}},
         {StageIntroState::Arrival,
@@ -392,8 +392,8 @@ const StageIntroDirectorComponent::PhaseConfig& StageIntroDirectorComponent::Get
         {StageIntroState::Active, {nullptr, 0.8f, 0.8f, false, false, true, true, nullptr, nullptr}},
     };
     static const PhaseConfig kDefaultConfig{};
-    auto it = s_phaseConfigs.find(state);
-    if (it != s_phaseConfigs.end()) {
+    auto it = sPhaseConfigs.find(state);
+    if (it != sPhaseConfigs.end()) {
         return it->second;
     }
     return kDefaultConfig;

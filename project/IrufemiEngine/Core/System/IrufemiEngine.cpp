@@ -93,7 +93,7 @@ namespace Irufemi {
 extern void ReferenceEngineCVars();
 
 namespace {
-static float s_gpuWaitTimeMs = 0.0f;
+static float sGpuWaitTimeMs = 0.0f;
 }
 
 IrufemiEngine::IrufemiEngine() = default;
@@ -1070,7 +1070,7 @@ void IrufemiEngine::ProcessFrame() {
     drawManager_->PreDraw(clearColor_, 1.0f, 0);
     auto afterPreDraw = std::chrono::steady_clock::now();
 
-    s_gpuWaitTimeMs = std::chrono::duration<float>(afterPreDraw - beforePreDraw).count() * 1000.0f;
+    sGpuWaitTimeMs = std::chrono::duration<float>(afterPreDraw - beforePreDraw).count() * 1000.0f;
 
     // (Compute Shaderの一括実行は、RenderGraph内のComputePassに移行しました)
 
@@ -1103,7 +1103,7 @@ void IrufemiEngine::EndFrame() {
     float totalElapsedMs = std::chrono::duration<float>(now - lastFrameTime_).count() * 1000.0f;
 
     // CPU処理時間 = フレーム経過時間 - GPUフェンス待ち時間 (ただしマイナスにならないようclamp)
-    pureCpuTimeMs_ = (std::max)(0.0f, totalElapsedMs - s_gpuWaitTimeMs);
+    pureCpuTimeMs_ = (std::max)(0.0f, totalElapsedMs - sGpuWaitTimeMs);
 
     drawManager_->PostDraw();
 

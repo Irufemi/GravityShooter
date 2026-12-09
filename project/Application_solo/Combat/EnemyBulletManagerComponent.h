@@ -57,7 +57,7 @@ public:
      * @return 射出された弾の Irufemi::GameObject ポインタ（プール枯渇時は nullptr）
      */
     Irufemi::GameObject* FireBullet(const Irufemi::Vector3& origin, const Irufemi::Vector3& direction,
-                                    float speed = 30.0f, int damage = 10, float scale = 0.4f);
+                                    float speed = 30.0f, int32_t damage = 10, float scale = 0.4f);
 
     /**
      * @brief 寿命終了または衝突した弾コンポーネントを受け取り、O(1) でプールへ返却する
@@ -84,7 +84,7 @@ public:
 private:
     static inline EnemyBulletManagerComponent* instance_ = nullptr; //!< 静的サービスロケータインスタンス
 
-    int maxBullets_ = 64;                                                         //!< プール最大容量
+    int32_t maxBullets_ = 64;                                                     //!< プール最大容量
     std::string bulletModelPath_ = "resources/model/EnemyBullet/EnemyBullet.obj"; //!< 弾の3Dモデルパス
     Irufemi::ResourceHandle bulletModelHandle_;                                   //!< 事前ロードした弾モデルハンドル
     std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>> bulletPool_;        //!< 弾のオブジェクトプール

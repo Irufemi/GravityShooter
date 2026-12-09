@@ -111,21 +111,21 @@ void InspectorPanel::Draw() {
                 }
 
                 // カテゴリ分類（コンポーネント登録数の変化を検知してキャッシュ再構築）
-                static std::map<std::string, std::vector<std::string>> s_categoriesCache;
-                static size_t s_lastFactoryMapSize = 0;
+                static std::map<std::string, std::vector<std::string>> sCategoriesCache;
+                static size_t sLastFactoryMapSize = 0;
 
                 const auto& factoryMap = ComponentFactory::GetFactoryMap();
-                if (s_lastFactoryMapSize != factoryMap.size()) {
-                    s_categoriesCache.clear();
+                if (sLastFactoryMapSize != factoryMap.size()) {
+                    sCategoriesCache.clear();
                     for (const auto& [name, reg] : factoryMap) {
                         if (name == "TransformComponent") {
                             continue; // 常設・着脱不可の不変コンポーネントのため追加メニューから除外
                         }
-                        s_categoriesCache[reg.category].push_back(name);
+                        sCategoriesCache[reg.category].push_back(name);
                     }
-                    s_lastFactoryMapSize = factoryMap.size();
+                    sLastFactoryMapSize = factoryMap.size();
                 }
-                const auto& categories = s_categoriesCache;
+                const auto& categories = sCategoriesCache;
 
                 // カテゴリごとにメニューを描画
                 for (const auto& [category, names] : categories) {

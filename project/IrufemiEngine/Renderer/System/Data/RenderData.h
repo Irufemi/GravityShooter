@@ -71,10 +71,10 @@ struct MaterialDesc {
     std::string texturePath;                  //!< テクスチャパス
     std::string loadedTexturePath;            //!< 前回ロードしたパス（変更検知用）
     ResourceHandle textureHandle;             //!< テクスチャキャッシュ用ハンドル
-    int selectedTextureIndex = 0;             //!< ImGui選択用インデックス
+    int32_t selectedTextureIndex = 0;         //!< ImGui選択用インデックス
     Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f}; //!< ベースカラー
     bool enableLighting = true;               //!< ライティングの有無
-    int lightingMode = 3;                     //!< ライティングモード (0:None, 1:Lambert, 2:Half-Lambert, 3:PBR)
+    int32_t lightingMode = 3;                 //!< ライティングモード (0:None, 1:Lambert, 2:Half-Lambert, 3:PBR)
     float metallic = 0.0f;                    //!< 金属度
     float roughness = 0.5f;                   //!< 粗さ
 

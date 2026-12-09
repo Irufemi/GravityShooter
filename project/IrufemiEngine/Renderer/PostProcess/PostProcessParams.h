@@ -393,7 +393,7 @@ struct DisplacementMapParams {
 struct DirectionalBlurParams {
     Irufemi::Vector2 direction = {1.0f, 0.0f}; ///< ブラーの方向
     float strength = 0.05f;                    ///< ブラーの強さ
-    int samples = 10;                          ///< サンプル数
+    int32_t samples = 10;                          ///< サンプル数
 
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Direction", direction, 0.01f, -1.0f, 1.0f);
@@ -427,7 +427,7 @@ struct DepthOfFieldParams {
     float focusDistance = 10.0f; ///< ピントが合う距離 (View Z)
     float focusRange = 5.0f;     ///< ピントが合う範囲 (前後)
     float blurSize = 10.0f;      ///< 最大ブラーサイズ (ピクセル半径)
-    int samples = 16;            ///< ブラーのサンプリング数
+    int32_t samples = 16;            ///< ブラーのサンプリング数
 
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Focus Distance", focusDistance, 0.1f, 0.0f, 1000.0f);
@@ -671,7 +671,7 @@ struct CombinedParams {
     // DirectionalBlur
     Irufemi::Vector2 directionalBlurDirection;
     float directionalBlurStrength;
-    int directionalBlurSamples;
+    int32_t directionalBlurSamples;
 
     // Halftone
     float halftoneScale;

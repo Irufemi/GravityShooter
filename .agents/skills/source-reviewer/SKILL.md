@@ -27,6 +27,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`02_05`** | **new / delete 禁止 (Smart Pointer & RAII)** | [02_05_no_new_delete.md](references/02_05_no_new_delete.md) | 生new/deleteの完全排除、unique_ptr優先、shared_ptr無意味濫用の抑制、Persistent Mapping理解 |
 | **`02_06`** | **マジックナンバー撲滅 (Eliminate Magic Numbers)** | [02_06_magic_numbers.md](references/02_06_magic_numbers.md) | 3段階解消法（定数化/外部ファイル化/エディタ化）、許されるマジックナンバーの厳格適用、ロジック直書き排除 |
 | **`02_07`** | **エンジンnamespace (Engine Namespace)** | [02_07_engine_namespace.md](references/02_07_engine_namespace.md) | ヘッダーでのusing namespace完全禁止（名前空間汚染防止）、エンジン層のnamespace Irufemi囲み、無名名前空間の活用 |
+| **`02_08`** | **命名規則 (Naming Conventions)** | [02_08_naming_convention.md](references/02_08_naming_convention.md) | プロジェクト全体の命名規則統一（ファイル/クラス/関数/メンバ変数`lowerCamel_`/定数`kCamel`/static変数/生`int`排除） |
 
 
 ---

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #include <cmath>
 
@@ -29,11 +30,11 @@ public:
      * @param damage 浮動小数点のダメージ値
      * @return 整数ダメージ値（0以下の場合は0、正の端数は最低1を保証）
      */
-    static int CalculateIntegerDamage(float damage) {
+    static int32_t CalculateIntegerDamage(float damage) {
         if (damage <= 0.0f) {
             return 0;
         }
-        int intDamage = static_cast<int>(std::round(damage));
+        int32_t intDamage = static_cast<int32_t>(std::round(damage));
         return (intDamage < 1) ? 1 : intDamage;
     }
 };

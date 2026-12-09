@@ -68,7 +68,7 @@ void Text::GenerateVertices() {
 
     std::vector<float> lineWidths;
     float currentLineWidth = 0.0f;
-    float scaleFactor = baseScale_ / FontManager::BASE_GLYPH_SIZE; // FontManagerの基準サイズ(BASE_GLYPH_SIZE)と動的連動
+    float scaleFactor = baseScale_ / FontManager::kBaseGlyphSize; // FontManagerの基準サイズ(BASE_GLYPH_SIZE)と動的連動
 
     bool hasPendingGlyphs = false;
 
@@ -110,7 +110,7 @@ void Text::GenerateVertices() {
         if (c == U'\n') {
             lineIndex++;
             currentX = getStartX(lineIndex);
-            currentY += baseScale_ * FontManager::DEFAULT_LINE_SPACING; // 行間 (Y下方向が正)
+            currentY += baseScale_ * FontManager::kDefaultLineSpacing; // 行間 (Y下方向が正)
             return;
         }
 

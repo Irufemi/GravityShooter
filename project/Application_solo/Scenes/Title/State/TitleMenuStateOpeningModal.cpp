@@ -1,5 +1,5 @@
-#include "Scenes/title/State/TitleMenuStateOpeningModal.h"
-#include "Scenes/title/TitleMenuControllerComponent.h"
+#include "Scenes/Title/State/TitleMenuStateOpeningModal.h"
+#include "Scenes/Title/TitleMenuControllerComponent.h"
 #include "UI/UISound.h"
 
 void TitleMenuStateOpeningModal::Enter(TitleMenuControllerComponent* menu) {
