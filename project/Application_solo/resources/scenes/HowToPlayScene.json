@@ -313,7 +313,7 @@
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
-            "text": "飛行移動\n照準 (レティクル) 移動\nガレキ引寄\n敵・ガレキ ロックオン\nガレキ投擲 / 攻撃\nロックオン解除\nポーズメニュー"
+            "text": "飛行移動\nグラビティ・シフト (回避)\n照準 (レティクル) 移動\nガレキ引寄\n敵・ガレキ ロックオン\nガレキ投擲 / 攻撃\nロックオン解除\nポーズメニュー"
           },
           "type": "TextRendererComponent"
         }
@@ -357,7 +357,7 @@
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
-            "text": "W / A / S / D\nマウス移動\nE キー\n右クリック\n左クリック / Q\nR キー\nESC"
+            "text": "W / A / S / D\nShift / Space\nマウス移動\nE キー\n右クリック\n左クリック / Q\nR キー\nESC"
           },
           "type": "TextRendererComponent"
         }
@@ -401,7 +401,7 @@
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
-            "text": "左スティック\n右スティック\nLT / LB\nRB / A ボタン\nRT (トリガー)\nB ボタン\nSTART"
+            "text": "左スティック\nX ボタン\n右スティック\nLT / LB\nRB / A ボタン\nRT (トリガー)\nB ボタン\nSTART"
           },
           "type": "TextRendererComponent"
         }
@@ -417,7 +417,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              480.0,
+              498.0,
               0.0
             ],
             "rotation": [
@@ -468,7 +468,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              515.0,
+              528.0,
               0.0
             ],
             "rotation": [
@@ -496,7 +496,7 @@
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
-            "text": "★ シールド強奪: ボスのシールドをロックして引寄 (E / LT) で弾丸を鹵獲！\n★ 一斉投擲: 投擲を行うと、ロックした全ての対象へ同時にガレキを発射！"
+            "text": "★ シールド強奪: ボスのシールドをロックして引寄 (E / LT) で弾丸を鹵獲！\n★ 一斉投擲: 投擲を行うと、ロックした全ての対象へ同時にガレキを発射！\n★ グラビティ・シフト: 移動方向＋Shift / Space / X で重力スライド回避（短時間無敵）！"
           },
           "type": "TextRendererComponent"
         }
@@ -512,7 +512,7 @@
             "inheritScale": true,
             "position": [
               640.0,
-              615.0,
+              630.0,
               0.0
             ],
             "rotation": [

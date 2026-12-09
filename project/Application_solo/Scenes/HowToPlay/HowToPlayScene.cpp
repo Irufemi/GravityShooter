@@ -27,13 +27,15 @@ void HowToPlayScene::Initialize(IrufemiEngine* engine) {
             const std::string fontId = "NotoSansJP-Bold";
             fm->PrecacheTextSync(fontId, L"--- 操作方法 (HOW TO PLAY) ---");
             fm->PrecacheTextSync(fontId, L"アクション キーボード / マウス ゲームパッド");
-            fm->PrecacheTextSync(fontId, L"機体移動 照準 (レティクル) 移動 ガレキ引寄 敵・ガレキ ロックオン ガレキ投擲 "
-                                         L"/ 攻撃 ロックオン解除 ポーズメニュー");
-            fm->PrecacheTextSync(fontId, L"W / A / S / D マウス移動 E キー 右クリック 左クリック / Q R キー ESC");
+            fm->PrecacheTextSync(fontId, L"飛行移動 グラビティ・シフト (回避) 照準 (レティクル) 移動 ガレキ引寄 "
+                                         L"敵・ガレキ ロックオン ガレキ投擲 / 攻撃 ロックオン解除 ポーズメニュー");
             fm->PrecacheTextSync(fontId,
-                                 L"左スティック 右スティック LT / LB RB / A ボタン RT (トリガー) B ボタン START");
+                                 L"W / A / S / D Shift / Space マウス移動 E キー 右クリック 左クリック / Q R キー ESC");
+            fm->PrecacheTextSync(fontId,
+                                 L"左スティック X ボタン 右スティック LT / LB RB / A ボタン RT (トリガー) B ボタン START");
             fm->PrecacheTextSync(fontId, L"★ シールド強奪: ボスのシールドをロックして引寄 (E / LT) で弾丸を鹵獲！ "
-                                         L"一斉投擲: 投擲を行うと、ロックした全ての対象へ同時にガレキを発射！");
+                                         L"一斉投擲: 投擲を行うと、ロックした全ての対象へ同時にガレキを発射！ "
+                                         L"グラビティ・シフト: 移動方向＋Shift / Space / X で重力スライド回避（短時間無敵）！");
             fm->PrecacheTextSync(fontId, L"[ Bボタン  /  ESC  /  クリック で閉じる ]");
         }
     }
