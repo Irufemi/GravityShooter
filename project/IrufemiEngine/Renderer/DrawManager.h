@@ -660,7 +660,8 @@ public:
     /**
      * @brief 2Dオブジェクト（スプライト等）の標準描画 (Sprite.hlsl)
      */
-    void SubmitSprite(const class Object2DResource* resource, int32_t sortingOrder = 0, UILayer layer = UILayer::GameHUD);
+    void SubmitSprite(const class Object2DResource* resource, int32_t sortingOrder = 0,
+                      UILayer layer = UILayer::GameHUD);
     /**
      * @brief DrawSprite を実行する。
      */

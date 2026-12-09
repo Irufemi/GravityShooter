@@ -35,9 +35,9 @@ public:
     }
 
 private:
-    float maxHp_ = 50.0f;     ///< 最大耐久値（投擲ガレキ1発で爽快に撃墜可能）
-    float hp_ = 50.0f;        ///< 現在耐久値
+    float maxHp_ = 50.0f;         ///< 最大耐久値（投擲ガレキ1発で爽快に撃墜可能）
+    float hp_ = 50.0f;            ///< 現在耐久値
     int32_t dropDebrisCount_ = 2; ///< 撃破時の確定ガレキドロップ数（収支+1の資源循環）
     int32_t scorePoints_ = 100;   ///< 撃破時スコア加算値
-    bool isDead_ = false;     ///< 多重撃破防止フラグ
+    bool isDead_ = false;         ///< 多重撃破防止フラグ
 };

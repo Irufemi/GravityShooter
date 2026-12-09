@@ -7,7 +7,7 @@
 namespace Irufemi {
 class IrufemiEngine;
 class Component;
-}
+} // namespace Irufemi
 class EditorActionManager;
 
 /**

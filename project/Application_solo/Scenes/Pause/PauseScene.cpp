@@ -520,7 +520,8 @@ void PauseScene::ApplyPausePostProcess() {
     kawase.iterationCount = kBlurIterationCount;
 
     // 2. ビネット (PreUIレイヤー: 下位シーンの既存ビネット状態を退避し、非破壊にオーバーライド)
-    prevVignetteActive_ = ppm->HasActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
+    prevVignetteActive_ =
+        ppm->HasActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
     {
         const auto& currentVig = ppm->GetVignetteParams();
         prevVignetteColor_ = currentVig.color;

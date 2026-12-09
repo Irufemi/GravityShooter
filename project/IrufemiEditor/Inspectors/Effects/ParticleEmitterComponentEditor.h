@@ -16,8 +16,8 @@ class ParticleEmitterComponentEditor : public IComponentEditor {
 public:
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
     void OnDrawGizmos(Irufemi::Component* component, Irufemi::IrufemiEngine* engine) override;
-    bool OnSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine, EditorActionManager* actionManager,
-                        const SceneViewGUIContext& ctx) override;
+    bool OnSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine,
+                        EditorActionManager* actionManager, const SceneViewGUIContext& ctx) override;
 
 private:
     bool showSamplingGuide_ = true;        ///< エディタローカルの部位ガイド表示フラグ（Prefab JSONには保存しない）
