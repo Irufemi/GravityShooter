@@ -958,8 +958,7 @@ void TutorialDirectorComponent::Update() {
                 if (tutorialHud_) {
                     tutorialHud_->SetPromptBlink(false);
                     tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
-                                              L"EVASION ACTIVE // 重力スライド回避発動！",
-                                              L"BEAM EVADED");
+                                              L"EVASION ACTIVE // 重力スライド回避発動！", L"BEAM EVADED");
                 }
                 if (railPlayerComp_) {
                     railPlayerComp_->SetInputEnabled(true);

@@ -283,17 +283,17 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
     SetupDebrisPips(initialMax);
 
     // 10. グラビティ・シフト クールダウンバー（DEBRIS行直下）
-    std::tie(shiftHeaderObj_, shiftHeaderText_) = CreateTextElement(
-        scene, rootContainerObj_, "HUD_ShiftHeader", {0.0f, kShiftRowY + kShiftLabelOffsetY, kDepthText},
-        kFontScaleShift, kColorShiftHeader, L"SHIFT");
+    std::tie(shiftHeaderObj_, shiftHeaderText_) = CreateTextElement(scene, rootContainerObj_, "HUD_ShiftHeader",
+                                                                    {0.0f, kShiftRowY + kShiftLabelOffsetY, kDepthText},
+                                                                    kFontScaleShift, kColorShiftHeader, L"SHIFT");
 
-    std::tie(shiftBarBgObj_, shiftBarBgSprite_) = CreateSpriteElement(
-        scene, rootContainerObj_, "HUD_ShiftBarBg", {kShiftBarStartX, kShiftRowY, kDepthBg},
-        {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorBarBgNormal, kOrderBg);
+    std::tie(shiftBarBgObj_, shiftBarBgSprite_) =
+        CreateSpriteElement(scene, rootContainerObj_, "HUD_ShiftBarBg", {kShiftBarStartX, kShiftRowY, kDepthBg},
+                            {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorBarBgNormal, kOrderBg);
 
-    std::tie(shiftBarFillObj_, shiftBarFillSprite_) = CreateSpriteElement(
-        scene, rootContainerObj_, "HUD_ShiftBarFill", {kShiftBarStartX, kShiftRowY, kDepthFrontBar},
-        {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorShiftReady, kOrderFrontBar);
+    std::tie(shiftBarFillObj_, shiftBarFillSprite_) =
+        CreateSpriteElement(scene, rootContainerObj_, "HUD_ShiftBarFill", {kShiftBarStartX, kShiftRowY, kDepthFrontBar},
+                            {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorShiftReady, kOrderFrontBar);
 
     std::tie(shiftStatusObj_, shiftStatusText_) = CreateTextElement(
         scene, rootContainerObj_, "HUD_ShiftStatus", {kShiftStatusOffsetX, kShiftRowY + kShiftLabelOffsetY, kDepthText},

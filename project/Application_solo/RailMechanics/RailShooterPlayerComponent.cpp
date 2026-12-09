@@ -347,8 +347,8 @@ void RailShooterPlayerComponent::Update() {
 
     if (allowInput && InputHelper::IsActionPressed(input, GameAction::GravityShift)) {
         if (shiftTimer_ <= 0.0f && shiftCooldownTimer_ <= 0.0f) {
-            Irufemi::Vector3 dir = (len > kInputThreshold) ? Irufemi::Vector3{moveDir.x / len, moveDir.y / len, 0.0f}
-                                                           : lastMoveDir_;
+            Irufemi::Vector3 dir =
+                (len > kInputThreshold) ? Irufemi::Vector3{moveDir.x / len, moveDir.y / len, 0.0f} : lastMoveDir_;
             TriggerGravityShift(dir);
         } else if (shiftTimer_ <= 0.0f && shiftCooldownTimer_ > 0.0f) {
             // クールダウン中の入力拒否をHUD等へ通知

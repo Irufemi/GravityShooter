@@ -23,7 +23,8 @@ class BaseScene;
 
 /**
  * @class PlayerStatusHUDComponent
- * @brief プレイヤーの耐久度（HPバー、Ghost後追い遅延バー）、デブリ保持スロット（Pip）、およびグラビティ・シフトのクールダウンバーを描画するHUDコンポーネント
+ * @brief
+ * プレイヤーの耐久度（HPバー、Ghost後追い遅延バー）、デブリ保持スロット（Pip）、およびグラビティ・シフトのクールダウンバーを描画するHUDコンポーネント
  */
 class PlayerStatusHUDComponent : public Irufemi::Component {
 public:

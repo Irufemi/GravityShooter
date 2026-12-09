@@ -210,16 +210,16 @@ private:
     float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
     // --- グラビティ・シフト（GRAVITY DAZE風 重力位相スライド）パラメータ ---
-    float shiftDuration_ = 0.16f;              ///< 重力スライド加速・滑走持続時間（秒）
-    float slideBrakeDuration_ = 0.22f;         ///< スライド終了後の低摩擦ドリフト制動余韻時間（秒）
-    float slideBrakeFriction_ = 5.2f;          ///< 制動余韻中の低摩擦係数（通常の急制動より滑らかに減速）
-    float shiftCooldown_ = 0.65f;              ///< シフト再使用クールダウン（秒）
-    float shiftInvincibilityDuration_ = 0.22f; ///< シフト時の回避無敵時間（秒）
-    float shiftSpeedMultiplier_ = 2.2f;        ///< 最高速度に対するシフト初速倍率
-    float shiftMaxRollBonus_ = 0.15f;          ///< シフト中の最大バンク強調角（ラジアン）
-    float shiftTimer_ = 0.0f;                  ///< 現在のスライド滑走残り時間
-    float slideBrakeTimer_ = 0.0f;             ///< 現在の制動余韻残り時間
-    float shiftCooldownTimer_ = 0.0f;          ///< 現在のクールダウン残り時間
+    float shiftDuration_ = 0.16f;                       ///< 重力スライド加速・滑走持続時間（秒）
+    float slideBrakeDuration_ = 0.22f;                  ///< スライド終了後の低摩擦ドリフト制動余韻時間（秒）
+    float slideBrakeFriction_ = 5.2f;                   ///< 制動余韻中の低摩擦係数（通常の急制動より滑らかに減速）
+    float shiftCooldown_ = 0.65f;                       ///< シフト再使用クールダウン（秒）
+    float shiftInvincibilityDuration_ = 0.22f;          ///< シフト時の回避無敵時間（秒）
+    float shiftSpeedMultiplier_ = 2.2f;                 ///< 最高速度に対するシフト初速倍率
+    float shiftMaxRollBonus_ = 0.15f;                   ///< シフト中の最大バンク強調角（ラジアン）
+    float shiftTimer_ = 0.0f;                           ///< 現在のスライド滑走残り時間
+    float slideBrakeTimer_ = 0.0f;                      ///< 現在の制動余韻残り時間
+    float shiftCooldownTimer_ = 0.0f;                   ///< 現在のクールダウン残り時間
     Irufemi::Vector3 shiftDir_ = {1.0f, 0.0f, 0.0f};    ///< 実行中のシフト方向（正規化済み）
     Irufemi::Vector3 lastMoveDir_ = {1.0f, 0.0f, 0.0f}; ///< 無入力シフト用の直前移動方向
 
