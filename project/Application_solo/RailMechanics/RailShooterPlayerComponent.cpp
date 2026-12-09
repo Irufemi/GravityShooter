@@ -73,6 +73,16 @@ bool RailShooterPlayerComponent::RemoveOnThrottleChangeListener(ListenerId id) {
     return false;
 }
 
+bool RailShooterPlayerComponent::RemoveOnShiftRejectedListener(ListenerId id) {
+    auto it = std::remove_if(shiftRejectedListeners_.begin(), shiftRejectedListeners_.end(),
+                             [id](const ShiftRejectedListenerEntry& entry) { return entry.id == id; });
+    if (it != shiftRejectedListeners_.end()) {
+        shiftRejectedListeners_.erase(it, shiftRejectedListeners_.end());
+        return true;
+    }
+    return false;
+}
+
 void RailShooterPlayerComponent::SetState(PlayerFlightState newState) {
     if (currentState_ == newState) {
         return;
@@ -319,11 +329,20 @@ void RailShooterPlayerComponent::Update() {
         shiftCooldownTimer_ = (std::max)(0.0f, shiftCooldownTimer_ - deltaTime);
     }
 
-    if (allowInput && shiftTimer_ <= 0.0f && shiftCooldownTimer_ <= 0.0f &&
-        InputHelper::IsActionPressed(input, GameAction::GravityShift)) {
-        Irufemi::Vector3 dir = (len > kInputThreshold) ? Irufemi::Vector3{moveDir.x / len, moveDir.y / len, 0.0f}
-                                                       : lastMoveDir_;
-        TriggerGravityShift(dir);
+    if (allowInput && InputHelper::IsActionPressed(input, GameAction::GravityShift)) {
+        if (shiftTimer_ <= 0.0f && shiftCooldownTimer_ <= 0.0f) {
+            Irufemi::Vector3 dir = (len > kInputThreshold) ? Irufemi::Vector3{moveDir.x / len, moveDir.y / len, 0.0f}
+                                                           : lastMoveDir_;
+            TriggerGravityShift(dir);
+        } else if (shiftTimer_ <= 0.0f && shiftCooldownTimer_ > 0.0f) {
+            // クールダウン中の入力拒否をHUD等へ通知
+            auto listenersCopy = shiftRejectedListeners_;
+            for (const auto& entry : listenersCopy) {
+                if (entry.callback) {
+                    entry.callback();
+                }
+            }
+        }
     }
 
     // --- 慣性と速度の計算 ---

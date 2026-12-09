@@ -13,6 +13,7 @@ class TextRendererComponent;
 }
 class PlayerHealthComponent;
 class GravityPlayerComponent;
+class RailShooterPlayerComponent;
 namespace Irufemi {
 class GameObject;
 }
@@ -22,7 +23,7 @@ class BaseScene;
 
 /**
  * @class PlayerStatusHUDComponent
- * @brief プレイヤーの耐久度（HPバー、Ghost後追い遅延バー）およびデブリ保持スロット（5連Pip）を描画するHUDコンポーネント
+ * @brief プレイヤーの耐久度（HPバー、Ghost後追い遅延バー）、デブリ保持スロット（Pip）、およびグラビティ・シフトのクールダウンバーを描画するHUDコンポーネント
  */
 class PlayerStatusHUDComponent : public Irufemi::Component {
 public:
@@ -32,6 +33,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
 
     /**
      * @brief HUD全体の表示・非表示を切り替える（死亡演出時など）
@@ -52,7 +54,10 @@ private:
     void SetupDebrisPips(int maxCount);
     void UpdateHealthAnimation(float dt);
     void UpdateDebrisPips(float dt);
+    void UpdateShiftCooldown(float dt);
     void UpdateCriticalPulse(float dt);
+    void OnShiftRejected();
+    void UnbindShiftRejectedListener();
 
 private:
     // UI階層オブジェクト
@@ -76,6 +81,12 @@ private:
     std::vector<Irufemi::SpriteRendererComponent*> debrisPipFillSprites_;
     std::vector<float> pipPopScales_;
 
+    // グラビティ・シフト クールダウンバー
+    std::shared_ptr<Irufemi::GameObject> shiftHeaderObj_;
+    std::shared_ptr<Irufemi::GameObject> shiftBarBgObj_;
+    std::shared_ptr<Irufemi::GameObject> shiftBarFillObj_;
+    std::shared_ptr<Irufemi::GameObject> shiftStatusObj_;
+
     // キャッシュされたレンダラー
     Irufemi::SpriteRendererComponent* hpBarBgSprite_ = nullptr;
     Irufemi::SpriteRendererComponent* hpGhostBarSprite_ = nullptr;
@@ -84,11 +95,17 @@ private:
     Irufemi::TextRendererComponent* hpText_ = nullptr;
     Irufemi::TextRendererComponent* debrisHeaderText_ = nullptr;
     Irufemi::TextRendererComponent* debrisCountText_ = nullptr;
+    Irufemi::TextRendererComponent* shiftHeaderText_ = nullptr;
+    Irufemi::SpriteRendererComponent* shiftBarBgSprite_ = nullptr;
+    Irufemi::SpriteRendererComponent* shiftBarFillSprite_ = nullptr;
+    Irufemi::TextRendererComponent* shiftStatusText_ = nullptr;
 
     // プレイヤーコンポーネント参照
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     PlayerHealthComponent* cachedHealthComp_ = nullptr;
     GravityPlayerComponent* cachedGravityComp_ = nullptr;
+    RailShooterPlayerComponent* cachedRailPlayerComp_ = nullptr;
+    uint32_t shiftRejectedListenerId_ = 0;
 
     // HPアニメーションステート
     float currentHpRatio_ = 1.0f;
@@ -100,6 +117,11 @@ private:
 
     // デブリステート
     int lastDebrisCount_ = 0;
+
+    // グラビティ・シフト ステート
+    bool wasShiftOnCooldown_ = false;
+    float shiftReadyFlashTimer_ = 0.0f;
+    float shiftRejectFlashTimer_ = 0.0f;
 
     // 低HPパルス
     float criticalPulseTimer_ = 0.0f;

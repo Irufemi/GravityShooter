@@ -30,6 +30,7 @@ class RailShooterPlayerComponent : public Irufemi::Component {
 public:
     using StateChangeCallback = std::function<void(PlayerFlightState newState, PlayerFlightState oldState)>;
     using ThrottleChangeCallback = std::function<void(float throttle01)>;
+    using ShiftRejectedCallback = std::function<void()>;
     using ListenerId = uint32_t;
 
     RailShooterPlayerComponent() = default;
@@ -77,6 +78,22 @@ public:
      * @return 正常に解除できた場合 true
      */
     bool RemoveOnThrottleChangeListener(ListenerId id);
+
+    /**
+     * @brief クールダウン中のグラビティ・シフト入力拒否リスナーを登録する（Observerパターン）
+     */
+    [[nodiscard]] ListenerId AddOnShiftRejectedListener(ShiftRejectedCallback callback) {
+        ListenerId id = ++nextListenerId_;
+        shiftRejectedListeners_.push_back({id, std::move(callback)});
+        return id;
+    }
+
+    /**
+     * @brief クールダウン中のグラビティ・シフト入力拒否リスナーを解除する
+     * @param[in] id AddOnShiftRejectedListener が返却したListenerId
+     * @return 正常に解除できた場合 true
+     */
+    bool RemoveOnShiftRejectedListener(ListenerId id);
 
     /**
      * @brief 現在の飛行ステートを取得する
@@ -145,10 +162,15 @@ private:
         ListenerId id = 0;
         ThrottleChangeCallback callback;
     };
+    struct ShiftRejectedListenerEntry {
+        ListenerId id = 0;
+        ShiftRejectedCallback callback;
+    };
 
     ListenerId nextListenerId_ = 0;
     std::vector<StateListenerEntry> stateChangeListeners_;
     std::vector<ThrottleListenerEntry> throttleChangeListeners_;
+    std::vector<ShiftRejectedListenerEntry> shiftRejectedListeners_;
 
     float xySpeed_ = 10.0f;                      ///< 上下左右に避ける（回避運動）スピード
     Irufemi::Vector3 currentOffset_ = {0, 0, 0}; ///< レールの中心からどのくらいずれているか（上下左右のズレ幅）

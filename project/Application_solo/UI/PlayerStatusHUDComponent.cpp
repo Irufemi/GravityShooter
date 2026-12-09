@@ -2,6 +2,8 @@
 #include "Core/System/IrufemiEngine.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Player/GravityPlayerComponent.h"
+#include "RailMechanics/RailShooterPlayerComponent.h"
+#include "Audio/SoundHelper.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/SpriteRendererComponent.h"
@@ -40,8 +42,16 @@ constexpr float kPipInnerPadding = 2.0f;
 constexpr float kPipCountRightMargin = 5.0f;
 constexpr int kDefaultMaxPipCount = 10;
 
+constexpr float kShiftRowY = 55.0f;
+constexpr float kShiftLabelOffsetY = -5.0f;
+constexpr float kShiftBarStartX = kPipStartX;
+constexpr float kShiftBarWidth = kPipAvailableWidth;
+constexpr float kShiftBarHeight = 5.0f;
+constexpr float kShiftStatusOffsetX = kShiftBarStartX + kShiftBarWidth + 8.0f;
+
 constexpr float kFontScaleHeader = 11.0f;
 constexpr float kFontScaleDebris = 10.0f;
+constexpr float kFontScaleShift = 10.0f;
 
 constexpr float kDepthBg = 1.6f;
 constexpr float kDepthText = 1.5f;
@@ -68,6 +78,10 @@ constexpr float kPipPopStartScale = 1.35f;
 constexpr float kPipPopDecaySpeed = 14.0f;
 constexpr float kPipPopSnapEpsilon = 1.005f;
 constexpr float kCriticalPulseSpeed = 7.0f;
+constexpr float kShiftReadyFlashDuration = 0.16f;
+constexpr float kShiftRejectFlashDuration = 0.18f;
+constexpr float kShiftRejectSeVolume = 0.35f;
+constexpr float kShiftRejectSePitch = 0.70f;
 
 // -------------------------------------------------------------------------
 // カラーパレット定数
@@ -86,6 +100,15 @@ constexpr Irufemi::Vector4 kColorDebrisHeader{0.30f, 0.75f, 0.95f, 0.70f};
 constexpr Irufemi::Vector4 kColorDebrisCount{0.60f, 0.85f, 1.0f, 0.75f};
 constexpr Irufemi::Vector4 kColorPipFilled{0.15f, 0.90f, 1.0f, 0.95f};
 constexpr Irufemi::Vector4 kColorPipEmpty{0.06f, 0.10f, 0.15f, 0.25f};
+
+constexpr Irufemi::Vector4 kColorShiftHeader{0.30f, 0.75f, 0.95f, 0.70f};
+constexpr Irufemi::Vector4 kColorShiftReady{0.18f, 0.92f, 1.0f, 0.95f};
+constexpr Irufemi::Vector4 kColorShiftActive{0.85f, 1.45f, 1.60f, 1.0f};
+constexpr Irufemi::Vector4 kColorShiftCharging{0.14f, 0.48f, 0.68f, 0.85f};
+constexpr Irufemi::Vector4 kColorShiftReadyFlash{2.0f, 2.3f, 2.5f, 1.0f};
+constexpr Irufemi::Vector4 kColorShiftReject{1.0f, 0.32f, 0.18f, 1.0f};
+constexpr Irufemi::Vector4 kColorShiftStatusReady{0.45f, 0.95f, 1.0f, 0.90f};
+constexpr Irufemi::Vector4 kColorShiftStatusCharging{0.55f, 0.72f, 0.85f, 0.72f};
 
 constexpr float kCriticalHeaderRgbPeak = 0.25f;
 constexpr float kCriticalHeaderAlpha = 0.95f;
@@ -175,6 +198,26 @@ void PlayerStatusHUDComponent::Start() {
     BindPlayerComponents();
 }
 
+void PlayerStatusHUDComponent::OnDestroy() {
+    UnbindShiftRejectedListener();
+}
+
+void PlayerStatusHUDComponent::UnbindShiftRejectedListener() {
+    if (shiftRejectedListenerId_ != 0) {
+        if (auto player = playerObj_.lock()) {
+            if (auto railComp = player->GetComponent<RailShooterPlayerComponent>()) {
+                railComp->RemoveOnShiftRejectedListener(shiftRejectedListenerId_);
+            }
+        }
+        shiftRejectedListenerId_ = 0;
+    }
+}
+
+void PlayerStatusHUDComponent::OnShiftRejected() {
+    shiftRejectFlashTimer_ = kShiftRejectFlashDuration;
+    SoundHelper::Play(GameSE::HudSnap, kShiftRejectSeVolume, kShiftRejectSePitch);
+}
+
 void PlayerStatusHUDComponent::SetVisible(bool visible) {
     isVisible_ = visible;
     if (rootContainerObj_) {
@@ -238,6 +281,23 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
     // 9. 動的Pipスロットの初期構築（10個またはプレイヤー設定）
     int initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : kDefaultMaxPipCount;
     SetupDebrisPips(initialMax);
+
+    // 10. グラビティ・シフト クールダウンバー（DEBRIS行直下）
+    std::tie(shiftHeaderObj_, shiftHeaderText_) = CreateTextElement(
+        scene, rootContainerObj_, "HUD_ShiftHeader", {0.0f, kShiftRowY + kShiftLabelOffsetY, kDepthText},
+        kFontScaleShift, kColorShiftHeader, L"SHIFT");
+
+    std::tie(shiftBarBgObj_, shiftBarBgSprite_) = CreateSpriteElement(
+        scene, rootContainerObj_, "HUD_ShiftBarBg", {kShiftBarStartX, kShiftRowY, kDepthBg},
+        {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorBarBgNormal, kOrderBg);
+
+    std::tie(shiftBarFillObj_, shiftBarFillSprite_) = CreateSpriteElement(
+        scene, rootContainerObj_, "HUD_ShiftBarFill", {kShiftBarStartX, kShiftRowY, kDepthFrontBar},
+        {kShiftBarWidth, kShiftBarHeight}, {0.0f, 0.5f}, kColorShiftReady, kOrderFrontBar);
+
+    std::tie(shiftStatusObj_, shiftStatusText_) = CreateTextElement(
+        scene, rootContainerObj_, "HUD_ShiftStatus", {kShiftStatusOffsetX, kShiftRowY + kShiftLabelOffsetY, kDepthText},
+        kFontScaleShift, kColorShiftStatusReady, L"READY");
 
     rootContainerObj_->Initialize();
     isElementsCreated_ = true;
@@ -336,10 +396,22 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
     if (!player) {
         return;
     }
+
+    UnbindShiftRejectedListener();
     playerObj_ = player;
 
     cachedHealthComp_ = player->GetComponent<PlayerHealthComponent>();
     cachedGravityComp_ = player->GetComponent<GravityPlayerComponent>();
+    cachedRailPlayerComp_ = player->GetComponent<RailShooterPlayerComponent>();
+
+    if (cachedRailPlayerComp_ && gameObject_) {
+        std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->shared_from_this();
+        shiftRejectedListenerId_ = cachedRailPlayerComp_->AddOnShiftRejectedListener([this, weakSelf]() {
+            if (!weakSelf.expired()) {
+                OnShiftRejected();
+            }
+        });
+    }
 
     if (cachedGravityComp_) {
         SetupDebrisPips(cachedGravityComp_->GetMaxOrbitCount());
@@ -393,7 +465,7 @@ void PlayerStatusHUDComponent::Update() {
         }
     }
 
-    if (!cachedHealthComp_ || !cachedGravityComp_ || playerObj_.expired()) {
+    if (!cachedHealthComp_ || !cachedGravityComp_ || !cachedRailPlayerComp_ || playerObj_.expired()) {
         BindPlayerComponents();
     }
 
@@ -405,6 +477,7 @@ void PlayerStatusHUDComponent::Update() {
 
     UpdateHealthAnimation(dt);
     UpdateDebrisPips(dt);
+    UpdateShiftCooldown(dt);
     UpdateCriticalPulse(dt);
 }
 
@@ -511,6 +584,73 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
     if (debrisCountText_) {
         std::wstring countStr = L"(" + std::to_wstring(currentCount) + L"/" + std::to_wstring(maxPipCount_) + L")";
         debrisCountText_->SetText(countStr);
+    }
+}
+
+void PlayerStatusHUDComponent::UpdateShiftCooldown(float dt) {
+    if (!cachedRailPlayerComp_) {
+        return;
+    }
+
+    const bool isShifting = cachedRailPlayerComp_->IsGravityShifting();
+    const float cooldownRatio = std::clamp(cachedRailPlayerComp_->GetShiftCooldownRatio(), 0.0f, 1.0f);
+    const bool isOnCooldown = (cooldownRatio > 0.001f);
+    const float readyRatio = isShifting ? 1.0f : std::clamp(1.0f - cooldownRatio, 0.0f, 1.0f);
+
+    // クールダウン終了の瞬間に白熱シアンフラッシュを発火
+    if (wasShiftOnCooldown_ && !isOnCooldown && !isShifting) {
+        shiftReadyFlashTimer_ = kShiftReadyFlashDuration;
+    }
+    wasShiftOnCooldown_ = isOnCooldown;
+
+    if (shiftReadyFlashTimer_ > 0.0f) {
+        shiftReadyFlashTimer_ = (std::max)(0.0f, shiftReadyFlashTimer_ - dt);
+    }
+    if (shiftRejectFlashTimer_ > 0.0f) {
+        shiftRejectFlashTimer_ = (std::max)(0.0f, shiftRejectFlashTimer_ - dt);
+    }
+
+    if (shiftBarFillSprite_) {
+        const float fillW = (std::max)(0.0f, kShiftBarWidth * readyRatio);
+        shiftBarFillSprite_->SetBaseSize({fillW, kShiftBarHeight});
+
+        if (shiftRejectFlashTimer_ > 0.0f) {
+            shiftBarFillSprite_->SetColor(kColorShiftReject);
+        } else if (shiftReadyFlashTimer_ > 0.0f) {
+            shiftBarFillSprite_->SetColor(kColorShiftReadyFlash);
+        } else if (isShifting) {
+            shiftBarFillSprite_->SetColor(kColorShiftActive);
+        } else if (!isOnCooldown) {
+            shiftBarFillSprite_->SetColor(kColorShiftReady);
+        } else {
+            shiftBarFillSprite_->SetColor(kColorShiftCharging);
+        }
+    }
+
+    if (shiftBarBgSprite_) {
+        if (shiftRejectFlashTimer_ > 0.0f) {
+            shiftBarBgSprite_->SetColor({0.25f, 0.05f, 0.04f, 0.88f});
+        } else {
+            shiftBarBgSprite_->SetColor(kColorBarBgNormal);
+        }
+    }
+
+    if (shiftStatusText_) {
+        if (shiftRejectFlashTimer_ > 0.0f) {
+            int percent = static_cast<int>(std::round(readyRatio * kPercentScale));
+            shiftStatusText_->SetText(std::to_wstring(percent) + L"%");
+            shiftStatusText_->SetColor(kColorShiftReject);
+        } else if (isShifting) {
+            shiftStatusText_->SetText(L"ACTIVE");
+            shiftStatusText_->SetColor(kColorShiftActive);
+        } else if (!isOnCooldown) {
+            shiftStatusText_->SetText(L"READY");
+            shiftStatusText_->SetColor(shiftReadyFlashTimer_ > 0.0f ? kColorShiftReadyFlash : kColorShiftStatusReady);
+        } else {
+            int percent = static_cast<int>(std::round(readyRatio * kPercentScale));
+            shiftStatusText_->SetText(std::to_wstring(percent) + L"%");
+            shiftStatusText_->SetColor(kColorShiftStatusCharging);
+        }
     }
 }
 
