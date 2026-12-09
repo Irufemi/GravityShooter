@@ -50,6 +50,8 @@ void PlayerThrusterVisualizerComponent::Initialize() {
     shiftRiftWorldPos_ = {0.0f, 0.0f, 0.0f};
     lastParentWorldPos_ = {0.0f, 0.0f, 0.0f};
     hasLastParentWorldPos_ = false;
+    shiftVignetteTimer_ = 0.0f;
+    hasCachedBaseVignette_ = false;
 }
 
 void PlayerThrusterVisualizerComponent::Start() {
@@ -238,8 +240,23 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
         currentAuraGlowFactor_ = 3.2f;      // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
 
         // 案①: 進行方向へ引き伸ばした楕円スリット3D局所重力歪曲を発動地点へ配置
+        // ＆ 画面縁シアン重力ビネットをトリガー（画面中央の視認性は100%クリア維持）
         if (!isWarpEntry_ && !(healthComp_ && healthComp_->IsDead())) {
             TriggerShiftRiftDistortion();
+            if (!(healthComp_ && healthComp_->IsDamageInvincible())) {
+                if (auto engine = GetEngine()) {
+                    if (auto ppm = engine->GetPostProcessManager()) {
+                        if (!hasCachedBaseVignette_) {
+                            const auto& vp = ppm->GetVignetteParams();
+                            baseVignetteColor_ = vp.color;
+                            baseVignetteRadius_ = vp.radius;
+                            baseVignetteSoftness_ = vp.softness;
+                            hasCachedBaseVignette_ = true;
+                        }
+                        shiftVignetteTimer_ = shiftVignetteDuration_;
+                    }
+                }
+            }
         }
     } else if (newState == PlayerFlightState::Boost) {
         targetScaleZ_ = maxScaleZ_ * 1.25f; // 高速移動時は重力航跡をやや伸長
@@ -425,6 +442,19 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
             shiftRiftObj_->SetIsActive(false);
         }
     }
+
+    if (hasCachedBaseVignette_) {
+        if (auto engine = GetEngine()) {
+            if (auto ppm = engine->GetPostProcessManager()) {
+                auto& vp = ppm->GetVignetteParams();
+                vp.color = baseVignetteColor_;
+                vp.radius = baseVignetteRadius_;
+                vp.softness = baseVignetteSoftness_;
+            }
+        }
+        hasCachedBaseVignette_ = false;
+    }
+    shiftVignetteTimer_ = 0.0f;
 }
 
 void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
@@ -463,6 +493,39 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
 
     // 2. 案①: 楕円スリット3D局所重力歪曲の更新
     UpdateShiftRiftDistortion(dt);
+
+    // 3. 回避時・画面縁シアン重力ビネットの減衰補間（被弾時は被弾演出を優先して即時終了）
+    if (shiftVignetteTimer_ > 0.0f || hasCachedBaseVignette_) {
+        if (healthComp_ && healthComp_->IsDamageInvincible()) {
+            shiftVignetteTimer_ = 0.0f;
+            hasCachedBaseVignette_ = false;
+            return;
+        }
+        if (auto engine = GetEngine()) {
+            if (auto ppm = engine->GetPostProcessManager()) {
+                shiftVignetteTimer_ = (std::max)(0.0f, shiftVignetteTimer_ - dt);
+                auto& vp = ppm->GetVignetteParams();
+                if (shiftVignetteTimer_ > 0.0f) {
+                    const float t = shiftVignetteTimer_ / (std::max)(shiftVignetteDuration_, 0.001f);
+                    const float w = t * t; // 鋭い立ち上がり＋滑らかな減衰
+                    constexpr Irufemi::Vector4 kShiftVignetteColor = {0.015f, 0.18f, 0.30f, 0.85f};
+                    constexpr float kShiftVignetteRadius = 0.78f;
+                    constexpr float kShiftVignetteSoftness = 0.36f;
+                    vp.color = {std::lerp(baseVignetteColor_.x, kShiftVignetteColor.x, w),
+                                std::lerp(baseVignetteColor_.y, kShiftVignetteColor.y, w),
+                                std::lerp(baseVignetteColor_.z, kShiftVignetteColor.z, w),
+                                std::lerp(baseVignetteColor_.w, kShiftVignetteColor.w, w)};
+                    vp.radius = std::lerp(baseVignetteRadius_, kShiftVignetteRadius, w);
+                    vp.softness = std::lerp(baseVignetteSoftness_, kShiftVignetteSoftness, w);
+                } else if (hasCachedBaseVignette_) {
+                    vp.color = baseVignetteColor_;
+                    vp.radius = baseVignetteRadius_;
+                    vp.softness = baseVignetteSoftness_;
+                    hasCachedBaseVignette_ = false;
+                }
+            }
+        }
+    }
 }
 
 void PlayerThrusterVisualizerComponent::UpdateGravityAuraGlow(float dt) {

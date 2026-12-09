@@ -131,4 +131,12 @@ private:
     Irufemi::Vector3 shiftRiftWorldPos_ = {0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 lastParentWorldPos_ = {0.0f, 0.0f, 0.0f};
     bool hasLastParentWorldPos_ = false;
+
+    // --- 回避時・画面縁シアン重力ビネット（画面中央の視認性を保ちつつ外周へ重力圧を演出） ---
+    float shiftVignetteTimer_ = 0.0f;
+    float shiftVignetteDuration_ = 0.30f;
+    bool hasCachedBaseVignette_ = false;
+    Irufemi::Vector4 baseVignetteColor_ = {0.0f, 0.0f, 0.0f, 1.0f};
+    float baseVignetteRadius_ = 0.8f;
+    float baseVignetteSoftness_ = 0.5f;
 };
