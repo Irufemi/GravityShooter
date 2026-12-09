@@ -39,7 +39,7 @@ public:
     void Deserialize(const nlohmann::json& j) override;
     std::unique_ptr<IScreenEffectDriver> Clone() const override;
 
-    PostProcessManager::GlitchParams& GetTargetParams() {
+    PostProcessManager::GlitchParams& EditTargetParams() {
         return targetParams_;
     }
     const PostProcessManager::GlitchParams& GetTargetParams() const {
@@ -70,7 +70,7 @@ public:
     void Deserialize(const nlohmann::json& j) override;
     std::unique_ptr<IScreenEffectDriver> Clone() const override;
 
-    PostProcessManager::VignetteParams& GetTargetParams() {
+    PostProcessManager::VignetteParams& EditTargetParams() {
         return targetParams_;
     }
     const PostProcessManager::VignetteParams& GetTargetParams() const {
@@ -101,7 +101,7 @@ public:
     void Deserialize(const nlohmann::json& j) override;
     std::unique_ptr<IScreenEffectDriver> Clone() const override;
 
-    PostProcessManager::ChromaticAberrationParams& GetTargetParams() {
+    PostProcessManager::ChromaticAberrationParams& EditTargetParams() {
         return targetParams_;
     }
     const PostProcessManager::ChromaticAberrationParams& GetTargetParams() const {
@@ -132,7 +132,7 @@ public:
     void Deserialize(const nlohmann::json& j) override;
     std::unique_ptr<IScreenEffectDriver> Clone() const override;
 
-    PostProcessManager::RadialBlurParams& GetTargetParams() {
+    PostProcessManager::RadialBlurParams& EditTargetParams() {
         return targetParams_;
     }
     const PostProcessManager::RadialBlurParams& GetTargetParams() const {

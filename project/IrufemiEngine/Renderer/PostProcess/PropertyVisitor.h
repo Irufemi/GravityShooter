@@ -67,15 +67,15 @@ public:
     /**
      * @brief 整数スライダ入力
      */
-    void SliderInt(const char* label, int& value, int min, int max) {
+    void SliderInt(const char* label, int32_t& value, int32_t min, int32_t max) {
         ImGui::SliderInt(label, &value, min, max);
     }
 
     /**
      * @brief 奇数カーネルサイズ専用スライダ入力 (偶数を自動回避)
      */
-    void SliderKernelSize(const char* label, int32_t& value, int min, int max) {
-        if (ImGui::SliderInt(label, reinterpret_cast<int*>(&value), min, max)) {
+    void SliderKernelSize(const char* label, int32_t& value, int32_t min, int32_t max) {
+        if (ImGui::SliderInt(label, reinterpret_cast<int32_t*>(&value), min, max)) {
             if (value < min) {
                 value = min;
             }
@@ -98,8 +98,8 @@ public:
     /**
      * @brief ドロップダウンコンボボックス選択
      */
-    void Combo(const char* label, int32_t& value, const char* const items[], int itemCount) {
-        ImGui::Combo(label, reinterpret_cast<int*>(&value), items, itemCount);
+    void Combo(const char* label, int32_t& value, const char* const items[], int32_t itemCount) {
+        ImGui::Combo(label, reinterpret_cast<int32_t*>(&value), items, itemCount);
     }
 };
 

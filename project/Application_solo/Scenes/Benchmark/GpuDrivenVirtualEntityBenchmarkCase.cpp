@@ -1,4 +1,5 @@
 #include "Scenes/Benchmark/GpuDrivenVirtualEntityBenchmarkCase.h"
+#include <cstdint>
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
 #include "Framework/GameObject/GameObject.h"
@@ -37,7 +38,7 @@ void GpuDrivenVirtualEntityBenchmarkCase::Setup(Irufemi::IrufemiEngine* /*engine
 
         auto vmComp = obj->AddComponent<Irufemi::VirtualEntityManagerComponent>();
         // 遅延生成 ObjectPool（本計測では昇格せず仮想データ描画を測定）
-        vmComp->Setup(16, static_cast<int>(countsPerVar[v]) + 64,
+        vmComp->Setup(16, static_cast<int32_t>(countsPerVar[v]) + 64,
                       []() { return std::make_shared<Irufemi::GameObject>("BenchVirtualDummy"); });
         obj->Initialize();
 
@@ -60,7 +61,7 @@ void GpuDrivenVirtualEntityBenchmarkCase::Update(float deltaTime) {
         if (!vm) {
             continue;
         }
-        auto& dense = vm->GetDenseInstancesMutable();
+        auto& dense = vm->EditDenseInstances();
         const auto& speeds = rotSpeedsPerVariation_[v];
         const size_t n = (std::min)(dense.size(), speeds.size());
         for (size_t i = 0; i < n; ++i) {

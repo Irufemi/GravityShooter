@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector4.h"
 #include <memory>
 #include <vector>
@@ -52,7 +53,7 @@ public:
 private:
     void EnsureUIElements();
     void BindPlayerComponents();
-    void SetupDebrisPips(int maxCount);
+    void SetupDebrisPips(int32_t maxCount);
     void UpdateHealthAnimation(float dt);
     void UpdateDebrisPips(float dt);
     void UpdateShiftCooldown(float dt);
@@ -74,7 +75,7 @@ private:
     // デブリPipスロット（動的スロット）
     std::shared_ptr<Irufemi::GameObject> debrisHeaderObj_;
     std::shared_ptr<Irufemi::GameObject> debrisCountObj_;
-    int maxPipCount_ = 10;
+    int32_t maxPipCount_ = 10;
     float pipWidth_ = 9.5f;
     float pipHeight_ = 8.0f;
     std::vector<std::shared_ptr<Irufemi::GameObject>> debrisPipBgObjs_;
@@ -117,7 +118,7 @@ private:
     static constexpr float kGhostDelayDuration = 0.35f;
 
     // デブリステート
-    int lastDebrisCount_ = 0;
+    int32_t lastDebrisCount_ = 0;
 
     // グラビティ・シフト ステート
     bool wasShiftOnCooldown_ = false;

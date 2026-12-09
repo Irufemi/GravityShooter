@@ -315,7 +315,7 @@ void ProjectBrowserPanel::Draw() {
                     } catch (...) {
                         payloadPath = reinterpret_cast<const char*>(path.u8string().c_str());
                     }
-                    ImGui::SetDragDropPayload(EditorDragDrop::PayloadAssetPath, payloadPath.c_str(),
+                    ImGui::SetDragDropPayload(EditorDragDrop::kPayloadAssetPath, payloadPath.c_str(),
                                               payloadPath.length() + 1);
                     ImGui::Text("Place Asset: %s", filenameString.c_str());
                     ImGui::EndDragDropSource();

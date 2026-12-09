@@ -1,5 +1,6 @@
 #pragma once
 #include <assimp/DefaultIOSystem.h>
+#include <cstdint>
 #include <string>
 
 namespace Irufemi {
@@ -16,7 +17,7 @@ public:
         out.reserve(in.size());
         for (size_t i = 0; i < in.size(); ++i) {
             if (in[i] == '%' && i + 2 < in.size()) {
-                auto hexVal = [](char c) -> int {
+                auto hexVal = [](char c) -> int32_t {
                     if (c >= '0' && c <= '9') {
                         return c - '0';
                     }
@@ -28,8 +29,8 @@ public:
                     }
                     return -1;
                 };
-                int high = hexVal(in[i + 1]);
-                int low = hexVal(in[i + 2]);
+                int32_t high = hexVal(in[i + 1]);
+                int32_t low = hexVal(in[i + 2]);
                 if (high != -1 && low != -1) {
                     out.push_back(static_cast<char>((high << 4) | low));
                     i += 2;

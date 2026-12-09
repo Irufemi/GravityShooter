@@ -1,4 +1,5 @@
 #include "Inspectors/Effects/ParticleEmitterComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -183,8 +184,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (textureManager && !textureManager->GetTextureNamesForDebug().empty()) {
                 auto textureNames = textureManager->GetTextureNamesForDebug();
                 std::vector<const char*> namesCStr;
-                int currentIndex = -1;
-                for (int i = 0; i < textureNames.size(); ++i) {
+                int32_t currentIndex = -1;
+                for (int32_t i = 0; i < textureNames.size(); ++i) {
                     namesCStr.push_back(textureNames[i].c_str());
                     if (comp->GetTexturePath() == textureNames[i]) {
                         currentIndex = i;
@@ -198,7 +199,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 ComponentUIHelpers::DrawPropertyLabel("Texture");
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
-                if (ImGui::Combo("##Texture", &currentIndex, namesCStr.data(), (int)namesCStr.size())) {
+                if (ImGui::Combo("##Texture", &currentIndex, namesCStr.data(), (int32_t)namesCStr.size())) {
                     std::string oldPath = comp->GetTexturePath();
                     std::string newPath = textureNames[currentIndex];
                     ComponentUIHelpers::PushInstantUndo(actionManager, oldPath, newPath,
@@ -218,7 +219,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             }
 
             const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen", "Premultiplied"};
-            int currentBlend = static_cast<int>(comp->GetBlendMode());
+            int32_t currentBlend = static_cast<int32_t>(comp->GetBlendMode());
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Blend Mode");
             ImGui::TableSetColumnIndex(1);
@@ -266,19 +267,19 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
 
             const char* shapeNames[] = {
                 "Sphere", "Beam", "Ring", "Cylinder", "Box", "Hemisphere", "Mesh / SkinnedMesh"};
-            int emitType = comp->GetEmitType();
+            int32_t emitType = comp->GetEmitType();
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Emit Shape");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##EmitShape", &emitType, shapeNames, 7)) {
-                int oldT = comp->GetEmitType();
-                ApplyWithUndo<int>(actionManager, oldT, emitType, [comp](const int& v) { comp->SetEmitType(v); });
+                int32_t oldT = comp->GetEmitType();
+                ApplyWithUndo<int32_t>(actionManager, oldT, emitType, [comp](const int32_t& v) { comp->SetEmitType(v); });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", emitType != 0, [&]() {
-                int oldT = comp->GetEmitType();
-                ApplyWithUndo<int>(actionManager, oldT, 0, [comp](const int& v) { comp->SetEmitType(v); });
+                int32_t oldT = comp->GetEmitType();
+                ApplyWithUndo<int32_t>(actionManager, oldT, 0, [comp](const int32_t& v) { comp->SetEmitType(v); });
             });
 
             if (emitType == 4) {
@@ -598,7 +599,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             if (ComponentUIHelpers::BeginPropertyTable("MeshSamplingTable")) {
                 // Binding Mode
                 const char* bindModeNames[] = {"Auto (Parent/Self SkinnedMesh)", "Model Asset Only"};
-                int bindMode = static_cast<int>(comp->GetMeshBindingMode());
+                int32_t bindMode = static_cast<int32_t>(comp->GetMeshBindingMode());
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Binding Mode",
                                                       "実行時は親または明示指定のSkinnedMeshに追従します");
@@ -664,7 +665,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
 
                 // Velocity Mode
                 const char* velModeNames[] = {"Surface Normal", "Hybrid (Dir + Normal)", "Direction Only"};
-                int velMode = static_cast<int>(comp->GetMeshNormalVelocityMode());
+                int32_t velMode = static_cast<int32_t>(comp->GetMeshNormalVelocityMode());
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Velocity Mode");
                 ImGui::TableSetColumnIndex(1);
@@ -1155,11 +1156,11 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
                 true);
 
             ImVec2 mousePos = ImGui::GetMousePos();
-            int hoveredJointIdx = -1;
+            int32_t hoveredJointIdx = -1;
             float bestDistSq = 13.0f * 13.0f; // クリック判定半径 13px
 
             struct ProjectedJoint {
-                int index;
+                int32_t index;
                 ImVec2 screenPos;
                 float depth;
             };
@@ -1187,7 +1188,7 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
 
                 ImVec2 sp(ctx.viewportMin.x + (ndcX * 0.5f + 0.5f) * ctx.viewportSize.x,
                           ctx.viewportMin.y + (0.5f - ndcY * 0.5f) * ctx.viewportSize.y);
-                projected.push_back({static_cast<int>(i), sp, ndcZ});
+                projected.push_back({static_cast<int32_t>(i), sp, ndcZ});
 
                 if (ctx.isViewportHovered && !consumedInput) {
                     float dx = mousePos.x - sp.x;
@@ -1195,7 +1196,7 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
                     float dSq = dx * dx + dy * dy;
                     if (dSq < bestDistSq) {
                         bestDistSq = dSq;
-                        hoveredJointIdx = static_cast<int>(i);
+                        hoveredJointIdx = static_cast<int32_t>(i);
                     }
                 }
             }

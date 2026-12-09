@@ -1,4 +1,5 @@
 #include "Renderer/PostProcess/Effects/KawaseBlurEffect.h"
+#include <cstdint>
 #include "Renderer/PostProcess/Effects/PostProcessEffectUtils.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
 #include "RHI/DirectX12/ShaderManager.h"
@@ -82,7 +83,7 @@ void KawaseBlurEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon,
 void KawaseBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) {
     D3D12_RESOURCE_DESC kwDesc = baseDesc;
     kwDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    for (int i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
+    for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
         kwDesc.Width = (std::max<UINT64>)(1, kwDesc.Width / 2);
         kwDesc.Height = (std::max<UINT>)(1, kwDesc.Height / 2);
         std::string name = "PP_Kawase_" + std::to_string(i);
@@ -93,7 +94,7 @@ void KawaseBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12
 
 void KawaseBlurEffect::ResolveResources(RenderGraph* renderGraph) {
     if (renderGraph) {
-        for (int i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
+        for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
             textures_[i] =
                 (handles_[i] != kInvalidHandle) ? renderGraph->GetTransientRenderTexture(handles_[i]) : nullptr;
         }
@@ -118,7 +119,7 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
     D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
 
     // 1. Downsample Pass Loop
-    for (int i = 0; i < iterations; ++i) {
+    for (int32_t i = 0; i < iterations; ++i) {
         RenderTexture* kwTex = textures_[i];
         if (!kwTex) {
             break;
@@ -148,7 +149,7 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
     }
 
     // 2. Upsample Pass Loop (iterations == 1 の場合も最終アップサンプルを実行して出力先へ確実に書き込む)
-    for (int i = (iterations > 1) ? (iterations - 2) : 0; i >= 0; --i) {
+    for (int32_t i = (iterations > 1) ? (iterations - 2) : 0; i >= 0; --i) {
         RenderTexture* kwTex = textures_[i];
         if (!kwTex && i != 0) {
             continue;
@@ -157,8 +158,8 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
         bool isFinalUp = (i == 0);
         D3D12_CPU_DESCRIPTOR_HANDLE upHandle = isFinalUp ? targetHandle : kwTex->GetRtvHandle();
 
-        uint32_t tw = isFinalUp ? manager->engine_->GetGameResolutionWidth() : kwTex->GetWidth();
-        uint32_t th = isFinalUp ? manager->engine_->GetGameResolutionHeight() : kwTex->GetHeight();
+        uint32_t tw = isFinalUp ? manager->GetEngine()->GetGameResolutionWidth() : kwTex->GetWidth();
+        uint32_t th = isFinalUp ? manager->GetEngine()->GetGameResolutionHeight() : kwTex->GetHeight();
 
         D3D12_VIEWPORT viewport{};
         viewport.Width = (FLOAT)tw;
@@ -195,7 +196,7 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
     D3D12_VIEWPORT fullViewport{};
     D3D12_RECT fullScissorRect{};
 
-    SetupOutputViewport(manager->engine_, manager->dxCommon_, writeToScreen && context.isBackBufferTarget,
+    SetupOutputViewport(manager->GetEngine(), manager->GetDxCommon(), writeToScreen && context.isBackBufferTarget,
                         writeToScreen ? context.targetViewport : nullptr,
                         writeToScreen ? context.targetScissor : nullptr, fullViewport, fullScissorRect);
     commandList->RSSetViewports(1, &fullViewport);
@@ -214,7 +215,7 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
         kwDesc = *d;
     }
     kwDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    for (int i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
+    for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
         kwDesc.Width = (std::max<UINT64>)(1, kwDesc.Width / 2);
         kwDesc.Height = (std::max<UINT>)(1, kwDesc.Height / 2);
         std::string name = "PP_Kawase_" + std::to_string(i);
@@ -225,7 +226,7 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
 
     // 1. Downsample Passes
     TransientResourceHandle prevHandle = inputHandle;
-    for (int i = 0; i < iterations; ++i) {
+    for (int32_t i = 0; i < iterations; ++i) {
         TransientResourceHandle currentTargetHandle = handles_[i];
         renderGraph->AddPass(
             "Kawase_Downsample_" + std::to_string(i),
@@ -264,7 +265,7 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
     }
 
     // 2. Upsample Passes (iterations == 1 の場合も最終アップサンプルを実行して出力先へ確実に書き込む)
-    for (int i = (iterations > 1) ? (iterations - 2) : 0; i >= 0; --i) {
+    for (int32_t i = (iterations > 1) ? (iterations - 2) : 0; i >= 0; --i) {
         bool isFinalUp = (i == 0);
         TransientResourceHandle upTargetHandle = isFinalUp ? outputHandle : handles_[i];
 

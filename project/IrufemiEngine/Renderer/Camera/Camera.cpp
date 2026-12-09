@@ -1,4 +1,5 @@
 #include "Renderer/Camera/Camera.h"
+#include <cstdint>
 
 #include "Framework/UI/DebugUI.h"
 #include "Core/Math/Math.h"
@@ -12,7 +13,7 @@ Camera::Camera() {}
 Camera::~Camera() {}
 
 // 初期化
-void Camera::Initialize(int windowWidth, int windowHeight) {
+void Camera::Initialize(int32_t windowWidth, int32_t windowHeight) {
     width_ = static_cast<float>(windowWidth);
     height_ = static_cast<float>(windowHeight);
 

@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Core/Utility/Log.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/System/ParticleGPU/GPUParticleSystem.h"
@@ -43,7 +44,7 @@ GPUParticleSystem::~GPUParticleSystem() {
     if (dxCommon_) {
         uint64_t fv = dxCommon_->GetCurrentFrameFenceValue();
         if (auto* srvPool = dxCommon_->GetSrvPool()) {
-            for (int i = 0; i < 3; ++i) {
+            for (int32_t i = 0; i < 3; ++i) {
                 srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
                 srvPool->FreeAfterFence(fieldsSrvIndex_[i], fv);
             }
@@ -91,7 +92,7 @@ void GPUParticleSystem::Initialize(const std::string& textureName) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
         auto it = std::find(textureNames.begin(), textureNames.end(), textureName);
         if (it != textureNames.end()) {
-            selectedTextureIndex_ = static_cast<int>(std::distance(textureNames.begin(), it));
+            selectedTextureIndex_ = static_cast<int32_t>(std::distance(textureNames.begin(), it));
         }
         if (textureHandle_.IsValid()) {
             textureManager_->ReleaseTexture(textureHandle_);
@@ -541,14 +542,14 @@ void GPUParticleSystem::Debug() {
 
     // Blend Mode
     const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen", "Premultiplied"};
-    int currentBlend = (int)selectedBlend_;
+    int32_t currentBlend = (int32_t)selectedBlend_;
     if (ImGui::Combo("Blend Mode", &currentBlend, blendNames, 7)) {
         SetBlendMode((Irufemi::BlendMode)currentBlend);
     }
 
     // Primitive
     const char* primitiveNames[] = {"Triangle", "Plane", "Cube", "Cylinder", "Sphere", "Tetra", "Circle", "Ring"};
-    int currentPrim = (int)primitiveType_;
+    int32_t currentPrim = (int32_t)primitiveType_;
     if (ImGui::Combo("Particle Mesh", &currentPrim, primitiveNames, 8)) {
         SetPrimitive((Irufemi::PrimitiveType)currentPrim);
     }
@@ -560,7 +561,7 @@ void GPUParticleSystem::Debug() {
         for (const auto& name : textureNames) {
             namesCStr.push_back(name.c_str());
         }
-        if (ImGui::Combo("Texture", &selectedTextureIndex_, namesCStr.data(), (int)namesCStr.size())) {
+        if (ImGui::Combo("Texture", &selectedTextureIndex_, namesCStr.data(), (int32_t)namesCStr.size())) {
             SetTexture(textureNames[selectedTextureIndex_]);
         }
     }
@@ -752,7 +753,7 @@ void GPUParticleSystem::SetTexture(const std::string& textureFilePath) {
     auto textureNames = textureManager_->GetTextureNamesForDebug();
     auto it = std::find(textureNames.begin(), textureNames.end(), textureFilePath);
     if (it != textureNames.end()) {
-        selectedTextureIndex_ = static_cast<int>(std::distance(textureNames.begin(), it));
+        selectedTextureIndex_ = static_cast<int32_t>(std::distance(textureNames.begin(), it));
     }
 }
 
@@ -890,9 +891,9 @@ void GPUParticleSystem::DrawCircle(const Irufemi::Vector3& center, float radius,
                                                                             : Irufemi::Math::Cross({0, 1, 0}, up));
     Irufemi::Vector3 forward = Irufemi::Math::Cross(right, up);
 
-    const int segments = 32;
+    const int32_t segments = 32;
     Irufemi::Vector3 prevPos = center + right * radius;
-    for (int i = 1; i <= segments; ++i) {
+    for (int32_t i = 1; i <= segments; ++i) {
         float angle = static_cast<float>(i) / segments * Irufemi::Math::TwoPI;
         Irufemi::Vector3 pos = center + (right * std::cos(angle) + forward * std::sin(angle)) * radius;
         debugLineRegion_->AddInstance(prevPos, pos, color);
@@ -922,7 +923,7 @@ void GPUParticleSystem::DrawCylinderWireframe(const Irufemi::Vector3& center, co
                                                                              : Irufemi::Math::Cross({0, 1, 0}, dir));
     Irufemi::Vector3 forward = Irufemi::Math::Cross(right, dir);
 
-    for (int i = 0; i < 4; ++i) {
+    for (int32_t i = 0; i < 4; ++i) {
         float angle = static_cast<float>(i) / 4.0f * Irufemi::Math::TwoPI;
         Irufemi::Vector3 offset = (right * std::cos(angle) + forward * std::sin(angle)) * radius;
         debugLineRegion_->AddInstance(center + offset, top + offset, color);

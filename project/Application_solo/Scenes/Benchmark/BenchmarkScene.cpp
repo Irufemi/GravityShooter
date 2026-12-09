@@ -7,6 +7,26 @@
 #include "Scenes/Benchmark/LegacyCpuCullingBatchBenchmarkCase.h"
 #include "Scenes/Benchmark/LegacyOopObjectsBenchmarkCase.h"
 #include "Scenes/Benchmark/RenderGraphAliasingBenchmarkCase.h"
+#include <cstdint>
+
+namespace {
+
+// 再現性確保用の固定カメラパラメータ
+const Irufemi::Vector3 kFixedCameraTranslate = {0.0f, 18.0f, -75.0f};
+const Irufemi::Vector3 kFixedCameraRotate = {0.15f, 0.0f, 0.0f};
+
+// 再現性確保用の固定平行光源パラメータ
+const Irufemi::Vector4 kFixedLightColor = {1.0f, 1.0f, 1.0f, 1.0f};
+const Irufemi::Vector3 kFixedLightDirection = {0.3f, -0.8f, 0.5f};
+constexpr float kFixedLightIntensity = 1.2f;
+
+// ベンチマークスイートのオブジェクト数設定
+constexpr uint32_t kStandardDensityObjectCount = 100;
+constexpr uint32_t kMediumScaleObjectCount = 1000;
+constexpr uint32_t kLargeScaleObjectCount = 10000;
+constexpr uint32_t kRenderGraphBackgroundObjectCount = 1000;
+
+} // namespace
 
 Irufemi::BenchmarkConfig BenchmarkScene::nextConfig_{};
 
@@ -58,31 +78,31 @@ void BenchmarkScene::SetupFixedCameraAndLighting() {
     // 再現性確保のためカメラ位置・姿勢を完全固定
     if (auto* camMgr = engine_->GetCameraManager()) {
         if (auto* cam = camMgr->GetActiveCamera()) {
-            cam->SetTranslate({0.0f, 18.0f, -75.0f});
-            cam->SetRotate({0.15f, 0.0f, 0.0f});
+            cam->SetTranslate(kFixedCameraTranslate);
+            cam->SetRotate(kFixedCameraRotate);
             cam->UpdateMatrix();
         }
     }
 
     // 平行光源も固定条件へ統一
     if (auto* dirLight = GetDirectionalLight()) {
-        dirLight->color = {1.0f, 1.0f, 1.0f, 1.0f};
-        dirLight->direction = {0.3f, -0.8f, 0.5f};
-        dirLight->intensity = 1.2f;
+        dirLight->color = kFixedLightColor;
+        dirLight->direction = kFixedLightDirection;
+        dirLight->intensity = kFixedLightIntensity;
     }
 }
 
 void BenchmarkScene::RegisterDefaultSuite() {
     // 1. 大量オブジェクト3段階比較（1,000体 / 10,000体）＋ 実ゲーム標準密度（100体）
-    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(100));
-    runner_.AddCase(std::make_unique<LegacyOopObjectsBenchmarkCase>(1000));
-    runner_.AddCase(std::make_unique<LegacyCpuCullingBatchBenchmarkCase>(1000));
-    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(1000));
-    runner_.AddCase(std::make_unique<LegacyOopObjectsBenchmarkCase>(10000));
-    runner_.AddCase(std::make_unique<LegacyCpuCullingBatchBenchmarkCase>(10000));
-    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(10000));
+    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(kStandardDensityObjectCount));
+    runner_.AddCase(std::make_unique<LegacyOopObjectsBenchmarkCase>(kMediumScaleObjectCount));
+    runner_.AddCase(std::make_unique<LegacyCpuCullingBatchBenchmarkCase>(kMediumScaleObjectCount));
+    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(kMediumScaleObjectCount));
+    runner_.AddCase(std::make_unique<LegacyOopObjectsBenchmarkCase>(kLargeScaleObjectCount));
+    runner_.AddCase(std::make_unique<LegacyCpuCullingBatchBenchmarkCase>(kLargeScaleObjectCount));
+    runner_.AddCase(std::make_unique<GpuDrivenVirtualEntityBenchmarkCase>(kLargeScaleObjectCount));
 
     // 2. RenderGraph 動的パスカリング ＆ PlacedResource メモリエイリアシング比較
-    runner_.AddCase(std::make_unique<RenderGraphAliasingBenchmarkCase>(false, 1000));
-    runner_.AddCase(std::make_unique<RenderGraphAliasingBenchmarkCase>(true, 1000));
+    runner_.AddCase(std::make_unique<RenderGraphAliasingBenchmarkCase>(false, kRenderGraphBackgroundObjectCount));
+    runner_.AddCase(std::make_unique<RenderGraphAliasingBenchmarkCase>(true, kRenderGraphBackgroundObjectCount));
 }

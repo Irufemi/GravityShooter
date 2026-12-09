@@ -1,4 +1,5 @@
 #include "Core/Utility/PerlinNoise.h"
+#include <cstdint>
 #include <numeric>
 #include <random>
 #include <algorithm>
@@ -22,17 +23,17 @@ float PerlinNoise::Lerp(float t, float a, float b) const {
     return a + t * (b - a);
 }
 
-float PerlinNoise::Grad(int hash, float x, float y, float z) const {
-    int h = hash & 15;
+float PerlinNoise::Grad(int32_t hash, float x, float y, float z) const {
+    int32_t h = hash & 15;
     float u = h < 8 ? x : y;
     float v = h < 4 ? y : h == 12 || h == 14 ? x : z;
     return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
 }
 
 float PerlinNoise::Noise(float x, float y, float z) const {
-    int X = (int)std::floor(x) & 255;
-    int Y = (int)std::floor(y) & 255;
-    int Z = (int)std::floor(z) & 255;
+    int32_t X = (int32_t)std::floor(x) & 255;
+    int32_t Y = (int32_t)std::floor(y) & 255;
+    int32_t Z = (int32_t)std::floor(z) & 255;
 
     x -= std::floor(x);
     y -= std::floor(y);
@@ -42,12 +43,12 @@ float PerlinNoise::Noise(float x, float y, float z) const {
     float v = Fade(y);
     float w = Fade(z);
 
-    int A = p[X] + Y;
-    int AA = p[A] + Z;
-    int AB = p[A + 1] + Z;
-    int B = p[X + 1] + Y;
-    int BA = p[B] + Z;
-    int BB = p[B + 1] + Z;
+    int32_t A = p[X] + Y;
+    int32_t AA = p[A] + Z;
+    int32_t AB = p[A + 1] + Z;
+    int32_t B = p[X + 1] + Y;
+    int32_t BA = p[B] + Z;
+    int32_t BB = p[B + 1] + Z;
 
     return Lerp(w,
                 Lerp(v, Lerp(u, Grad(p[AA], x, y, z), Grad(p[BA], x - 1.0f, y, z)),

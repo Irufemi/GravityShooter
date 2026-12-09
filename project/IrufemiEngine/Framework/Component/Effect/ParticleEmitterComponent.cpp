@@ -1,4 +1,5 @@
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
@@ -134,7 +135,7 @@ void ParticleEmitterComponent::Stop() {
     }
 }
 
-void ParticleEmitterComponent::EmitBurst(int count) {
+void ParticleEmitterComponent::EmitBurst(int32_t count) {
     particleObj_->EmitBurst(count);
 }
 

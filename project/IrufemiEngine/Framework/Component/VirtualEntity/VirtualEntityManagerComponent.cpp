@@ -1,4 +1,5 @@
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
@@ -39,8 +40,8 @@ void VirtualEntityManagerComponent::CleanUpPool() {
     activeHandles_.clear();
 }
 
-int VirtualEntityManagerComponent::GetTotalActiveVirtualInstances() {
-    int total = 0;
+int32_t VirtualEntityManagerComponent::GetTotalActiveVirtualInstances() {
+    int32_t total = 0;
     for (auto* instance : instances_) {
         total += instance->activeInstanceCount_;
     }
@@ -68,7 +69,7 @@ void VirtualEntityManagerComponent::OnAwake() {
     batchRenderer_->SetUseGPUCulling(true);
 }
 
-void VirtualEntityManagerComponent::Setup(int poolSize, int maxVirtualInstances,
+void VirtualEntityManagerComponent::Setup(int32_t poolSize, int32_t maxVirtualInstances,
                                           std::function<std::shared_ptr<GameObject>()> factory) {
     maxPoolSize_ = poolSize;
     maxVirtualInstances_ = maxVirtualInstances;
@@ -78,9 +79,9 @@ void VirtualEntityManagerComponent::Setup(int poolSize, int maxVirtualInstances,
     sparse_.resize(maxVirtualInstances_, -1);
 
     // IDを再利用可能なキューに積む
-    std::queue<int> empty;
+    std::queue<int32_t> empty;
     std::swap(freeIds_, empty); // キューをリセット
-    for (int i = 0; i < maxVirtualInstances_; ++i) {
+    for (int32_t i = 0; i < maxVirtualInstances_; ++i) {
         freeIds_.push(i);
     }
 }
@@ -89,13 +90,13 @@ size_t VirtualEntityManagerComponent::PrewarmPool(size_t count) {
     return pool_ ? pool_->Prewarm(count) : 0;
 }
 
-int VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot,
+int32_t VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot,
                                                       const Irufemi::Vector3& scale) {
     if (freeIds_.empty()) {
         return -1; // 上限到達
     }
 
-    int id = freeIds_.front();
+    int32_t id = freeIds_.front();
     freeIds_.pop();
 
     VirtualInstance vi;
@@ -108,13 +109,13 @@ int VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& po
     vi.promotedHandle = ObjectPool<GameObject>::Handle();
 
     dense_.push_back(vi);
-    sparse_[id] = static_cast<int>(dense_.size() - 1);
+    sparse_[id] = static_cast<int32_t>(dense_.size() - 1);
 
     return id;
 }
 
-void VirtualEntityManagerComponent::RemoveVirtualInstance(int id) {
-    int denseIndex = GetSparseIndex(id);
+void VirtualEntityManagerComponent::RemoveVirtualInstance(int32_t id) {
+    int32_t denseIndex = GetSparseIndex(id);
     if (denseIndex == -1) {
         return; // 範囲外またはすでに存在しない
     }
@@ -133,7 +134,7 @@ void VirtualEntityManagerComponent::RemoveVirtualInstance(int id) {
     }
 
     // Sparse Setの実装：削除対象と末尾要素をスワップして削除（O(1)）
-    int lastDenseIndex = static_cast<int>(dense_.size() - 1);
+    int32_t lastDenseIndex = static_cast<int32_t>(dense_.size() - 1);
     if (denseIndex != lastDenseIndex) {
         // 末尾の要素を削除対象の位置に移動
         dense_[denseIndex] = dense_[lastDenseIndex];
@@ -146,11 +147,11 @@ void VirtualEntityManagerComponent::RemoveVirtualInstance(int id) {
     freeIds_.push(id); // IDを解放して再利用可能にする
 }
 
-std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int id) {
+std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int32_t id) {
     if (!pool_) {
         return nullptr;
     }
-    int denseIndex = GetSparseIndex(id);
+    int32_t denseIndex = GetSparseIndex(id);
     if (denseIndex == -1) {
         return nullptr;
     }
@@ -183,8 +184,8 @@ void VirtualEntityManagerComponent::OnRegisterProperties() {
     RegisterProperty("Active Instances (Batch)", &activeInstanceCount_);
 }
 
-void VirtualEntityManagerComponent::Demote(int id) {
-    int denseIndex = GetSparseIndex(id);
+void VirtualEntityManagerComponent::Demote(int32_t id) {
+    int32_t denseIndex = GetSparseIndex(id);
     if (denseIndex == -1) {
         return;
     }
@@ -239,7 +240,7 @@ void VirtualEntityManagerComponent::Update() {
         return; // ポーズ中は前フレームのバッチインスタンスをそのまま保持
     }
 
-    activeInstanceCount_ = static_cast<int>(dense_.size());
+    activeInstanceCount_ = static_cast<int32_t>(dense_.size());
 
     batchRenderer_->ClearInstances();
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <string>
 #include <memory>
 #include "Audio/AudioPlayer.h"
@@ -91,7 +92,7 @@ private:
 
     std::string audioPath_ = "";                               // デフォルト
     std::string loadedAudioPath_ = "";                         ///< 現在ロードされている音源パス
-    int audioType_ = static_cast<int>(Irufemi::AudioType::SE); // シリアライズ用
+    int32_t audioType_ = static_cast<int32_t>(Irufemi::AudioType::SE); // シリアライズ用
     bool playOnAwake_ = false;
     bool loop_ = false;
     float volume_ = 1.0f;

@@ -1,5 +1,6 @@
 #pragma once
 #include <Windows.h>
+#include <cstdint>
 #include <Xinput.h>
 #include <utility>
 #pragma comment(lib, "Xinput.lib")
@@ -96,7 +97,7 @@ public:
         return connected_;
     }
     /** @brief 使用するコントローラーのインデックス (0~3) を設定 */
-    void SetIndex(int idx) {
+    void SetIndex(int32_t idx) {
         index_ = idx;
         retryCountdown_ = 0;
     }
@@ -306,17 +307,17 @@ public:
 
 private:
     /** @brief ラジアル正規化（円形デッドゾーン処理） */
-    static std::pair<float, float> RadialNormalize(short x, short y, int dz);
+    static std::pair<float, float> RadialNormalize(short x, short y, int32_t dz);
 
     /** @brief スティック入力の8方向変換ヘルパー */
-    static Stick8 Stick8From(short x, short y, int dz, bool invertY, float threshold);
+    static Stick8 Stick8From(short x, short y, int32_t dz, bool invertY, float threshold);
 
     XINPUT_STATE state_{};
     XINPUT_STATE prev_{};
     float deadZoneLeft_ = 0.2f;
     float deadZoneRight_ = 0.2f;
     bool connected_ = false;
-    int index_ = 0;
+    int32_t index_ = 0;
     bool invertY_ = false;
     uint32_t retryCountdown_ = 0;
 };

@@ -93,7 +93,7 @@ void PostProcessPass::Execute(const Irufemi::RenderContext& rc) {
     if (needsProjectionInverse) {
         if (auto* perFrameData = drawManager->GetPerFrameData()) {
             if (auto* combined = ppMgr->GetEffect<Irufemi::CombinedPostEffect>()) {
-                combined->GetOutlineParams().projectionInverse =
+                combined->EditOutlineParams().projectionInverse =
                     Irufemi::Math::Inverse(perFrameData->camera.projection);
             }
         }

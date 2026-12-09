@@ -1,4 +1,5 @@
 #include "Resource/Model/ModelImporter.h"
+#include <cstdint>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -35,8 +36,8 @@ Node ReadNode(aiNode* node) {
     aiMatrix4x4 aiLocalMatrix = node->mTransformation;
     aiLocalMatrix.Transpose();
 
-    for (int r = 0; r < 4; ++r) {
-        for (int c = 0; c < 4; ++c) {
+    for (int32_t r = 0; r < 4; ++r) {
+        for (int32_t c = 0; c < 4; ++c) {
             result.localMatrix.m[r][c] = aiLocalMatrix[r][c];
         }
     }

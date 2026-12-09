@@ -1,4 +1,5 @@
 #include "Combat/ScoreManagerComponent.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
@@ -64,7 +65,7 @@ ScoreManagerComponent* ScoreManagerComponent::GetOrCreate(Irufemi::BaseScene* sc
     return comp.get();
 }
 
-int ScoreManagerComponent::CalculateMultiKillScore(int count) const {
+int32_t ScoreManagerComponent::CalculateMultiKillScore(int32_t count) const {
     if (count <= 0 || multiKillScores_.empty()) {
         return 0;
     }
@@ -113,7 +114,7 @@ void ScoreManagerComponent::Update() {
     }
 }
 
-void ScoreManagerComponent::NotifyEnemyKilled(int baseScore, bool isMultiLock, int batchCount) {
+void ScoreManagerComponent::NotifyEnemyKilled(int32_t baseScore, bool isMultiLock, int32_t batchCount) {
     (void)baseScore;
     (void)isMultiLock;
     (void)batchCount;
@@ -128,7 +129,7 @@ void ScoreManagerComponent::NotifyEnemyKilled(int baseScore, bool isMultiLock, i
         FinalizeMultiKillBatch();
     } else {
         // 撃破の瞬間にリアルタイムで暫定ポップを表示（即時フィードバック）
-        int currentGained = CalculateMultiKillScore(pendingBatchKills_);
+        int32_t currentGained = CalculateMultiKillScore(pendingBatchKills_);
         currentPopup_.type = CombatPopupType::Kill;
         currentPopup_.killCount = pendingBatchKills_;
         currentPopup_.scoreGained = currentGained;
@@ -143,11 +144,11 @@ void ScoreManagerComponent::FinalizeMultiKillBatch() {
         return;
     }
 
-    int finalCount = pendingBatchKills_;
+    int32_t finalCount = pendingBatchKills_;
     pendingBatchKills_ = 0;
     multiKillWindowTimer_ = 0.0f;
 
-    int scoreGained = CalculateMultiKillScore(finalCount);
+    int32_t scoreGained = CalculateMultiKillScore(finalCount);
     currentScore_ += scoreGained;
     stats_.totalScore = currentScore_;
 
@@ -185,7 +186,7 @@ void ScoreManagerComponent::NotifyBossCoreDamaged(float damage) {
     if (damage <= 0.0f) {
         return;
     }
-    int gained = static_cast<int>(damage * bossCoreDamageMultiplier_);
+    int32_t gained = static_cast<int32_t>(damage * bossCoreDamageMultiplier_);
     currentScore_ += gained;
     stats_.totalScore = currentScore_;
 }
@@ -203,7 +204,7 @@ void ScoreManagerComponent::NotifyPlayerDamaged() {
     currentPopup_.isNew = true;
 }
 
-void ScoreManagerComponent::TriggerPopup(CombatPopupType type, int scoreDelta, float duration) {
+void ScoreManagerComponent::TriggerPopup(CombatPopupType type, int32_t scoreDelta, float duration) {
     // 撃破演出中（残り時間0.3秒超）の場合は撃破演出を優先保護
     if (currentPopup_.type == CombatPopupType::Kill && currentPopup_.remainingDisplayTime > 0.30f) {
         return;

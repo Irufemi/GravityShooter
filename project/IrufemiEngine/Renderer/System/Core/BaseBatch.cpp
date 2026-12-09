@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Renderer/System/Core/BaseBatch.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Core/Shape/Sphere.h"
@@ -380,12 +381,12 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
                 cullData.time = dx_->GetEngine() ? dx_->GetEngine()->GetGameTime() : 0.0f;
 
                 if (frustum) {
-                    for (int i = 0; i < 6; ++i) {
+                    for (int32_t i = 0; i < 6; ++i) {
                         cullData.planes[i] = {frustum->planes[i].normal.x, frustum->planes[i].normal.y,
                                               frustum->planes[i].normal.z, -frustum->planes[i].distance};
                     }
                 } else {
-                    for (int i = 0; i < 6; ++i) {
+                    for (int32_t i = 0; i < 6; ++i) {
                         cullData.planes[i] = {0, 0, 0, -10000.0f};
                     }
                 }

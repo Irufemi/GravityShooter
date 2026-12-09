@@ -1,11 +1,65 @@
 #ifdef EditorMode
 #include "Editor/WaveManagerComponentEditor.h"
+#include <cstddef>
+#include <cstdint>
 #include "Level/WaveManagerComponent.h"
 #include "Commands/EditorCommands.h"
 #include "Commands/EditorActionManager.h"
 #include <imgui/imgui.h>
 #include <string>
 #include <algorithm>
+
+namespace {
+constexpr size_t kPathBufferSize = 1024;
+constexpr float kActionButtonWidth = 150.0f;
+
+constexpr float kTimelineHeight = 100.0f;
+constexpr uint32_t kTimelineBgColor = IM_COL32(30, 30, 30, 255);
+constexpr uint32_t kTimelineBorderColor = IM_COL32(100, 100, 100, 255);
+constexpr float kDefaultMaxDistance = 500.0f;
+constexpr float kTimelineDistancePadding = 100.0f;
+constexpr float kTimelineGridStep = 100.0f;
+constexpr uint32_t kTimelineGridColor = IM_COL32(60, 60, 60, 255);
+constexpr size_t kDistLabelBufferSize = 32;
+constexpr float kGridLabelOffset = 2.0f;
+constexpr uint32_t kTimelineGridTextColor = IM_COL32(150, 150, 150, 255);
+
+constexpr float kNodeHitHalfWidth = 6.0f;
+constexpr float kNodeHalfWidth = 5.0f;
+constexpr float kNodeHalfHeight = 12.0f;
+constexpr uint32_t kDefaultNodeColor = IM_COL32(100, 150, 255, 255);
+constexpr uint32_t kBossNodeColor = IM_COL32(255, 50, 50, 255);
+constexpr uint32_t kDebrisNodeColor = IM_COL32(50, 200, 50, 255);
+constexpr uint32_t kSelectedNodeColor = IM_COL32(255, 200, 0, 255);
+constexpr uint32_t kNodeBorderColor = IM_COL32(255, 255, 255, 255);
+
+constexpr uint32_t kPlayheadColor = IM_COL32(255, 0, 0, 255);
+constexpr float kPlayheadThickness = 2.0f;
+
+constexpr size_t kEventTypeBufferSize = 64;
+constexpr size_t kParamStringBufferSize = 128;
+
+constexpr float kScaleDefault = 1.0f;
+constexpr float kScaleDragSpeed = 0.05f;
+constexpr float kScaleMin = 0.2f;
+constexpr float kScaleMax = 5.0f;
+
+constexpr float kCombatDurationDefault = 7.5f;
+constexpr float kCombatDurationDragSpeed = 0.5f;
+constexpr float kCombatDurationMin = 1.0f;
+constexpr float kCombatDurationMax = 60.0f;
+
+constexpr float kTargetDistanceDefault = 65.0f;
+constexpr float kTargetDistanceDragSpeed = 1.0f;
+constexpr float kTargetDistanceMin = 10.0f;
+constexpr float kTargetDistanceMax = 200.0f;
+
+constexpr float kOffsetDragSpeed = 0.1f;
+
+constexpr int32_t kJsonIndentSpaces = 4;
+constexpr size_t kRawJsonBufferSize = 1024;
+constexpr float kRawJsonInputHeight = 100.0f;
+} // namespace
 
 void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActionManager* actionManager) {
     auto waveManager = dynamic_cast<WaveManagerComponent*>(component);
@@ -38,18 +92,18 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     ImGui::Separator();
 
     std::string path = waveManager->GetLevelDataPath();
-    char buffer[1024];
+    char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
     buffer[sizeof(buffer) - 1] = '\0';
     if (ImGui::InputText("Level Data Path", buffer, sizeof(buffer))) {
         waveManager->SetLevelDataPath(buffer);
     }
 
-    if (ImGui::Button("Reload from JSON", ImVec2(150, 0))) {
+    if (ImGui::Button("Reload from JSON", ImVec2(kActionButtonWidth, 0))) {
         waveManager->ReloadLevelData();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Save to JSON##Top", ImVec2(150, 0))) {
+    if (ImGui::Button("Save to JSON##Top", ImVec2(kActionButtonWidth, 0))) {
         std::sort(events.begin(), events.end(),
                   [](const WaveEventData& a, const WaveEventData& b) { return a.triggerDistance < b.triggerDistance; });
         waveManager->SaveLevelData();
@@ -57,36 +111,35 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
     ImGui::Separator();
 
-    int selectedEventIndex = waveManager->GetSelectedEventIndex();
+    int32_t selectedEventIndex = waveManager->GetSelectedEventIndex();
 
     // Timeline drawing
     ImGui::Text("Event Timeline (Distance)");
-    float timelineHeight = 100.0f;
     ImVec2 p = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
-    size.y = timelineHeight;
+    size.y = kTimelineHeight;
     ImDrawList* drawList = ImGui::GetWindowDrawList();
 
     // Background
-    drawList->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(30, 30, 30, 255));
-    drawList->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), IM_COL32(100, 100, 100, 255));
+    drawList->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), kTimelineBgColor);
+    drawList->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), kTimelineBorderColor);
 
-    float maxDist = 500.0f;
+    float maxDist = kDefaultMaxDistance;
     for (const auto& ev : events) {
         if (ev.triggerDistance > maxDist) {
-            maxDist = ev.triggerDistance + 100.0f;
+            maxDist = ev.triggerDistance + kTimelineDistancePadding;
         }
     }
     float scale = size.x / maxDist;
 
     // Grid lines
-    for (float d = 0; d <= maxDist; d += 100.0f) {
+    for (float d = 0; d <= maxDist; d += kTimelineGridStep) {
         float dx = p.x + d * scale;
-        drawList->AddLine(ImVec2(dx, p.y), ImVec2(dx, p.y + size.y), IM_COL32(60, 60, 60, 255));
+        drawList->AddLine(ImVec2(dx, p.y), ImVec2(dx, p.y + size.y), kTimelineGridColor);
 
-        char distLabel[32];
+        char distLabel[kDistLabelBufferSize];
         snprintf(distLabel, sizeof(distLabel), "%.0f", d);
-        drawList->AddText(ImVec2(dx + 2, p.y + 2), IM_COL32(150, 150, 150, 255), distLabel);
+        drawList->AddText(ImVec2(dx + kGridLabelOffset, p.y + kGridLabelOffset), kTimelineGridTextColor, distLabel);
     }
 
     // Capture input for timeline
@@ -98,12 +151,12 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && isTimelineHovered) {
         oldState_ = events; // Capture state before dragging
         isDraggingModified_ = false;
-        int hitIndex = -1;
+        int32_t hitIndex = -1;
         // Search backwards to hit topmost (if overlapped)
-        for (int i = (int)events.size() - 1; i >= 0; --i) {
+        for (int32_t i = (int32_t)events.size() - 1; i >= 0; --i) {
             float x = p.x + events[i].triggerDistance * scale;
-            if (mousePos.x >= x - 6.0f && mousePos.x <= x + 6.0f && mousePos.y >= p.y &&
-                mousePos.y <= p.y + timelineHeight) {
+            if (mousePos.x >= x - kNodeHitHalfWidth && mousePos.x <= x + kNodeHitHalfWidth && mousePos.y >= p.y &&
+                mousePos.y <= p.y + kTimelineHeight) {
                 hitIndex = i;
                 break;
             }
@@ -144,31 +197,31 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     }
 
     // Draw Event Nodes
-    for (int i = 0; i < (int)events.size(); ++i) {
+    for (int32_t i = 0; i < (int32_t)events.size(); ++i) {
         float x = p.x + events[i].triggerDistance * scale;
-        float yCenter = p.y + timelineHeight / 2.0f;
-        ImVec2 nodeMin(x - 5, yCenter - 12);
-        ImVec2 nodeMax(x + 5, yCenter + 12);
+        float yCenter = p.y + kTimelineHeight / 2.0f;
+        ImVec2 nodeMin(x - kNodeHalfWidth, yCenter - kNodeHalfHeight);
+        ImVec2 nodeMax(x + kNodeHalfWidth, yCenter + kNodeHalfHeight);
 
-        ImU32 color = IM_COL32(100, 150, 255, 255);
+        uint32_t color = kDefaultNodeColor;
         if (events[i].eventType == "SpawnBoss") {
-            color = IM_COL32(255, 50, 50, 255);
+            color = kBossNodeColor;
         }
         if (events[i].eventType == "SpawnDebris") {
-            color = IM_COL32(50, 200, 50, 255);
+            color = kDebrisNodeColor;
         }
         if (i == selectedEventIndex) {
-            color = IM_COL32(255, 200, 0, 255);
+            color = kSelectedNodeColor;
         }
 
         drawList->AddRectFilled(nodeMin, nodeMax, color);
-        drawList->AddRect(nodeMin, nodeMax, IM_COL32(255, 255, 255, 255));
+        drawList->AddRect(nodeMin, nodeMax, kNodeBorderColor);
     }
 
     // Draw Playhead
     float previewDist = waveManager->GetEditorPreviewDistance();
     float phX = p.x + previewDist * scale;
-    drawList->AddLine(ImVec2(phX, p.y), ImVec2(phX, p.y + size.y), IM_COL32(255, 0, 0, 255), 2.0f);
+    drawList->AddLine(ImVec2(phX, p.y), ImVec2(phX, p.y + size.y), kPlayheadColor, kPlayheadThickness);
 
     ImGui::Text("Preview Distance: %.1f", previewDist);
 
@@ -181,7 +234,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         newEvent.triggerDistance = waveManager->GetEditorPreviewDistance();
         newEvent.eventType = "SpawnEnemy";
         events.push_back(newEvent);
-        selectedEventIndex = (int)events.size() - 1;
+        selectedEventIndex = (int32_t)events.size() - 1;
         waveManager->SetSelectedEventIndex(selectedEventIndex);
         pushUndo(preEdit);
     }
@@ -210,7 +263,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         ImGui::InputFloat("Trigger Distance", &ev.triggerDistance);
         handleItemUndo();
 
-        char typeBuf[64];
+        char typeBuf[kEventTypeBufferSize];
         strncpy_s(typeBuf, sizeof(typeBuf), ev.eventType.c_str(), _TRUNCATE);
         typeBuf[sizeof(typeBuf) - 1] = '\0';
         if (ImGui::InputText("Event Type", typeBuf, sizeof(typeBuf))) {
@@ -223,7 +276,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         auto editStringParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
             std::string val = hasKey ? ev.parameters[key].get<std::string>() : "";
-            char buf[128];
+            char buf[kParamStringBufferSize];
             strncpy_s(buf, sizeof(buf), val.c_str(), _TRUNCATE);
 
             if (ImGui::InputText(key, buf, sizeof(buf))) {
@@ -248,7 +301,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         auto editIntParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
-            int val = hasKey ? ev.parameters[key].get<int>() : 0;
+            int32_t val = hasKey ? ev.parameters[key].get<int32_t>() : 0;
             if (ImGui::InputInt(key, &val)) {
                 ev.parameters[key] = val;
             }
@@ -296,9 +349,9 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         editStringParam("BossID");
         editStringParam("Formation");
         editIntParam("Count");
-        editFloatParam("Scale", 1.0f, 0.05f, 0.2f, 5.0f);
-        editFloatParam("CombatDuration", 7.5f, 0.5f, 1.0f, 60.0f);
-        editFloatParam("TargetDistance", 65.0f, 1.0f, 10.0f, 200.0f);
+        editFloatParam("Scale", kScaleDefault, kScaleDragSpeed, kScaleMin, kScaleMax);
+        editFloatParam("CombatDuration", kCombatDurationDefault, kCombatDurationDragSpeed, kCombatDurationMin, kCombatDurationMax);
+        editFloatParam("TargetDistance", kTargetDistanceDefault, kTargetDistanceDragSpeed, kTargetDistanceMin, kTargetDistanceMax);
 
         bool hasOffset = ev.parameters.contains("OffsetFromRail");
         if (hasOffset) {
@@ -314,7 +367,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
                 offset[2] = jOffset["z"].get<float>();
             }
 
-            if (ImGui::DragFloat3("OffsetFromRail", offset, 0.1f)) {
+            if (ImGui::DragFloat3("OffsetFromRail", offset, kOffsetDragSpeed)) {
                 jOffset["x"] = offset[0];
                 jOffset["y"] = offset[1];
                 jOffset["z"] = offset[2];
@@ -336,10 +389,10 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         ImGui::Spacing();
         ImGui::Text("Raw JSON:");
-        std::string rawJson = ev.parameters.dump(4);
-        char jsonBuf[1024];
+        std::string rawJson = ev.parameters.dump(kJsonIndentSpaces);
+        char jsonBuf[kRawJsonBufferSize];
         strncpy_s(jsonBuf, sizeof(jsonBuf), rawJson.c_str(), _TRUNCATE);
-        if (ImGui::InputTextMultiline("##RawJson", jsonBuf, sizeof(jsonBuf), ImVec2(-1, 100))) {
+        if (ImGui::InputTextMultiline("##RawJson", jsonBuf, sizeof(jsonBuf), ImVec2(-1, kRawJsonInputHeight))) {
             try {
                 ev.parameters = nlohmann::json::parse(jsonBuf);
             } catch (...) {

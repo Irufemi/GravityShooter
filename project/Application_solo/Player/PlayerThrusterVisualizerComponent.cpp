@@ -16,7 +16,44 @@
 #include "Core/System/IrufemiEngine.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
+
+namespace {
+constexpr int32_t kGravityDistortionEffectType = 29; // kPostProcessMode_GravityDistortion
+
+constexpr float kGravityShiftScaleMultiplier = 1.75f;
+constexpr float kBoostScaleMultiplier = 1.25f;
+constexpr float kGravityShiftAuraFlashGlow = 3.2f;
+constexpr float kThrusterScaleLerpSpeed = 12.0f;
+
+const Irufemi::Vector4 kShiftRiftPlaneColor = {0.0f, 0.85f, 1.0f, 0.0f};
+constexpr float kShiftRiftSeedIncrement = 1.37f;
+constexpr float kShiftRiftSeedModulo = 100.0f;
+constexpr float kMinDurationSec = 0.001f;
+constexpr float kMinHalfTanFov = 0.05f;
+constexpr float kShiftRiftMinDepth = 0.15f;
+constexpr float kShiftRiftFallbackParam3 = 0.001f;
+constexpr float kShiftRiftMaxRadiusUvRatio = 0.90f;
+constexpr float kShiftRiftSlitModeRollOffset = 10.0f;
+
+constexpr float kFovOffsetEpsilonRad = 0.0001f;
+constexpr float kShiftFovBoostDeg = 4.5f; // 視認性を損なわない控えめなスピード感FOV
+constexpr float kBoostFovBoostDeg = 1.8f;
+constexpr float kShiftFovLerpSpeed = 24.0f;
+constexpr float kNormalFovLerpSpeed = 6.5f;
+
+const Irufemi::Vector4 kShiftVignetteColor = {0.015f, 0.18f, 0.30f, 0.85f};
+constexpr float kShiftVignetteRadius = 0.78f;
+constexpr float kShiftVignetteSoftness = 0.36f;
+
+constexpr float kThrottleAuraGlowScale = 0.55f;
+constexpr float kGravityShiftTargetGlow = 2.4f;
+constexpr float kBoostTargetGlow = 1.0f;
+constexpr float kGravityShiftGlowLerpSpeed = 22.0f;
+constexpr float kNormalGlowLerpSpeed = 8.0f;
+constexpr float kAuraGlowIntensityScale = 0.35f;
+} // namespace
 
 void PlayerThrusterVisualizerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
@@ -240,8 +277,8 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
         CleanupFlightCameraFeedback();
         SetThrusterActive(false);
     } else if (newState == PlayerFlightState::GravityShift && oldState != PlayerFlightState::GravityShift) {
-        targetScaleZ_ = maxScaleZ_ * 1.75f; // 重力位相スライド時は重力航跡を瞬間伸長
-        currentAuraGlowFactor_ = 3.2f;      // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
+        targetScaleZ_ = maxScaleZ_ * kGravityShiftScaleMultiplier; // 重力位相スライド時は重力航跡を瞬間伸長
+        currentAuraGlowFactor_ = kGravityShiftAuraFlashGlow;      // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
 
         // 案①: 進行方向へ引き伸ばした楕円スリット3D局所重力歪曲を発動地点へ配置
         // ＆ 画面縁シアン重力ビネットをトリガー（画面中央の視認性は100%クリア維持）
@@ -269,7 +306,7 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
             }
         }
     } else if (newState == PlayerFlightState::Boost) {
-        targetScaleZ_ = maxScaleZ_ * 1.25f; // 高速移動時は重力航跡をやや伸長
+        targetScaleZ_ = maxScaleZ_ * kBoostScaleMultiplier; // 高速移動時は重力航跡をやや伸長
     }
 }
 
@@ -299,10 +336,10 @@ void PlayerThrusterVisualizerComponent::EnsureShiftRiftObject() {
     prim->SetShape(Irufemi::PrimitiveType::Plane);
     prim->SetTexture("");
     prim->SetEnableLighting(false);
-    prim->SetColor({0.0f, 0.85f, 1.0f, 0.0f});
+    prim->SetColor(kShiftRiftPlaneColor);
     prim->SetIsTransparent(true);
 
-    maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+    maskComp->SetCustomEffectType(kGravityDistortionEffectType);
     maskComp->SetEnableEffectMask(false);
     riftObj->SetIsActive(false);
 
@@ -326,7 +363,7 @@ void PlayerThrusterVisualizerComponent::TriggerShiftRiftDistortion() {
         dir = playerComp->GetLastShiftDirection();
     }
     shiftRiftRollAngle_ = std::atan2(dir.y, dir.x);
-    shiftRiftSeed_ = std::fmod(shiftRiftSeed_ + 1.37f, 100.0f);
+    shiftRiftSeed_ = std::fmod(shiftRiftSeed_ + kShiftRiftSeedIncrement, kShiftRiftSeedModulo);
     shiftRiftWorldPos_ = transform->GetWorldPosition();
     shiftRiftElapsed_ = 0.0f;
     isShiftRiftActive_ = true;
@@ -339,7 +376,7 @@ void PlayerThrusterVisualizerComponent::TriggerShiftRiftDistortion() {
     }
 
     shiftRiftObj_->SetIsActive(true);
-    shiftRiftMask_->SetCustomEffectType(29);
+    shiftRiftMask_->SetCustomEffectType(kGravityDistortionEffectType);
     shiftRiftMask_->SetEnableEffectMask(true);
 
     // 発火フレームに即時パラメータを同期（1フレーム遅延を防止）
@@ -384,7 +421,7 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
         return;
     }
 
-    const float progress = std::clamp(shiftRiftElapsed_ / (std::max)(shiftRiftDuration_, 0.001f), 0.0f, 1.0f);
+    const float progress = std::clamp(shiftRiftElapsed_ / (std::max)(shiftRiftDuration_, kMinDurationSec), 0.0f, 1.0f);
 
     // 正方形ビルボードPlane（内接円外をシェーダーで無加工バイパスするため、四角いエッジ見切れが1pxも発生しない）
     const float diameter = shiftRiftWorldRadius_ * 2.0f;
@@ -394,15 +431,15 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
 
     const Irufemi::Matrix4x4 viewMat = camera->GetViewMatrix();
     const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    const float halfTanFov = (std::max)(std::tan(camera->GetFovY() * 0.5f), 0.05f);
+    const float halfTanFov = (std::max)(std::tan(camera->GetFovY() * 0.5f), kMinHalfTanFov);
 
     const Irufemi::Vector3 viewPos = Irufemi::Math::Transform(shiftRiftWorldPos_, viewMat);
     const float depth = viewPos.z;
 
     Irufemi::PostProcessManager::CustomEffectParams cParams{};
-    if (depth <= 0.15f) {
+    if (depth <= kShiftRiftMinDepth) {
         cParams.param1 = 0.0f;
-        cParams.param3 = 0.001f;
+        cParams.param3 = kShiftRiftFallbackParam3;
         shiftRiftMask_->SetCustomParams(cParams);
         return;
     }
@@ -413,12 +450,12 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
 
     // 正方形Planeの内接円に対応する等方UV最大半径を厳密算出
     const float radiusUV = shiftRiftWorldRadius_ / (2.0f * depth * halfTanFov);
-    const float maxRadiusUV = radiusUV * 0.90f;
+    const float maxRadiusUV = radiusUV * kShiftRiftMaxRadiusUvRatio;
 
     cParams.color1 = {centerU, centerV, progress, shiftRiftSeed_};
     cParams.param1 = shiftRiftIntensity_;
     cParams.param2 = maxRadiusUV;
-    cParams.param3 = 10.0f + shiftRiftRollAngle_; // >= 2.0f で不定形・進行方向スリット重力裂け目モード有効
+    cParams.param3 = kShiftRiftSlitModeRollOffset + shiftRiftRollAngle_; // >= 2.0f で不定形・進行方向スリット重力裂け目モード有効
     cParams.param4 = shiftRiftChromatic_;
     shiftRiftMask_->SetCustomParams(cParams);
 }
@@ -435,7 +472,7 @@ Irufemi::CameraComponent* PlayerThrusterVisualizerComponent::ResolveMainCameraCo
 }
 
 void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
-    if (hasCachedBaseFov_ && currentFovOffsetRad_ > 0.0001f) {
+    if (hasCachedBaseFov_ && currentFovOffsetRad_ > kFovOffsetEpsilonRad) {
         if (auto cam = ResolveMainCameraComponent()) {
             cam->SetFovAngleY(baseCameraFovRad_);
         }
@@ -456,7 +493,7 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
     if (hasCachedBaseVignette_) {
         if (auto engine = GetEngine()) {
             if (auto ppm = engine->GetPostProcessManager()) {
-                auto& vp = ppm->GetVignetteParams();
+                auto& vp = ppm->EditVignetteParams();
                 vp.color = baseVignetteColor_;
                 vp.radius = baseVignetteRadius_;
                 vp.softness = baseVignetteSoftness_;
@@ -477,9 +514,6 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
         return;
     }
 
-    constexpr float kShiftFovBoostDeg = 4.5f; // 視認性を損なわない控えめなスピード感FOV
-    constexpr float kBoostFovBoostDeg = 1.8f;
-
     float targetFovBoostDeg = 0.0f;
     if (isGravityShifting_) {
         targetFovBoostDeg = kShiftFovBoostDeg;
@@ -489,16 +523,16 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
     const float targetFovOffsetRad = Irufemi::Math::ToRadian(targetFovBoostDeg);
 
     // 1. カメラFOVの滑らかな動的連動
-    if (targetFovOffsetRad > 0.0001f || currentFovOffsetRad_ > 0.0001f) {
+    if (targetFovOffsetRad > kFovOffsetEpsilonRad || currentFovOffsetRad_ > kFovOffsetEpsilonRad) {
         if (auto cam = ResolveMainCameraComponent()) {
             if (!hasCachedBaseFov_) {
                 baseCameraFovRad_ = cam->GetFovAngleY();
                 hasCachedBaseFov_ = true;
             }
-            const float fovSpeed = isGravityShifting_ ? 24.0f : 6.5f;
+            const float fovSpeed = isGravityShifting_ ? kShiftFovLerpSpeed : kNormalFovLerpSpeed;
             const float fovBlend = 1.0f - std::exp(-fovSpeed * dt);
             currentFovOffsetRad_ = std::lerp(currentFovOffsetRad_, targetFovOffsetRad, fovBlend);
-            if (currentFovOffsetRad_ < 0.0001f && targetFovOffsetRad == 0.0f) {
+            if (currentFovOffsetRad_ < kFovOffsetEpsilonRad && targetFovOffsetRad == 0.0f) {
                 currentFovOffsetRad_ = 0.0f;
             }
             cam->SetFovAngleY(baseCameraFovRad_ + currentFovOffsetRad_);
@@ -526,13 +560,10 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
         if (auto engine = GetEngine()) {
             if (auto ppm = engine->GetPostProcessManager()) {
                 shiftVignetteTimer_ = (std::max)(0.0f, shiftVignetteTimer_ - dt);
-                auto& vp = ppm->GetVignetteParams();
+                auto& vp = ppm->EditVignetteParams();
                 if (shiftVignetteTimer_ > 0.0f) {
-                    const float t = shiftVignetteTimer_ / (std::max)(shiftVignetteDuration_, 0.001f);
+                    const float t = shiftVignetteTimer_ / (std::max)(shiftVignetteDuration_, kMinDurationSec);
                     const float w = t * t; // 鋭い立ち上がり＋滑らかな減衰
-                    constexpr Irufemi::Vector4 kShiftVignetteColor = {0.015f, 0.18f, 0.30f, 0.85f};
-                    constexpr float kShiftVignetteRadius = 0.78f;
-                    constexpr float kShiftVignetteSoftness = 0.36f;
                     vp.color = {std::lerp(baseVignetteColor_.x, kShiftVignetteColor.x, w),
                                 std::lerp(baseVignetteColor_.y, kShiftVignetteColor.y, w),
                                 std::lerp(baseVignetteColor_.z, kShiftVignetteColor.z, w),
@@ -572,18 +603,18 @@ void PlayerThrusterVisualizerComponent::UpdateGravityAuraGlow(float dt) {
         hasCachedBaseRimColor_ = true;
     }
 
-    float targetGlow = currentThrottle_ * 0.55f;
+    float targetGlow = currentThrottle_ * kThrottleAuraGlowScale;
     if (isGravityShifting_) {
-        targetGlow = 2.4f;
+        targetGlow = kGravityShiftTargetGlow;
     } else if (isBoosting_) {
-        targetGlow = 1.0f;
+        targetGlow = kBoostTargetGlow;
     }
-    const float glowLerpSpeed = isGravityShifting_ ? 22.0f : 8.0f;
+    const float glowLerpSpeed = isGravityShifting_ ? kGravityShiftGlowLerpSpeed : kNormalGlowLerpSpeed;
     const float lerpFactor = 1.0f - std::exp(-glowLerpSpeed * dt);
     currentAuraGlowFactor_ = std::lerp(currentAuraGlowFactor_, targetGlow, lerpFactor);
 
     // 移動速度・重力シフトに連動して全身シアンリム発光の輝度を増減（通常 1.0x〜1.35x / シフト時最大 ~1.84x）
-    const float intensityMul = 1.0f + 0.35f * currentAuraGlowFactor_;
+    const float intensityMul = 1.0f + kAuraGlowIntensityScale * currentAuraGlowFactor_;
     auto params = effectMaskComp_->GetCustomParams();
     params.color1 = {baseRimColor_.x * intensityMul, baseRimColor_.y * intensityMul, baseRimColor_.z * intensityMul,
                      baseRimColor_.w};
@@ -618,7 +649,7 @@ void PlayerThrusterVisualizerComponent::Update() {
 
     // スラスター本体の補間更新（スラスター有効時のみ）
     if (isThrusterActive_) {
-        float lerpFactor = 1.0f - std::exp(-12.0f * dt);
+        float lerpFactor = 1.0f - std::exp(-kThrusterScaleLerpSpeed * dt);
         currentScaleZ_ = std::lerp(currentScaleZ_, targetScaleZ_, lerpFactor);
 
         if (auto thruster = thrusterObj_.lock()) {

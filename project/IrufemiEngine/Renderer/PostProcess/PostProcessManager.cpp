@@ -1,4 +1,5 @@
 #include "Renderer/PostProcess/PostProcessManager.h"
+#include <cstdint>
 #include "Renderer/PostProcess/PostProcessHandle.h"
 #include "Renderer/PostProcess/PostProcessRunner.h"
 #include "Renderer/PostProcess/Effects/KawaseBlurEffect.h"
@@ -61,15 +62,15 @@ void PostProcessManager::Update(float totalTime) {
     auto* combined = GetEffect<Irufemi::CombinedPostEffect>();
     if (combined) {
         if (HasActiveMode(Mode::Noise)) {
-            combined->GetNoiseParams().time = totalTime;
+            combined->EditNoiseParams().time = totalTime;
         }
         if (HasActiveMode(Mode::NightVision)) {
-            combined->GetNightVisionParams().time = totalTime;
+            combined->EditNightVisionParams().time = totalTime;
         }
         if (HasActiveMode(Mode::Glitch)) {
-            combined->GetGlitchParams().time = totalTime;
+            combined->EditGlitchParams().time = totalTime;
         }
-        auto& dm = combined->GetDisplacementMapParams();
+        auto& dm = combined->EditDisplacementMapParams();
         dm.time = totalTime * dm.timeScale;
     }
 
@@ -81,14 +82,14 @@ void PostProcessManager::Update(float totalTime) {
         if (progress >= 1.0f) {
             gravityDistortionActive_ = false;
             if (combined) {
-                combined->GetGravityDistortionParams().intensity = 0.0f;
+                combined->EditGravityDistortionParams().intensity = 0.0f;
             }
             RemoveActiveMode(Mode::GravityDistortion);
         } else {
             float fade = 1.0f - progress;
             float fadeCurve = std::sin(fade * 1.5707963f);
             if (combined) {
-                auto& p = combined->GetGravityDistortionParams();
+                auto& p = combined->EditGravityDistortionParams();
                 p.radius = progress * gravityDistortionMaxRadius_;
                 p.intensity = gravityDistortionBaseIntensity_ * fadeCurve;
                 p.time = totalTime;
@@ -143,7 +144,7 @@ bool PostProcessManager::HasActiveMode(Mode mode, Layer layer) const {
     return checkFunc(pendingPreUI_) || checkFunc(pendingPostUI_);
 }
 
-void PostProcessManager::AddActiveMode(Mode mode, Layer layer, int priority) {
+void PostProcessManager::AddActiveMode(Mode mode, Layer layer, int32_t priority) {
     std::lock_guard<std::mutex> lock(modesMutex_);
     auto& list = (layer == Layer::PreUI) ? pendingPreUI_ : pendingPostUI_;
 
@@ -183,7 +184,7 @@ void PostProcessManager::ClearActiveModes(Layer layer) {
     }
 }
 
-Irufemi::ScopedEffectHandle PostProcessManager::ActivateScoped(Mode mode, Layer layer, int priority) {
+Irufemi::ScopedEffectHandle PostProcessManager::ActivateScoped(Mode mode, Layer layer, int32_t priority) {
     Layer actualLayer = (layer == Layer::All) ? GetDefaultLayer(mode) : layer;
     AddActiveMode(mode, actualLayer, priority);
     return Irufemi::ScopedEffectHandle(this, mode, actualLayer);
@@ -194,7 +195,7 @@ void PostProcessManager::SetActiveModes(const std::vector<Mode>& modes, Layer la
     auto& list = (layer == Layer::PreUI) ? pendingPreUI_ : pendingPostUI_;
     list.clear();
     for (size_t i = 0; i < modes.size(); ++i) {
-        list.push_back({modes[i], static_cast<int>(i)});
+        list.push_back({modes[i], static_cast<int32_t>(i)});
     }
     std::stable_sort(list.begin(), list.end());
 }
@@ -280,7 +281,7 @@ D3D12_GPU_VIRTUAL_ADDRESS PostProcessManager::GetCustomEffectParamsGpuAddress(ui
 void PostProcessManager::TriggerGravityDistortion(const Irufemi::Vector2& centerUV, float intensity, float duration,
                                                   float maxRadius, float chromaticRatio, float waveWidth) {
     if (auto* combined = GetEffect<Irufemi::CombinedPostEffect>()) {
-        auto& p = combined->GetGravityDistortionParams();
+        auto& p = combined->EditGravityDistortionParams();
         p.center = centerUV;
         p.radius = 0.0f;
         p.waveWidth = waveWidth;
@@ -589,87 +590,87 @@ template Irufemi::CombinedPostEffect* PostProcessManager::GetEffect<Irufemi::Com
 // 各ポストプロセスパラメータへの安全な委譲アクセサ（Facade API）
 // ============================================================================
 
-#define IRUFEMI_PP_ACCESSOR_COMBINED(Type, Getter)                                                                     \
-    PostProcessManager::Type& PostProcessManager::Get##Type() {                                                        \
+#define IRUFEMI_PP_ACCESSOR_COMBINED(Type, Getter, Editor)                                                             \
+    PostProcessManager::Type& PostProcessManager::Edit##Type() {                                                       \
         if (auto* c = GetEffect<Irufemi::CombinedPostEffect>()) {                                                      \
-            return c->Getter();                                                                                        \
+            return c->Editor();                                                                                        \
         }                                                                                                              \
         static Type dummy{};                                                                                           \
         return dummy;                                                                                                  \
     }                                                                                                                  \
     const PostProcessManager::Type& PostProcessManager::Get##Type() const {                                            \
-        if (auto* c = GetEffect<Irufemi::CombinedPostEffect>()) {                                                      \
+        if (const auto* c = GetEffect<Irufemi::CombinedPostEffect>()) {                                                \
             return c->Getter();                                                                                        \
         }                                                                                                              \
         static Type dummy{};                                                                                           \
         return dummy;                                                                                                  \
     }
 
-IRUFEMI_PP_ACCESSOR_COMBINED(FadeParams, GetFadeParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(RadialBlurParams, GetRadialBlurParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(ChromaticAberrationParams, GetChromaticAberrationParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(DisplacementMapParams, GetDisplacementMapParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(GravityDistortionParams, GetGravityDistortionParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(BlackHoleSupernovaParams, GetBlackHoleSupernovaParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(BandeDessineeOutlineParams, GetBandeDessineeOutlineParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(LightningCataclysmParams, GetLightningCataclysmParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(DissolveParams, GetDissolveParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(SlideParams, GetSlideParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(NoiseParams, GetNoiseParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(GlitchParams, GetGlitchParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(VignetteParams, GetVignetteParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(OutlineParams, GetOutlineParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(HSVParams, GetHSVParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(ToneMappingParams, GetToneMappingParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(DepthOfFieldParams, GetDepthOfFieldParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(DirectionalBlurParams, GetDirectionalBlurParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(HalftoneParams, GetHalftoneParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(LuminanceOutlineParams, GetLuminanceOutlineParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(PixelationParams, GetPixelationParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(PointillismParams, GetPointillismParams)
-IRUFEMI_PP_ACCESSOR_COMBINED(PosterizationParams, GetPosterizationParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(FadeParams, GetFadeParams, EditFadeParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(RadialBlurParams, GetRadialBlurParams, EditRadialBlurParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(ChromaticAberrationParams, GetChromaticAberrationParams, EditChromaticAberrationParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(DisplacementMapParams, GetDisplacementMapParams, EditDisplacementMapParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(GravityDistortionParams, GetGravityDistortionParams, EditGravityDistortionParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(BlackHoleSupernovaParams, GetBlackHoleSupernovaParams, EditBlackHoleSupernovaParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(BandeDessineeOutlineParams, GetBandeDessineeOutlineParams, EditBandeDessineeOutlineParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(LightningCataclysmParams, GetLightningCataclysmParams, EditLightningCataclysmParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(DissolveParams, GetDissolveParams, EditDissolveParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(SlideParams, GetSlideParams, EditSlideParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(NoiseParams, GetNoiseParams, EditNoiseParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(GlitchParams, GetGlitchParams, EditGlitchParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(VignetteParams, GetVignetteParams, EditVignetteParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(OutlineParams, GetOutlineParams, EditOutlineParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(HSVParams, GetHSVParams, EditHSVParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(ToneMappingParams, GetToneMappingParams, EditToneMappingParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(DepthOfFieldParams, GetDepthOfFieldParams, EditDepthOfFieldParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(DirectionalBlurParams, GetDirectionalBlurParams, EditDirectionalBlurParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(HalftoneParams, GetHalftoneParams, EditHalftoneParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(LuminanceOutlineParams, GetLuminanceOutlineParams, EditLuminanceOutlineParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(PixelationParams, GetPixelationParams, EditPixelationParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(PointillismParams, GetPointillismParams, EditPointillismParams)
+IRUFEMI_PP_ACCESSOR_COMBINED(PosterizationParams, GetPosterizationParams, EditPosterizationParams)
 
 #undef IRUFEMI_PP_ACCESSOR_COMBINED
 
-PostProcessManager::BloomParams& PostProcessManager::GetBloomParams() {
+PostProcessManager::BloomParams& PostProcessManager::EditBloomParams() {
     if (auto* b = GetEffect<Irufemi::BloomEffect>()) {
-        return b->GetParams();
+        return b->EditParams();
     }
     static BloomParams dummy{};
     return dummy;
 }
 const PostProcessManager::BloomParams& PostProcessManager::GetBloomParams() const {
-    if (auto* b = GetEffect<Irufemi::BloomEffect>()) {
+    if (const auto* b = GetEffect<Irufemi::BloomEffect>()) {
         return b->GetParams();
     }
     static BloomParams dummy{};
     return dummy;
 }
 
-PostProcessManager::LightShaftsParams& PostProcessManager::GetLightShaftsParams() {
+PostProcessManager::LightShaftsParams& PostProcessManager::EditLightShaftsParams() {
     if (auto* ls = GetEffect<Irufemi::LightShaftsEffect>()) {
-        return ls->GetParams();
+        return ls->EditParams();
     }
     static LightShaftsParams dummy{};
     return dummy;
 }
 const PostProcessManager::LightShaftsParams& PostProcessManager::GetLightShaftsParams() const {
-    if (auto* ls = GetEffect<Irufemi::LightShaftsEffect>()) {
+    if (const auto* ls = GetEffect<Irufemi::LightShaftsEffect>()) {
         return ls->GetParams();
     }
     static LightShaftsParams dummy{};
     return dummy;
 }
 
-PostProcessManager::DualKawaseBlurParams& PostProcessManager::GetDualKawaseBlurParams() {
+PostProcessManager::DualKawaseBlurParams& PostProcessManager::EditDualKawaseBlurParams() {
     if (auto* k = GetEffect<Irufemi::KawaseBlurEffect>()) {
-        return k->GetParams();
+        return k->EditParams();
     }
     static DualKawaseBlurParams dummy{};
     return dummy;
 }
 const PostProcessManager::DualKawaseBlurParams& PostProcessManager::GetDualKawaseBlurParams() const {
-    if (auto* k = GetEffect<Irufemi::KawaseBlurEffect>()) {
+    if (const auto* k = GetEffect<Irufemi::KawaseBlurEffect>()) {
         return k->GetParams();
     }
     static DualKawaseBlurParams dummy{};

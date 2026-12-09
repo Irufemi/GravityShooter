@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #include "Renderer/System/Core/IRenderable.h"
 #include <memory>
@@ -211,13 +212,13 @@ public:
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を設定する
      */
-    void SetSortingOrder(int order) {
+    void SetSortingOrder(int32_t order) {
         sortingOrder_ = order;
     }
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を取得する
      */
-    int GetSortingOrder() const {
+    int32_t GetSortingOrder() const {
         return sortingOrder_;
     }
 
@@ -315,9 +316,9 @@ private:
 
     bool isTopMost_ = false; //!< UI用など、最前面描画フラグ
     UILayer layer_ = UILayer::GameHUD;
-    int sortingOrder_ = 0;
+    int32_t sortingOrder_ = 0;
     bool isMeshDirty_ = true;      //!< メッシュ再構築フラグ
-    int selectedTextureIndex_ = 0; //!< デバッグUI用
+    int32_t selectedTextureIndex_ = 0; //!< デバッグUI用
 
     // 静的マネージャ参照
     static TextureManager* textureManager_;

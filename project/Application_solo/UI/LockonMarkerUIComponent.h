@@ -55,6 +55,6 @@ private:
 
     // ゼロアロケーション用のキャッシュコンテナ
     std::vector<LockonMarkerState> nextMarkersCache_;
-    std::unordered_map<uint64_t, int> targetCountsCache_;
-    std::unordered_map<uint64_t, int> drawCountsCache_;
+    std::unordered_map<uint64_t, int32_t> targetCountsCache_;
+    std::unordered_map<uint64_t, int32_t> drawCountsCache_;
 };

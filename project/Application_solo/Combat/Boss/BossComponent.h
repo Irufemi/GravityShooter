@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Combat/IDamageable.h"
 #include "Combat/IShieldHolder.h"
 #include "Core/Math/Vector3.h"
@@ -213,8 +214,8 @@ public:
     /**
      * @brief 現在有効なシールド残数を取得する
      */
-    int GetActiveShieldCount() const {
-        int count = 0;
+    int32_t GetActiveShieldCount() const {
+        int32_t count = 0;
         for (const auto& w : shields_) {
             if (!w.expired()) {
                 ++count;
@@ -226,7 +227,7 @@ public:
     /**
      * @brief 最大シールド数（初期展開数）を取得する
      */
-    int GetMaxShieldCount() const {
+    int32_t GetMaxShieldCount() const {
         return (initialShieldsSpawned_ > 0) ? initialShieldsSpawned_ : maxShieldCount_;
     }
 
@@ -276,7 +277,7 @@ public:
      * @param[in] count 生成数
      * @param[in] radius スポーン半径
      */
-    void SpawnDebrisCluster(int count = 2, float radius = 4.0f);
+    void SpawnDebrisCluster(int32_t count = 2, float radius = 4.0f);
 
     /**
      * @brief 休眠待機中のボスを戦闘状態へ起動し、シールド・ドローンを展開する
@@ -295,7 +296,7 @@ private:
     float maxHp_ = 1000.0f;
     float hp_ = 0.0f;
 
-    int maxShieldCount_ = 100;
+    int32_t maxShieldCount_ = 100;
     float shieldRadius_ = 8.0f;
 
     std::unique_ptr<IBossState> currentState_;
@@ -322,8 +323,8 @@ private:
     BossBulletManagerComponent* bulletManager_ = nullptr;
 
     bool isShieldsInitialized_ = false;
-    int initialShieldsSpawned_ = 0;
-    int initialDroneCount_ = 10;
+    int32_t initialShieldsSpawned_ = 0;
+    int32_t initialDroneCount_ = 10;
     bool autoActivateOnStart_ = true;
     bool isCombatActive_ = false;
     bool isAIEnabled_ = true; ///< 自律AI更新の有効/無効（チュートリアルでのビーム単体演出時はfalse）

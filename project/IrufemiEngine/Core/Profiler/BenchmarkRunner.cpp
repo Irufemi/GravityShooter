@@ -1,4 +1,5 @@
 #include "Core/Profiler/BenchmarkRunner.h"
+#include <cstdint>
 #include "Core/Profiler/CpuProfiler.h"
 #include "Core/Profiler/GpuProfiler.h"
 #include "Core/System/IrufemiEngine.h"
@@ -332,17 +333,17 @@ BenchmarkEnvironmentInfo BenchmarkRunner::CollectEnvironmentInfo() const {
 }
 
 std::string BenchmarkRunner::DetectCpuBrandString() {
-    int cpuInfo[4] = {-1};
-    __cpuid(cpuInfo, static_cast<int>(0x80000000));
+    int32_t cpuInfo[4] = {-1};
+    __cpuid(cpuInfo, static_cast<int32_t>(0x80000000));
     const unsigned int maxExtId = static_cast<unsigned int>(cpuInfo[0]);
     if (maxExtId < 0x80000004) {
         return "Unknown CPU";
     }
 
     std::array<char, 49> brand{};
-    __cpuid(reinterpret_cast<int*>(brand.data()), static_cast<int>(0x80000002));
-    __cpuid(reinterpret_cast<int*>(brand.data() + 16), static_cast<int>(0x80000003));
-    __cpuid(reinterpret_cast<int*>(brand.data() + 32), static_cast<int>(0x80000004));
+    __cpuid(reinterpret_cast<int32_t*>(brand.data()), static_cast<int32_t>(0x80000002));
+    __cpuid(reinterpret_cast<int32_t*>(brand.data() + 16), static_cast<int32_t>(0x80000003));
+    __cpuid(reinterpret_cast<int32_t*>(brand.data() + 32), static_cast<int32_t>(0x80000004));
     brand[48] = '\0';
 
     std::string result(brand.data());

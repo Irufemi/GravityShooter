@@ -1,4 +1,5 @@
 #include "UI/PropertyDrawer.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include "UI/ComponentUIHelpers.h"
@@ -23,6 +24,24 @@ using namespace Irufemi;
 
 namespace {
 
+template <typename T>
+T* GetPropertyPtr(const ComponentProperty& prop) {
+    T* ptr = prop.GetData<T>();
+    if (!ptr) {
+        ptr = static_cast<T*>(prop.GetRawData());
+    }
+    return ptr;
+}
+
+template <typename T>
+bool FinishDragEdit(EditorActionManager* actionManager, T* ptr, const ComponentProperty& prop, bool changed) {
+    if (changed && prop.onChanged) {
+        prop.onChanged();
+    }
+    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
+    return changed;
+}
+
 // ============================================================================
 // FloatPropertyDrawer
 // ============================================================================
@@ -30,32 +49,15 @@ class FloatPropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        float* ptr = prop.GetData<float>();
-        if (!ptr) {
-            ptr = static_cast<float*>(prop.GetRawData());
-        }
+        float* ptr = GetPropertyPtr<float>(prop);
         if (!ptr) {
             return false;
         }
 
-        bool changed = false;
-        if (prop.minVal != prop.maxVal) {
-            if (ImGui::SliderFloat(hiddenName.c_str(), ptr, prop.minVal, prop.maxVal)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        } else {
-            if (ImGui::DragFloat(hiddenName.c_str(), ptr, 0.1f)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        }
-        ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
-        return changed;
+        const bool changed = (prop.minVal != prop.maxVal)
+                                 ? ImGui::SliderFloat(hiddenName.c_str(), ptr, prop.minVal, prop.maxVal)
+                                 : ImGui::DragFloat(hiddenName.c_str(), ptr, 0.1f);
+        return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
 
@@ -66,33 +68,16 @@ class IntPropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        int* ptr = prop.GetData<int>();
-        if (!ptr) {
-            ptr = static_cast<int*>(prop.GetRawData());
-        }
+        int32_t* ptr = GetPropertyPtr<int32_t>(prop);
         if (!ptr) {
             return false;
         }
 
-        bool changed = false;
-        if (prop.minVal != prop.maxVal) {
-            if (ImGui::SliderInt(hiddenName.c_str(), ptr, static_cast<int>(prop.minVal),
-                                 static_cast<int>(prop.maxVal))) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        } else {
-            if (ImGui::DragInt(hiddenName.c_str(), ptr, 1)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        }
-        ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
-        return changed;
+        const bool changed = (prop.minVal != prop.maxVal)
+                                 ? ImGui::SliderInt(hiddenName.c_str(), ptr, static_cast<int32_t>(prop.minVal),
+                                                    static_cast<int32_t>(prop.maxVal))
+                                 : ImGui::DragInt(hiddenName.c_str(), ptr, 1);
+        return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
 
@@ -103,10 +88,7 @@ class BoolPropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        bool* ptr = prop.GetData<bool>();
-        if (!ptr) {
-            ptr = static_cast<bool*>(prop.GetRawData());
-        }
+        bool* ptr = GetPropertyPtr<bool>(prop);
         if (!ptr) {
             return false;
         }
@@ -130,23 +112,13 @@ class Float2PropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        auto* ptr = prop.GetData<Irufemi::Vector2>();
-        if (!ptr) {
-            ptr = reinterpret_cast<Irufemi::Vector2*>(prop.GetRawData());
-        }
+        auto* ptr = GetPropertyPtr<Irufemi::Vector2>(prop);
         if (!ptr) {
             return false;
         }
 
-        bool changed = false;
-        if (ImGui::DragFloat2(hiddenName.c_str(), &ptr->x, 0.1f)) {
-            changed = true;
-            if (prop.onChanged) {
-                prop.onChanged();
-            }
-        }
-        ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
-        return changed;
+        const bool changed = ImGui::DragFloat2(hiddenName.c_str(), &ptr->x, 0.1f);
+        return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
 
@@ -157,32 +129,16 @@ class Float3PropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        auto* ptr = prop.GetData<Irufemi::Vector3>();
-        if (!ptr) {
-            ptr = reinterpret_cast<Irufemi::Vector3*>(prop.GetRawData());
-        }
+        auto* ptr = GetPropertyPtr<Irufemi::Vector3>(prop);
         if (!ptr) {
             return false;
         }
 
-        bool changed = false;
-        if (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos) {
-            if (ImGui::ColorEdit3(hiddenName.c_str(), &ptr->x)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        } else {
-            if (ImGui::DragFloat3(hiddenName.c_str(), &ptr->x, 0.1f)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        }
-        ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
-        return changed;
+        const bool isColor =
+            (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos);
+        const bool changed =
+            isColor ? ImGui::ColorEdit3(hiddenName.c_str(), &ptr->x) : ImGui::DragFloat3(hiddenName.c_str(), &ptr->x, 0.1f);
+        return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
 
@@ -193,32 +149,16 @@ class Float4PropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        auto* ptr = prop.GetData<Irufemi::Vector4>();
-        if (!ptr) {
-            ptr = reinterpret_cast<Irufemi::Vector4*>(prop.GetRawData());
-        }
+        auto* ptr = GetPropertyPtr<Irufemi::Vector4>(prop);
         if (!ptr) {
             return false;
         }
 
-        bool changed = false;
-        if (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos) {
-            if (ImGui::ColorEdit4(hiddenName.c_str(), &ptr->x)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        } else {
-            if (ImGui::DragFloat4(hiddenName.c_str(), &ptr->x, 0.1f)) {
-                changed = true;
-                if (prop.onChanged) {
-                    prop.onChanged();
-                }
-            }
-        }
-        ComponentUIHelpers::CheckUndoRedoDrag(actionManager, ptr, prop.onChanged);
-        return changed;
+        const bool isColor =
+            (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos);
+        const bool changed =
+            isColor ? ImGui::ColorEdit4(hiddenName.c_str(), &ptr->x) : ImGui::DragFloat4(hiddenName.c_str(), &ptr->x, 0.1f);
+        return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
 
@@ -229,9 +169,9 @@ class EnumPropertyDrawer : public IPropertyDrawer {
 public:
     bool Draw(const std::string& hiddenName, const ComponentProperty& prop, Component* /*component*/,
               EditorActionManager* actionManager) override {
-        int* ptr = prop.GetData<int>();
+        int32_t* ptr = prop.GetData<int32_t>();
         if (!ptr) {
-            ptr = static_cast<int*>(prop.GetRawData());
+            ptr = static_cast<int32_t*>(prop.GetRawData());
         }
         if (!ptr || prop.enumNames.empty()) {
             return false;
@@ -241,8 +181,8 @@ public:
         for (const auto& s : prop.enumNames) {
             cStrs.push_back(s.c_str());
         }
-        int oldVal = *ptr;
-        if (ImGui::Combo(hiddenName.c_str(), ptr, cStrs.data(), static_cast<int>(cStrs.size()))) {
+        int32_t oldVal = *ptr;
+        if (ImGui::Combo(hiddenName.c_str(), ptr, cStrs.data(), static_cast<int32_t>(cStrs.size()))) {
             if (prop.onChanged) {
                 prop.onChanged();
             }

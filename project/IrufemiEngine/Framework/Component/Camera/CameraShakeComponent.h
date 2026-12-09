@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector3.h"
 #include <vector>
 
@@ -44,7 +45,7 @@ public:
      * @param durationFrames 揺れの長さ (フレーム数。内部で秒に変換)
      * @param frequency 揺れの速さ (周波数)
      */
-    void PlayShake(float intensity, int durationFrames, float frequency = 10.0f);
+    void PlayShake(float intensity, int32_t durationFrames, float frequency = 10.0f);
 
     /**
      * @brief カメラシェイクを再生します (秒指定)

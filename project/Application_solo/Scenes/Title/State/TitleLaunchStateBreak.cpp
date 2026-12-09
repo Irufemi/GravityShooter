@@ -12,6 +12,51 @@
 
 using namespace Irufemi;
 
+namespace {
+
+// 衝撃波・星雲パラメータ
+const Irufemi::Vector2 kWallImpactCenterUV{0.5f, 0.42f};
+constexpr float kWallImpactShockwavePower = 1.35f;
+constexpr float kNebulaSwirlMultiplierStart = 2.2f;
+constexpr float kNebulaSwirlMultiplierEnd = 5.0f;
+
+// カメラシェイクパラメータ
+constexpr float kImpactShakeIntensity = 0.035f;
+constexpr float kImpactShakeDuration = 0.45f;
+constexpr float kImpactShakeFrequency = 24.0f;
+
+// 重力波突破SEパラメータ
+constexpr float kWarpSeSustainDuration = 0.9f;
+constexpr float kWarpSeFadeOutDuration = 0.5f;
+constexpr float kWarpSeVolume = 0.95f;
+
+// 特異点座標
+constexpr float kSingularityPosX = 0.0f;
+constexpr float kSingularityPosY = 0.52f;
+
+// 自機・カメラ・演出進行パラメータ
+constexpr float kShipPullbackOffsetZ = 0.45f;
+constexpr float kShipApproachEndOffsetZ = 70.0f;
+constexpr float kShipBoostDistanceZ = 160.0f;
+constexpr float kCameraStartOffsetZ = 28.0f;
+constexpr float kCameraDollyDistanceZ = 30.0f;
+constexpr float kWarpBaseFovOffsetDeg = 18.0f;
+constexpr float kWarpAdditionalFovDeg = 6.0f;
+constexpr float kTargetThrusterScaleZ = 2.8f;
+constexpr float kSceneTransitionTriggerProgress = 0.70f;
+
+// アステロイド演出パラメータ
+constexpr float kAsteroidWakeThresholdZ = 10.0f;
+constexpr float kMinAsteroidRadialLen = 0.1f;
+constexpr float kAsteroidPushOutFactor = 0.08f;
+constexpr float kAsteroidImplosionStartProgress = 0.85f;
+constexpr float kAsteroidImplosionProgressSpan = 0.15f;
+constexpr float kAsteroidImplosionPullStrength = 0.25f;
+constexpr float kAsteroidMinScale = 0.001f;
+constexpr float kAsteroidMaxShrinkRate = 0.85f;
+
+} // namespace
+
 void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
     if (!director) {
         return;
@@ -20,13 +65,13 @@ void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
     // 1. 自機が正面の重力界面（中心特異点）へ到達
     // GPGPU流体場（FluidSimulation2D）へスワール・8方向放射状外力・シアン染料を注入
     if (auto nebulaComp = director->GetNebulaComponent()) {
-        nebulaComp->TriggerWallImpactShockwave(Irufemi::Vector2{0.5f, 0.42f}, 1.35f);
+        nebulaComp->TriggerWallImpactShockwave(kWallImpactCenterUV, kWallImpactShockwavePower);
     }
 
     // 2. 激突瞬間の空間インパルス（振幅 0.035m の正面衝撃波シェイク）
     if (auto camObj = director->GetCameraObject().lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(0.035f, 0.45f, 24.0f);
+            shake->PlayShakeSeconds(kImpactShakeIntensity, kImpactShakeDuration, kImpactShakeFrequency);
         }
     }
 
@@ -34,7 +79,7 @@ void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
     if (auto engine = director->GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             if (!director->GetGravityWarpSePath().empty()) {
-                am->PlayByFileWithFade(director->GetGravityWarpSePath(), 0.9f, 0.5f, 0.95f, AudioCategory::SE);
+                am->PlayByFileWithFade(director->GetGravityWarpSePath(), kWarpSeSustainDuration, kWarpSeFadeOutDuration, kWarpSeVolume, AudioCategory::SE);
             }
         }
     }
@@ -56,62 +101,62 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
     const auto& initialCameraPos = director->GetInitialCameraPos();
 
     // 1. 自機は正面の重力の壁（画面中央の特異点 X=0.0, Y=0.52）へ向かって猛スピードでダイブ
-    float startShipZ = initialShipPos.z - 0.45f + 70.0f;
-    float boostZ = startShipZ + p3 * 160.0f;
+    float startShipZ = initialShipPos.z - kShipPullbackOffsetZ + kShipApproachEndOffsetZ;
+    float boostZ = startShipZ + p3 * kShipBoostDistanceZ;
     if (shipTransform) {
-        shipTransform->SetPosition({0.0f, 0.52f, boostZ});
+        shipTransform->SetPosition({kSingularityPosX, kSingularityPosY, boostZ});
         shipTransform->SetScale({1.0f, 1.0f, 1.0f});
     }
 
     // 2. カメラは前進の勢いをそのまま維持し、重力波の膜の目前までドリーイン
     if (cameraTransform) {
-        float startCamZ = initialCameraPos.z + 28.0f;
-        float camDollyZ = startCamZ + p3 * 30.0f;
+        float startCamZ = initialCameraPos.z + kCameraStartOffsetZ;
+        float camDollyZ = startCamZ + p3 * kCameraDollyDistanceZ;
         cameraTransform->SetPosition({initialCameraPos.x, initialCameraPos.y, camDollyZ});
     }
 
     // 3. ハイパースペース動的FOV
     if (camComp) {
         float initialFov = director->GetInitialCameraFov();
-        float warpFov = initialFov + Irufemi::Math::ToRadian(18.0f) + Irufemi::Math::ToRadian(6.0f) * p3;
+        float warpFov = initialFov + Irufemi::Math::ToRadian(kWarpBaseFovOffsetDeg) + Irufemi::Math::ToRadian(kWarpAdditionalFovDeg) * p3;
         camComp->SetFovAngleY(warpFov);
     }
 
-    director->SetTargetThrusterScaleZ(2.8f);
+    director->SetTargetThrusterScaleZ(kTargetThrusterScaleZ);
 
     // 4. 重力特異点跳躍（暗転）の発火
     // スラスター遠ざかり音（3.55s）のテールが宇宙の彼方に消え入る瞬間（p3 >= 0.70）に暗転へ移行
-    if (p3 >= 0.70f && !director->HasTriggeredSceneTransition()) {
+    if (p3 >= kSceneTransitionTriggerProgress && !director->HasTriggeredSceneTransition()) {
         director->TriggerSceneTransition();
     }
 
     // 5. 自機突入に呼応する星雲特異点のインプロージョン（事象の地平線爆発的拡大＆渦超加速）
     if (auto nebulaComp = director->GetNebulaComponent()) {
         nebulaComp->SetCollapseProgress(p3);
-        nebulaComp->SetSwirlMultiplier(std::lerp(2.2f, 5.0f, p3));
+        nebulaComp->SetSwirlMultiplier(std::lerp(kNebulaSwirlMultiplierStart, kNebulaSwirlMultiplierEnd, p3));
     }
 
     // 6. アステロイドベルト・フライスルー連動（自機超高速通過・通過後スラスター巻き込み・終盤特異点インプロージョン）
     for (auto& ast : director->GetAsteroidInstances()) {
         // 自機が小惑星を通過した（または追い抜き至近の）場合
         float distToShipZ = ast.currentPos.z - boostZ;
-        if (distToShipZ < 10.0f) {
+        if (distToShipZ < kAsteroidWakeThresholdZ) {
             // 自機後流のスラスター衝撃波で外側へ激しく弾かれる
-            float radialLen = std::hypot(ast.currentPos.x, ast.currentPos.y - 0.52f);
-            if (radialLen > 0.1f) {
-                float pushOut = (10.0f - distToShipZ) * 0.08f;
+            float radialLen = std::hypot(ast.currentPos.x, ast.currentPos.y - kSingularityPosY);
+            if (radialLen > kMinAsteroidRadialLen) {
+                float pushOut = (kAsteroidWakeThresholdZ - distToShipZ) * kAsteroidPushOutFactor;
                 ast.currentPos.x += (ast.currentPos.x / radialLen) * pushOut;
-                ast.currentPos.y += ((ast.currentPos.y - 0.52f) / radialLen) * pushOut;
+                ast.currentPos.y += ((ast.currentPos.y - kSingularityPosY) / radialLen) * pushOut;
             }
         }
 
         // 終盤（p3 >= 0.85: 特異点到達時）にのみ事象の地平線への求心収束と消失を適用
-        if (p3 >= 0.85f) {
-            float finalP = (p3 - 0.85f) / 0.15f;
-            ast.currentPos.x = std::lerp(ast.currentPos.x, 0.0f, finalP * 0.25f);
-            ast.currentPos.y = std::lerp(ast.currentPos.y, 0.52f, finalP * 0.25f);
+        if (p3 >= kAsteroidImplosionStartProgress) {
+            float finalP = (p3 - kAsteroidImplosionStartProgress) / kAsteroidImplosionProgressSpan;
+            ast.currentPos.x = std::lerp(ast.currentPos.x, kSingularityPosX, finalP * kAsteroidImplosionPullStrength);
+            ast.currentPos.y = std::lerp(ast.currentPos.y, kSingularityPosY, finalP * kAsteroidImplosionPullStrength);
 
-            float shrink = (std::max)(0.001f, 1.0f - finalP * 0.85f);
+            float shrink = (std::max)(kAsteroidMinScale, 1.0f - finalP * kAsteroidMaxShrinkRate);
             ast.currentScale = ast.initialScale * shrink;
         }
     }

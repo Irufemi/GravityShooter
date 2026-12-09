@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector4.h"
 #include <functional>
 #include <string>
@@ -177,8 +178,8 @@ private:
 
     Irufemi::ColliderComponent* GetCollider() const;
 
-    std::vector<std::function<void(int damage)>> onDamageTakenListeners_;
-    std::vector<std::function<void(int currentHp, int maxHp)>> onHealthChangedListeners_;
+    std::vector<std::function<void(int32_t damage)>> onDamageTakenListeners_;
+    std::vector<std::function<void(int32_t currentHp, int32_t maxHp)>> onHealthChangedListeners_;
     std::vector<PlayerDiedListenerEntry> onPlayerDiedListeners_;
     ListenerId nextPlayerDiedListenerId_ = 0;
     std::function<void()> onDeathSequenceFinished_;

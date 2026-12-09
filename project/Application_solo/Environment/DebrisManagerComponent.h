@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
@@ -30,8 +31,8 @@ struct DebrisAnimData {
 struct PullCandidateInfo {
     bool isValid = false;
     std::weak_ptr<Irufemi::GameObject> activeObj; ///< 実体化済み Idle ガレキ
-    int virtualId = -1;                           ///< 未実体化の仮想インスタンスID
-    int variationIndex = -1;                      ///< バリエーション番号
+    int32_t virtualId = -1;                           ///< 未実体化の仮想インスタンスID
+    int32_t variationIndex = -1;                      ///< バリエーション番号
     Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};  ///< ワールド座標
     Irufemi::Vector2 uiPos{0.0f, 0.0f};           ///< 投影済みUI論理座標
     bool isInScreen = false;                      ///< カメラ視野内か
@@ -59,7 +60,7 @@ public:
      * @brief プールからガレキを1つ取り出す
      * @param[in] variationIndex バリエーションインデックス（デフォルト: 0）
      */
-    std::shared_ptr<Irufemi::GameObject> GetDebris(int variationIndex = 0);
+    std::shared_ptr<Irufemi::GameObject> GetDebris(int32_t variationIndex = 0);
 
     /**
      * @brief プールから特定のバリエーションIDのガレキを1つ取り出す
@@ -80,7 +81,7 @@ public:
     /**
      * @brief 仮想ガレキデータの完全削除をキューに積む（Update中の安全な削除用）
      */
-    void MarkForDestroy(int virtualId, int variationIndex);
+    void MarkForDestroy(int32_t virtualId, int32_t variationIndex);
 
     void RegisterDebris(DebrisComponent* debris, DebrisState state);
     void UnregisterDebris(DebrisComponent* debris, DebrisState state);
@@ -89,7 +90,7 @@ public:
     std::shared_ptr<Irufemi::GameObject> ExtractNearestIdleDebris(const Irufemi::Vector3& pos, float radius);
 
     // 破壊通知
-    void NotifyDestroyed(int virtualId, int variationIndex);
+    void NotifyDestroyed(int32_t virtualId, int32_t variationIndex);
 
     /**
      * @brief プール枯渇時用：一番遠いIdle状態のがれきを強制降格して枠を空ける
@@ -131,7 +132,7 @@ public:
      * @param spreadRadius 飛び散る半径
      * @param specificVariationId 特定のバリエーションIDを指定して生成する場合（空文字列の場合は通常ランダム）
      */
-    void SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int count = 3, float spreadRadius = 4.0f,
+    void SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int32_t count = 3, float spreadRadius = 4.0f,
                             const std::string& specificVariationId = "");
 
     /**
@@ -143,7 +144,7 @@ public:
      * @param forwardBias プレイヤー方向（手前）へ寄せる最大距離 (m)
      * @param specificVariationId 特定のバリエーションIDを指定して生成する場合（空文字列の場合は通常ランダム）
      */
-    void SpawnDebrisBurst(const Irufemi::Vector3& origin, const Irufemi::Vector3& targetPlayerPos, int count = 2,
+    void SpawnDebrisBurst(const Irufemi::Vector3& origin, const Irufemi::Vector3& targetPlayerPos, int32_t count = 2,
                           float spreadRadius = 3.5f, float forwardBias = 10.0f,
                           const std::string& specificVariationId = "");
 
@@ -151,7 +152,7 @@ public:
      * @brief 自機の前方にガレキを一定個数スポーンする
      * @param count 生成する個数
      */
-    void SpawnDebrisInFrontOfPlayer(int count);
+    void SpawnDebrisInFrontOfPlayer(int32_t count);
 
     /**
      * @brief フィールド上の全てのガレキを回収・消去する（ベンチマークリセット用）
@@ -183,7 +184,7 @@ public:
     float GetCameraShakeIntensity() const {
         return cameraShakeIntensity_;
     }
-    int GetCameraShakeDurationFrames() const {
+    int32_t GetCameraShakeDurationFrames() const {
         return cameraShakeDurationFrames_;
     }
     Irufemi::Vector4 GetPlayerAuraColor() const {
@@ -271,12 +272,12 @@ private:
     struct DebrisVariation {
         std::string id;
         std::string modelPath;
-        int maxVirtualCount = 0;
-        int maxPoolSize = 0;
-        int spawnWeight = 1;
+        int32_t maxVirtualCount = 0;
+        int32_t maxPoolSize = 0;
+        int32_t spawnWeight = 1;
         Irufemi::VirtualEntityManagerComponent* virtualManager = nullptr;
         std::vector<DebrisAnimData> animDataList;
-        std::queue<int> activeIds;
+        std::queue<int32_t> activeIds;
         std::shared_ptr<Irufemi::GameObject> poolObject;
     };
     std::vector<DebrisVariation> variations_;
@@ -290,7 +291,7 @@ private:
     float debrisEnemyDamage_ = 100.0f;
     float debrisPullYOffset_ = 2.0f;
     float cameraShakeIntensity_ = 0.5f;
-    int cameraShakeDurationFrames_ = 10;
+    int32_t cameraShakeDurationFrames_ = 10;
     Irufemi::Vector4 playerAuraColor_ = {0.0f, 0.8f, 1.0f, 0.4f};
     Irufemi::Vector4 bossAuraColor_ = {0.8f, 0.0f, 0.6f, 0.4f};
     Irufemi::Vector4 idleAuraColor_ = {0.6f, 0.2f, 1.0f, 0.4f};
@@ -342,7 +343,7 @@ private:
 
     // --- Auto Supply Settings (スプライン基準・補給クラスター方式) ---
     bool autoSupplyEnabled_ = true;         ///< 前方ガレキの補給クラスター配置を有効にするか
-    int targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
+    int32_t targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
     float supplyCheckInterval_ = 0.5f;      ///< 補充・リサイクルチェック間隔（秒）
     float supplyTimer_ = 0.0f;              ///< チェックタイマー
     float recycleBehindDistance_ = 25.0f;   ///< 自機後方何メートルで回収するか
@@ -356,7 +357,7 @@ private:
     bool hasPrevCartWorldPos_ = false;                       ///< PlayerCart前フレーム座標の有効フラグ
 
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
-    std::vector<std::pair<int, int>> pendingDestroys_;
+    std::vector<std::pair<int32_t, int32_t>> pendingDestroys_;
 
     void UpdatePulledDebris(float deltaTime);
     void UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta);

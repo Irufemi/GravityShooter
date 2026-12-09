@@ -1,4 +1,5 @@
 #include "UI/PlayerStatusHUDComponent.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Player/GravityPlayerComponent.h"
@@ -40,7 +41,7 @@ constexpr float kPipMaxWidth = 18.0f;
 constexpr float kPipMaxSpacing = 5.0f;
 constexpr float kPipInnerPadding = 2.0f;
 constexpr float kPipCountRightMargin = 5.0f;
-constexpr int kDefaultMaxPipCount = 10;
+constexpr int32_t kDefaultMaxPipCount = 10;
 
 constexpr float kShiftRowY = 55.0f;
 constexpr float kShiftLabelOffsetY = -5.0f;
@@ -59,10 +60,10 @@ constexpr float kDepthGhostBar = 1.4f;
 constexpr float kDepthPipFill = 1.3f;
 constexpr float kDepthFrontBar = 1.2f;
 
-constexpr int kOrderBg = 5;
-constexpr int kOrderGhostBar = 6;
-constexpr int kOrderFrontBar = 7;
-constexpr int kOrderText = 10;
+constexpr int32_t kOrderBg = 5;
+constexpr int32_t kOrderGhostBar = 6;
+constexpr int32_t kOrderFrontBar = 7;
+constexpr int32_t kOrderText = 10;
 
 // -------------------------------------------------------------------------
 // アニメーション・閾値定数
@@ -148,7 +149,7 @@ CreateTextElement(Irufemi::BaseScene* scene, const std::shared_ptr<Irufemi::Game
 std::pair<std::shared_ptr<Irufemi::GameObject>, Irufemi::SpriteRendererComponent*>
 CreateSpriteElement(Irufemi::BaseScene* scene, const std::shared_ptr<Irufemi::GameObject>& parent,
                     const std::string& name, const Irufemi::Vector3& pos, const Irufemi::Vector2& size,
-                    const Irufemi::Vector2& anchor, const Irufemi::Vector4& color, int sortingOrder) {
+                    const Irufemi::Vector2& anchor, const Irufemi::Vector4& color, int32_t sortingOrder) {
     auto obj = std::make_shared<Irufemi::GameObject>(name);
     obj->SetIsSerializable(false);
     scene->AddGameObject(obj);
@@ -279,7 +280,7 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
         kFontScaleDebris, kColorDebrisCount, L"(0/10)");
 
     // 9. 動的Pipスロットの初期構築（10個またはプレイヤー設定）
-    int initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : kDefaultMaxPipCount;
+    int32_t initialMax = cachedGravityComp_ ? cachedGravityComp_->GetMaxOrbitCount() : kDefaultMaxPipCount;
     SetupDebrisPips(initialMax);
 
     // 10. グラビティ・シフト クールダウンバー（DEBRIS行直下）
@@ -303,7 +304,7 @@ void PlayerStatusHUDComponent::EnsureUIElements() {
     isElementsCreated_ = true;
 }
 
-void PlayerStatusHUDComponent::SetupDebrisPips(int maxCount) {
+void PlayerStatusHUDComponent::SetupDebrisPips(int32_t maxCount) {
     if (maxCount <= 0) {
         maxCount = kDefaultMaxPipCount;
     }
@@ -353,7 +354,7 @@ void PlayerStatusHUDComponent::SetupDebrisPips(int maxCount) {
     pipWidth_ = pipW;
     pipHeight_ = kPipHeight;
 
-    for (int i = 0; i < maxPipCount_; ++i) {
+    for (int32_t i = 0; i < maxPipCount_; ++i) {
         float pipX = kPipStartX + i * (pipW + pipSpacing);
         float centerX = pipX + pipW * 0.5f;
 
@@ -418,13 +419,13 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
     }
 
     if (cachedHealthComp_) {
-        int maxHp = cachedHealthComp_->GetMaxHp();
-        int hp = cachedHealthComp_->GetHp();
+        int32_t maxHp = cachedHealthComp_->GetMaxHp();
+        int32_t hp = cachedHealthComp_->GetHp();
         currentHpRatio_ = (maxHp > 0) ? static_cast<float>(hp) / maxHp : 1.0f;
         targetHpRatio_ = currentHpRatio_;
         ghostHpRatio_ = currentHpRatio_;
 
-        cachedHealthComp_->AddOnHealthChangedListener([this](int currentHp, int maxHp) {
+        cachedHealthComp_->AddOnHealthChangedListener([this](int32_t currentHp, int32_t maxHp) {
             targetHpRatio_ = (maxHp > 0) ? static_cast<float>(currentHp) / maxHp : 0.0f;
             targetHpRatio_ = std::clamp(targetHpRatio_, 0.0f, 1.0f);
 
@@ -521,7 +522,7 @@ void PlayerStatusHUDComponent::UpdateHealthAnimation(float dt) {
 
     // 4. HPパーセント数値テキストの更新
     if (hpText_ && cachedHealthComp_) {
-        int percent = static_cast<int>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * kPercentScale));
+        int32_t percent = static_cast<int32_t>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * kPercentScale));
         std::wstring text = std::to_wstring(percent) + L"%";
         hpText_->SetText(text);
 
@@ -538,17 +539,17 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
         return;
     }
 
-    int maxCount = cachedGravityComp_->GetMaxOrbitCount();
+    int32_t maxCount = cachedGravityComp_->GetMaxOrbitCount();
     if (maxCount != maxPipCount_ || debrisPipBgObjs_.empty()) {
         SetupDebrisPips(maxCount);
     }
 
-    int currentCount = cachedGravityComp_->GetOrbitingDebrisCount();
+    int32_t currentCount = cachedGravityComp_->GetOrbitingDebrisCount();
     currentCount = std::clamp(currentCount, 0, maxPipCount_);
 
     // 新たにガレキをキャッチしたスロットに Pop-in アニメーションを付与
     if (currentCount > lastDebrisCount_) {
-        for (int i = lastDebrisCount_; i < currentCount; ++i) {
+        for (int32_t i = lastDebrisCount_; i < currentCount; ++i) {
             if (i < maxPipCount_) {
                 pipPopScales_[i] = kPipPopStartScale;
             }
@@ -556,7 +557,7 @@ void PlayerStatusHUDComponent::UpdateDebrisPips(float dt) {
     }
     lastDebrisCount_ = currentCount;
 
-    for (int i = 0; i < maxPipCount_; ++i) {
+    for (int32_t i = 0; i < maxPipCount_; ++i) {
         // Pop スケールの減衰
         if (pipPopScales_[i] > 1.0f) {
             pipPopScales_[i] = std::lerp(pipPopScales_[i], 1.0f, (std::min)(1.0f, dt * kPipPopDecaySpeed));
@@ -637,7 +638,7 @@ void PlayerStatusHUDComponent::UpdateShiftCooldown(float dt) {
 
     if (shiftStatusText_) {
         if (shiftRejectFlashTimer_ > 0.0f) {
-            int percent = static_cast<int>(std::round(readyRatio * kPercentScale));
+            int32_t percent = static_cast<int32_t>(std::round(readyRatio * kPercentScale));
             shiftStatusText_->SetText(std::to_wstring(percent) + L"%");
             shiftStatusText_->SetColor(kColorShiftReject);
         } else if (isShifting) {
@@ -647,7 +648,7 @@ void PlayerStatusHUDComponent::UpdateShiftCooldown(float dt) {
             shiftStatusText_->SetText(L"READY");
             shiftStatusText_->SetColor(shiftReadyFlashTimer_ > 0.0f ? kColorShiftReadyFlash : kColorShiftStatusReady);
         } else {
-            int percent = static_cast<int>(std::round(readyRatio * kPercentScale));
+            int32_t percent = static_cast<int32_t>(std::round(readyRatio * kPercentScale));
             shiftStatusText_->SetText(std::to_wstring(percent) + L"%");
             shiftStatusText_->SetColor(kColorShiftStatusCharging);
         }

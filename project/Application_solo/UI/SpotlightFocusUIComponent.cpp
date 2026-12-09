@@ -1,4 +1,5 @@
 #include "UI/SpotlightFocusUIComponent.h"
+#include <cstdint>
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -11,6 +12,12 @@
 #include "Core/Utility/Ease.h"
 #include <algorithm>
 #include <cmath>
+
+namespace {
+constexpr float kMinFadeDurationSec = 0.01f;
+constexpr float kMinVisibleIntensity = 0.001f;
+constexpr float kScreenEdgeMarginPx = 40.0f;
+} // namespace
 
 SpotlightFocusUIComponent* SpotlightFocusUIComponent::GetOrCreate(Irufemi::BaseScene* scene) {
     if (!scene) {
@@ -93,7 +100,7 @@ void SpotlightFocusUIComponent::FocusCircleScreen(const Irufemi::Vector2& center
     targetHalfSizePx_ = {radiusPx, radiusPx};
     targetCornerRadiusPx_ = radiusPx;
     isFocusActive_ = true;
-    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, kMinFadeDurationSec);
     snapTimer_ = 0.0f;
 }
 
@@ -108,7 +115,7 @@ void SpotlightFocusUIComponent::FocusRoundedRectScreen(const Irufemi::Vector2& c
     targetHalfSizePx_ = halfSizePx;
     targetCornerRadiusPx_ = cornerRadiusPx;
     isFocusActive_ = true;
-    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, kMinFadeDurationSec);
     snapTimer_ = 0.0f;
 }
 
@@ -121,7 +128,7 @@ void SpotlightFocusUIComponent::FocusWorldPosition(const Irufemi::Vector3& world
     targetHalfSizePx_ = {radiusPx, radiusPx};
     targetCornerRadiusPx_ = radiusPx;
     isFocusActive_ = true;
-    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, kMinFadeDurationSec);
     snapTimer_ = 0.0f;
 
     Irufemi::Vector2 projected{};
@@ -149,7 +156,7 @@ void SpotlightFocusUIComponent::FocusWorldObject(const std::shared_ptr<Irufemi::
     targetHalfSizePx_ = {radiusPx, radiusPx};
     targetCornerRadiusPx_ = radiusPx;
     isFocusActive_ = true;
-    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, kMinFadeDurationSec);
     snapTimer_ = 0.0f;
 
     if (targetObj) {
@@ -171,7 +178,7 @@ void SpotlightFocusUIComponent::FocusMultipleWorldObjects(
     multiSpots_.clear();
 
     // Secondary（文脈対象：敵本体）を先に登録し、Primary（各シールド）を後続登録（最大 kMaxSpots）
-    if (secondaryObj && static_cast<int>(multiSpots_.size()) < kMaxSpots) {
+    if (secondaryObj && static_cast<int32_t>(multiSpots_.size()) < kMaxSpots) {
         MultiSpotEntry entry{};
         entry.obj = secondaryObj;
         entry.radiusPx = secondaryRadiusPx;
@@ -183,7 +190,7 @@ void SpotlightFocusUIComponent::FocusMultipleWorldObjects(
     }
 
     for (const auto& obj : primaryObjs) {
-        if (!obj || static_cast<int>(multiSpots_.size()) >= kMaxSpots) {
+        if (!obj || static_cast<int32_t>(multiSpots_.size()) >= kMaxSpots) {
             continue;
         }
         MultiSpotEntry entry{};
@@ -197,13 +204,13 @@ void SpotlightFocusUIComponent::FocusMultipleWorldObjects(
     }
 
     isFocusActive_ = !multiSpots_.empty();
-    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeInSec, kMinFadeDurationSec);
     snapTimer_ = 0.0f;
 }
 
 void SpotlightFocusUIComponent::ClearFocus(float fadeOutSec) {
     isFocusActive_ = false;
-    fadeSpeed_ = 1.0f / (std::max)(fadeOutSec, 0.01f);
+    fadeSpeed_ = 1.0f / (std::max)(fadeOutSec, kMinFadeDurationSec);
 }
 
 bool SpotlightFocusUIComponent::ProjectWorldToUI(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUiPos) const {
@@ -253,7 +260,7 @@ void SpotlightFocusUIComponent::Update() {
         currentIntensity_ = std::clamp(currentIntensity_ - dt * fadeSpeed_, 0.0f, 1.0f);
     }
 
-    if (currentIntensity_ <= 0.001f) {
+    if (currentIntensity_ <= kMinVisibleIntensity) {
         if (overlayObj_ && overlayObj_->GetIsActive()) {
             overlayObj_->SetActive(false);
         }
@@ -283,7 +290,7 @@ void SpotlightFocusUIComponent::Update() {
 
     // 4. 単一／複数ターゲットのスクリーン投影と定数バッファ構築
     if (trackingMode_ == TrackingMode::MultipleWorldObjects) {
-        int activeSpotCount = 0;
+        int32_t activeSpotCount = 0;
         for (auto& entry : multiSpots_) {
             if (activeSpotCount >= kMaxSpots) {
                 break;
@@ -296,8 +303,8 @@ void SpotlightFocusUIComponent::Update() {
                             entry.lastUiPos = projected;
                         }
                     }
-                    float cx = std::clamp(entry.lastUiPos.x, 40.0f, res.x - 40.0f);
-                    float cy = std::clamp(entry.lastUiPos.y, 40.0f, res.y - 40.0f);
+                    float cx = std::clamp(entry.lastUiPos.x, kScreenEdgeMarginPx, res.x - kScreenEdgeMarginPx);
+                    float cy = std::clamp(entry.lastUiPos.y, kScreenEdgeMarginPx, res.y - kScreenEdgeMarginPx);
                     float r = entry.radiusPx * scaleMult;
                     params_.spotRects[activeSpotCount] = {cx, cy, r, r};
                     params_.spotStyles[activeSpotCount] = {r, 1.0f, entry.isSecondary ? 1.0f : 0.0f, 0.0f};
@@ -333,8 +340,8 @@ void SpotlightFocusUIComponent::Update() {
         }
 
         // 画面外への飛び出しをクランプしてリングが完全に見失われないように保護
-        float cx = std::clamp(singleCenterPx_.x, 40.0f, res.x - 40.0f);
-        float cy = std::clamp(singleCenterPx_.y, 40.0f, res.y - 40.0f);
+        float cx = std::clamp(singleCenterPx_.x, kScreenEdgeMarginPx, res.x - kScreenEdgeMarginPx);
+        float cy = std::clamp(singleCenterPx_.y, kScreenEdgeMarginPx, res.y - kScreenEdgeMarginPx);
         float hx = targetHalfSizePx_.x * scaleMult;
         float hy = targetHalfSizePx_.y * scaleMult;
         float cr = targetCornerRadiusPx_ * scaleMult;

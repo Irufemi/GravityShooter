@@ -115,8 +115,8 @@ void BeamChargingState::OnUpdate(EnemyBeamComponent& owner, float deltaTime) {
             tForm.rotate = {0.0f, 0.0f, 0.0f};
         }
 
-        chargeSphere->GetTransform().transform = tForm;
-        chargeSphere->GetTransform().isDirty = true;
+        chargeSphere->EditTransform().transform = tForm;
+        chargeSphere->EditTransform().isDirty = true;
         chargeSphere->Update();
     }
 
@@ -145,8 +145,8 @@ void BeamChargingState::OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) {
 
 void BeamChargingState::OnExit(EnemyBeamComponent& owner) {
     if (auto chargeSphere = owner.GetChargeSphere()) {
-        chargeSphere->GetTransform().transform.scale = {0.0f, 0.0f, 0.0f};
-        chargeSphere->GetTransform().isDirty = true;
+        chargeSphere->EditTransform().transform.scale = {0.0f, 0.0f, 0.0f};
+        chargeSphere->EditTransform().isDirty = true;
         chargeSphere->Update();
     }
 }

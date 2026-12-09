@@ -1,4 +1,5 @@
 #include "Combat/Boss/BossComponent.h"
+#include <cstdint>
 #include "Combat/Boss/BossStateIdle.h"
 #include "Combat/Boss/BossStateDestroyed.h"
 #include "Core/Math/MathFunction.h"
@@ -41,7 +42,7 @@ void BossComponent::LoadStatusFromJson() {
         hp_ = maxHp_;
     }
     if (j.contains("maxShieldCount")) {
-        maxShieldCount_ = j["maxShieldCount"].get<int>();
+        maxShieldCount_ = j["maxShieldCount"].get<int32_t>();
     }
     if (j.contains("shieldRadius")) {
         shieldRadius_ = j["shieldRadius"].get<float>();
@@ -189,7 +190,7 @@ void BossComponent::ActivateBossCombat() {
             shields_.push_back(debrisObj);
         };
 
-        for (int i = 0; i < maxShieldCount_; ++i) {
+        for (int32_t i = 0; i < maxShieldCount_; ++i) {
             auto debrisObj = debrisManager_->GetDebris();
             if (debrisObj) {
                 setupDebris(debrisObj);
@@ -378,7 +379,7 @@ void BossComponent::ApplyCoreDamage(float damage) {
     }
 }
 
-void BossComponent::SpawnDebrisCluster(int count, float radius) {
+void BossComponent::SpawnDebrisCluster(int32_t count, float radius) {
     if (debrisManager_ && gameObject_) {
         Irufemi::Vector3 bossPos = gameObject_->GetTransform()->GetWorldPosition();
         debrisManager_->SpawnDebrisCluster(bossPos, count, radius);

@@ -1,4 +1,5 @@
 #include "Renderer/Object/Effect/Effect.h"
+#include <cstdint>
 #include "Renderer/Object/Particle/ParticleObject.h"
 #include "Renderer/System/ParticleGPU/GPUParticleSystem.h"
 #include "Framework/UI/DebugUI.h"
@@ -72,9 +73,9 @@ void Effect::InitializeImpact() {
     impactRingObject_ = std::make_unique<Primitive3DObject>();
     impactRingObject_->Initialize(impactConfig_.ringShape, impactConfig_.ringTexture);
     impactRingObject_->SetCastShadows(false);
-    impactRingObject_->GetMaterial().enableLighting = false;
-    impactRingObject_->GetMaterial().color = impactConfig_.color;
-    impactRingObject_->GetMaterial().useClampSampler = impactConfig_.useClamp ? 3 : 0;
+    impactRingObject_->EditMaterial().enableLighting = false;
+    impactRingObject_->EditMaterial().color = impactConfig_.color;
+    impactRingObject_->EditMaterial().useClampSampler = impactConfig_.useClamp ? 3 : 0;
     impactRingObject_->SetScale(impactConfig_.ringStartScaleMax);
     isActive_ = false;
 }
@@ -96,9 +97,9 @@ void Effect::InitializeAura() {
     }
 
     auraObject_->SetCastShadows(false);                // エフェクトなので影は不要
-    auraObject_->GetMaterial().enableLighting = false; // ライティング不要
-    auraObject_->GetMaterial().color = auraConfig_.color;
-    auraObject_->GetMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
+    auraObject_->EditMaterial().enableLighting = false; // ライティング不要
+    auraObject_->EditMaterial().color = auraConfig_.color;
+    auraObject_->EditMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
     auraObject_->SetScale(auraConfig_.scale);                                  // 初期スケールの適用
 }
 
@@ -138,9 +139,9 @@ void Effect::InitializeSwing() {
     swingObject_->ReinitializeMesh(ringData);
 
     swingObject_->SetCastShadows(false);                // エフェクトなので影は不要
-    swingObject_->GetMaterial().enableLighting = false; // ライティング不要
-    swingObject_->GetMaterial().color = swingConfig_.color;
-    swingObject_->GetMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
+    swingObject_->EditMaterial().enableLighting = false; // ライティング不要
+    swingObject_->EditMaterial().color = swingConfig_.color;
+    swingObject_->EditMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
     swingObject_->SetScale(swingConfig_.startScale);
     isActive_ = false;
 }
@@ -152,16 +153,16 @@ void Effect::InitializeExplosion() {
     explosionObject_ = std::make_unique<Primitive3DObject>();
     explosionObject_->Initialize(explosionConfig_.coreShape, explosionConfig_.coreTexture);
     explosionObject_->SetCastShadows(false);
-    explosionObject_->GetMaterial().enableLighting = false;
-    explosionObject_->GetMaterial().color = explosionConfig_.color;
+    explosionObject_->EditMaterial().enableLighting = false;
+    explosionObject_->EditMaterial().color = explosionConfig_.color;
     explosionObject_->SetScale(explosionConfig_.coreStartScale);
 
     // 2. 3軸衝撃波リング
     explosionWaveObject_ = std::make_unique<Primitive3DObject>();
     explosionWaveObject_->Initialize(explosionConfig_.waveShape, explosionConfig_.waveTexture);
     explosionWaveObject_->SetCastShadows(false);
-    explosionWaveObject_->GetMaterial().enableLighting = false;
-    explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
+    explosionWaveObject_->EditMaterial().enableLighting = false;
+    explosionWaveObject_->EditMaterial().color = explosionConfig_.color;
     explosionWaveObject_->SetScale(explosionConfig_.waveStartScale);
 
     // 3. GPUパーティクル（火花用）
@@ -208,7 +209,7 @@ void Effect::Update() {
 
             Irufemi::Vector4 ringColor = impactConfig_.color;
             ringColor.w = Lerp(impactConfig_.color.w, 0.0f, t);
-            impactRingObject_->GetMaterial().color = ringColor;
+            impactRingObject_->EditMaterial().color = ringColor;
 
             currentUVOffset_.x += impactConfig_.uvScrollSpeed.x * dt;
             currentUVOffset_.y += impactConfig_.uvScrollSpeed.y * dt;
@@ -216,7 +217,7 @@ void Effect::Update() {
             Irufemi::Vector3 uvScale = {impactConfig_.uvScale.x, impactConfig_.uvScale.y, 1.0f};
             Irufemi::Vector3 uvRot = {0.0f, 0.0f, 0.0f};
             Irufemi::Vector3 uvTrans = {currentUVOffset_.x, currentUVOffset_.y, 0.0f};
-            impactRingObject_->GetMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(uvScale, uvRot, uvTrans);
+            impactRingObject_->EditMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(uvScale, uvRot, uvTrans);
 
             // Z-fightingを避けるためにPlay時にずらした座標を維持
             impactRingObject_->Update();
@@ -235,9 +236,9 @@ void Effect::Update() {
         Irufemi::Vector3 trans = {currentUVOffset_.x, offsetY, 0.0f};
 
         // 行列を構築し、MaterialComponentのuvTransformに流し込む
-        auraObject_->GetMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(scale, rot, trans);
-        auraObject_->GetMaterial().color = auraConfig_.color;
-        auraObject_->GetMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
+        auraObject_->EditMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(scale, rot, trans);
+        auraObject_->EditMaterial().color = auraConfig_.color;
+        auraObject_->EditMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
         if (auraObject_->GetMaterial().texturePath != auraConfig_.texture) {
             auraObject_->SetTexture(auraConfig_.texture);
         }
@@ -261,7 +262,7 @@ void Effect::Update() {
             // アルファ値（透明度）をフェードアウト
             Irufemi::Vector4 currentColor = swingConfig_.color;
             currentColor.w = Lerp(swingConfig_.color.w, 0.0f, t);
-            swingObject_->GetMaterial().color = currentColor;
+            swingObject_->EditMaterial().color = currentColor;
 
             // 動的にメッシュを再生成し「武器の先端から弧が伸びていく」かつ「残像が消えていく」アニメーションを実装
             RingParams ringParams;
@@ -315,8 +316,8 @@ void Effect::Update() {
             Irufemi::Vector3 uvScale = {swingConfig_.uvScale.x, swingConfig_.uvScale.y, 1.0f};
             Irufemi::Vector3 uvRot = {0.0f, 0.0f, 0.0f};
             Irufemi::Vector3 uvTrans = {currentUVOffset_.x, currentUVOffset_.y, 0.0f};
-            swingObject_->GetMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(uvScale, uvRot, uvTrans);
-            swingObject_->GetMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0;
+            swingObject_->EditMaterial().uvTransform = Irufemi::Math::MakeAffineMatrix(uvScale, uvRot, uvTrans);
+            swingObject_->EditMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0;
 
             if (swingObject_->GetMaterial().texturePath != swingConfig_.texture) {
                 swingObject_->SetTexture(swingConfig_.texture);
@@ -353,12 +354,12 @@ void Effect::Update() {
 
             Irufemi::Vector4 coreColor = explosionConfig_.color;
             coreColor.w = Lerp(explosionConfig_.color.w, 0.0f, t); // 徐々に透明に
-            explosionObject_->GetMaterial().color = coreColor;
+            explosionObject_->EditMaterial().color = coreColor;
 
             // コアのUVスクロールで炎のうねりを表現
             currentUVOffset_.x += explosionConfig_.uvScrollSpeed.x * dt;
             currentUVOffset_.y += explosionConfig_.uvScrollSpeed.y * dt;
-            explosionObject_->GetMaterial().uvTransform =
+            explosionObject_->EditMaterial().uvTransform =
                 Irufemi::Math::MakeAffineMatrix(Irufemi::Vector3{1.0f, 1.0f, 1.0f}, Irufemi::Vector3{0.0f, 0.0f, 0.0f},
                                                 Irufemi::Vector3{currentUVOffset_.x, currentUVOffset_.y, 0.0f});
 
@@ -379,7 +380,7 @@ void Effect::Update() {
 
                 Irufemi::Vector4 waveColor = explosionConfig_.color;
                 waveColor.w = Lerp(explosionConfig_.color.w, 0.0f, t);
-                explosionWaveObject_->GetMaterial().color = waveColor;
+                explosionWaveObject_->EditMaterial().color = waveColor;
 
                 explosionWaveObject_->SetPosition(basePosition_);
 
@@ -573,7 +574,7 @@ void Effect::Debug(const char* name) {
             // --- 共通設定タブ ---
             if (ImGui::BeginTabItem("Common Settings")) {
                 const char* typeNames[] = {"Hit", "Impact", "Aura", "Swing", "Explosion"};
-                int currentType = static_cast<int>(type_);
+                int32_t currentType = static_cast<int32_t>(type_);
                 if (ImGui::Combo("Effect Type", &currentType, typeNames, IM_ARRAYSIZE(typeNames))) {
                     if (engine_) {
                         Initialize(static_cast<EffectType>(currentType));
@@ -607,7 +608,7 @@ void Effect::Debug(const char* name) {
                     bool changed = false;
                     const char* primitiveShapeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",
                                                          "Tetra",    "Circle", "Ring", "Skybox"};
-                    int currentShape = static_cast<int>(currentShape_);
+                    int32_t currentShape = static_cast<int32_t>(currentShape_);
                     if (ImGui::Combo("Primitive Shape", &currentShape, primitiveShapeNames,
                                      IM_ARRAYSIZE(primitiveShapeNames))) {
                         currentShape_ = static_cast<Irufemi::PrimitiveType>(currentShape);
@@ -673,7 +674,7 @@ void Effect::Debug(const char* name) {
                     ImGui::Text("--- Plane Emitter ---");
                     const char* primitiveShapeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",
                                                          "Tetra",    "Circle", "Ring", "Skybox"};
-                    int currentPlaneShape = static_cast<int>(impactConfig_.planeShape);
+                    int32_t currentPlaneShape = static_cast<int32_t>(impactConfig_.planeShape);
                     if (ImGui::Combo("Plane Shape", &currentPlaneShape, primitiveShapeNames,
                                      IM_ARRAYSIZE(primitiveShapeNames))) {
                         impactConfig_.planeShape = static_cast<Irufemi::PrimitiveType>(currentPlaneShape);
@@ -705,7 +706,7 @@ void Effect::Debug(const char* name) {
 
                     ImGui::Separator();
                     ImGui::Text("--- Ring Emitter ---");
-                    int currentRingShape = static_cast<int>(impactConfig_.ringShape);
+                    int32_t currentRingShape = static_cast<int32_t>(impactConfig_.ringShape);
                     if (ImGui::Combo("Ring Shape", &currentRingShape, primitiveShapeNames,
                                      IM_ARRAYSIZE(primitiveShapeNames))) {
                         impactConfig_.ringShape = static_cast<Irufemi::PrimitiveType>(currentRingShape);
@@ -835,7 +836,7 @@ void Effect::Debug(const char* name) {
 
                     const char* primitiveShapeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",
                                                          "Tetra",    "Circle", "Ring", "Skybox"};
-                    int currentShape = static_cast<int>(swingConfig_.shape);
+                    int32_t currentShape = static_cast<int32_t>(swingConfig_.shape);
                     if (ImGui::Combo("Shape", &currentShape, primitiveShapeNames, IM_ARRAYSIZE(primitiveShapeNames))) {
                         swingConfig_.shape = static_cast<Irufemi::PrimitiveType>(currentShape);
                         changed = true;
@@ -914,7 +915,7 @@ void Effect::Debug(const char* name) {
                     const char* primitiveShapeNames[] = {"Triangle", "Plane",       "Cube",     "Cylinder",
                                                          "Sphere",   "Tetra",       "Circle",   "Ring",
                                                          "Skybox",   "CylinderCap", "IcoSphere"};
-                    int currentShape = static_cast<int>(explosionConfig_.coreShape);
+                    int32_t currentShape = static_cast<int32_t>(explosionConfig_.coreShape);
                     if (ImGui::Combo("Core Shape", &currentShape, primitiveShapeNames,
                                      IM_ARRAYSIZE(primitiveShapeNames))) {
                         explosionConfig_.coreShape = static_cast<Irufemi::PrimitiveType>(currentShape);
@@ -940,7 +941,7 @@ void Effect::Debug(const char* name) {
 
                     ImGui::Separator();
                     ImGui::Text("--- Explosion Wave Settings ---");
-                    int currentWaveShape = static_cast<int>(explosionConfig_.waveShape);
+                    int32_t currentWaveShape = static_cast<int32_t>(explosionConfig_.waveShape);
                     if (ImGui::Combo("Wave Shape", &currentWaveShape, primitiveShapeNames,
                                      IM_ARRAYSIZE(primitiveShapeNames))) {
                         explosionConfig_.waveShape = static_cast<Irufemi::PrimitiveType>(currentWaveShape);
@@ -1081,7 +1082,7 @@ void Effect::PlaySwing(const Irufemi::Vector3& position, const Irufemi::Vector3&
         swingObject_->SetRotate(rotation);
         swingObject_->SetScale({swingConfig_.startScale.x * scale.x, swingConfig_.startScale.y * scale.y,
                                 swingConfig_.startScale.z * scale.z});
-        swingObject_->GetMaterial().color = swingConfig_.color;
+        swingObject_->EditMaterial().color = swingConfig_.color;
     }
 }
 
@@ -1095,17 +1096,17 @@ void Effect::PlayExplosion(const Irufemi::Vector3& position, [[maybe_unused]] co
         explosionObject_->SetScale({explosionConfig_.coreStartScale.x * scale.x,
                                     explosionConfig_.coreStartScale.y * scale.y,
                                     explosionConfig_.coreStartScale.z * scale.z});
-        explosionObject_->GetMaterial().color = explosionConfig_.color;
+        explosionObject_->EditMaterial().color = explosionConfig_.color;
     }
     if (explosionWaveObject_) {
         explosionWaveObject_->SetPosition(position);
         explosionWaveObject_->SetScale({explosionConfig_.waveStartScale.x * scale.x,
                                         explosionConfig_.waveStartScale.y * scale.y,
                                         explosionConfig_.waveStartScale.z * scale.z});
-        explosionWaveObject_->GetMaterial().color = explosionConfig_.color;
+        explosionWaveObject_->EditMaterial().color = explosionConfig_.color;
     }
     if (explosionSparkParticle_) {
-        int sparkCount = (scale.x < 0.5f) ? 15 : 60;
+        int32_t sparkCount = (scale.x < 0.5f) ? 15 : 60;
 
         Irufemi::Vector3 startScale = {0.05f * scale.x, 0.05f * scale.y, 0.05f * scale.z};
         Irufemi::Vector3 midScale = {0.08f * scale.x, 0.08f * scale.y, 0.08f * scale.z};

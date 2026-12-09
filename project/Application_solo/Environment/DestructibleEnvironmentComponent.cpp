@@ -1,4 +1,5 @@
 #include "Environment/DestructibleEnvironmentComponent.h"
+#include <cstdint>
 #include "Environment/DebrisManagerComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
@@ -49,7 +50,7 @@ EffectManagerComponent* DestructibleEnvironmentComponent::GetEffectManager() {
     return effectManager_;
 }
 
-void DestructibleEnvironmentComponent::TakeDamage(int damage) {
+void DestructibleEnvironmentComponent::TakeDamage(int32_t damage) {
     if (hp_ <= 0) {
         return; // 既に破壊されている
     }
@@ -69,7 +70,7 @@ void DestructibleEnvironmentComponent::TakeDamage(int damage) {
             }
 
             // 瓦礫のスポーン（散らばるように）
-            for (int i = 0; i < debrisSpawnCount_; ++i) {
+            for (int32_t i = 0; i < debrisSpawnCount_; ++i) {
                 auto debris = debrisMgr->GetDebris();
                 if (debris) {
                     if (auto debrisTransform = debris->GetTransform()) {

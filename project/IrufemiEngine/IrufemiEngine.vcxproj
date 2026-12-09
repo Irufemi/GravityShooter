@@ -513,6 +513,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Renderer\Pipeline\RenderGraph\ComputePass.h" />
     <ClInclude Include="Renderer\Pipeline\RenderGraph\IRenderPass.h" />
     <ClInclude Include="Renderer\Pipeline\RenderGraph\MainOpaquePass.h" />
+    <ClInclude Include="Renderer\Pipeline\RenderGraph\RenderPassUtils.h" />
     <ClInclude Include="Renderer\Pipeline\RenderGraph\FogPass.h" />
     <ClInclude Include="Renderer\Pipeline\RenderGraph\TopMostPass.h" />
     <ClInclude Include="Renderer\Pipeline\RenderGraph\MainTransparentPass.h" />

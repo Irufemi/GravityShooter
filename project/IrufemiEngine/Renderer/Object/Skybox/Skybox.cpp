@@ -1,4 +1,5 @@
 #include "Renderer/Object/Skybox/Skybox.h"
+#include <cstdint>
 #include "Renderer/Camera/CameraManager.h"
 
 #include "Core/System/IrufemiEngine.h"
@@ -75,7 +76,7 @@ void Skybox::Initialize(const std::string& textureName) {
             // コンボボックス用に selectedIndex を初期化
             auto it = std::find(textureNames.begin(), textureNames.end(), textureName);
             if (it != textureNames.end()) {
-                selectedTextureIndex_ = static_cast<int>(std::distance(textureNames.begin(), it));
+                selectedTextureIndex_ = static_cast<int32_t>(std::distance(textureNames.begin(), it));
             } else {
                 selectedTextureIndex_ = 0;
             }
@@ -158,14 +159,14 @@ void Skybox::Debug() {
         if (!textureNames.empty()) {
             if (ImGui::Combo(
                     "Texture", &selectedTextureIndex_,
-                    [](void* data, int idx) {
+                    [](void* data, int32_t idx) {
                         auto* names = reinterpret_cast<std::vector<std::string>*>(data);
-                        if (idx < 0 || idx >= static_cast<int>(names->size())) {
+                        if (idx < 0 || idx >= static_cast<int32_t>(names->size())) {
                             return (const char*)nullptr;
                         }
                         return (*names)[idx].c_str();
                     },
-                    &textureNames, static_cast<int>(textureNames.size()))) {
+                    &textureNames, static_cast<int32_t>(textureNames.size()))) {
                 // 選択が変更された
                 std::string selectedName = textureNames[selectedTextureIndex_];
                 if (textureHandle_.IsValid()) {

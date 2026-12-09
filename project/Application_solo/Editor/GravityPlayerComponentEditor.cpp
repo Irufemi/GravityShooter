@@ -1,9 +1,42 @@
 #ifdef EditorMode
 #include "Editor/GravityPlayerComponentEditor.h"
+#include <cstdint>
 #include "Player/GravityPlayerComponent.h"
 #include "Core/Utility/JsonUtility.h"
 #include <imgui/imgui.h>
+#include <cstddef>
 #include <string>
+
+namespace {
+
+constexpr size_t kPathBufferSize = 256;
+constexpr int32_t kJsonIndent = 4;
+const ImVec4 kErrorTextColor = ImVec4(1.0f, 0.0f, 0.0f, 1.0f);
+
+constexpr int32_t kDefaultMaxHp = 100;
+constexpr int32_t kMinMaxHp = 1;
+constexpr int32_t kMaxMaxHp = 10000;
+
+constexpr int32_t kDefaultMaxOrbitCount = 5;
+constexpr int32_t kMinMaxOrbitCount = 1;
+constexpr int32_t kMaxMaxOrbitCount = 50;
+
+constexpr float kDefaultPullRadius = 100.0f;
+constexpr float kMinPullRadius = 1.0f;
+constexpr float kMaxPullRadius = 1000.0f;
+
+constexpr float kDefaultThrowInterval = 0.15f;
+constexpr float kThrowIntervalDragSpeed = 0.01f;
+constexpr float kMinThrowInterval = 0.01f;
+constexpr float kMaxThrowInterval = 5.0f;
+
+constexpr float kDefaultOrbitRadiusMin = 2.0f;
+constexpr float kDefaultOrbitRadiusMax = 4.0f;
+constexpr float kOrbitRadiusDragSpeed = 0.1f;
+constexpr float kMinOrbitRadius = 0.1f;
+constexpr float kMaxOrbitRadius = 20.0f;
+
+} // namespace
 
 void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorActionManager* /*actionManager*/) {
     auto comp = dynamic_cast<GravityPlayerComponent*>(component);
@@ -15,7 +48,7 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
     ImGui::Separator();
 
     std::string path = comp->GetStatusDataPath();
-    char buffer[256];
+    char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
     buffer[sizeof(buffer) - 1] = '\0';
 
@@ -48,48 +81,48 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
 
             if (ImGui::TreeNodeEx("Gameplay Data (Saved in JSON)", ImGuiTreeNodeFlags_DefaultOpen)) {
 
-                int maxHp = cachedJson_.value("maxHp", 100);
-                if (ImGui::DragInt("Max HP", &maxHp, 1, 1, 10000)) {
+                int32_t maxHp = cachedJson_.value("maxHp", kDefaultMaxHp);
+                if (ImGui::DragInt("Max HP", &maxHp, 1, kMinMaxHp, kMaxMaxHp)) {
                     cachedJson_["maxHp"] = maxHp;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                int maxOrbitCount = cachedJson_.value("maxOrbitCount", 5);
-                if (ImGui::DragInt("Max Orbit Count", &maxOrbitCount, 1, 1, 50)) {
+                int32_t maxOrbitCount = cachedJson_.value("maxOrbitCount", kDefaultMaxOrbitCount);
+                if (ImGui::DragInt("Max Orbit Count", &maxOrbitCount, 1, kMinMaxOrbitCount, kMaxMaxOrbitCount)) {
                     cachedJson_["maxOrbitCount"] = maxOrbitCount;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float pullRadius = cachedJson_.value("pullRadius", 100.0f);
-                if (ImGui::DragFloat("Pull Radius", &pullRadius, 1.0f, 1.0f, 1000.0f)) {
+                float pullRadius = cachedJson_.value("pullRadius", kDefaultPullRadius);
+                if (ImGui::DragFloat("Pull Radius", &pullRadius, 1.0f, kMinPullRadius, kMaxPullRadius)) {
                     cachedJson_["pullRadius"] = pullRadius;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float throwInterval = cachedJson_.value("throwInterval", 0.15f);
-                if (ImGui::DragFloat("Throw Interval", &throwInterval, 0.01f, 0.01f, 5.0f)) {
+                float throwInterval = cachedJson_.value("throwInterval", kDefaultThrowInterval);
+                if (ImGui::DragFloat("Throw Interval", &throwInterval, kThrowIntervalDragSpeed, kMinThrowInterval, kMaxThrowInterval)) {
                     cachedJson_["throwInterval"] = throwInterval;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float orbitRadiusMin = cachedJson_.value("orbitRadiusMin", 2.0f);
-                if (ImGui::DragFloat("Orbit Radius Min", &orbitRadiusMin, 0.1f, 0.1f, 20.0f)) {
+                float orbitRadiusMin = cachedJson_.value("orbitRadiusMin", kDefaultOrbitRadiusMin);
+                if (ImGui::DragFloat("Orbit Radius Min", &orbitRadiusMin, kOrbitRadiusDragSpeed, kMinOrbitRadius, kMaxOrbitRadius)) {
                     cachedJson_["orbitRadiusMin"] = orbitRadiusMin;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float orbitRadiusMax = cachedJson_.value("orbitRadiusMax", 4.0f);
-                if (ImGui::DragFloat("Orbit Radius Max", &orbitRadiusMax, 0.1f, 0.1f, 20.0f)) {
+                float orbitRadiusMax = cachedJson_.value("orbitRadiusMax", kDefaultOrbitRadiusMax);
+                if (ImGui::DragFloat("Orbit Radius Max", &orbitRadiusMax, kOrbitRadiusDragSpeed, kMinOrbitRadius, kMaxOrbitRadius)) {
                     cachedJson_["orbitRadiusMax"] = orbitRadiusMax;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -101,13 +134,13 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
 
             // 編集完了時またはボタン押下時のみファイルへの保存とコンポーネントへの反映を行う
             if (needSave) {
-                if (Irufemi::JsonUtility::SaveToFile(cachedPath_, cachedJson_, 4)) {
+                if (Irufemi::JsonUtility::SaveToFile(cachedPath_, cachedJson_, kJsonIndent)) {
                     // コンポーネント側も即時反映
                     comp->LoadStatusFromJson();
                 }
             }
         } else {
-            ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "JSON File Not Found or Invalid!");
+            ImGui::TextColored(kErrorTextColor, "JSON File Not Found or Invalid!");
         }
     }
 }

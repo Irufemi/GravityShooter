@@ -8,6 +8,60 @@
 #include "Renderer/Font/FontManager.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+
+namespace {
+// パネル位置・レイアウト定数
+constexpr float kContainerPosYRatio = 0.13f;
+const Irufemi::Vector2 kFallbackResolution = {1280.0f, 720.0f};
+constexpr float kMaxPanelWidthRatio = 0.88f;
+constexpr float kMinInnerWidth = 120.0f;
+constexpr float kPanelPadLeft = 24.0f;
+constexpr float kPanelPadRight = 24.0f;
+constexpr float kBottomTextGap = 28.0f;
+constexpr float kInitialTextPadLeft = 22.0f;
+
+// 装飾パーツ寸法・配置
+constexpr float kTopBorderHeight = 2.5f;
+constexpr float kLeftBarWidth = 4.0f;
+constexpr float kSkipFillHeight = 4.0f;
+constexpr float kHeaderTextPosY = -36.0f;
+constexpr float kInstructionTextPosY = -6.0f;
+constexpr float kProgressTextPosY = 26.0f;
+constexpr float kSkipHintOffsetRight = 18.0f;
+constexpr float kSkipHintPosY = 30.0f;
+
+// フォントスケール
+constexpr float kHeaderFontScale = 13.0f;
+constexpr float kInstructionFontScale = 20.0f;
+constexpr float kProgressFontScale = 15.0f;
+constexpr float kSkipHintFontScale = 11.0f;
+
+// 描画順 (SortingOrder)
+constexpr int32_t kPlateSortingOrder = 10;
+constexpr int32_t kBorderSortingOrder = 11;
+constexpr int32_t kSkipFillSortingOrder = 12;
+constexpr int32_t kTextSortingOrder = 15;
+
+// カラー定数
+const Irufemi::Vector4 kPlateColor = {0.02f, 0.04f, 0.08f, 0.80f};
+const Irufemi::Vector4 kBorderColor = {0.25f, 0.90f, 1.00f, 0.95f};
+const Irufemi::Vector4 kSkipFillColor = {1.0f, 0.85f, 0.25f, 0.95f};
+const Irufemi::Vector4 kHeaderTextColor = {0.35f, 0.90f, 1.00f, 0.95f};
+const Irufemi::Vector4 kInstructionTextColor = {0.96f, 0.98f, 1.00f, 1.00f};
+const Irufemi::Vector4 kProgressTextColor = {0.85f, 0.94f, 1.00f, 0.95f};
+const Irufemi::Vector4 kSkipHintTextColor = {0.68f, 0.78f, 0.88f, 0.80f};
+const Irufemi::Vector4 kClearFlashColor = {0.30f, 1.00f, 0.65f, 1.00f};
+const Irufemi::Vector4 kPromptBlinkMinColor = {0.25f, 0.88f, 1.00f, 0.65f};
+const Irufemi::Vector4 kPromptBlinkMaxColor = {1.00f, 1.00f, 1.00f, 1.00f};
+
+// アニメーション・演出パラメータ
+constexpr float kPromptBlinkPulseBase = 0.55f;
+constexpr float kPromptBlinkPulseAmplitude = 0.45f;
+constexpr float kPromptBlinkSpeed = 6.0f;
+constexpr float kClearPunchAmplitude = 0.06f;
+constexpr float kPi = 3.14159265f;
+} // namespace
 
 TutorialHUDComponent* TutorialHUDComponent::GetOrCreate(Irufemi::BaseScene* scene) {
     if (!scene) {
@@ -81,7 +135,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     containerObj_ = gameObject_->shared_from_this();
     const Irufemi::Vector2 res = engine->GetGameResolution();
     if (auto t = containerObj_->GetTransform()) {
-        t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
+        t->SetPosition({res.x * 0.5f, res.y * kContainerPosYRatio, 0.0f});
     }
 
     const float halfW = currentPanelWidth_ * 0.5f;
@@ -97,9 +151,9 @@ void TutorialHUDComponent::EnsureUIElements() {
     plateSprite_ = plateObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
     plateSprite_->SetBaseSize({currentPanelWidth_, kPanelHeight_});
     plateSprite_->SetAnchor({0.5f, 0.5f});
-    plateSprite_->SetColor({0.02f, 0.04f, 0.08f, 0.80f});
+    plateSprite_->SetColor(kPlateColor);
     plateSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    plateSprite_->SetSortingOrder(10);
+    plateSprite_->SetSortingOrder(kPlateSortingOrder);
     plateObj_->Initialize();
 
     // 2. 上部ボーダーライン (TopMost sortingOrder = 11)
@@ -110,11 +164,11 @@ void TutorialHUDComponent::EnsureUIElements() {
         t->SetPosition({0.0f, -halfH, 0.0f});
     }
     topBorderSprite_ = topBorderObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    topBorderSprite_->SetBaseSize({currentPanelWidth_, 2.5f});
+    topBorderSprite_->SetBaseSize({currentPanelWidth_, kTopBorderHeight});
     topBorderSprite_->SetAnchor({0.5f, 0.5f});
-    topBorderSprite_->SetColor({0.25f, 0.90f, 1.00f, 0.95f});
+    topBorderSprite_->SetColor(kBorderColor);
     topBorderSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    topBorderSprite_->SetSortingOrder(11);
+    topBorderSprite_->SetSortingOrder(kBorderSortingOrder);
     topBorderObj_->Initialize();
 
     // 3. 左端アクセントバー (TopMost sortingOrder = 11)
@@ -125,11 +179,11 @@ void TutorialHUDComponent::EnsureUIElements() {
         t->SetPosition({-halfW, 0.0f, 0.0f});
     }
     leftBarSprite_ = leftBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    leftBarSprite_->SetBaseSize({4.0f, kPanelHeight_});
+    leftBarSprite_->SetBaseSize({kLeftBarWidth, kPanelHeight_});
     leftBarSprite_->SetAnchor({0.5f, 0.5f});
-    leftBarSprite_->SetColor({0.25f, 0.90f, 1.00f, 0.95f});
+    leftBarSprite_->SetColor(kBorderColor);
     leftBarSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    leftBarSprite_->SetSortingOrder(11);
+    leftBarSprite_->SetSortingOrder(kBorderSortingOrder);
     leftBarObj_->Initialize();
 
     // 4. スキップ長押し進捗バー（下部）
@@ -137,14 +191,14 @@ void TutorialHUDComponent::EnsureUIElements() {
     scene->AddGameObject(skipFillObj_);
     containerObj_->AddChild(skipFillObj_);
     if (auto t = skipFillObj_->GetTransform()) {
-        t->SetPosition({-halfW, halfH - 2.0f, 0.0f});
+        t->SetPosition({-halfW, halfH - kSkipFillHeight * 0.5f, 0.0f});
     }
     skipFillSprite_ = skipFillObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    skipFillSprite_->SetBaseSize({0.0f, 4.0f});
+    skipFillSprite_->SetBaseSize({0.0f, kSkipFillHeight});
     skipFillSprite_->SetAnchor({0.0f, 0.5f});
-    skipFillSprite_->SetColor({1.0f, 0.85f, 0.25f, 0.95f});
+    skipFillSprite_->SetColor(kSkipFillColor);
     skipFillSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    skipFillSprite_->SetSortingOrder(12);
+    skipFillSprite_->SetSortingOrder(kSkipFillSortingOrder);
     skipFillObj_->Initialize();
 
     // 5. ヘッダーテキスト（ステップ名）
@@ -152,16 +206,16 @@ void TutorialHUDComponent::EnsureUIElements() {
     scene->AddGameObject(headerTextObj_);
     containerObj_->AddChild(headerTextObj_);
     if (auto t = headerTextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 22.0f, -36.0f, 0.0f});
+        t->SetPosition({-halfW + kInitialTextPadLeft, kHeaderTextPosY, 0.0f});
     }
     headerText_ = headerTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     headerText_->SetFontId(fontId_);
     headerText_->SetText(L"// TUTORIAL");
-    headerText_->SetBaseScale(13.0f);
+    headerText_->SetBaseScale(kHeaderFontScale);
     headerText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    headerText_->SetSortingOrder(15);
+    headerText_->SetSortingOrder(kTextSortingOrder);
     headerText_->SetAlignment(Irufemi::TextAlignment::Left);
-    headerText_->SetColor({0.35f, 0.90f, 1.00f, 0.95f});
+    headerText_->SetColor(kHeaderTextColor);
     headerTextObj_->Initialize();
 
     // 6. メイン操作指示テキスト
@@ -169,16 +223,16 @@ void TutorialHUDComponent::EnsureUIElements() {
     scene->AddGameObject(instructionTextObj_);
     containerObj_->AddChild(instructionTextObj_);
     if (auto t = instructionTextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 22.0f, -6.0f, 0.0f});
+        t->SetPosition({-halfW + kInitialTextPadLeft, kInstructionTextPosY, 0.0f});
     }
     instructionText_ = instructionTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     instructionText_->SetFontId(fontId_);
     instructionText_->SetText(L"");
-    instructionText_->SetBaseScale(20.0f);
+    instructionText_->SetBaseScale(kInstructionFontScale);
     instructionText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    instructionText_->SetSortingOrder(15);
+    instructionText_->SetSortingOrder(kTextSortingOrder);
     instructionText_->SetAlignment(Irufemi::TextAlignment::Left);
-    instructionText_->SetColor({0.96f, 0.98f, 1.00f, 1.00f});
+    instructionText_->SetColor(kInstructionTextColor);
     instructionTextObj_->Initialize();
 
     // 7. 進捗インジケータテキスト
@@ -186,16 +240,16 @@ void TutorialHUDComponent::EnsureUIElements() {
     scene->AddGameObject(progressTextObj_);
     containerObj_->AddChild(progressTextObj_);
     if (auto t = progressTextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 22.0f, 26.0f, 0.0f});
+        t->SetPosition({-halfW + kInitialTextPadLeft, kProgressTextPosY, 0.0f});
     }
     progressText_ = progressTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     progressText_->SetFontId(fontId_);
     progressText_->SetText(L"");
-    progressText_->SetBaseScale(15.0f);
+    progressText_->SetBaseScale(kProgressFontScale);
     progressText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    progressText_->SetSortingOrder(15);
+    progressText_->SetSortingOrder(kTextSortingOrder);
     progressText_->SetAlignment(Irufemi::TextAlignment::Left);
-    progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+    progressText_->SetColor(kProgressTextColor);
     progressTextObj_->Initialize();
 
     // 8. スキップ案内（パネル右下）
@@ -203,16 +257,16 @@ void TutorialHUDComponent::EnsureUIElements() {
     scene->AddGameObject(skipHintTextObj_);
     containerObj_->AddChild(skipHintTextObj_);
     if (auto t = skipHintTextObj_->GetTransform()) {
-        t->SetPosition({halfW - 18.0f, 30.0f, 0.0f});
+        t->SetPosition({halfW - kSkipHintOffsetRight, kSkipHintPosY, 0.0f});
     }
     skipHintText_ = skipHintTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     skipHintText_->SetFontId(fontId_);
     skipHintText_->SetText(L"[TAB / BACK 長押し] スキップ");
-    skipHintText_->SetBaseScale(11.0f);
+    skipHintText_->SetBaseScale(kSkipHintFontScale);
     skipHintText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    skipHintText_->SetSortingOrder(15);
+    skipHintText_->SetSortingOrder(kTextSortingOrder);
     skipHintText_->SetAlignment(Irufemi::TextAlignment::Right);
-    skipHintText_->SetColor({0.68f, 0.78f, 0.88f, 0.80f});
+    skipHintText_->SetColor(kSkipHintTextColor);
     skipHintTextObj_->Initialize();
 
     isElementsCreated_ = true;
@@ -232,7 +286,7 @@ void TutorialHUDComponent::SetStepInfo(const std::wstring& header, const std::ws
     }
     if (progressText_) {
         progressText_->SetText(progress);
-        progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+        progressText_->SetColor(kProgressTextColor);
         progressText_->SyncRenderState();
     }
     UpdateDynamicLayout();
@@ -244,7 +298,7 @@ void TutorialHUDComponent::TriggerStepClearFlash(const std::wstring& clearMessag
     isPromptBlinking_ = false;
     if (progressText_) {
         progressText_->SetText(clearMessage);
-        progressText_->SetColor({0.30f, 1.00f, 0.65f, 1.00f});
+        progressText_->SetColor(kClearFlashColor);
         progressText_->SyncRenderState();
     }
     UpdateDynamicLayout();
@@ -257,14 +311,14 @@ void TutorialHUDComponent::SetPromptBlink(bool enabled) {
     isPromptBlinking_ = enabled;
     promptBlinkTimer_ = 0.0f;
     if (!enabled && progressText_ && clearFlashTimer_ <= 0.0f) {
-        progressText_->SetColor({0.85f, 0.94f, 1.00f, 0.95f});
+        progressText_->SetColor(kProgressTextColor);
     }
 }
 
 void TutorialHUDComponent::SetSkipProgress(float progress) {
     skipProgress_ = std::clamp(progress, 0.0f, 1.0f);
     if (skipFillSprite_) {
-        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, 4.0f});
+        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, kSkipFillHeight});
     }
 }
 
@@ -291,7 +345,7 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
         return;
     }
     auto engine = GetEngine();
-    const Irufemi::Vector2 res = engine ? engine->GetGameResolution() : Irufemi::Vector2{1280.0f, 720.0f};
+    const Irufemi::Vector2 res = engine ? engine->GetGameResolution() : kFallbackResolution;
 
     auto measureWidth = [](const Irufemi::TextRendererComponent* text) -> float {
         if (!text) {
@@ -302,29 +356,25 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
         return (std::max)(0.0f, maxB.x - minB.x);
     };
 
-    constexpr float kPadLeft = 24.0f;
-    constexpr float kPadRight = 24.0f;
-    constexpr float kBottomGap = 28.0f;
-
     const float headerW = measureWidth(headerText_);
     const float instructionW = measureWidth(instructionText_);
     const float progressW = measureWidth(progressText_);
     const float skipW = isSkipHintVisible_ ? measureWidth(skipHintText_) : 0.0f;
-    const float bottomW = isSkipHintVisible_ ? (progressW + skipW + kBottomGap) : progressW;
+    const float bottomW = isSkipHintVisible_ ? (progressW + skipW + kBottomTextGap) : progressW;
 
     const float requiredInnerW = (std::max)({headerW, instructionW, bottomW});
-    const float maxPanelW = (std::max)(kMinPanelWidth_, res.x * 0.88f);
-    currentPanelWidth_ = std::clamp(requiredInnerW + kPadLeft + kPadRight, kMinPanelWidth_, maxPanelW);
+    const float maxPanelW = (std::max)(kMinPanelWidth_, res.x * kMaxPanelWidthRatio);
+    currentPanelWidth_ = std::clamp(requiredInnerW + kPanelPadLeft + kPanelPadRight, kMinPanelWidth_, maxPanelW);
 
     const float halfW = currentPanelWidth_ * 0.5f;
     const float halfH = kPanelHeight_ * 0.5f;
-    const float maxInnerW = (std::max)(120.0f, currentPanelWidth_ - (kPadLeft + kPadRight));
+    const float maxInnerW = (std::max)(kMinInnerWidth, currentPanelWidth_ - (kPanelPadLeft + kPanelPadRight));
 
     if (plateSprite_) {
         plateSprite_->SetBaseSize({currentPanelWidth_, kPanelHeight_});
     }
     if (topBorderSprite_) {
-        topBorderSprite_->SetBaseSize({currentPanelWidth_, 2.5f});
+        topBorderSprite_->SetBaseSize({currentPanelWidth_, kTopBorderHeight});
     }
     if (leftBarObj_) {
         if (auto t = leftBarObj_->GetTransform()) {
@@ -333,11 +383,11 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
     }
     if (skipFillObj_) {
         if (auto t = skipFillObj_->GetTransform()) {
-            t->SetPosition({-halfW, halfH - 2.0f, 0.0f});
+            t->SetPosition({-halfW, halfH - kSkipFillHeight * 0.5f, 0.0f});
         }
     }
     if (skipFillSprite_) {
-        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, 4.0f});
+        skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, kSkipFillHeight});
     }
 
     auto fitAndPlaceLeft = [&](const std::shared_ptr<Irufemi::GameObject>& obj, float textW, float yPos, float availW) {
@@ -345,21 +395,21 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
             return;
         }
         if (auto t = obj->GetTransform()) {
-            t->SetPosition({-halfW + kPadLeft, yPos, 0.0f});
+            t->SetPosition({-halfW + kPanelPadLeft, yPos, 0.0f});
             float s = (textW > availW && textW > 1.0f) ? (availW / textW) : 1.0f;
             t->SetScale({s, s, 1.0f});
         }
     };
 
-    fitAndPlaceLeft(headerTextObj_, headerW, -36.0f, maxInnerW);
-    fitAndPlaceLeft(instructionTextObj_, instructionW, -6.0f, maxInnerW);
+    fitAndPlaceLeft(headerTextObj_, headerW, kHeaderTextPosY, maxInnerW);
+    fitAndPlaceLeft(instructionTextObj_, instructionW, kInstructionTextPosY, maxInnerW);
 
-    const float maxProgressW = isSkipHintVisible_ ? (std::max)(120.0f, maxInnerW - skipW - kBottomGap) : maxInnerW;
-    fitAndPlaceLeft(progressTextObj_, progressW, 26.0f, maxProgressW);
+    const float maxProgressW = isSkipHintVisible_ ? (std::max)(kMinInnerWidth, maxInnerW - skipW - kBottomTextGap) : maxInnerW;
+    fitAndPlaceLeft(progressTextObj_, progressW, kProgressTextPosY, maxProgressW);
 
     if (skipHintTextObj_) {
         if (auto t = skipHintTextObj_->GetTransform()) {
-            t->SetPosition({halfW - 18.0f, 30.0f, 0.0f});
+            t->SetPosition({halfW - kSkipHintOffsetRight, kSkipHintPosY, 0.0f});
         }
     }
 }
@@ -381,7 +431,7 @@ void TutorialHUDComponent::Update() {
     const Irufemi::Vector2 res = engine->GetGameResolution();
     if (containerObj_) {
         if (auto t = containerObj_->GetTransform()) {
-            t->SetPosition({res.x * 0.5f, res.y * 0.13f, 0.0f});
+            t->SetPosition({res.x * 0.5f, res.y * kContainerPosYRatio, 0.0f});
         }
     }
     if (isVisible_) {
@@ -392,22 +442,22 @@ void TutorialHUDComponent::Update() {
     float dt = engine->GetRealDeltaTime();
     if (isPromptBlinking_ && clearFlashTimer_ <= 0.0f && progressText_) {
         promptBlinkTimer_ += dt;
-        float pulse = 0.55f + 0.45f * std::sin(promptBlinkTimer_ * 6.0f);
+        float pulse = kPromptBlinkPulseBase + kPromptBlinkPulseAmplitude * std::sin(promptBlinkTimer_ * kPromptBlinkSpeed);
         progressText_->SetColor({
-            std::lerp(0.25f, 1.00f, pulse),
-            std::lerp(0.88f, 1.00f, pulse),
-            1.00f,
-            std::lerp(0.65f, 1.00f, pulse),
+            std::lerp(kPromptBlinkMinColor.x, kPromptBlinkMaxColor.x, pulse),
+            std::lerp(kPromptBlinkMinColor.y, kPromptBlinkMaxColor.y, pulse),
+            kPromptBlinkMaxColor.z,
+            std::lerp(kPromptBlinkMinColor.w, kPromptBlinkMaxColor.w, pulse),
         });
     }
     if (clearFlashTimer_ > 0.0f) {
         clearFlashTimer_ = (std::max)(0.0f, clearFlashTimer_ - dt);
         float rate = clearFlashTimer_ / kClearFlashDuration_;
         Irufemi::Vector4 borderCol = {
-            std::lerp(0.25f, 0.30f, rate),
-            std::lerp(0.90f, 1.00f, rate),
-            std::lerp(1.00f, 0.65f, rate),
-            0.95f,
+            std::lerp(kBorderColor.x, kClearFlashColor.x, rate),
+            std::lerp(kBorderColor.y, kClearFlashColor.y, rate),
+            std::lerp(kBorderColor.z, kClearFlashColor.z, rate),
+            kBorderColor.w,
         };
         if (topBorderSprite_) {
             topBorderSprite_->SetColor(borderCol);
@@ -416,7 +466,7 @@ void TutorialHUDComponent::Update() {
             leftBarSprite_->SetColor(borderCol);
         }
         if (containerObj_) {
-            float punch = 1.0f + 0.06f * std::sin(rate * 3.14159265f);
+            float punch = 1.0f + kClearPunchAmplitude * std::sin(rate * kPi);
             if (auto t = containerObj_->GetTransform()) {
                 t->SetScale({punch, punch, 1.0f});
             }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Combat/IDamageable.h"
 #include "Combat/IShieldHolder.h"
 #include "Core/Math/Vector2.h"
@@ -67,14 +68,14 @@ public:
     }
 
     void TakeDamage(float damage) override;
-    void TakeDamage(int damage);
+    void TakeDamage(int32_t damage);
 
     /**
      * @brief 指定枚数の瓦礫シールドを自機周囲へ展開する
      * @param count シールド枚数
      * @param radius 公転半径 (m)
      */
-    void DeployShields(int count, float radius = 3.5f);
+    void DeployShields(int32_t count, float radius = 3.5f);
 
     /**
      * @brief 保持中の全シールドを安全に解放する（死亡・離脱・プール返却時のクリーンアップ）
@@ -386,14 +387,14 @@ private:
     Irufemi::ConstantBuffer<Irufemi::AOEParams> aoeParamsBuffer_;
     Irufemi::AOEParams aoeParamsData_{};
 
-    int behaviorType_ = 0; //!< 戦術行動タイプ (0: Standard, 1: DiveBomber, 2: PredictiveSniper)
+    int32_t behaviorType_ = 0; //!< 戦術行動タイプ (0: Standard, 1: DiveBomber, 2: PredictiveSniper)
     std::unique_ptr<IEnemyAttackStrategy> attackStrategy_ = nullptr; //!< 攻撃戦略（Strategy Pattern）
     std::unique_ptr<IRailShooterEnemyState> currentState_ = nullptr; //!< 現在のAIステート（State Pattern）
     float combatDuration_ = 7.5f;                                    //!< 滞空交戦の制限時間（秒）
     float shootInterval_ = 1.8f;                                     //!< 射撃インターバル（秒）
     float shootTimer_ = 0.6f;                                        //!< 射撃タイマー
     float targetDistance_ = 65.0f;                                   //!< 自機前方との維持距離
-    int bodyDamage_ = 20;                                            //!< 体当たり衝突ダメージ
+    int32_t bodyDamage_ = 20;                                            //!< 体当たり衝突ダメージ
     float bulletScale_ = 0.3f;                                       //!< 敵弾のスケール・コライダー半径
     float bulletSpeed_ = 32.0f;                                      //!< 敵弾の飛翔速度
 
@@ -405,7 +406,7 @@ private:
     float spawnProgress_ = 0.5f; //!< プレイヤーがどの進行度に達したらアクティブになるか (0.0 ~ 1.0)
     bool isActive_ = false;      //!< 現在活動中かどうか
     float speed_ = 15.0f;        //!< 敵の進入・離脱速度
-    int hp_ = 100;               //!< 耐久力
+    int32_t hp_ = 100;               //!< 耐久力
 
     std::function<void(Irufemi::GameObject*)> onDeathCallback_;
     EnemyDespawnListener onDespawnListener_; //!< 退場理由付きライフサイクルリスナー
@@ -417,7 +418,7 @@ private:
     bool hasCachedOriginalOutline_ = false;                            //!< 初期アウトライン色のキャッシュ完了フラグ
 
     // 周囲瓦礫シールド（IShieldHolder）
-    int shieldCount_ = 0;                                     //!< 展開予定シールド枚数
+    int32_t shieldCount_ = 0;                                     //!< 展開予定シールド枚数
     float shieldRadius_ = 3.5f;                               //!< シールド公転半径 (m)
     std::vector<std::weak_ptr<Irufemi::GameObject>> shields_; //!< 展開中シールドの弱参照リスト
     bool hasNotifiedShieldEncounter_ = false;                 //!< 初回シールド遭遇演出の通知済みフラグ

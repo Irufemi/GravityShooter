@@ -462,7 +462,7 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Irufemi::CVarSystem::Load("resources/settings_local.json"); // ユーザーの変更済みローカル設定（上書き）
 
     Irufemi::CVarSystem::SetOnChangeCallback("r.DisplayMode", [this]() {
-        int mode = Irufemi::CVarSystem::GetInt("r.DisplayMode");
+        int32_t mode = Irufemi::CVarSystem::GetInt("r.DisplayMode");
         this->SetDisplayMode(static_cast<DisplayMode>(mode));
     });
 
@@ -1333,7 +1333,7 @@ void IrufemiEngine::SetDisplayMode(DisplayMode mode) {
 void IrufemiEngine::ToggleDisplayMode() {
     DisplayMode currentMode = (winApp_ ? winApp_->GetDisplayMode() : DisplayMode::Windowed);
     DisplayMode nextMode = (currentMode == DisplayMode::Windowed) ? DisplayMode::Borderless : DisplayMode::Windowed;
-    Irufemi::CVarSystem::SetInt("r.DisplayMode", static_cast<int>(nextMode));
+    Irufemi::CVarSystem::SetInt("r.DisplayMode", static_cast<int32_t>(nextMode));
     if (winApp_ && winApp_->GetDisplayMode() != nextMode) {
         winApp_->SetDisplayMode(nextMode);
     }

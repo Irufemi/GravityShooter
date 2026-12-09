@@ -1,4 +1,5 @@
 #include "Combat/DroneManagerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
 #include "Renderer/Object/Batch/ModelBatch.h"
@@ -49,7 +50,7 @@ void DroneManagerComponent::Update() {
 
     batchRenderer_->ClearInstances();
 
-    activeDroneCount_ = static_cast<int>(activeDrones_.size());
+    activeDroneCount_ = static_cast<int32_t>(activeDrones_.size());
     if (activeDrones_.empty()) {
         return;
     }
@@ -204,7 +205,7 @@ void DroneManagerComponent::Update() {
 
         ++i;
     }
-    activeDroneCount_ = static_cast<int>(activeDrones_.size());
+    activeDroneCount_ = static_cast<int32_t>(activeDrones_.size());
 }
 
 void DroneManagerComponent::OnRegisterProperties() {
@@ -273,7 +274,7 @@ void DroneManagerComponent::WarmupPool() {
     }
 }
 
-void DroneManagerComponent::DeployDrones(std::weak_ptr<Irufemi::GameObject> boss, int count,
+void DroneManagerComponent::DeployDrones(std::weak_ptr<Irufemi::GameObject> boss, int32_t count,
                                          BossBulletManagerComponent* bulletMgr) {
     if (count <= 0) {
         return;
@@ -291,7 +292,7 @@ void DroneManagerComponent::DeployDrones(std::weak_ptr<Irufemi::GameObject> boss
 
     float angleStep = (Irufemi::Math::PI * 2.0f) / count;
 
-    for (int i = 0; i < count; ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         auto handle = dronePool_->Acquire();
         if (handle.IsValid()) {
             std::shared_ptr<Irufemi::GameObject> droneObj = dronePool_->Resolve(handle);

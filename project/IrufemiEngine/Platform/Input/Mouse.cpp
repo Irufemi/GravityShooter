@@ -1,4 +1,5 @@
 #include "Platform/Input/Mouse.h"
+#include <cstdint>
 #include "Core/Math/Math.h"
 #include "Core/Utility/Log.h"
 #include <iostream>
@@ -139,16 +140,16 @@ void Mouse::SetLocked(bool locked) {
 }
 
 bool Mouse::IsButtonDown(Button button) const {
-    return currentButtons_[static_cast<int>(button)];
+    return currentButtons_[static_cast<int32_t>(button)];
 }
 
 bool Mouse::IsButtonPressed(Button button) const {
-    int index = static_cast<int>(button);
+    int32_t index = static_cast<int32_t>(button);
     return currentButtons_[index] && !prevButtons_[index];
 }
 
 bool Mouse::IsButtonReleased(Button button) const {
-    int index = static_cast<int>(button);
+    int32_t index = static_cast<int32_t>(button);
     return !currentButtons_[index] && prevButtons_[index];
 }
 

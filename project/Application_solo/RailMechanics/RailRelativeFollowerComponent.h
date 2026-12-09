@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector3.h"
 #include <string>
 #include <memory>
@@ -49,7 +50,7 @@ public:
         localOffset_.y = offsetY;
     }
 
-    static constexpr int kSearchRetryInterval = 30;        ///< ターゲット検索リトライ間隔 (フレーム数)
+    static constexpr int32_t kSearchRetryInterval = 30;        ///< ターゲット検索リトライ間隔 (フレーム数)
     static constexpr float kDefaultDistanceOffset = 80.0f; ///< ターゲット前方の基準オフセット距離 (m)
 
 private:
@@ -60,5 +61,5 @@ private:
     std::weak_ptr<Irufemi::GameObject> targetObject_;
     SplineFollowerComponent* targetFollower_ = nullptr;
     Irufemi::SplineComponent* cachedPath_ = nullptr; ///< ターゲットが乗っているレール（スプライン）
-    int retryCounter_ = 0;                           ///< シーン検索リトライ用カウンター
+    int32_t retryCounter_ = 0;                           ///< シーン検索リトライ用カウンター
 };

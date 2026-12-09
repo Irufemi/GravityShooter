@@ -1,4 +1,5 @@
 #include "Player/PlayerHealthComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/Collider/ColliderComponent.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
@@ -22,7 +23,7 @@ void PlayerHealthComponent::LoadStatusFromJson() {
     }
 
     if (j.contains("maxHp")) {
-        maxHp_ = j["maxHp"].get<int>();
+        maxHp_ = j["maxHp"].get<int32_t>();
         hp_ = maxHp_;
     }
 }
@@ -119,7 +120,7 @@ void PlayerHealthComponent::Update() {
                 hasCachedNormalOutline_ = true;
             }
             // 0.1秒周期で警告レッドと通常シアンを交互に切り替え
-            bool blinkState = static_cast<int>(invincibilityTimer_ * 10.0f) % 2 == 0;
+            bool blinkState = static_cast<int32_t>(invincibilityTimer_ * 10.0f) % 2 == 0;
             auto params = effectMask_->GetCustomParams();
             params.color1 = blinkState ? warningOutlineColor_ : normalOutlineColor_;
             effectMask_->SetCustomParams(params);
@@ -144,7 +145,7 @@ void PlayerHealthComponent::GrantEvasionInvincibility(float duration) {
     evasionInvincibilityTimer_ = (std::max)(evasionInvincibilityTimer_, duration);
 }
 
-void PlayerHealthComponent::TakeDamage(int damage) {
+void PlayerHealthComponent::TakeDamage(int32_t damage) {
     if (isDead_) {
         return;
     }

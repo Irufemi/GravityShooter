@@ -1,4 +1,5 @@
 #include "Framework/Component/Camera/CameraShakeComponent.h"
+#include <cstdint>
 #include "Framework/Component/Camera/CameraComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Core/System/IrufemiEngine.h"
@@ -31,7 +32,7 @@ void CameraShakeComponent::OnAwake() {
     }
 }
 
-void CameraShakeComponent::PlayShake(float intensity, int durationFrames, float frequency) {
+void CameraShakeComponent::PlayShake(float intensity, int32_t durationFrames, float frequency) {
     // 60FPS基準で秒に変換
     float durationSeconds = durationFrames / 60.0f;
     PlayShakeSeconds(intensity, durationSeconds, frequency);

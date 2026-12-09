@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Utility/ObjectPool.h"
 #include "Core/Math/Vector3.h"
 #include <memory>
@@ -19,7 +20,7 @@ class ModelBatchRendererComponent;
  * @brief 仮想オブジェクトのデータ
  */
 struct VirtualInstance {
-    int id = -1;
+    int32_t id = -1;
     Irufemi::Vector3 position = {0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 rotation = {0.0f, 0.0f, 0.0f};
     Irufemi::Vector3 scale = {1.0f, 1.0f, 1.0f};
@@ -71,7 +72,7 @@ public:
      * @param maxVirtualInstances 仮想インスタンスの最大予約数
      * @param factory GameObjectを生成するファクトリ関数
      */
-    void Setup(int poolSize, int maxVirtualInstances, std::function<std::shared_ptr<GameObject>()> factory);
+    void Setup(int32_t poolSize, int32_t maxVirtualInstances, std::function<std::shared_ptr<GameObject>()> factory);
 
     /**
      * @brief 内部ObjectPoolの未生成スロットを指定個数だけ事前生成（プリウォーム）する
@@ -86,24 +87,24 @@ public:
      * @brief 仮想インスタンスを追加する
      * @return 割り当てられたID
      */
-    int AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot = {0, 0, 0},
+    int32_t AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot = {0, 0, 0},
                            const Irufemi::Vector3& scale = {1, 1, 1});
 
     /**
      * @brief 仮想インスタンスを論理削除する
      */
-    void RemoveVirtualInstance(int id);
+    void RemoveVirtualInstance(int32_t id);
 
     /**
      * @brief 仮想インスタンスをGameObjectに昇格させる
      * @return 昇格した実体（プールが枯渇した場合はnullptr）
      */
-    std::shared_ptr<GameObject> Promote(int id);
+    std::shared_ptr<GameObject> Promote(int32_t id);
 
     /**
      * @brief GameObjectを仮想インスタンスに降格させ、プールに返却する
      */
-    void Demote(int id);
+    void Demote(int32_t id);
 
     /**
      * @brief データ配列（密配列・連続メモリ）を取得（読み取り専用）
@@ -115,7 +116,7 @@ public:
     /**
      * @brief データ配列（密配列・連続メモリ）を取得（変更可能）
      */
-    std::vector<VirtualInstance>& GetDenseInstancesMutable() {
+    std::vector<VirtualInstance>& EditDenseInstances() {
         return dense_;
     }
 
@@ -136,9 +137,9 @@ public:
      * @param[in] virtualId 仮想ID
      * @return インスタンスポインタ
      */
-    const VirtualInstance* GetInstance(int virtualId) const {
-        int index = GetSparseIndex(virtualId);
-        if (index >= 0 && index < static_cast<int>(dense_.size())) {
+    const VirtualInstance* GetInstance(int32_t virtualId) const {
+        int32_t index = GetSparseIndex(virtualId);
+        if (index >= 0 && index < static_cast<int32_t>(dense_.size())) {
             return &dense_[index];
         }
         return nullptr;
@@ -149,7 +150,7 @@ public:
      * @param[in] virtualId 仮想ID
      * @return インスタンスポインタ
      */
-    VirtualInstance* GetInstance(int virtualId) {
+    VirtualInstance* GetInstance(int32_t virtualId) {
         return const_cast<VirtualInstance*>(std::as_const(*this).GetInstance(virtualId));
     }
 
@@ -161,21 +162,21 @@ public:
     /**
      * @brief 現在アクティブな自インスタンスの総数を取得する
      */
-    int GetActiveInstanceCount() const {
-        return static_cast<int>(dense_.size());
+    int32_t GetActiveInstanceCount() const {
+        return static_cast<int32_t>(dense_.size());
     }
 
     /**
      * @brief 仮想インスタンスの最大予約数を取得する
      */
-    int GetMaxVirtualInstances() const {
+    int32_t GetMaxVirtualInstances() const {
         return maxVirtualInstances_;
     }
 
     /**
      * @brief 実体化用オブジェクトプールの最大サイズを取得する
      */
-    int GetMaxPoolSize() const {
+    int32_t GetMaxPoolSize() const {
         return maxPoolSize_;
     }
 
@@ -189,14 +190,14 @@ public:
     /**
      * @brief 現在アクティブな全ての仮想インスタンスの総数を取得する
      */
-    static int GetTotalActiveVirtualInstances();
+    static int32_t GetTotalActiveVirtualInstances();
 
 private:
     /**
      * @brief 仮想IDから密配列のインデックスを取得（内部ヘルパー）
      */
-    int GetSparseIndex(int virtualId) const {
-        if (virtualId >= 0 && virtualId < static_cast<int>(sparse_.size())) {
+    int32_t GetSparseIndex(int32_t virtualId) const {
+        if (virtualId >= 0 && virtualId < static_cast<int32_t>(sparse_.size())) {
             return sparse_[virtualId];
         }
         return -1;
@@ -210,13 +211,13 @@ private:
     // --- 内部データ構造 ---
     static std::vector<VirtualEntityManagerComponent*> instances_;
     std::vector<VirtualInstance> dense_;
-    std::vector<int> sparse_;
-    std::queue<int> freeIds_;
-    int activeInstanceCount_ = 0;
-    int maxVirtualInstances_ = 0;
+    std::vector<int32_t> sparse_;
+    std::queue<int32_t> freeIds_;
+    int32_t activeInstanceCount_ = 0;
+    int32_t maxVirtualInstances_ = 0;
 
     std::unique_ptr<Irufemi::ObjectPool<GameObject>> pool_;
-    int maxPoolSize_ = 0;
+    int32_t maxPoolSize_ = 0;
 
     ModelBatchRendererComponent* batchRenderer_ = nullptr;
     std::unordered_map<GameObject*, Irufemi::ObjectPool<GameObject>::Handle> activeHandles_;

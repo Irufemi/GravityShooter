@@ -5,6 +5,10 @@
 
 namespace Irufemi {
 
+namespace {
+PrimitiveManager* sPrimitiveManager = nullptr;
+} // namespace
+
 // --- TransformComponent ---
 
 void PrimitiveTransform::UpdateTransform(Object3DResource* resource, const Camera& camera) {
@@ -23,11 +27,15 @@ void PrimitiveTransform::UpdateTransform(Object3DResource* resource, const Camer
 
 // --- MeshComponent ---
 
+void MeshDesc::SetPrimitiveManager(PrimitiveManager* pm) {
+    sPrimitiveManager = pm;
+}
+
 void MeshDesc::ChangeMesh(Irufemi::PrimitiveType newType) {
     type = newType;
 
     // PrimitiveManager から標準リソースを取得
-    const auto& primitiveResource = primitiveManager_->GetStandardResource(type);
+    const auto& primitiveResource = sPrimitiveManager->GetStandardResource(type);
 
     bool isNewResource = false;
     if (!resource) {
@@ -56,7 +64,7 @@ void MeshDesc::ChangeMesh(const PrimitiveData& data) {
 
     // 動的にリソースを生成し、自身で所有権を持つ
     PrimitiveResource customResource;
-    primitiveManager_->CreateGPUResource(data, customResource);
+    sPrimitiveManager->CreateGPUResource(data, customResource);
 
     resource->SetVertexResource(customResource.vertexResource);
     resource->SetIndexResource(customResource.indexResource);

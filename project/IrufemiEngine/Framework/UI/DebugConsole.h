@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
 #include <vector>
 #include <deque>
 
@@ -51,7 +52,7 @@ private:
     char inputBuffer_[256] = "";
     std::deque<std::string> logHistory_;
     std::vector<std::string> commandHistory_;
-    int historyPos_ = -1;
+    int32_t historyPos_ = -1;
     bool scrollToBottom_ = false;
     bool reclaimFocus_ = false;
 

@@ -17,7 +17,7 @@ void GlitchEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) {
     if (!ppm) {
         return;
     }
-    auto& params = ppm->GetGlitchParams();
+    auto& params = ppm->EditGlitchParams();
     params.intensity = Lerp(baseParams_.intensity, targetParams_.intensity, t);
     params.edgeMaskStrength = targetParams_.edgeMaskStrength;
     params.probability = targetParams_.probability;
@@ -34,7 +34,7 @@ void GlitchEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) {
 
 void GlitchEffectDriver::RestoreBaseParams(PostProcessManager* ppm) {
     if (ppm) {
-        ppm->GetGlitchParams() = baseParams_;
+        ppm->EditGlitchParams() = baseParams_;
     }
 }
 
@@ -126,7 +126,7 @@ void VignetteEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) 
     if (!ppm) {
         return;
     }
-    auto& params = ppm->GetVignetteParams();
+    auto& params = ppm->EditVignetteParams();
     params.radius = Lerp(baseParams_.radius, targetParams_.radius, t);
     params.softness = Lerp(baseParams_.softness, targetParams_.softness, t);
     params.color = Lerp(baseParams_.color, targetParams_.color, t);
@@ -134,7 +134,7 @@ void VignetteEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) 
 
 void VignetteEffectDriver::RestoreBaseParams(PostProcessManager* ppm) {
     if (ppm) {
-        ppm->GetVignetteParams() = baseParams_;
+        ppm->EditVignetteParams() = baseParams_;
     }
 }
 
@@ -185,13 +185,13 @@ void ChromaticAberrationEffectDriver::ApplyInterpolation(PostProcessManager* ppm
     if (!ppm) {
         return;
     }
-    auto& params = ppm->GetChromaticAberrationParams();
+    auto& params = ppm->EditChromaticAberrationParams();
     params.intensity = Lerp(baseParams_.intensity, targetParams_.intensity, t);
 }
 
 void ChromaticAberrationEffectDriver::RestoreBaseParams(PostProcessManager* ppm) {
     if (ppm) {
-        ppm->GetChromaticAberrationParams() = baseParams_;
+        ppm->EditChromaticAberrationParams() = baseParams_;
     }
 }
 
@@ -230,7 +230,7 @@ void RadialBlurEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t
     if (!ppm) {
         return;
     }
-    auto& params = ppm->GetRadialBlurParams();
+    auto& params = ppm->EditRadialBlurParams();
     params.blurWidth = Lerp(baseParams_.blurWidth, targetParams_.blurWidth, t);
     params.center = Lerp(baseParams_.center, targetParams_.center, t);
     params.numSamples = targetParams_.numSamples;
@@ -238,7 +238,7 @@ void RadialBlurEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t
 
 void RadialBlurEffectDriver::RestoreBaseParams(PostProcessManager* ppm) {
     if (ppm) {
-        ppm->GetRadialBlurParams() = baseParams_;
+        ppm->EditRadialBlurParams() = baseParams_;
     }
 }
 

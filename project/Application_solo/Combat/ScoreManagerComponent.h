@@ -119,7 +119,7 @@ private:
     int32_t guardBonusScore_ = 50;
     int32_t damagePenaltyScore_ = 500;
     float bossCoreDamageMultiplier_ = 10.0f;
-    std::vector<int> multiKillScores_ = {100, 300, 700, 1500, 3500};
+    std::vector<int32_t> multiKillScores_ = {100, 300, 700, 1500, 3500};
 
     CombatPopupData currentPopup_{};
     CenterBannerData centerBanner_{};

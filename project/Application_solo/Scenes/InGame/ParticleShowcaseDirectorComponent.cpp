@@ -1,4 +1,5 @@
 #include "Scenes/InGame/ParticleShowcaseDirectorComponent.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
@@ -433,12 +434,12 @@ void ParticleShowcaseDirectorComponent::SpawnDemonstrationEnemy(const std::strin
     }
 }
 
-void ParticleShowcaseDirectorComponent::PullDebrisToCount(int desiredCount) {
+void ParticleShowcaseDirectorComponent::PullDebrisToCount(int32_t desiredCount) {
     if (!gravityComp_) {
         return;
     }
-    int current = gravityComp_->GetOrbitingDebrisCount();
-    for (int i = current; i < desiredCount; ++i) {
+    int32_t current = gravityComp_->GetOrbitingDebrisCount();
+    for (int32_t i = current; i < desiredCount; ++i) {
         gravityComp_->ExecutePullAction();
     }
 }

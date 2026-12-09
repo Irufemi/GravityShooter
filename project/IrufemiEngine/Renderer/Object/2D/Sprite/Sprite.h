@@ -83,7 +83,7 @@ private:
 
     bool isRotateY_ = true;
 
-    int selectedTextureIndex_ = 0;
+    int32_t selectedTextureIndex_ = 0;
 
     // インスタンス依存ポインタ（優先）
     TextureManager* instTextureManager_ = nullptr;
@@ -257,7 +257,7 @@ public: // メンバ関数
      */
     void SetPosition(float x, float y, float z = 0.0f) {
         if (resource_) {
-            resource_->GetTransform().translate = {x, y, z};
+            resource_->EditTransform().translate = {x, y, z};
         }
         isDirty_ = true;
     }
@@ -267,7 +267,7 @@ public: // メンバ関数
      */
     void SetRotation(float rotate) {
         if (resource_) {
-            resource_->GetTransform().rotate = Irufemi::Vector3{0.0f, 0.0f, rotate};
+            resource_->EditTransform().rotate = Irufemi::Vector3{0.0f, 0.0f, rotate};
         }
         isDirty_ = true;
     }
@@ -314,7 +314,7 @@ public: // メンバ関数
      * @param[in] autoResize trueならスプライト自体のサイズも切り出しサイズに合わせる
      * @return 成功なら true
      */
-    bool SetTextureRectPixels(int x, int y, int w, int h, bool autoResize = false);
+    bool SetTextureRectPixels(int32_t x, int32_t y, int32_t w, int32_t h, bool autoResize = false);
 
     /**
      * @brief 切り出し指定を解除し、テクスチャ全体を表示するように戻す
@@ -364,13 +364,13 @@ public: // メンバ関数
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を設定する
      */
-    void SetSortingOrder(int order) {
+    void SetSortingOrder(int32_t order) {
         sortingOrder_ = order;
     }
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を取得する
      */
-    int GetSortingOrder() const {
+    int32_t GetSortingOrder() const {
         return sortingOrder_;
     }
 
@@ -461,7 +461,7 @@ private:
     bool isDirty_ = true;
     bool isTopMost_ = false; // 最前面UIフラグ
     UILayer layer_ = UILayer::GameHUD;
-    int sortingOrder_ = 0;
+    int32_t sortingOrder_ = 0;
     float uiScale_ = 1.0f; // UIスケール
     Matrix4x4 lastViewMatrix_ = {};
     Matrix4x4 lastProjectionMatrix_ = {};

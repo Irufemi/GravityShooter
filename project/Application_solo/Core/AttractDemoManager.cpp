@@ -26,10 +26,70 @@
 #include "Player/PlayerDamageVisualizerComponent.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 using namespace Irufemi;
 
 namespace {
+// 初期カーソル・ボタン・スイープデフォルト座標
+const Irufemi::Vector2 kInitialSweepStartPos = {640.0f, 650.0f};
+const Irufemi::Vector2 kDefaultStartButtonPos = {640.0f, 420.0f};
+const Irufemi::Vector2 kDefaultHowToPlayButtonPos = {640.0f, 490.0f};
+const Irufemi::Vector2 kDefaultOptionsButtonPos = {640.0f, 560.0f};
+const Irufemi::Vector2 kDefaultSweepRightPos = {820.0f, 310.0f};
+constexpr float kDebrisSweepOffsetX = 40.0f;
+
+// タイトルデモタイムライン・遷移時間
+constexpr float kTitleFadeTransitionDuration = 0.3f;
+constexpr float kLaunchCancelFadeDuration = 0.2f;
+constexpr float kTransitionShowcaseLaunchDelay = 3.00f;
+constexpr float kShowcaseLaunchDelay = 1.50f;
+constexpr float kSweepRightEndTime = 1.40f;
+constexpr float kSweepCrossEndTime = 2.80f;
+constexpr float kSweepSegmentDuration = 1.40f;
+constexpr float kDemoPulseTriggerRatio = 0.45f;
+constexpr float kParticleSweepToStartDuration = 1.20f;
+constexpr float kParticleSweepToStartEndTime = 4.00f;
+constexpr float kParticleStartHoverEndTime = 4.70f;
+constexpr float kAttractSweepToHowToEndTime = 4.20f;
+constexpr float kAttractHowToHoverEndTime = 5.60f;
+constexpr float kAttractMoveToOptionsDuration = 0.50f;
+constexpr float kAttractOptionsHoverEndTime = 7.00f;
+constexpr float kAttractMoveToStartDuration = 0.60f;
+constexpr float kAttractStartApproachEndTime = 8.00f;
+constexpr float kAttractStartHoverEndTime = 8.60f;
+
+// インゲーム・リザルトデモ制御パラメータ
+constexpr int32_t kInstantKillDamage = 99999;
+constexpr float kBossInstantKillDamage = 99999.0f;
+constexpr float kInGameSkipEnableDelay = 0.30f;
+constexpr float kFallbackIntroCompleteDelay = 3.0f;
+constexpr float kGameOverShowcaseKillDelay = 1.50f;
+constexpr float kInGameReturnTransitionDuration = 0.65f;
+constexpr float kSkipReturnTransitionDuration = 0.35f;
+const Irufemi::Vector4 kGravityTransitionColor = {0.005f, 0.015f, 0.035f, 1.0f};
+constexpr float kResultClearWaitDuration = 4.00f;
+constexpr float kResultGameOverWaitDuration = 1.80f;
+constexpr float kResultParticleGameOverWaitDuration = 2.00f;
+constexpr float kResultBgmFadeDuration = 0.75f;
+constexpr float kResultTransitionDuration = 0.8f;
+const Irufemi::Vector4 kResultTransitionColor = {0.01f, 0.03f, 0.06f, 1.0f};
+
+// デモ案内HUDパラメータ
+constexpr float kDemoHudFontScale = 22.0f;
+constexpr int32_t kDemoHudSortingOrder = 1000;
+constexpr float kDemoHudTopMarginY = 36.0f;
+constexpr float kDemoHudBlinkSpeed = 2.8f;
+constexpr float kDemoHudMinAlpha = 0.30f;
+constexpr float kDemoHudAlphaRange = 0.55f;
+constexpr float kDemoHudCyanR = 0.30f;
+constexpr float kDemoHudCyanG = 0.90f;
+constexpr float kDemoHudCyanB = 1.0f;
+const Irufemi::Vector4 kDemoHudInitialColor = {kDemoHudCyanR, kDemoHudCyanG, kDemoHudCyanB, 0.0f};
+constexpr float kDemoHudGoldR = 1.0f;
+constexpr float kDemoHudGoldG = 0.85f;
+constexpr float kDemoHudGoldB = 0.25f;
+
 // 2次ベジェ曲線補間
 inline Irufemi::Vector2 EvaluateQuadraticBezier(const Irufemi::Vector2& p0, const Irufemi::Vector2& p1,
                                                 const Irufemi::Vector2& p2, float t) {
@@ -73,7 +133,7 @@ void AttractDemoManager::OnInitialize(IrufemiEngine* engine) {
     // （メインループの更新順序の隙間による画面中央からの瞬間ワープ外力を物理的に根絶）
     if (isKioskLoopMode_) {
         isDemoPlaying_ = true;
-        posSweepStart_ = {640.0f, 650.0f};
+        posSweepStart_ = kInitialSweepStartPos;
         if (auto input = engine_->GetInputManager()) {
             input->SetVirtualCursorPosition(posSweepStart_);
             if (auto mouse = input->GetMouse()) {
@@ -236,7 +296,7 @@ void AttractDemoManager::UpdateF8Input(float deltaTime) {
             } else if (sm->GetCurrent() == GameScenes::InGame) {
                 hasTriggeredReturn_ = false;
             } else {
-                sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, 0.3f);
+                sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, kTitleFadeTransitionDuration);
             }
         }
     }
@@ -252,7 +312,7 @@ void AttractDemoManager::UpdateF8Input(float deltaTime) {
             if (auto baseScene = dynamic_cast<Irufemi::BaseScene*>(sm->GetCurrentScene())) {
                 if (auto player = baseScene->FindGameObject("Player")) {
                     if (auto health = player->GetComponent<PlayerHealthComponent>()) {
-                        health->TakeDamage(99999);
+                        health->TakeDamage(kInstantKillDamage);
                     }
                 }
             }
@@ -295,7 +355,7 @@ void AttractDemoManager::UpdateF8Input(float deltaTime) {
         if (sm && sm->GetCurrent() == GameScenes::Title) {
             StartTitleDemo();
         } else if (sm) {
-            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, 0.3f);
+            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, kTitleFadeTransitionDuration);
         }
     }
 }
@@ -353,7 +413,8 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
             demoMode_ == DemoMode::ClearShowcase) {
             targetCursorPos = posStart_;
 
-            float launchDelay = (demoMode_ == DemoMode::TransitionShowcase) ? 3.00f : 1.50f;
+            float launchDelay = (demoMode_ == DemoMode::TransitionShowcase) ? kTransitionShowcaseLaunchDelay
+                                                                            : kShowcaseLaunchDelay;
             if (demoTimeline_ >= launchDelay) {
                 TriggerDemoGameLaunch(currentScenePtr, dirComp);
             }
@@ -361,19 +422,19 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
         // === 【モード分岐 5】パーティクル完全実演（ParticleShowcase）：流体星雲撹拌・重力パルス・STARTホバー出撃 ===
         else if (demoMode_ == DemoMode::ParticleShowcase) {
             // 区間1 (0.00s〜1.40s): 画面下部から右ガレキ密集エリアへ加速侵入（星雲引き波トレイル）
-            if (demoTimeline_ < 1.40f) {
-                float t = SmoothStep(demoTimeline_ / 1.40f);
+            if (demoTimeline_ < kSweepRightEndTime) {
+                float t = SmoothStep(demoTimeline_ / kSweepSegmentDuration);
                 targetCursorPos.x = std::lerp(posSweepStart_.x, posSweepRight_.x, t);
                 targetCursorPos.y = std::lerp(posSweepStart_.y, posSweepRight_.y, t);
             }
             // 区間2 (1.40s〜2.80s): 右ガレキから自機頭上を経由し、左ガレキへS字クロス通過
-            else if (demoTimeline_ < 2.80f) {
-                float t = (demoTimeline_ - 1.40f) / 1.40f;
+            else if (demoTimeline_ < kSweepCrossEndTime) {
+                float t = (demoTimeline_ - kSweepRightEndTime) / kSweepSegmentDuration;
                 targetCursorPos = EvaluateQuadraticBezier(posSweepRight_, posSweepCenter_, posSweepLeft_, t);
 
                 // 自機頭上クロス（t ≒ 0.45
                 // 付近）で全ガレキ一斉共鳴衝撃波を発火（星雲の引き波はカーソル軌跡で優美に表現）
-                if (t >= 0.45f && !hasTriggeredDemoPulse_) {
+                if (t >= kDemoPulseTriggerRatio && !hasTriggeredDemoPulse_) {
                     hasTriggeredDemoPulse_ = true;
                     if (dirComp) {
                         dirComp->TriggerGravitationalShockwave(1.0f);
@@ -381,13 +442,13 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
                 }
             }
             // 区間3 (2.80s〜4.00s): 左ガレキから「GAME START」へ滑らかに吸い寄せ合流
-            else if (demoTimeline_ < 4.00f) {
-                float t = SmoothStep((demoTimeline_ - 2.80f) / 1.20f);
+            else if (demoTimeline_ < kParticleSweepToStartEndTime) {
+                float t = SmoothStep((demoTimeline_ - kSweepCrossEndTime) / kParticleSweepToStartDuration);
                 targetCursorPos.x = std::lerp(posSweepLeft_.x, posStart_.x, t);
                 targetCursorPos.y = std::lerp(posSweepLeft_.y, posStart_.y, t);
             }
             // 区間4 (4.00s〜4.70s): STARTボタン上でピタッと静止ホバー（拡大・発光演出）
-            else if (demoTimeline_ < 4.70f) {
+            else if (demoTimeline_ < kParticleStartHoverEndTime) {
                 targetCursorPos = posStart_;
             }
             // 区間5 (4.70s〜): GAME START 決定および出撃演出（Afterglow・小惑星Voxel破砕）を開始
@@ -399,49 +460,51 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
         // === 【モード分岐 2】通常アトラクトデモ（StandardAttract） ===
         else {
             // 【Phase 1】 0.00s 〜 4.20s : S字重力スラローム＆星雲歪み・パルス実演
-            if (demoTimeline_ < 1.40f) {
+            if (demoTimeline_ < kSweepRightEndTime) {
                 // 区間1 (0.00s〜1.40s): 画面下部から右ガレキ密集エリアへ鋭く加速侵入（星雲引き波が大きく伸びる）
-                float t = SmoothStep(demoTimeline_ / 1.40f);
+                float t = SmoothStep(demoTimeline_ / kSweepSegmentDuration);
                 targetCursorPos.x = std::lerp(posSweepStart_.x, posSweepRight_.x, t);
                 targetCursorPos.y = std::lerp(posSweepStart_.y, posSweepRight_.y, t);
-            } else if (demoTimeline_ < 2.80f) {
+            } else if (demoTimeline_ < kSweepCrossEndTime) {
                 // 区間2 (1.40s〜2.80s): 右ガレキから自機頭上を経由し、左ガレキへS字クロス通過
-                float t = (demoTimeline_ - 1.40f) / 1.40f;
+                float t = (demoTimeline_ - kSweepRightEndTime) / kSweepSegmentDuration;
                 targetCursorPos = EvaluateQuadraticBezier(posSweepRight_, posSweepCenter_, posSweepLeft_, t);
 
                 // 自機頭上クロス（t ≒ 0.5
                 // 付近）で全ガレキ一斉共鳴衝撃波を発火（星雲の引き波はカーソル軌跡で優美に表現）
-                if (t >= 0.45f && !hasTriggeredDemoPulse_) {
+                if (t >= kDemoPulseTriggerRatio && !hasTriggeredDemoPulse_) {
                     hasTriggeredDemoPulse_ = true;
                     if (dirComp) {
                         dirComp->TriggerGravitationalShockwave(1.0f);
                     }
                 }
-            } else if (demoTimeline_ < 4.20f) {
+            } else if (demoTimeline_ < kAttractSweepToHowToEndTime) {
                 // 区間3 (2.80s〜4.20s): 左ガレキからメニュー「HOW TO PLAY」へ滑らかに吸い寄せ合流
-                float t = SmoothStep((demoTimeline_ - 2.80f) / 1.40f);
+                float t = SmoothStep((demoTimeline_ - kSweepCrossEndTime) / kSweepSegmentDuration);
                 targetCursorPos.x = std::lerp(posSweepLeft_.x, posHowToPlay_.x, t);
                 targetCursorPos.y = std::lerp(posSweepLeft_.y, posHowToPlay_.y, t);
             }
             // 【Phase 2-1】 4.20s 〜 5.60s : 「HOW TO PLAY」上でピタッと静止ホバー（拡大演出をじっくり魅せる）
-            else if (demoTimeline_ < 5.60f) {
+            else if (demoTimeline_ < kAttractHowToHoverEndTime) {
                 targetCursorPos = posHowToPlay_;
             }
             // 【Phase 2-2】 5.60s 〜 7.00s : 「OPTIONS」へ移動し、ピタッと静止ホバー（UI行き来の心地よさ）
-            else if (demoTimeline_ < 7.00f) {
-                float t = SmoothStep(std::clamp((demoTimeline_ - 5.60f) / 0.50f, 0.0f, 1.0f));
+            else if (demoTimeline_ < kAttractOptionsHoverEndTime) {
+                float t = SmoothStep(
+                    std::clamp((demoTimeline_ - kAttractHowToHoverEndTime) / kAttractMoveToOptionsDuration, 0.0f, 1.0f));
                 targetCursorPos.x = std::lerp(posHowToPlay_.x, posOptions_.x, t);
                 targetCursorPos.y = std::lerp(posHowToPlay_.y, posOptions_.y, t);
                 // 6.10s 〜 7.00s の間は posOptions_ 上で完全静止
             }
             // 【Phase 2-3】 7.00s 〜 8.00s : 本命「GAME START」へスッと吸い寄せ
-            else if (demoTimeline_ < 8.00f) {
-                float t = SmoothStep(std::clamp((demoTimeline_ - 7.00f) / 0.60f, 0.0f, 1.0f));
+            else if (demoTimeline_ < kAttractStartApproachEndTime) {
+                float t = SmoothStep(
+                    std::clamp((demoTimeline_ - kAttractOptionsHoverEndTime) / kAttractMoveToStartDuration, 0.0f, 1.0f));
                 targetCursorPos.x = std::lerp(posOptions_.x, posStart_.x, t);
                 targetCursorPos.y = std::lerp(posOptions_.y, posStart_.y, t);
             }
             // 【Phase 2-4】 8.00s 〜 8.60s : STARTボタン上で一瞬のタメ（呼吸・出撃への期待感）
-            else if (demoTimeline_ < 8.60f) {
+            else if (demoTimeline_ < kAttractStartHoverEndTime) {
                 targetCursorPos = posStart_;
             }
             // 【Phase 3】 8.60s 〜 : GAME START クリック決定 ＆ 出撃演出発火
@@ -503,7 +566,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
     // ※ F8キオスク固定展示中は操作遮断のため手動スキップしない
     // ※ 通常放置デモから遷移した場合のみ、プレイヤーが操作した瞬間に即座にタイトルへ戻す
     bool userSkip = false;
-    if (!isKioskLoopMode_ && inputManager && inGameTimer_ > 0.30f) {
+    if (!isKioskLoopMode_ && inputManager && inGameTimer_ > kInGameSkipEnableDelay) {
         if (inputManager->HasAnyInput()) {
             userSkip = true;
         }
@@ -550,7 +613,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
                 isIntroActive = introComp->IsActive();
             } else {
                 // イントロコンポーネントが存在しない場合は画面表示3秒以降を戦闘とみなす
-                isIntroActive = (inGameTimer_ > 3.0f);
+                isIntroActive = (inGameTimer_ > kFallbackIntroCompleteDelay);
             }
         }
 
@@ -574,7 +637,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
                 }
                 if (bossComp && bossComp->GetHp() > 0.0f) {
                     hasTriggeredReturn_ = true;
-                    bossComp->ApplyCoreDamage(99999.0f);
+                    bossComp->ApplyCoreDamage(kBossInstantKillDamage);
                 }
             }
         }
@@ -593,12 +656,12 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
             }
         }
 
-        if (inGameTimer_ >= 1.50f && !hasTriggeredReturn_) {
+        if (inGameTimer_ >= kGameOverShowcaseKillDelay && !hasTriggeredReturn_) {
             if (currentScene) {
                 if (auto player = currentScene->FindGameObject("Player")) {
                     if (auto health = player->GetComponent<PlayerHealthComponent>()) {
                         if (!health->IsDead()) {
-                            health->TakeDamage(99999);
+                            health->TakeDamage(kInstantKillDamage);
                         }
                     }
                 }
@@ -616,8 +679,8 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
         SoundHelper::Play(GameSE::GravityWarp);
 
         // 単なる黒フェードから、事象の地平線への空間吸い込み・重力色収差遷移へ昇華
-        sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::GravitySingularity, 0.65f,
-                         EaseType::EaseInCubic, Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f});
+        sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::GravitySingularity,
+                         kInGameReturnTransitionDuration, EaseType::EaseInCubic, kGravityTransitionColor);
     }
 }
 
@@ -644,9 +707,10 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
 
     // リザルト文字および暗幕をじっくり視認させた後に自動ループ遷移
     // （GameOverShowcase: 1.80秒後 / ClearShowcase: ランクスタンプ確認のため 4.00秒後）
-    float waitDuration = (demoMode_ == DemoMode::ClearShowcase) ? 4.00f : 1.80f;
+    float waitDuration =
+        (demoMode_ == DemoMode::ClearShowcase) ? kResultClearWaitDuration : kResultGameOverWaitDuration;
     if (demoMode_ == DemoMode::ParticleShowcase) {
-        waitDuration = particleShowcaseTargetIsClear_ ? 4.00f : 2.00f;
+        waitDuration = particleShowcaseTargetIsClear_ ? kResultClearWaitDuration : kResultParticleGameOverWaitDuration;
     }
 
     if (resultTimer_ >= waitDuration) {
@@ -654,7 +718,7 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
 
         // BGMの滑らかなフェードアウト (0.75秒で対数減衰)
         if (auto am = engine_->GetAudioManager()) {
-            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.75f);
+            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, kResultBgmFadeDuration);
         }
 
         if (demoMode_ == DemoMode::ParticleShowcase) {
@@ -662,16 +726,16 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
             AttractDemoManager::ToggleParticleShowcaseTarget();
             particleShowcaseTargetIsClear_ = AttractDemoManager::IsParticleShowcaseTargetClear();
             // タイトルへ滑らかに帰還し、タイトル演出〜出撃演出から再スタート（完全アトラクトループ）
-            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, 0.8f, EaseType::EaseInCubic,
-                             Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, kResultTransitionDuration,
+                             EaseType::EaseInCubic, kResultTransitionColor);
         } else if (demoMode_ == DemoMode::GameOverShowcase || demoMode_ == DemoMode::ClearShowcase) {
             // 単体ショーケースデモ中は Title を経由せず InGame へ再遷移する
-            sm->TransitionTo(GameScenes::InGame, Irufemi::SceneTransition::Type::RadialBlur, 0.8f,
-                             EaseType::EaseInCubic, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+            sm->TransitionTo(GameScenes::InGame, Irufemi::SceneTransition::Type::RadialBlur, kResultTransitionDuration,
+                             EaseType::EaseInCubic, kResultTransitionColor);
         } else {
             // 通常アトラクトデモなら Title へ帰還
-            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, 0.8f, EaseType::EaseInCubic,
-                             Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+            sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, kResultTransitionDuration,
+                             EaseType::EaseInCubic, kResultTransitionColor);
         }
     }
 }
@@ -684,12 +748,12 @@ void AttractDemoManager::StartTitleDemo() {
     isAttractModeActive_ = true;
 
     // 各ボタンの最新スクリーン座標を取得・キャッシュ
-    posStart_ = GetButtonCenter("Btn_Start", {640.0f, 420.0f});
-    posHowToPlay_ = GetButtonCenter("Btn_HowToPlay", {640.0f, 490.0f});
-    posOptions_ = GetButtonCenter("Btn_Options", {640.0f, 560.0f});
+    posStart_ = GetButtonCenter("Btn_Start", kDefaultStartButtonPos);
+    posHowToPlay_ = GetButtonCenter("Btn_HowToPlay", kDefaultHowToPlayButtonPos);
+    posOptions_ = GetButtonCenter("Btn_Options", kDefaultOptionsButtonPos);
 
     // 画面手前にいるガレキの最新スクリーン座標を取得し、必中かすめポイントとして動的設定
-    posSweepRight_ = {820.0f, 310.0f};
+    posSweepRight_ = kDefaultSweepRightPos;
     if (auto sm = engine_->GetSceneManager()) {
         if (auto currentScene = dynamic_cast<Irufemi::BaseScene*>(sm->GetCurrentScene())) {
             TitleSceneDirectorComponent* dirComp = nullptr;
@@ -707,7 +771,7 @@ void AttractDemoManager::StartTitleDemo() {
                 Irufemi::Vector2 debrisPos;
                 if (dirComp->GetClosestFrontDebrisScreenPos(debrisPos)) {
                     // ガレキの至近距離（反発半径の内側約40px）を確実に通過
-                    posSweepRight_ = {debrisPos.x + 40.0f, debrisPos.y};
+                    posSweepRight_ = {debrisPos.x + kDebrisSweepOffsetX, debrisPos.y};
                 }
             }
         }
@@ -778,8 +842,8 @@ void AttractDemoManager::StopAllDemo(bool returnToTitle) {
     if (currentScene != GameScenes::Title) {
         hasTriggeredReturn_ = true;
         // 即時スキップ時も空間収束でテンポよく（0.35秒）Titleへ帰還
-        sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::GravitySingularity, 0.35f,
-                         EaseType::EaseInQuad, Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f});
+        sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::GravitySingularity,
+                         kSkipReturnTransitionDuration, EaseType::EaseInQuad, kGravityTransitionColor);
     } else {
         // タイトル画面で出撃中にデモ停止された場合、タイトルを再初期化して通常待機に戻す
         auto currentScenePtr = dynamic_cast<Irufemi::BaseScene*>(sm->GetCurrentScene());
@@ -789,7 +853,7 @@ void AttractDemoManager::StopAllDemo(bool returnToTitle) {
                 dirComp = menuMgr->GetComponent<TitleSceneDirectorComponent>();
             }
             if (dirComp && dirComp->IsLaunching()) {
-                sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, 0.2f);
+                sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::Fade, kLaunchCancelFadeDuration);
             }
         }
     }
@@ -855,10 +919,10 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
                 textComp->SetFontId("NotoSansJP-Bold");
                 textComp->SetText(L"AUTO DEMO   |   PRESS ANY KEY");
                 textComp->SetAlignment(TextAlignment::Center);
-                textComp->SetBaseScale(22.0f);
+                textComp->SetBaseScale(kDemoHudFontScale);
                 textComp->SetLayer(Irufemi::UILayer::SystemOverlay);
-                textComp->SetSortingOrder(1000);
-                textComp->SetColor({0.30f, 0.90f, 1.0f, 0.0f});
+                textComp->SetSortingOrder(kDemoHudSortingOrder);
+                textComp->SetColor(kDemoHudInitialColor);
                 demoHudText_ = textComp.get();
             }
             hudObj->Initialize();
@@ -872,20 +936,20 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
 
     // スコアHUDとの重なりを防止し、画面上部中央に配置
     if (auto t = demoHudObj_->GetTransform()) {
-        t->SetPosition({uiRes.x * 0.5f, 36.0f, 0.0f});
+        t->SetPosition({uiRes.x * 0.5f, kDemoHudTopMarginY, 0.0f});
     }
 
     // 最前面システムオーバーレイ層の描画プライオリティを確実に保証
     demoHudText_->SetAlignment(TextAlignment::Center);
     demoHudText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    demoHudText_->SetSortingOrder(1000);
+    demoHudText_->SetSortingOrder(kDemoHudSortingOrder);
 
     demoHudObj_->SetActive(true);
-    demoHudBlinkTimer_ += deltaTime * 2.8f;
+    demoHudBlinkTimer_ += deltaTime * kDemoHudBlinkSpeed;
 
     // サイン波による優雅なアルファ脈動（0.30〜0.85）
     float pulse = std::sin(demoHudBlinkTimer_) * 0.5f + 0.5f;
-    float blinkAlpha = 0.30f + pulse * 0.55f;
+    float blinkAlpha = kDemoHudMinAlpha + pulse * kDemoHudAlphaRange;
 
     // F8ループ展示中なら誰でも直感的にわかる専用文言（黄金色）に切り替え
     if (isKioskLoopMode_) {
@@ -902,12 +966,12 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
         if (demoHudText_->GetText() != targetText) {
             demoHudText_->SetText(targetText);
         }
-        demoHudText_->SetColor({1.0f, 0.85f, 0.25f, blinkAlpha}); // 黄金色
+        demoHudText_->SetColor({kDemoHudGoldR, kDemoHudGoldG, kDemoHudGoldB, blinkAlpha}); // 黄金色
     } else {
         if (demoHudText_->GetText() != L"AUTO DEMO   |   PRESS ANY KEY") {
             demoHudText_->SetText(L"AUTO DEMO   |   PRESS ANY KEY");
         }
-        demoHudText_->SetColor({0.30f, 0.90f, 1.0f, blinkAlpha}); // サイバーシアン
+        demoHudText_->SetColor({kDemoHudCyanR, kDemoHudCyanG, kDemoHudCyanB, blinkAlpha}); // サイバーシアン
     }
 }
 

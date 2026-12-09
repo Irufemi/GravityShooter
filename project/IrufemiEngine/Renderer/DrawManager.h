@@ -414,7 +414,7 @@ public: // メンバ関数
      * @brief 現在のスレッドに対応するローカル描画キューを取得する
      * @return スレッドローカルな LocalRenderQueues への参照
      */
-    LocalRenderQueues& GetLocalQueues();
+    LocalRenderQueues& AcquireLocalQueues();
 
     /**
      * @brief スレッドローカルキューをDrawManagerに登録する

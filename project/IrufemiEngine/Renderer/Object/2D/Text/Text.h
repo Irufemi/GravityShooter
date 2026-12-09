@@ -71,7 +71,7 @@ public:
      */
     void SetPosition(float x, float y, float z = 0.0f) {
         if (resource_) {
-            resource_->GetTransform().translate = {x, y, z};
+            resource_->EditTransform().translate = {x, y, z};
         }
         isDirty_ = true;
     }
@@ -81,7 +81,7 @@ public:
      */
     void SetRotation(float rotate) {
         if (resource_) {
-            resource_->GetTransform().rotate = {0.0f, 0.0f, rotate};
+            resource_->EditTransform().rotate = {0.0f, 0.0f, rotate};
         }
         isDirty_ = true;
     }
@@ -92,7 +92,7 @@ public:
      */
     void SetScale(float scaleX, float scaleY) {
         if (resource_) {
-            resource_->GetTransform().scale = {scaleX, scaleY, 1.0f};
+            resource_->EditTransform().scale = {scaleX, scaleY, 1.0f};
         }
         isDirty_ = true;
     }
@@ -132,13 +132,13 @@ public:
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を設定する。
      */
-    void SetSortingOrder(int order) {
+    void SetSortingOrder(int32_t order) {
         sortingOrder_ = order;
     }
     /**
      * @brief レイヤー内の描画優先度（SortingOrder）を取得する。
      */
-    int GetSortingOrder() const {
+    int32_t GetSortingOrder() const {
         return sortingOrder_;
     }
 
@@ -346,7 +346,7 @@ private:
     bool isTextDirty_ = true;
     bool isTopMost_ = false;
     UILayer layer_ = UILayer::GameHUD;
-    int sortingOrder_ = 0;
+    int32_t sortingOrder_ = 0;
     bool hasPendingGlyphs_ = false;
     uint64_t lastAtlasVersion_ = 0;
 

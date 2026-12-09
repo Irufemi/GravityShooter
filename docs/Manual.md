@@ -215,6 +215,25 @@ IrufemiEngineのコアやコンポーネントを拡張する際、パフォー�
      }
      ```
 
+6. **読み取り専用 `Get...() const` と書き込み用 `Edit...()` / `Acquire...()` の明確な分離**
+   - **理由**: `Get...()` という名前で非`const`参照を返すとカプセル化が形骸化し、意図しない内部書き換えの原因となります。読み取りは `const T& Get...() const` に統一し、内部パラメータやコンテナの書き換えを伴う操作には `Edit...()` / `Set...()` / `Acquire...()` を使用してください。
+   - **例（ポストプロセス・リソース・スレッドローカル描画キュー）**:
+     ```cpp
+     // 読み取り専用（const参照）
+     const auto& fade = ppm->GetFadeParams();
+
+     // パラメータ書き換え（明示的な Edit API）
+     auto& editFade = ppm->EditFadeParams();
+     editFade.progress = 0.5f;
+
+     // スレッドローカル描画キューへの書き込み取得
+     auto& queues = drawManager->AcquireLocalQueues();
+     ```
+
+7. **共通ユーティリティ（`OBB::FromLocalBounds` / `RenderPassUtils`）の活用**
+   - **`Irufemi::OBB::FromLocalBounds(localCenter, localHalfSize, worldMatrix)`** (`Core/Math/Geometry/OBB.h`): ローカル境界とワールド行列からワールド空間 OBB を1行で構築できます（各レンダラーのレイキャスト判定などで重複実装しないこと）。
+   - **`Irufemi::RenderStateTracker` / `Irufemi::DrawQueueWithPSO(...)`** (`Renderer/Pipeline/RenderGraph/RenderPassUtils.h`): RenderPass における Blend / DepthWrite / Cull / PSO / CustomCBV の状態キャッシュ付き描画を共通化しています。新規 RenderPass を実装する際は本ヘルパーを利用してください。
+
 ---
 
 ### 2.3 マルチスレッド安全性の指針（Synchronized<T> の活用と排他制御ルール）

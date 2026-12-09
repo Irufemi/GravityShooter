@@ -55,12 +55,7 @@ struct MeshDesc {
      * @brief PrimitiveManager を設定する。
      * @param[in] pm 設定する PrimitiveManager の値
      */
-    static void SetPrimitiveManager(PrimitiveManager* pm) {
-        primitiveManager_ = pm;
-    }
-
-private:
-    inline static PrimitiveManager* primitiveManager_ = nullptr;
+    static void SetPrimitiveManager(PrimitiveManager* pm);
 };
 
 /**

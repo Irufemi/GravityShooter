@@ -64,7 +64,7 @@ public:
     static void RenderFinalCopyPass(const PostProcessRenderContext& context);
 
     // --- シングルパスパラメータ アクセサ ---
-    ToneMappingParams& GetToneMappingParams() {
+    ToneMappingParams& EditToneMappingParams() {
         return toneMappingParams_;
     }
     const ToneMappingParams& GetToneMappingParams() const {
@@ -74,7 +74,7 @@ public:
         toneMappingParams_ = p;
     }
 
-    HSVParams& GetHSVParams() {
+    HSVParams& EditHSVParams() {
         return hsvParams_;
     }
     const HSVParams& GetHSVParams() const {
@@ -84,7 +84,7 @@ public:
         hsvParams_ = p;
     }
 
-    VignetteParams& GetVignetteParams() {
+    VignetteParams& EditVignetteParams() {
         return vignetteParams_;
     }
     const VignetteParams& GetVignetteParams() const {
@@ -94,7 +94,7 @@ public:
         vignetteParams_ = p;
     }
 
-    OutlineParams& GetOutlineParams() {
+    OutlineParams& EditOutlineParams() {
         return outlineParams_;
     }
     const OutlineParams& GetOutlineParams() const {
@@ -104,161 +104,161 @@ public:
         outlineParams_ = p;
     }
 
-    RadialBlurParams& GetRadialBlurParams() {
+    RadialBlurParams& EditRadialBlurParams() {
         return radialBlurParams_;
     }
     const RadialBlurParams& GetRadialBlurParams() const {
         return radialBlurParams_;
     }
 
-    FadeParams& GetFadeParams() {
+    FadeParams& EditFadeParams() {
         return fadeParams_;
     }
     const FadeParams& GetFadeParams() const {
         return fadeParams_;
     }
 
-    SlideParams& GetSlideParams() {
+    SlideParams& EditSlideParams() {
         return slideParams_;
     }
     const SlideParams& GetSlideParams() const {
         return slideParams_;
     }
 
-    DissolveParams& GetDissolveParams() {
+    DissolveParams& EditDissolveParams() {
         return dissolveParams_;
     }
     const DissolveParams& GetDissolveParams() const {
         return dissolveParams_;
     }
 
-    NoiseParams& GetNoiseParams() {
+    NoiseParams& EditNoiseParams() {
         return noiseParams_;
     }
     const NoiseParams& GetNoiseParams() const {
         return noiseParams_;
     }
 
-    GlitchParams& GetGlitchParams() {
+    GlitchParams& EditGlitchParams() {
         return glitchParams_;
     }
     const GlitchParams& GetGlitchParams() const {
         return glitchParams_;
     }
 
-    LuminanceOutlineParams& GetLuminanceOutlineParams() {
+    LuminanceOutlineParams& EditLuminanceOutlineParams() {
         return luminanceOutlineParams_;
     }
     const LuminanceOutlineParams& GetLuminanceOutlineParams() const {
         return luminanceOutlineParams_;
     }
 
-    PixelationParams& GetPixelationParams() {
+    PixelationParams& EditPixelationParams() {
         return pixelationParams_;
     }
     const PixelationParams& GetPixelationParams() const {
         return pixelationParams_;
     }
 
-    PointillismParams& GetPointillismParams() {
+    PointillismParams& EditPointillismParams() {
         return pointillismParams_;
     }
     const PointillismParams& GetPointillismParams() const {
         return pointillismParams_;
     }
 
-    PosterizationParams& GetPosterizationParams() {
+    PosterizationParams& EditPosterizationParams() {
         return posterizationParams_;
     }
     const PosterizationParams& GetPosterizationParams() const {
         return posterizationParams_;
     }
 
-    NightVisionParams& GetNightVisionParams() {
+    NightVisionParams& EditNightVisionParams() {
         return nightVisionParams_;
     }
     const NightVisionParams& GetNightVisionParams() const {
         return nightVisionParams_;
     }
 
-    KaleidoscopeParams& GetKaleidoscopeParams() {
+    KaleidoscopeParams& EditKaleidoscopeParams() {
         return kaleidoscopeParams_;
     }
     const KaleidoscopeParams& GetKaleidoscopeParams() const {
         return kaleidoscopeParams_;
     }
 
-    ChromaticAberrationParams& GetChromaticAberrationParams() {
+    ChromaticAberrationParams& EditChromaticAberrationParams() {
         return chromaticAberrationParams_;
     }
     const ChromaticAberrationParams& GetChromaticAberrationParams() const {
         return chromaticAberrationParams_;
     }
 
-    DisplacementMapParams& GetDisplacementMapParams() {
+    DisplacementMapParams& EditDisplacementMapParams() {
         return displacementMapParams_;
     }
     const DisplacementMapParams& GetDisplacementMapParams() const {
         return displacementMapParams_;
     }
 
-    DirectionalBlurParams& GetDirectionalBlurParams() {
+    DirectionalBlurParams& EditDirectionalBlurParams() {
         return directionalBlurParams_;
     }
     const DirectionalBlurParams& GetDirectionalBlurParams() const {
         return directionalBlurParams_;
     }
 
-    HalftoneParams& GetHalftoneParams() {
+    HalftoneParams& EditHalftoneParams() {
         return halftoneParams_;
     }
     const HalftoneParams& GetHalftoneParams() const {
         return halftoneParams_;
     }
 
-    DepthOfFieldParams& GetDepthOfFieldParams() {
+    DepthOfFieldParams& EditDepthOfFieldParams() {
         return dofParams_;
     }
     const DepthOfFieldParams& GetDepthOfFieldParams() const {
         return dofParams_;
     }
 
-    SmoothingParams& GetSmoothingParams() {
+    SmoothingParams& EditSmoothingParams() {
         return smoothingParams_;
     }
     const SmoothingParams& GetSmoothingParams() const {
         return smoothingParams_;
     }
 
-    GaussianParams& GetGaussianParams() {
+    GaussianParams& EditGaussianParams() {
         return gaussianParams_;
     }
     const GaussianParams& GetGaussianParams() const {
         return gaussianParams_;
     }
 
-    GravityDistortionParams& GetGravityDistortionParams() {
+    GravityDistortionParams& EditGravityDistortionParams() {
         return gravityDistortionParams_;
     }
     const GravityDistortionParams& GetGravityDistortionParams() const {
         return gravityDistortionParams_;
     }
 
-    BlackHoleSupernovaParams& GetBlackHoleSupernovaParams() {
+    BlackHoleSupernovaParams& EditBlackHoleSupernovaParams() {
         return blackHoleSupernovaParams_;
     }
     const BlackHoleSupernovaParams& GetBlackHoleSupernovaParams() const {
         return blackHoleSupernovaParams_;
     }
 
-    BandeDessineeOutlineParams& GetBandeDessineeOutlineParams() {
+    BandeDessineeOutlineParams& EditBandeDessineeOutlineParams() {
         return bdOutlineParams_;
     }
     const BandeDessineeOutlineParams& GetBandeDessineeOutlineParams() const {
         return bdOutlineParams_;
     }
 
-    LightningCataclysmParams& GetLightningCataclysmParams() {
+    LightningCataclysmParams& EditLightningCataclysmParams() {
         return lightningCataclysmParams_;
     }
     const LightningCataclysmParams& GetLightningCataclysmParams() const {
@@ -271,19 +271,19 @@ public:
             return *this;
         }
     };
-    DummyParam& Getvoid() {
+    DummyParam& Editvoid() {
         static DummyParam s;
         return s;
     }
-    DummyParam& GetBloomParams() {
+    DummyParam& EditBloomParams() {
         static DummyParam s;
         return s;
     }
-    DummyParam& GetDualKawaseBlurParams() {
+    DummyParam& EditDualKawaseBlurParams() {
         static DummyParam s;
         return s;
     }
-    DummyParam& GetLightShaftsParams() {
+    DummyParam& EditLightShaftsParams() {
         static DummyParam s;
         return s;
     }

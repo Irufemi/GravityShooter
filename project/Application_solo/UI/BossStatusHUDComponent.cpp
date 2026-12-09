@@ -1,4 +1,5 @@
 #include "UI/BossStatusHUDComponent.h"
+#include <cstdint>
 #include "Combat/Boss/BossComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/GameObject/GameObject.h"
@@ -19,10 +20,10 @@ constexpr float kTextDepthZ = 1.5f;
 constexpr float kBarBgDepthZ = 1.6f;
 constexpr float kBarGhostDepthZ = 1.4f;
 constexpr float kBarFrontDepthZ = 1.2f;
-constexpr int kBarBgSortOrder = 5;
-constexpr int kBarGhostSortOrder = 6;
-constexpr int kBarFrontSortOrder = 7;
-constexpr int kTextSortOrder = 10;
+constexpr int32_t kBarBgSortOrder = 5;
+constexpr int32_t kBarGhostSortOrder = 6;
+constexpr int32_t kBarFrontSortOrder = 7;
+constexpr int32_t kTextSortOrder = 10;
 constexpr float kHeaderFontScale = 12.0f;
 constexpr float kSubFontScale = 10.0f;
 constexpr Irufemi::Vector2 kLeftCenterAnchor = {0.0f, 0.5f};
@@ -105,7 +106,7 @@ void BossStatusHUDComponent::EnsureUIElements() {
         return obj;
     };
 
-    auto createBarSprite = [&](const char* name, float depthZ, int sortOrder, const Irufemi::Vector4& color,
+    auto createBarSprite = [&](const char* name, float depthZ, int32_t sortOrder, const Irufemi::Vector4& color,
                                std::shared_ptr<Irufemi::GameObject>& outObj) {
         outObj = createHudChild(name, {-halfBarW, kBarOffsetY, depthZ});
         auto* sprite = outObj->AddComponent<Irufemi::SpriteRendererComponent>().get();
@@ -313,9 +314,9 @@ void BossStatusHUDComponent::UpdateHealthAndShieldVisuals(float dt) {
     }
 
     // ヘッダー＆サブテキスト更新（変化時のみ文字列再構築）
-    int shieldCount = cachedBossComp_->GetActiveShieldCount();
-    int maxShields = cachedBossComp_->GetMaxShieldCount();
-    int hpPercent = static_cast<int>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * 100.0f));
+    int32_t shieldCount = cachedBossComp_->GetActiveShieldCount();
+    int32_t maxShields = cachedBossComp_->GetMaxShieldCount();
+    int32_t hpPercent = static_cast<int32_t>(std::round(std::clamp(currentHpRatio_, 0.0f, 1.0f) * 100.0f));
 
     if (headerText_ && (isExposed != wasCoreExposed_ || lastShieldCount_ < 0)) {
         if (isExposed) {

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <memory>
 #include <string>
 #include "Core/Type/PrimitiveType.h"
@@ -130,7 +131,7 @@ public:
      * @brief ライティングモデル（Lambert, Half-Lambert, Phong, PBR等）を設定します
      * @param[in] mode ライティングモード番号
      */
-    void SetLightingMode(int mode);
+    void SetLightingMode(int32_t mode);
 
     /**
      * @brief PBR メタリック（金属度：0.0f〜1.0f）を設定します
@@ -242,7 +243,7 @@ public:
     Irufemi::Primitive3DObject* GetPrimitive() const {
         return primitive_.get();
     }
-    int GetCurrentTypeIndex() const {
+    int32_t GetCurrentTypeIndex() const {
         return currentTypeIndex_;
     }
     float GetRadius() const {
@@ -251,10 +252,10 @@ public:
     void SetRadius(float radius) {
         radius_ = radius;
     }
-    int GetSubdivisions() const {
+    int32_t GetSubdivisions() const {
         return subdivisions_;
     }
-    void SetSubdivisions(int subdivisions) {
+    void SetSubdivisions(int32_t subdivisions) {
         subdivisions_ = subdivisions;
     }
     float GetHeight() const {
@@ -299,22 +300,22 @@ public:
     void SetTorusMinorRadius(float r) {
         torusMinorRadius_ = r;
     }
-    int GetTorusMajorSegments() const {
+    int32_t GetTorusMajorSegments() const {
         return torusMajorSegments_;
     }
-    void SetTorusMajorSegments(int s) {
+    void SetTorusMajorSegments(int32_t s) {
         torusMajorSegments_ = s;
     }
-    int GetTorusMinorSegments() const {
+    int32_t GetTorusMinorSegments() const {
         return torusMinorSegments_;
     }
-    void SetTorusMinorSegments(int s) {
+    void SetTorusMinorSegments(int32_t s) {
         torusMinorSegments_ = s;
     }
 
 private:
     std::unique_ptr<Irufemi::Primitive3DObject> primitive_;
-    int currentTypeIndex_ = 2; // デフォルトは Cube (2)
+    int32_t currentTypeIndex_ = 2; // デフォルトは Cube (2)
     bool isTransparent_ = false;
     bool enableEffectMask_ = false;
     int32_t customEffectType_ = 0;
@@ -332,7 +333,7 @@ private:
     // --- メッシュ生成用パラメータ ---
     // 汎用
     float radius_ = 1.0f;
-    int subdivisions_ = 16;
+    int32_t subdivisions_ = 16;
     float height_ = 1.0f;
 
     // Irufemi::Cylinder / Cone 用
@@ -344,8 +345,8 @@ private:
     // Torus 用
     float torusMajorRadius_ = 1.0f;
     float torusMinorRadius_ = 0.3f;
-    int torusMajorSegments_ = 32;
-    int torusMinorSegments_ = 16;
+    int32_t torusMajorSegments_ = 32;
+    int32_t torusMinorSegments_ = 16;
 };
 
 } // namespace Irufemi

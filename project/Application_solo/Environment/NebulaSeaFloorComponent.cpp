@@ -1,4 +1,5 @@
 #include "Environment/NebulaSeaFloorComponent.h"
+#include <cstdint>
 
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
@@ -19,7 +20,7 @@ using namespace Irufemi;
 
 namespace {
 // グリッドメッシュ生成用定数
-constexpr int kGridResolution = 64;        //!< グリッド分割数 (64 x 64)
+constexpr int32_t kGridResolution = 64;        //!< グリッド分割数 (64 x 64)
 constexpr float kGridHalfExtent = 1800.0f; //!< 半径 1800m (全幅 3600m)
 constexpr float kCellSize = (kGridHalfExtent * 2.0f) / static_cast<float>(kGridResolution); //!< 1セルの幅 (約56.25m)
 } // namespace
@@ -72,11 +73,11 @@ void NebulaSeaFloorComponent::CreateMeshGrid() {
     std::vector<Vertex> vertices;
     vertices.reserve((kGridResolution + 1) * (kGridResolution + 1));
 
-    for (int z = 0; z <= kGridResolution; ++z) {
+    for (int32_t z = 0; z <= kGridResolution; ++z) {
         float normZ = static_cast<float>(z) / static_cast<float>(kGridResolution);
         float posZ = -kGridHalfExtent + normZ * (kGridHalfExtent * 2.0f);
 
-        for (int x = 0; x <= kGridResolution; ++x) {
+        for (int32_t x = 0; x <= kGridResolution; ++x) {
             float normX = static_cast<float>(x) / static_cast<float>(kGridResolution);
             float posX = -kGridHalfExtent + normX * (kGridHalfExtent * 2.0f);
 
@@ -92,9 +93,9 @@ void NebulaSeaFloorComponent::CreateMeshGrid() {
     std::vector<uint32_t> indices;
     indices.reserve(kGridResolution * kGridResolution * 6);
 
-    const int stride = kGridResolution + 1;
-    for (int z = 0; z < kGridResolution; ++z) {
-        for (int x = 0; x < kGridResolution; ++x) {
+    const int32_t stride = kGridResolution + 1;
+    for (int32_t z = 0; z < kGridResolution; ++z) {
+        for (int32_t x = 0; x < kGridResolution; ++x) {
             uint32_t i0 = z * stride + x;
             uint32_t i1 = i0 + 1;
             uint32_t i2 = (z + 1) * stride + x;

@@ -4,6 +4,7 @@
  */
 
 #include "Framework/Scene/DebugScene.h" // Unified debug UI enabled
+#include <cstdint>
 
 #include "Framework/Scene/SceneManager.h"
 #include "Renderer/Camera/CameraManager.h"
@@ -565,7 +566,7 @@ void DebugScene::DrawStandaloneDebugWindows() {
 
             const char* particleTypes[] = {"Default",     "Building",           "AshDisintegration",
                                            "FineScatter", "DebrisLargeGravity", "DebrisExplosive"};
-            int currentType = static_cast<int>(voxelEmitParams_.particleType);
+            int32_t currentType = static_cast<int32_t>(voxelEmitParams_.particleType);
             if (ImGui::Combo("Particle Type", &currentType, particleTypes, IM_ARRAYSIZE(particleTypes))) {
                 voxelEmitParams_.particleType = static_cast<uint32_t>(currentType);
             }

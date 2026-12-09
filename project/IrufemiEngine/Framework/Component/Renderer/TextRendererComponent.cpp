@@ -1,4 +1,5 @@
 #include "Framework/Component/Renderer/TextRendererComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Core/Utility/StringUtility.h"
@@ -156,7 +157,7 @@ void TextRendererComponent::SetLayer(Irufemi::UILayer layer) {
     }
 }
 
-void TextRendererComponent::SetSortingOrder(int order) {
+void TextRendererComponent::SetSortingOrder(int32_t order) {
     sortingOrder_ = order;
     if (textObj_) {
         textObj_->SetSortingOrder(sortingOrder_);
@@ -169,7 +170,7 @@ void TextRendererComponent::SetTopMost(bool isTopMost) {
 
 void TextRendererComponent::SetAlignment(Irufemi::TextAlignment align) {
     alignment_ = align;
-    alignmentInt_ = static_cast<int>(align);
+    alignmentInt_ = static_cast<int32_t>(align);
     if (textObj_) {
         textObj_->SetAlignment(alignment_);
     }
@@ -177,7 +178,7 @@ void TextRendererComponent::SetAlignment(Irufemi::TextAlignment align) {
 
 void TextRendererComponent::SetVerticalAlignment(Irufemi::TextVerticalAlignment vAlign) {
     verticalAlignment_ = vAlign;
-    verticalAlignmentInt_ = static_cast<int>(vAlign);
+    verticalAlignmentInt_ = static_cast<int32_t>(vAlign);
     if (textObj_) {
         textObj_->SetVerticalAlignment(verticalAlignment_);
     }
@@ -186,8 +187,8 @@ void TextRendererComponent::SetVerticalAlignment(Irufemi::TextVerticalAlignment 
 void TextRendererComponent::OnRegisterProperties() {
     textU8_ = ConvertString(text_);
     lastSyncedTextU8_ = textU8_;
-    alignmentInt_ = static_cast<int>(alignment_);
-    verticalAlignmentInt_ = static_cast<int>(verticalAlignment_);
+    alignmentInt_ = static_cast<int32_t>(alignment_);
+    verticalAlignmentInt_ = static_cast<int32_t>(verticalAlignment_);
 
     RegisterProperty("text", &textU8_);
     RegisterProperty("fontId", &fontId_);

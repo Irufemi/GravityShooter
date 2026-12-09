@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <cstdint>
 #include <variant>
 #include "Framework/UI/UIAnimator.h"
 #include "Core/Math/Vector4.h"
@@ -70,7 +71,7 @@ public:
     /**
      * @brief 現在選択されている項目のインデックスを取得
      */
-    int GetSelectedIndex() const {
+    int32_t GetSelectedIndex() const {
         return selectedIndex_;
     }
 
@@ -95,7 +96,7 @@ public:
 
 private:
     std::vector<std::variant<Irufemi::Sprite*, Irufemi::StaticModelObject*>> items_;
-    int selectedIndex_ = 0;
+    int32_t selectedIndex_ = 0;
 
     UIAnimator animator_;
 

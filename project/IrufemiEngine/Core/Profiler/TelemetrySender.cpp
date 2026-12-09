@@ -1,4 +1,5 @@
 #include "Core/Profiler/TelemetrySender.h"
+#include <cstdint>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -137,7 +138,7 @@ void TelemetrySender::ThreadLoop() {
         std::string payload = metricsToSend.dump();
 
         // データを送信
-        sendto(networkData_->udpSocket_, payload.c_str(), static_cast<int>(payload.size()), 0,
+        sendto(networkData_->udpSocket_, payload.c_str(), static_cast<int32_t>(payload.size()), 0,
                (SOCKADDR*)&networkData_->targetAddr_, sizeof(networkData_->targetAddr_));
     }
 }

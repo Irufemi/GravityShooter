@@ -1,4 +1,5 @@
 #include "Inspectors/Rendering/SpriteRendererComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -30,8 +31,8 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 ImGui::TableSetColumnIndex(1);
 
                 auto names = tm->GetTextureNamesForDebug();
-                int currentIndex = 0;
-                for (int i = 0; i < (int)names.size(); ++i) {
+                int32_t currentIndex = 0;
+                for (int32_t i = 0; i < (int32_t)names.size(); ++i) {
                     if (names[i] == comp->GetTexturePath()) {
                         currentIndex = i;
                         break;
@@ -40,7 +41,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 const char* currentPreview = names.empty() ? "" : names[currentIndex].c_str();
                 ImGui::PushItemWidth(-1);
                 if (ImGui::BeginCombo("##Texture", currentPreview)) {
-                    for (int i = 0; i < names.size(); ++i) {
+                    for (int32_t i = 0; i < names.size(); ++i) {
                         bool isSelected = (currentIndex == i);
                         if (ImGui::Selectable(names[i].c_str(), isSelected)) {
                             std::string oldTex = comp->GetTexturePath();

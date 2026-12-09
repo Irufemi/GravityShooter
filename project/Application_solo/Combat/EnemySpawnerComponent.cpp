@@ -1,4 +1,5 @@
 #include "Combat/EnemySpawnerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/TransformComponent.h"
@@ -24,6 +25,42 @@
 // データ指向設計とインスタンシング（Data-Oriented Design & Instancing）:
 // 個々の敵オブジェクトにMeshRendererを持たせるのではなく、Spawnerが一括でModelBatchRendererComponentを管理します。
 // これにより、大量の敵を描画する際でもドローコールが削減され、描画負荷を低減します。
+
+namespace {
+// 事前プール生成設定
+constexpr uint32_t kDefaultEnemyPoolSize = 20;
+constexpr uint32_t kDiveDronePoolSize = 30;
+constexpr uint32_t kSniperArtilleryPoolSize = 15;
+
+// ボクセルパーティクル事前確保・破砕演出パラメータ
+const Irufemi::Vector3Int kVoxelGridResolution = {3, 3, 3};
+constexpr int32_t kVoxelPreAllocateCount = 8;
+
+constexpr float kVoxelParticleLifeTime = 1.6f;
+constexpr float kVoxelParticleGravity = 3.5f;
+constexpr float kVoxelParticleDispersion = 24.0f;
+constexpr uint32_t kVoxelParticleTypeDebrisExplosive =
+    static_cast<uint32_t>(Irufemi::VoxelParticleSystem::ParticleType::DebrisExplosive);
+const Irufemi::Vector3 kVoxelParticleScale = {0.65f, 0.65f, 0.65f};
+const Irufemi::Vector4 kVoxelParticleStartColor = {14.0f, 3.0f, 12.0f, 1.0f};      // 超高輝度マゼンタ過電圧放電色
+const Irufemi::Vector4 kVoxelParticleEndColor = {0.2f, 0.02f, 0.25f, 0.0f};       // 電磁紫煙フェード
+const Irufemi::Vector4 kVoxelParticleDissolveEdgeColor = {30.0f, 6.0f, 26.0f, 1.0f}; // 超高圧放電エッジ発光
+
+// 撃破時ドロップ・スコア設定
+constexpr float kLargeEnemyScaleThreshold = 1.3f;
+constexpr int32_t kLargeEnemyDropCount = 4;
+constexpr int32_t kNormalEnemyDropCount = 3;
+constexpr float kDebrisBurstSpreadMin = 3.5f;
+constexpr float kDebrisBurstSpeed = 12.0f;
+constexpr int32_t kEnemyKillBaseScore = 100;
+
+#if defined(_DEBUG)
+// デバッグスポーン用配置範囲パラメータ
+constexpr float kDefaultSpawnForwardDistance = 50.0f;
+constexpr float kSpawnRangeX = 10.0f;
+constexpr float kSpawnRangeY = 5.0f;
+#endif
+} // namespace
 
 EnemySpawnerComponent::~EnemySpawnerComponent() {
     for (auto& pair : prefabPools_) {
@@ -86,9 +123,9 @@ void EnemySpawnerComponent::Start() {
 
     // 1. ステージで使用される全プレハブの事前プール生成（GPU Instancing & オブジェクトプール事前確保）
     const std::vector<std::pair<std::string, uint32_t>> preloadConfigs = {
-        {enemyPrefabPath_, 20},
-        {"resources/prefabs/Enemy_DiveDrone.json", 30},
-        {"resources/prefabs/Enemy_SniperArtillery.json", 15}};
+        {enemyPrefabPath_, kDefaultEnemyPoolSize},
+        {"resources/prefabs/Enemy_DiveDrone.json", kDiveDronePoolSize},
+        {"resources/prefabs/Enemy_SniperArtillery.json", kSniperArtilleryPoolSize}};
 
     auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     auto voxelMgr = (scene && scene->GetEngine()) ? scene->GetEngine()->GetVoxelParticleManager() : nullptr;
@@ -102,7 +139,7 @@ void EnemySpawnerComponent::Start() {
 
         // 2. エンジン既存のボクセル化プール事前確保APIを呼び出し、ロード画面中に完了待機させる
         if (poolData && voxelMgr && !poolData->modelPath.empty()) {
-            voxelMgr->ReservePool(poolData->modelPath, {3, 3, 3}, 8);
+            voxelMgr->ReservePool(poolData->modelPath, kVoxelGridResolution, kVoxelPreAllocateCount);
         }
     }
 }
@@ -115,7 +152,7 @@ void EnemySpawnerComponent::PreloadPrefab(const std::string& prefabPath, uint32_
     auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     auto voxelMgr = (scene && scene->GetEngine()) ? scene->GetEngine()->GetVoxelParticleManager() : nullptr;
     if (poolData && voxelMgr && !poolData->modelPath.empty()) {
-        voxelMgr->ReservePool(poolData->modelPath, {3, 3, 3}, 8);
+        voxelMgr->ReservePool(poolData->modelPath, kVoxelGridResolution, kVoxelPreAllocateCount);
     }
 }
 
@@ -244,10 +281,7 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
                                 if (auto ec = deadObj->GetComponent<RailShooterEnemyComponent>()) {
                                     scaleMult = ec->GetScaleMultiplier();
                                 }
-                                constexpr float kLargeEnemyScaleThreshold = 1.3f;
-                                constexpr int kLargeEnemyDropCount = 4;
-                                constexpr int kNormalEnemyDropCount = 3;
-                                int dropCount = (scaleMult >= kLargeEnemyScaleThreshold) ? kLargeEnemyDropCount
+                                int32_t dropCount = (scaleMult >= kLargeEnemyScaleThreshold) ? kLargeEnemyDropCount
                                                                                          : kNormalEnemyDropCount;
 
                                 // 3. 自機手前方向への物理バーストドロップ（キャッシュ優先）
@@ -256,8 +290,6 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
                                 }
                                 if (debrisMgrObj) {
                                     if (auto debrisMgr = debrisMgrObj->GetComponent<DebrisManagerComponent>()) {
-                                        constexpr float kDebrisBurstSpreadMin = 3.5f;
-                                        constexpr float kDebrisBurstSpeed = 12.0f;
                                         debrisMgr->SpawnDebrisBurst(deadPos, playerPos, dropCount,
                                                                     kDebrisBurstSpreadMin, kDebrisBurstSpeed);
                                     }
@@ -266,21 +298,18 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
                                 // 4. 敵機体のVoxelメッシュ破砕演出（プレハブ固有のモデルメッシュから破砕）
                                 if (auto engine = scene->GetEngine()) {
                                     if (auto voxelMgr = engine->GetVoxelParticleManager()) {
-                                        constexpr float kVoxelParticleLifeTime = 1.6f;
-                                        constexpr float kVoxelParticleGravity = 3.5f;
-                                        constexpr float kVoxelParticleDispersion = 24.0f;
-
                                         Irufemi::VoxelEmitter p{};
-                                        p.particleType = 5; // DebrisExplosive
+                                        p.particleType = kVoxelParticleTypeDebrisExplosive;
                                         p.lifeTime = kVoxelParticleLifeTime;
                                         p.gravity = kVoxelParticleGravity;
                                         p.dispersion = kVoxelParticleDispersion;
-                                        p.scale = {0.65f, 0.65f, 0.65f};
-                                        p.startColor = {14.0f, 3.0f, 12.0f, 1.0f}; // 超高輝度マゼンタ過電圧放電色
-                                        p.endColor = {0.2f, 0.02f, 0.25f, 0.0f};   // 電磁紫煙フェード
-                                        p.dissolveEdgeColor = {30.0f, 6.0f, 26.0f, 1.0f}; // 超高圧放電エッジ発光
+                                        p.scale = kVoxelParticleScale;
+                                        p.startColor = kVoxelParticleStartColor;
+                                        p.endColor = kVoxelParticleEndColor;
+                                        p.dissolveEdgeColor = kVoxelParticleDissolveEdgeColor;
                                         voxelMgr->PlayExplosion(capturedModelPath, deadPos, {0.0f, 0.0f, 0.0f},
-                                                                {0.0f, 0.0f, 0.0f}, currentScale, p, {3, 3, 3});
+                                                                {0.0f, 0.0f, 0.0f}, currentScale, p,
+                                                                kVoxelGridResolution);
                                     }
                                 }
 
@@ -291,7 +320,7 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
 
                                 // 6. スコア＆マルチキル通知（基本点100pts）
                                 if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-                                    scoreMgr->NotifyEnemyKilled(100);
+                                    scoreMgr->NotifyEnemyKilled(kEnemyKillBaseScore);
                                 }
                             }
                         }
@@ -372,10 +401,6 @@ void EnemySpawnerComponent::Update() {
 
     // '2'キーで敵をスポーン（デバッグ用）
     if (input->IsKeyPressed('2')) {
-        constexpr float kDefaultSpawnForwardDistance = 50.0f;
-        constexpr float kSpawnRangeX = 10.0f;
-        constexpr float kSpawnRangeY = 5.0f;
-
         Irufemi::Vector3 spawnPos = {0.0f, 0.0f, kDefaultSpawnForwardDistance};
         Irufemi::Vector3 spawnRot = {0.0f, Irufemi::Math::PI, 0.0f};
 

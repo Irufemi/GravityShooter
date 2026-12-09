@@ -10,9 +10,26 @@
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/Log.h"
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <string>
+
+namespace {
+// シールド破壊時の中央バナー演出設定
+const Irufemi::Vector4 kShieldBreakBannerColor = {1.0f, 0.85f, 0.2f, 1.0f};
+constexpr float kShieldBreakBannerDuration = 1.5f;
+
+// コア露出中のアウトライン演出設定
+const Irufemi::Vector4 kCoreExposedColor = {1.5f, 1.2f, 0.2f, 1.0f}; // 超高輝度ゴールド
+constexpr float kCoreExposedThickness = 3.0f;                      // 太線強調
+
+// 被弾ヒットフラッシュおよび破片飛散設定
+const Irufemi::Vector4 kCoreHitFlashColor = {2.5f, 2.5f, 2.5f, 1.0f}; // 白熱閃光
+constexpr float kCoreHitFlashDuration = 0.08f;
+constexpr int32_t kHitDebrisCount = 2;
+constexpr float kHitDebrisRadius = 4.0f;
+} // namespace
 
 Irufemi::EffectMaskComponent* BossStateCoreExposed::GetCoreEffectMask(BossComponent* boss) {
     if (cachedCoreMask_) {
@@ -36,7 +53,7 @@ void BossStateCoreExposed::Enter(BossComponent* boss) {
     // 【Juice】画面中央に SHIELD BREAK! 特大バナーを通知 ＆ スナップSE
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
         scoreMgr->TriggerCenterBanner(L"SHIELD BREAK!", L"CORE EXPOSED - ATTACK NOW!",
-                                      Irufemi::Vector4{1.0f, 0.85f, 0.2f, 1.0f}, 1.5f);
+                                      kShieldBreakBannerColor, kShieldBreakBannerDuration);
     }
     SoundHelper::Play(GameSE::HudSnap);
 
@@ -49,8 +66,8 @@ void BossStateCoreExposed::Enter(BossComponent* boss) {
             hasCachedOriginal_ = true;
         }
         auto params = coreMask->GetCustomParams();
-        params.color1 = Irufemi::Vector4{1.5f, 1.2f, 0.2f, 1.0f}; // 超高輝度ゴールド
-        params.param1 = 3.0f;                                     // 太線強調
+        params.color1 = kCoreExposedColor;     // 超高輝度ゴールド
+        params.param1 = kCoreExposedThickness; // 太線強調
         coreMask->SetCustomParams(params);
     }
 }
@@ -75,7 +92,7 @@ void BossStateCoreExposed::Update(BossComponent* boss) {
             // ゴールドに復帰
             if (auto coreMask = GetCoreEffectMask(boss)) {
                 auto params = coreMask->GetCustomParams();
-                params.color1 = Irufemi::Vector4{1.5f, 1.2f, 0.2f, 1.0f};
+                params.color1 = kCoreExposedColor;
                 coreMask->SetCustomParams(params);
             }
         }
@@ -100,13 +117,13 @@ void BossStateCoreExposed::OnTakeDamage(BossComponent* boss, float damage) {
     // コア被弾時の白熱ヒットフラッシュ演出 (Juice)
     if (auto coreMask = GetCoreEffectMask(boss)) {
         auto params = coreMask->GetCustomParams();
-        params.color1 = Irufemi::Vector4{2.5f, 2.5f, 2.5f, 1.0f}; // 白熱閃光
+        params.color1 = kCoreHitFlashColor; // 白熱閃光
         coreMask->SetCustomParams(params);
-        hitFlashTimer_ = 0.08f;
+        hitFlashTimer_ = kCoreHitFlashDuration;
     }
 
     // ボス装甲の被弾剥離（破片ドロップ連携）：弾丸ヒット時に破片を2個飛散させる
-    boss->SpawnDebrisCluster(2, 4.0f);
+    boss->SpawnDebrisCluster(kHitDebrisCount, kHitDebrisRadius);
 
     // ダメージ適用（HP減算、ログ出力、通知、撃破ステート遷移を内部カプセル化）
     boss->ApplyCoreDamage(damage);

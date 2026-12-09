@@ -1,4 +1,5 @@
 #include "Framework/Component/Effect/ParticleFieldComponent.h"
+#include <cstdint>
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
@@ -9,7 +10,7 @@ namespace Irufemi {
 
 ParticleFieldComponent::ParticleFieldComponent() {
     fieldData_.type = 1; // Default to Point Attractor
-    fieldType_ = static_cast<int>(fieldData_.type);
+    fieldType_ = static_cast<int32_t>(fieldData_.type);
     fieldData_.strength = 10.0f;
     fieldData_.range = 50.0f;
     fieldData_.falloff = 1.0f;
@@ -91,7 +92,7 @@ nlohmann::json ParticleFieldComponent::Serialize() {
 void ParticleFieldComponent::Deserialize(const nlohmann::json& j) {
     if (j.contains("type")) {
         fieldData_.type = j["type"];
-        fieldType_ = static_cast<int>(fieldData_.type);
+        fieldType_ = static_cast<int32_t>(fieldData_.type);
     }
     if (j.contains("strength")) {
         fieldData_.strength = j["strength"];

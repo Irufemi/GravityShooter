@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #include <atomic>
 #include <memory>
@@ -70,7 +71,7 @@ public:
     /**
      * @brief ウィンドウリサイズ時に全てのカメラの解像度を更新します
      */
-    void OnResize(int width, int height);
+    void OnResize(int32_t width, int32_t height);
 
     /**
      * @brief 登録されているすべてのカメラをクリアします（シーン遷移時用）

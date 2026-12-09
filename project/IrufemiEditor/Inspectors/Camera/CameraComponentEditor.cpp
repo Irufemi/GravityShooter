@@ -1,4 +1,5 @@
 #include "Inspectors/Camera/CameraComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -80,7 +81,7 @@ void CameraComponentEditor::Draw(Component* component, EditorActionManager* acti
         Irufemi::Matrix4x4 worldMat = transform->GetWorldMatrix();
         Irufemi::Vector3 wn[4];
         Irufemi::Vector3 wf[4];
-        for (int i = 0; i < 4; ++i) {
+        for (int32_t i = 0; i < 4; ++i) {
             wn[i] = Irufemi::Math::Transform(ln[i], worldMat);
             wf[i] = Irufemi::Math::Transform(lf[i], worldMat);
         }
@@ -89,8 +90,8 @@ void CameraComponentEditor::Draw(Component* component, EditorActionManager* acti
         debugLineBatch_->ClearInstances();
         Irufemi::Vector4 color = {0.0f, 1.0f, 1.0f, 1.0f}; // シアン
 
-        for (int i = 0; i < 4; ++i) {
-            int next = (i + 1) % 4;
+        for (int32_t i = 0; i < 4; ++i) {
+            int32_t next = (i + 1) % 4;
             // Near面の四角形
             debugLineBatch_->AddInstance(wn[i], wn[next], color);
             // Far面の四角形

@@ -1,4 +1,5 @@
 #include "Inspectors/Rendering/Primitive2DRendererComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -26,20 +27,20 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
         if (ComponentUIHelpers::BeginPropertyTable("Primitive2DTable")) {
             const char* typeNames[] = {"Rect", "Triangle", "Circle", "Ring", "Line"};
 
-            int typeIndex = static_cast<int>(comp->GetShape());
-            int oldTypeIndex = typeIndex;
+            int32_t typeIndex = static_cast<int32_t>(comp->GetShape());
+            int32_t oldTypeIndex = typeIndex;
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Shape Type");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##Shape Type", &typeIndex, typeNames, IM_ARRAYSIZE(typeNames))) {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int v) {
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int32_t v) {
                     comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
                 });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", typeIndex != 0, [&]() {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int v) {
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int32_t v) {
                     comp->SetShape(static_cast<Irufemi::Primitive2DType>(v));
                 });
             });
@@ -89,7 +90,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
             switch (type) {
             case Irufemi::Primitive2DType::Circle:
             case Irufemi::Primitive2DType::Ring: {
-                int sub = comp->GetSubdivision();
+                int32_t sub = comp->GetSubdivision();
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Subdivision");
                 ImGui::TableSetColumnIndex(1);
@@ -98,11 +99,11 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                     comp->SetSubdivision(sub);
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sub, [comp](int v) { comp->SetSubdivision(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sub, [comp](int32_t v) { comp->SetSubdivision(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", sub != 32, [&]() {
-                    int oldSub = comp->GetSubdivision();
+                    int32_t oldSub = comp->GetSubdivision();
                     ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 32,
-                                                        [comp](int v) { comp->SetSubdivision(v); });
+                                                        [comp](int32_t v) { comp->SetSubdivision(v); });
                 });
             } break;
             default:
@@ -186,10 +187,10 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 ImGui::TableSetColumnIndex(1);
 
                 auto names = tm->GetTextureNamesForDebug();
-                int currentIndex = 0;
+                int32_t currentIndex = 0;
                 // Handle valid ResourceHandle to get the name, but our component stores texturePath directly
                 std::string currentTex = comp->GetTexture();
-                for (int i = 0; i < (int)names.size(); ++i) {
+                for (int32_t i = 0; i < (int32_t)names.size(); ++i) {
                     if (names[i] == currentTex) {
                         currentIndex = i;
                         break;
@@ -198,7 +199,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 const char* currentPreview = names.empty() ? "" : names[currentIndex].c_str();
                 ImGui::PushItemWidth(-1);
                 if (ImGui::BeginCombo("##Texture", currentPreview)) {
-                    for (int i = 0; i < names.size(); ++i) {
+                    for (int32_t i = 0; i < names.size(); ++i) {
                         bool isSelected = (currentIndex == i);
                         if (ImGui::Selectable(names[i].c_str(), isSelected)) {
                             std::string oldTex = currentTex;

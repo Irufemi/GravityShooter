@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Renderer/Pipeline/PSOManager.h"
 #include <dxcapi.h>
 #include <cstring>
@@ -602,9 +603,9 @@ void PSOManager::SaveManifest(const std::string& manifestPath) const {
     for (const auto& item : mergedGraphics) {
         nlohmann::json obj;
         obj["name"] = item.name;
-        obj["blend"] = static_cast<int>(item.blend);
-        obj["depth"] = static_cast<int>(item.depth);
-        obj["cull"] = static_cast<int>(item.cull);
+        obj["blend"] = static_cast<int32_t>(item.blend);
+        obj["depth"] = static_cast<int32_t>(item.depth);
+        obj["cull"] = static_cast<int32_t>(item.cull);
         gArray.push_back(obj);
     }
     j["graphics"] = gArray;
@@ -808,7 +809,7 @@ void PSOManager::PreWarmRegisteredShaders(ThreadPool* threadPool) {
 // Screen : out = src * (1 - dst) + dst * 1
 D3D12_BLEND_DESC PSOManager::MakeBlend(Irufemi::BlendMode m) {
     D3D12_BLEND_DESC d{};
-    for (int i = 0; i < 8; ++i) {
+    for (int32_t i = 0; i < 8; ++i) {
         d.RenderTarget[i].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL; // すべての色要素を書き込む
     }
     auto& rt = d.RenderTarget[0];

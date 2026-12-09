@@ -1,4 +1,5 @@
 #include "Framework/Component/Effect/ScreenEffectComponent.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/Ease.h"
 #include <algorithm>
@@ -110,7 +111,7 @@ void ScreenEffectComponent::Update() {
 
 nlohmann::json ScreenEffectComponent::Serialize() {
     nlohmann::json j;
-    j["mode"] = static_cast<int>(mode_);
+    j["mode"] = static_cast<int32_t>(mode_);
     j["duration"] = duration_;
 
     if (driver_) {
@@ -158,12 +159,12 @@ void ScreenEffectComponent::SetTargetGlitchParams(const PostProcessManager::Glit
     }
 }
 
-PostProcessManager::GlitchParams& ScreenEffectComponent::GetTargetGlitchParams() {
+PostProcessManager::GlitchParams& ScreenEffectComponent::EditTargetGlitchParams() {
     if (!driver_ || mode_ != PostProcessMode::Glitch) {
         SetMode(PostProcessMode::Glitch);
     }
     if (auto* d = dynamic_cast<GlitchEffectDriver*>(driver_.get())) {
-        return d->GetTargetParams();
+        return d->EditTargetParams();
     }
     return sDummyGlitch;
 }
@@ -184,12 +185,12 @@ void ScreenEffectComponent::SetTargetVignetteParams(const PostProcessManager::Vi
     }
 }
 
-PostProcessManager::VignetteParams& ScreenEffectComponent::GetTargetVignetteParams() {
+PostProcessManager::VignetteParams& ScreenEffectComponent::EditTargetVignetteParams() {
     if (!driver_ || mode_ != PostProcessMode::Vignette) {
         SetMode(PostProcessMode::Vignette);
     }
     if (auto* d = dynamic_cast<VignetteEffectDriver*>(driver_.get())) {
-        return d->GetTargetParams();
+        return d->EditTargetParams();
     }
     return sDummyVignette;
 }
@@ -211,12 +212,12 @@ void ScreenEffectComponent::SetTargetChromaticAberrationParams(
     }
 }
 
-PostProcessManager::ChromaticAberrationParams& ScreenEffectComponent::GetTargetChromaticAberrationParams() {
+PostProcessManager::ChromaticAberrationParams& ScreenEffectComponent::EditTargetChromaticAberrationParams() {
     if (!driver_ || mode_ != PostProcessMode::ChromaticAberration) {
         SetMode(PostProcessMode::ChromaticAberration);
     }
     if (auto* d = dynamic_cast<ChromaticAberrationEffectDriver*>(driver_.get())) {
-        return d->GetTargetParams();
+        return d->EditTargetParams();
     }
     return sDummyChromatic;
 }
@@ -237,12 +238,12 @@ void ScreenEffectComponent::SetTargetRadialBlurParams(const PostProcessManager::
     }
 }
 
-PostProcessManager::RadialBlurParams& ScreenEffectComponent::GetTargetRadialBlurParams() {
+PostProcessManager::RadialBlurParams& ScreenEffectComponent::EditTargetRadialBlurParams() {
     if (!driver_ || mode_ != PostProcessMode::RadialBlur) {
         SetMode(PostProcessMode::RadialBlur);
     }
     if (auto* d = dynamic_cast<RadialBlurEffectDriver*>(driver_.get())) {
-        return d->GetTargetParams();
+        return d->EditTargetParams();
     }
     return sDummyRadialBlur;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Utility/ObjectPool.h"
 #include <memory>
 #include <unordered_map>
@@ -39,7 +40,7 @@ public:
     /**
      * @brief ボスの周囲にドローンを一斉展開する
      */
-    void DeployDrones(std::weak_ptr<Irufemi::GameObject> boss, int count, BossBulletManagerComponent* bulletMgr);
+    void DeployDrones(std::weak_ptr<Irufemi::GameObject> boss, int32_t count, BossBulletManagerComponent* bulletMgr);
 
     /**
      * @brief ドローンを全回収する
@@ -47,7 +48,7 @@ public:
     void RecallAllDrones();
 
 private:
-    int maxDrones_ = 50;
+    int32_t maxDrones_ = 50;
     std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>> dronePool_;
 
     struct DroneAnimData {
@@ -65,7 +66,7 @@ private:
 
     Irufemi::ModelBatchRendererComponent* batchRenderer_ = nullptr;
     Irufemi::EffectMaskComponent* effectMask_ = nullptr;
-    int activeDroneCount_ = 0;
+    int32_t activeDroneCount_ = 0;
 
     // 定数パラメーター（インスペクターで調整可能にすることも可）
     float orbitRadius_ = 15.0f;

@@ -15,7 +15,7 @@
 struct BenchmarkDebrisVariation {
     std::string id;
     std::string modelPath;
-    int spawnWeight = 25;
+    int32_t spawnWeight = 25;
 };
 
 /**
@@ -94,7 +94,7 @@ public:
         std::uniform_real_distribution<float> distScale(0.65f, 1.55f);
         std::uniform_real_distribution<float> distRotSpd(-1.2f, 1.2f);
 
-        std::vector<int> weights;
+        std::vector<int32_t> weights;
         weights.reserve(variations.size());
         for (const auto& v : variations) {
             weights.push_back((v.spawnWeight > 0) ? v.spawnWeight : 1);

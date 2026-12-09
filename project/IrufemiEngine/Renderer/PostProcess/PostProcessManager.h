@@ -67,13 +67,6 @@ enum class EffectLayer {
  * 群へ完全委譲
  */
 class PostProcessManager {
-    friend class PostProcessRunner;
-    friend class Irufemi::BloomEffect;
-    friend class Irufemi::LightShaftsEffect;
-    friend class Irufemi::SeparableBlurEffect;
-    friend class Irufemi::KawaseBlurEffect;
-    friend class Irufemi::CombinedPostEffect;
-
 public:
     PostProcessManager();
     ~PostProcessManager();
@@ -401,57 +394,57 @@ public:
                                   float maxRadius = 1.3f, float chromaticRatio = 0.035f, float waveWidth = 0.18f);
 
     // --- 各ポストプロセスパラメータへの安全な委譲アクセサ（Facade API） ---
-    FadeParams& GetFadeParams();
+    FadeParams& EditFadeParams();
     const FadeParams& GetFadeParams() const;
-    RadialBlurParams& GetRadialBlurParams();
+    RadialBlurParams& EditRadialBlurParams();
     const RadialBlurParams& GetRadialBlurParams() const;
-    ChromaticAberrationParams& GetChromaticAberrationParams();
+    ChromaticAberrationParams& EditChromaticAberrationParams();
     const ChromaticAberrationParams& GetChromaticAberrationParams() const;
-    DisplacementMapParams& GetDisplacementMapParams();
+    DisplacementMapParams& EditDisplacementMapParams();
     const DisplacementMapParams& GetDisplacementMapParams() const;
-    GravityDistortionParams& GetGravityDistortionParams();
+    GravityDistortionParams& EditGravityDistortionParams();
     const GravityDistortionParams& GetGravityDistortionParams() const;
-    BlackHoleSupernovaParams& GetBlackHoleSupernovaParams();
+    BlackHoleSupernovaParams& EditBlackHoleSupernovaParams();
     const BlackHoleSupernovaParams& GetBlackHoleSupernovaParams() const;
-    BandeDessineeOutlineParams& GetBandeDessineeOutlineParams();
+    BandeDessineeOutlineParams& EditBandeDessineeOutlineParams();
     const BandeDessineeOutlineParams& GetBandeDessineeOutlineParams() const;
-    LightningCataclysmParams& GetLightningCataclysmParams();
+    LightningCataclysmParams& EditLightningCataclysmParams();
     const LightningCataclysmParams& GetLightningCataclysmParams() const;
-    DissolveParams& GetDissolveParams();
+    DissolveParams& EditDissolveParams();
     const DissolveParams& GetDissolveParams() const;
-    SlideParams& GetSlideParams();
+    SlideParams& EditSlideParams();
     const SlideParams& GetSlideParams() const;
-    NoiseParams& GetNoiseParams();
+    NoiseParams& EditNoiseParams();
     const NoiseParams& GetNoiseParams() const;
-    GlitchParams& GetGlitchParams();
+    GlitchParams& EditGlitchParams();
     const GlitchParams& GetGlitchParams() const;
-    VignetteParams& GetVignetteParams();
+    VignetteParams& EditVignetteParams();
     const VignetteParams& GetVignetteParams() const;
-    OutlineParams& GetOutlineParams();
+    OutlineParams& EditOutlineParams();
     const OutlineParams& GetOutlineParams() const;
-    HSVParams& GetHSVParams();
+    HSVParams& EditHSVParams();
     const HSVParams& GetHSVParams() const;
-    ToneMappingParams& GetToneMappingParams();
+    ToneMappingParams& EditToneMappingParams();
     const ToneMappingParams& GetToneMappingParams() const;
-    BloomParams& GetBloomParams();
+    BloomParams& EditBloomParams();
     const BloomParams& GetBloomParams() const;
-    LightShaftsParams& GetLightShaftsParams();
+    LightShaftsParams& EditLightShaftsParams();
     const LightShaftsParams& GetLightShaftsParams() const;
-    DualKawaseBlurParams& GetDualKawaseBlurParams();
+    DualKawaseBlurParams& EditDualKawaseBlurParams();
     const DualKawaseBlurParams& GetDualKawaseBlurParams() const;
-    DepthOfFieldParams& GetDepthOfFieldParams();
+    DepthOfFieldParams& EditDepthOfFieldParams();
     const DepthOfFieldParams& GetDepthOfFieldParams() const;
-    DirectionalBlurParams& GetDirectionalBlurParams();
+    DirectionalBlurParams& EditDirectionalBlurParams();
     const DirectionalBlurParams& GetDirectionalBlurParams() const;
-    HalftoneParams& GetHalftoneParams();
+    HalftoneParams& EditHalftoneParams();
     const HalftoneParams& GetHalftoneParams() const;
-    LuminanceOutlineParams& GetLuminanceOutlineParams();
+    LuminanceOutlineParams& EditLuminanceOutlineParams();
     const LuminanceOutlineParams& GetLuminanceOutlineParams() const;
-    PixelationParams& GetPixelationParams();
+    PixelationParams& EditPixelationParams();
     const PixelationParams& GetPixelationParams() const;
-    PointillismParams& GetPointillismParams();
+    PointillismParams& EditPointillismParams();
     const PointillismParams& GetPointillismParams() const;
-    PosterizationParams& GetPosterizationParams();
+    PosterizationParams& EditPosterizationParams();
     const PosterizationParams& GetPosterizationParams() const;
 
     void SetDissolveNoiseIndex(int32_t index, uint32_t srvIndex) {
@@ -459,7 +452,7 @@ public:
             dissolveNoiseIndex_[index] = srvIndex;
         }
     }
-    uint32_t GetDissolveNoiseIndex(int index) const {
+    uint32_t GetDissolveNoiseIndex(int32_t index) const {
         if (index >= 0 && index < 2) {
             return dissolveNoiseIndex_[index];
         }
@@ -492,6 +485,60 @@ public:
     }
     uint32_t GetVelocitySrvIndex() const {
         return velocitySrvIndex_;
+    }
+
+    // --- サブエフェクト（IPostProcessEffect）向け描画連携API ---
+    ID3D12RootSignature* GetRootSignature() const {
+        return rootSig_;
+    }
+    ID3D12PipelineState* GetCombinedPSO(bool isFinal) const {
+        return isFinal ? finalCombinedPSO_.Get() : combinedPSO_.Get();
+    }
+    ID3D12PipelineState* GetSmoothingBlurPSO(bool isFinal) const {
+        return isFinal ? finalSmoothingBlurPSO_.Get() : smoothingBlurPSO_.Get();
+    }
+    ID3D12PipelineState* GetGaussianBlurPSO(bool isFinal) const {
+        return isFinal ? finalGaussianBlurPSO_.Get() : gaussianBlurPSO_.Get();
+    }
+    void UpdateSmoothingDirection(const Irufemi::Vector2& direction) {
+        smoothingParams_.direction = direction;
+        if (mappedSmoothing_) {
+            *mappedSmoothing_ = smoothingParams_;
+        }
+    }
+    void UpdateGaussianDirection(const Irufemi::Vector2& direction) {
+        gaussianParams_.direction = direction;
+        if (mappedGaussian_) {
+            *mappedGaussian_ = gaussianParams_;
+        }
+    }
+    CombinedParams& EditCombinedParams() {
+        return combinedParams_;
+    }
+    D3D12_GPU_VIRTUAL_ADDRESS UploadBindlessCB(const BindlessParams& params) {
+        if (!mappedBindless_ || !bindlessCB_) {
+            return 0;
+        }
+        const uint32_t offset = bindlessBufferOffset_;
+        mappedBindless_[offset] = params;
+        const D3D12_GPU_VIRTUAL_ADDRESS addr =
+            bindlessCB_->GetGPUVirtualAddress() + static_cast<size_t>(offset) * sizeof(BindlessParams);
+        TryIncrementBindlessOffset();
+        return addr;
+    }
+    D3D12_GPU_VIRTUAL_ADDRESS UploadCombinedCB() {
+        if (!mappedCombined_ || !combinedCB_) {
+            return 0;
+        }
+        const uint32_t offset = combinedBufferOffset_;
+        mappedCombined_[offset] = combinedParams_;
+        const D3D12_GPU_VIRTUAL_ADDRESS addr =
+            combinedCB_->GetGPUVirtualAddress() + static_cast<size_t>(offset) * sizeof(CombinedParams);
+        TryIncrementCombinedOffset();
+        return addr;
+    }
+    D3D12_GPU_VIRTUAL_ADDRESS GetCustomEffectParamsCBAddress() const {
+        return customEffectParamsCB_ ? customEffectParamsCB_->GetGPUVirtualAddress() : 0;
     }
 
     /**

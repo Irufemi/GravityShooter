@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #define NOMINMAX
 #include "Framework/UI/DebugUI.h"
 #include <Windows.h>
@@ -341,14 +342,14 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
 
             // PointLights タブ
             if (ImGui::BeginTabItem("Point")) {
-                int pointLightToRemove = -1;
+                int32_t pointLightToRemove = -1;
                 for (size_t i = 0; i < pointLights.size(); ++i) {
                     auto& light = pointLights[i];
                     std::string label = "PointLight " + std::to_string(i);
                     if (ImGui::CollapsingHeader(label.c_str())) {
-                        ImGui::PushID(static_cast<int>(i));
+                        ImGui::PushID(static_cast<int32_t>(i));
                         if (ImGui::Button("[-] Remove")) {
-                            pointLightToRemove = static_cast<int>(i);
+                            pointLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
                         ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
@@ -368,14 +369,14 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
 
             // SpotLights タブ
             if (ImGui::BeginTabItem("Spot")) {
-                int spotLightToRemove = -1;
+                int32_t spotLightToRemove = -1;
                 for (size_t i = 0; i < spotLights.size(); ++i) {
                     auto& light = spotLights[i];
                     std::string label = "SpotLight " + std::to_string(i);
                     if (ImGui::CollapsingHeader(label.c_str())) {
-                        ImGui::PushID(static_cast<int>(i + pointLights.size()));
+                        ImGui::PushID(static_cast<int32_t>(i + pointLights.size()));
                         if (ImGui::Button("[-] Remove")) {
-                            spotLightToRemove = static_cast<int>(i);
+                            spotLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
                         ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
@@ -398,14 +399,14 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
 
             // AreaLights タブ
             if (ImGui::BeginTabItem("Area")) {
-                int areaLightToRemove = -1;
+                int32_t areaLightToRemove = -1;
                 for (size_t i = 0; i < areaLights.size(); ++i) {
                     auto& light = areaLights[i];
                     std::string label = "AreaLight " + std::to_string(i);
                     if (ImGui::CollapsingHeader(label.c_str())) {
-                        ImGui::PushID(static_cast<int>(i + pointLights.size() + spotLights.size()));
+                        ImGui::PushID(static_cast<int32_t>(i + pointLights.size() + spotLights.size()));
                         if (ImGui::Button("[-] Remove")) {
-                            areaLightToRemove = static_cast<int>(i);
+                            areaLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
                         ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
@@ -522,20 +523,20 @@ void DebugUI::DebugMaterialOverrides(float* envCoef, int32_t* lightingMode, int3
         ImGui::DragFloat(("Env Coefficient" + id).c_str(), envCoef, 0.01f, 0.00f, 10.0f);
 
         const char* lightingItems[] = {"Model Default", "None", "Lambert", "Half-Lambert", "PBR"};
-        int currentLighting = *lightingMode + 1; // -1 -> 0
+        int32_t currentLighting = *lightingMode + 1; // -1 -> 0
         if (ImGui::Combo(("Lighting Mode" + id).c_str(), &currentLighting, lightingItems,
                          IM_ARRAYSIZE(lightingItems))) {
             *lightingMode = currentLighting - 1;
         }
 
         const char* clampItems[] = {"Model Default", "WRAP", "CLAMP"};
-        int currentClamp = *useClamp + 1; // -1 -> 0
+        int32_t currentClamp = *useClamp + 1; // -1 -> 0
         if (ImGui::Combo(("Sampler Mode" + id).c_str(), &currentClamp, clampItems, IM_ARRAYSIZE(clampItems))) {
             *useClamp = currentClamp - 1;
         }
 
         const char* enableItems[] = {"Model Default", "OFF", "ON"};
-        int currentEnable = *enableLighting + 1; // -1 -> 0
+        int32_t currentEnable = *enableLighting + 1; // -1 -> 0
         if (ImGui::Combo(("Enable Lighting" + id).c_str(), &currentEnable, enableItems, IM_ARRAYSIZE(enableItems))) {
             *enableLighting = currentEnable - 1;
         }
@@ -568,7 +569,7 @@ void DebugUI::DebugMaterialBy3D([[maybe_unused]] Material* materialData) {
         }
         // lightingMode選択
         const char* items[] = {"NonLighting", "Lambert", "HalfLambert", "PBR"};
-        int currentMode = materialData->lightingMode;
+        int32_t currentMode = materialData->lightingMode;
         if (ImGui::Combo("LightingMode", &currentMode, items, IM_ARRAYSIZE(items))) {
             materialData->lightingMode = currentMode;
         }
@@ -578,7 +579,7 @@ void DebugUI::DebugMaterialBy3D([[maybe_unused]] Material* materialData) {
 
         ImGui::DragFloat("Alpha Reference", &materialData->alphaReference, 0.01f, 0.0f, 1.0f);
         const char* clampItems[] = {"WRAP (Default)", "CLAMP (Linear)", "CLAMP (Point)"};
-        int currentClamp = materialData->useClampSampler;
+        int32_t currentClamp = materialData->useClampSampler;
         if (ImGui::Combo("Sampler Mode", &currentClamp, clampItems, IM_ARRAYSIZE(clampItems))) {
             materialData->useClampSampler = currentClamp;
         }
@@ -659,7 +660,7 @@ void DebugUI::DebugMaterialByParticle([[maybe_unused]] Material* materialData) {
 }
 
 // 画像
-void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_unused]] int& selectedTextureIndex) {
+void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_unused]] int32_t& selectedTextureIndex) {
 #ifdef USE_IMGUI
     if (textureManager_ && resource) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
@@ -667,7 +668,7 @@ void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_
         if (!textureNames.empty()) {
             const char* preview = textureNames[selectedTextureIndex].c_str();
             if (ImGui::BeginCombo("Texture", preview)) {
-                for (int i = 0; i < static_cast<int>(textureNames.size()); ++i) {
+                for (int32_t i = 0; i < static_cast<int32_t>(textureNames.size()); ++i) {
                     bool isSelected = (i == selectedTextureIndex);
                     if (ImGui::Selectable(textureNames[i].c_str(), isSelected)) {
                         selectedTextureIndex = i;
@@ -684,7 +685,7 @@ void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_
 #endif
 }
 
-void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource, [[maybe_unused]] int& selectedTextureIndex) {
+void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource, [[maybe_unused]] int32_t& selectedTextureIndex) {
 #ifdef USE_IMGUI
     if (textureManager_ && resource) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
@@ -692,7 +693,7 @@ void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource, [[maybe_
         if (!textureNames.empty()) {
             const char* preview = textureNames[selectedTextureIndex].c_str();
             if (ImGui::BeginCombo("Texture", preview)) {
-                for (int i = 0; i < static_cast<int>(textureNames.size()); ++i) {
+                for (int32_t i = 0; i < static_cast<int32_t>(textureNames.size()); ++i) {
                     bool isSelected = (i == selectedTextureIndex);
                     if (ImGui::Selectable(textureNames[i].c_str(), isSelected)) {
                         selectedTextureIndex = i;
@@ -794,8 +795,8 @@ void DebugUI::SceneSelectorTab([[maybe_unused]] SceneManager* sm) {
             }
 
             // 現在シーンのインデックス
-            int currentIdx = 0;
-            for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+            int32_t currentIdx = 0;
+            for (int32_t i = 0; i < static_cast<int32_t>(names.size()); ++i) {
                 if (names[i] == sm->GetCurrent()) {
                     currentIdx = i;
                     break;
@@ -803,7 +804,7 @@ void DebugUI::SceneSelectorTab([[maybe_unused]] SceneManager* sm) {
             }
 
             if (ImGui::BeginCombo("Scene", names[currentIdx].c_str())) {
-                for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+                for (int32_t i = 0; i < static_cast<int32_t>(names.size()); ++i) {
                     bool selected = (i == currentIdx);
                     if (ImGui::Selectable(names[i].c_str(), selected)) {
                         sm->Request(names[i]); // 次フレーム頭で切替
@@ -831,7 +832,7 @@ void DebugUI::DebugPsoSettings([[maybe_unused]] Irufemi::BlendMode* blendMode,
     }
 
     // Blend Mode
-    int blendIdx = static_cast<int>(*blendMode);
+    int32_t blendIdx = static_cast<int32_t>(*blendMode);
     const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen"};
     std::string blendLabel = "Blend Mode";
     blendLabel += unique_id;
@@ -840,7 +841,7 @@ void DebugUI::DebugPsoSettings([[maybe_unused]] Irufemi::BlendMode* blendMode,
     }
 
     // Depth Write
-    int depthIdx = (*depthWrite == PSOManager::DepthWrite::Enable) ? 0 : 1;
+    int32_t depthIdx = (*depthWrite == PSOManager::DepthWrite::Enable) ? 0 : 1;
     const char* depthNames[] = {"Enable", "Disable"};
     std::string depthLabel = "Depth Write";
     depthLabel += unique_id;
@@ -849,7 +850,7 @@ void DebugUI::DebugPsoSettings([[maybe_unused]] Irufemi::BlendMode* blendMode,
     }
 
     // Cull Mode
-    int cullIdx = static_cast<int>(*cullMode);
+    int32_t cullIdx = static_cast<int32_t>(*cullMode);
     const char* cullNames[] = {"Back", "Front", "None"};
     std::string cullLabel = "Cull Mode";
     cullLabel += unique_id;
@@ -870,7 +871,7 @@ void DrawCombinedPropertyHelper(CombinedType* combined, PostProcessMode mode, Ir
                       !std::is_same_v<StructType, LightShaftsParams> &&                                                \
                       !std::is_same_v<StructType, DualKawaseBlurParams>) {                                             \
             if (combined) {                                                                                            \
-                combined->Get##StructType().Visit(visitor);                                                            \
+                combined->Edit##StructType().Visit(visitor);                                                            \
             }                                                                                                          \
         }                                                                                                              \
         break;
@@ -898,17 +899,17 @@ void DrawEffectProperties(PostProcessManager* ppm, PostProcessMode mode) {
         break;
     case PostProcessMode::Bloom:
         if (bloom) {
-            bloom->GetParams().Visit(visitor);
+            bloom->EditParams().Visit(visitor);
         }
         break;
     case PostProcessMode::LightShafts:
         if (ls) {
-            ls->GetParams().Visit(visitor);
+            ls->EditParams().Visit(visitor);
         }
         break;
     case PostProcessMode::DualKawaseBlur:
         if (kawase) {
-            kawase->GetParams().Visit(visitor);
+            kawase->EditParams().Visit(visitor);
         }
         break;
     default:
@@ -953,7 +954,7 @@ void DebugUI::PostProcessTab([[maybe_unused]] IrufemiEngine* engine) {
 
             // エフェクト選択
             ImGui::PushID("AvailableEffects");
-            for (int i = 1; i < (int)IM_ARRAYSIZE(modeNames); ++i) { // None 以外を表示
+            for (int32_t i = 1; i < (int32_t)IM_ARRAYSIZE(modeNames); ++i) { // None 以外を表示
                 PostProcessMode m = static_cast<PostProcessMode>(i);
                 bool isEnabled = std::find(activeModes.begin(), activeModes.end(), m) != activeModes.end();
 
@@ -974,7 +975,7 @@ void DebugUI::PostProcessTab([[maybe_unused]] IrufemiEngine* engine) {
                 ImGui::TextDisabled("(No effects active - Clean Copy)");
             } else {
                 for (size_t i = 0; i < activeModes.size(); ++i) {
-                    ImGui::BulletText("%d: %s", static_cast<int>(i + 1), modeNames[static_cast<int>(activeModes[i])]);
+                    ImGui::BulletText("%d: %s", static_cast<int32_t>(i + 1), modeNames[static_cast<int32_t>(activeModes[i])]);
                 }
             }
 
@@ -984,7 +985,7 @@ void DebugUI::PostProcessTab([[maybe_unused]] IrufemiEngine* engine) {
             // 有効な全てのエフェクトのパラメータを表示 (Property Visitor + SSOT 自動展開)
             ImGui::PushID("Parameters");
             for (auto mode : activeModes) {
-                if (ImGui::TreeNode(modeNames[static_cast<int>(mode)])) {
+                if (ImGui::TreeNode(modeNames[static_cast<int32_t>(mode)])) {
                     DrawEffectProperties(ppManager, mode);
                     ImGui::TreePop();
                 }
@@ -1093,8 +1094,8 @@ void DebugUI::DrawCommonEngineTabs([[maybe_unused]] IrufemiEngine* engine) {
             float wheel = ImGui::GetIO().MouseWheel;
             if (wheel != 0.0f) {
                 // 現在アクティブなタブのインデックスを探す
-                int currentIdx = -1;
-                for (int i = 0; i < tabBar->Tabs.Size; ++i) {
+                int32_t currentIdx = -1;
+                for (int32_t i = 0; i < tabBar->Tabs.Size; ++i) {
                     if (tabBar->Tabs[i].ID == tabBar->SelectedTabId) {
                         currentIdx = i;
                         break;
@@ -1102,7 +1103,7 @@ void DebugUI::DrawCommonEngineTabs([[maybe_unused]] IrufemiEngine* engine) {
                 }
                 if (currentIdx != -1) {
                     // 下ホイールで次(+1)、上ホイールで前(-1)へ1個だけ移動（端で安全に停止）
-                    int nextIdx = currentIdx + (wheel < 0.0f ? 1 : -1);
+                    int32_t nextIdx = currentIdx + (wheel < 0.0f ? 1 : -1);
                     if (nextIdx >= 0 && nextIdx < tabBar->Tabs.Size) {
                         ImGui::TabBarQueueFocus(tabBar, &tabBar->Tabs[nextIdx]);
                     }
@@ -1137,7 +1138,7 @@ void DebugUI::DrawCommonEngineTabs([[maybe_unused]] IrufemiEngine* engine) {
         // 4. Display / System タブ
         if (ImGui::BeginTabItem("Display")) {
             if (ImGui::BeginChild("DisplayScroll", ImVec2(0, 0), false)) {
-                int displayModeInt = Irufemi::CVarSystem::GetInt("r.DisplayMode");
+                int32_t displayModeInt = Irufemi::CVarSystem::GetInt("r.DisplayMode");
                 if (ImGui::Combo("Mode", &displayModeInt, "Windowed\0Borderless\0")) {
                     Irufemi::CVarSystem::SetInt("r.DisplayMode", displayModeInt);
                 }
@@ -1183,7 +1184,7 @@ void DebugUI::DebugGPUParticleManager(GPUParticleManager* manager) {
             ImGui::Spacing();
             ImGui::Text("System Details per Texture");
             manager->ForEachSystemForDebug(
-                [](const std::string& textureName, int activeEmitters, int maxEmitters, GPUParticleSystem* system) {
+                [](const std::string& textureName, int32_t activeEmitters, int32_t maxEmitters, GPUParticleSystem* system) {
                     if (ImGui::TreeNode(textureName.c_str())) {
                         ImGui::Text("Emitters: %d / %d", activeEmitters, maxEmitters);
                         if (system) {

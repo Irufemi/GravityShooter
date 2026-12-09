@@ -1,4 +1,5 @@
 #include "Core/SceneTransitionButtonComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Scene/SceneManager.h"
@@ -13,7 +14,7 @@ void SceneTransitionButtonComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
     RegisterProperty("Load Scene Name", &onClickLoadScene_);
     // 0:Fade, 1:Dissolve, 2:Slide, 3:RadialBlur
-    RegisterPropertyRange("Transition Type(0-3)", reinterpret_cast<int*>(&transitionType_), 0, 3);
+    RegisterPropertyRange("Transition Type(0-3)", reinterpret_cast<int32_t*>(&transitionType_), 0, 3);
     RegisterProperty("Transition Duration", &transitionDuration_);
     RegisterProperty("Transition Delay", &transitionDelay_);
     RegisterProperty("Click Anim Duration", &clickAnimDuration_);

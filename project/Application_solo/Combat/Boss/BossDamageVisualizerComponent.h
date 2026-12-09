@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector4.h"
 #include <memory>
 
@@ -91,13 +92,13 @@ public:
     /**
      * @brief 被弾シェイクのフレーム数を取得する（互換用）
      */
-    int GetDamageShakeFrames() const {
-        return static_cast<int>(damageShakeDuration_ * 60.0f);
+    int32_t GetDamageShakeFrames() const {
+        return static_cast<int32_t>(damageShakeDuration_ * 60.0f);
     }
     /**
      * @brief 被弾シェイクのフレーム数を設定する（互換用）
      */
-    void SetDamageShakeFrames(int val) {
+    void SetDamageShakeFrames(int32_t val) {
         damageShakeDuration_ = static_cast<float>(val) / 60.0f;
     }
 
@@ -143,13 +144,13 @@ public:
     /**
      * @brief 撃破シェイクのフレーム数を取得する（互換用）
      */
-    int GetDeathShakeFrames() const {
-        return static_cast<int>(deathShakeDuration_ * 60.0f);
+    int32_t GetDeathShakeFrames() const {
+        return static_cast<int32_t>(deathShakeDuration_ * 60.0f);
     }
     /**
      * @brief 撃破シェイクのフレーム数を設定する（互換用）
      */
-    void SetDeathShakeFrames(int val) {
+    void SetDeathShakeFrames(int32_t val) {
         deathShakeDuration_ = static_cast<float>(val) / 60.0f;
     }
 

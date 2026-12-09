@@ -1,4 +1,5 @@
 #include <string>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include <algorithm>
@@ -27,7 +28,7 @@ WinApp::~WinApp() {
     Finalize();
 }
 
-bool WinApp::Initialize(HINSTANCE hInstance, int width, int height, const std::wstring& title) {
+bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, const std::wstring& title) {
 
     hInstance_ = hInstance;
     clientWidth_ = width;
@@ -259,8 +260,8 @@ LRESULT WinApp::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED && engine_) {
-            int width = LOWORD(lParam);
-            int height = HIWORD(lParam);
+            int32_t width = LOWORD(lParam);
+            int32_t height = HIWORD(lParam);
             if (width > 0 && height > 0) {
                 clientWidth_ = width;
                 clientHeight_ = height;
@@ -348,8 +349,8 @@ void WinApp::SetDisplayMode(DisplayMode mode) {
         SetWindowLongW(hwnd_, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
 
         // 規定のゲーム解像度（16:9）をクライアント領域として正確に復元
-        int targetClientW = 1280;
-        int targetClientH = 720;
+        int32_t targetClientW = 1280;
+        int32_t targetClientH = 720;
         if (engine_) {
             targetClientW = engine_->GetGameResolutionWidth();
             targetClientH = engine_->GetGameResolutionHeight();
@@ -357,12 +358,12 @@ void WinApp::SetDisplayMode(DisplayMode mode) {
 
         RECT wrc = {0, 0, targetClientW, targetClientH};
         AdjustWindowRect(&wrc, WS_OVERLAPPEDWINDOW, false);
-        int winW = wrc.right - wrc.left;
-        int winH = wrc.bottom - wrc.top;
+        int32_t winW = wrc.right - wrc.left;
+        int32_t winH = wrc.bottom - wrc.top;
 
         // 保存された位置があればその位置を基準に、なければ画面中央に配置
-        int winX = (windowedRect_.right - windowedRect_.left > 0) ? windowedRect_.left : 100;
-        int winY = (windowedRect_.right - windowedRect_.left > 0) ? windowedRect_.top : 100;
+        int32_t winX = (windowedRect_.right - windowedRect_.left > 0) ? windowedRect_.left : 100;
+        int32_t winY = (windowedRect_.right - windowedRect_.left > 0) ? windowedRect_.top : 100;
 
         // モニター作業領域（タスクバー除く）を考慮して画面内に収める
         HMONITOR monitor = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
@@ -400,7 +401,7 @@ void WinApp::SetWindowsKeyLock(bool enable) {
     }
 }
 
-LRESULT CALLBACK WinApp::LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK WinApp::LowLevelKeyboardProc(int32_t nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode >= HC_ACTION && globalKeyLockEnabled_) {
         auto* pKbd = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
         if (pKbd) {

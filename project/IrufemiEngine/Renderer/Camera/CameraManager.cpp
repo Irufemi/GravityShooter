@@ -1,4 +1,5 @@
 #include "Renderer/Camera/CameraManager.h"
+#include <cstdint>
 #include <cassert>
 
 namespace Irufemi {
@@ -92,7 +93,7 @@ void CameraManager::Update() {
     }
 }
 
-void CameraManager::OnResize(int width, int height) {
+void CameraManager::OnResize(int32_t width, int32_t height) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : cameras_) {
         if (pair.second) {

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Renderer/System/ParticleGPU/GPUParticleManager.h"
 
 namespace Irufemi {
@@ -101,7 +102,7 @@ public:
      * @brief フィールドデータへの参照を取得する
      * @return 更新や取得のための ParticleField 構造体への参照
      */
-    Irufemi::ParticleField& GetFieldData() {
+    Irufemi::ParticleField& EditFieldData() {
         return fieldData_;
     }
     /**
@@ -117,10 +118,10 @@ private:
     Irufemi::GPUParticleManager* gpuParticleManager_ = nullptr;
 
     Irufemi::ParticleField fieldData_;
-    int fieldType_ = 0;
+    int32_t fieldType_ = 0;
 
     Irufemi::ParticleField lastFieldData_{};
-    int lastFieldType_ = -1;
+    int32_t lastFieldType_ = -1;
     bool isFirstUpdate_ = true;
 };
 

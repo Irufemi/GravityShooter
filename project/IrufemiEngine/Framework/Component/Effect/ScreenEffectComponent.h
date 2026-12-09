@@ -54,19 +54,19 @@ public:
 
     // --- 既存 API 互換レイヤー (Driver 委譲) ---
     void SetTargetGlitchParams(const PostProcessManager::GlitchParams& params);
-    PostProcessManager::GlitchParams& GetTargetGlitchParams();
+    PostProcessManager::GlitchParams& EditTargetGlitchParams();
     const PostProcessManager::GlitchParams& GetTargetGlitchParams() const;
 
     void SetTargetVignetteParams(const PostProcessManager::VignetteParams& params);
-    PostProcessManager::VignetteParams& GetTargetVignetteParams();
+    PostProcessManager::VignetteParams& EditTargetVignetteParams();
     const PostProcessManager::VignetteParams& GetTargetVignetteParams() const;
 
     void SetTargetChromaticAberrationParams(const PostProcessManager::ChromaticAberrationParams& params);
-    PostProcessManager::ChromaticAberrationParams& GetTargetChromaticAberrationParams();
+    PostProcessManager::ChromaticAberrationParams& EditTargetChromaticAberrationParams();
     const PostProcessManager::ChromaticAberrationParams& GetTargetChromaticAberrationParams() const;
 
     void SetTargetRadialBlurParams(const PostProcessManager::RadialBlurParams& params);
-    PostProcessManager::RadialBlurParams& GetTargetRadialBlurParams();
+    PostProcessManager::RadialBlurParams& EditTargetRadialBlurParams();
     const PostProcessManager::RadialBlurParams& GetTargetRadialBlurParams() const;
 
     IScreenEffectDriver* GetDriver() const {

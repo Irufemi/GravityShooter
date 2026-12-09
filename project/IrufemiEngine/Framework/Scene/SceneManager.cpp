@@ -1,4 +1,5 @@
 #include "Framework/Scene/SceneManager.h"
+#include <cstdint>
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Audio/AudioManager.h"
 #include "Renderer/DrawManager.h"
@@ -396,8 +397,8 @@ void SceneManager::UpdateActiveScenes() {
         // ※フェードイン中 (Opening) は Update を呼ばないよう制限
         if (transitionPhase_ != TransitionPhase::Opening) {
             // 上層（末尾）から順に、UpdateBlocking が true のシーンを見つける
-            int updateStartIndex = static_cast<int>(sceneStack_.size()) - 1;
-            for (int i = static_cast<int>(sceneStack_.size()) - 1; i >= 0; --i) {
+            int32_t updateStartIndex = static_cast<int32_t>(sceneStack_.size()) - 1;
+            for (int32_t i = static_cast<int32_t>(sceneStack_.size()) - 1; i >= 0; --i) {
                 updateStartIndex = i;
                 if (sceneStack_[i].scene->IsUpdateBlocking()) {
                     break;
@@ -405,7 +406,7 @@ void SceneManager::UpdateActiveScenes() {
             }
             // 見つけたシーンから上層へ順番に Update を実行
             size_t initialSize = sceneStack_.size();
-            for (int i = updateStartIndex; i < static_cast<int>(sceneStack_.size()); ++i) {
+            for (int32_t i = updateStartIndex; i < static_cast<int32_t>(sceneStack_.size()); ++i) {
                 sceneStack_[i].scene->Update();
                 // Update中にPush/Popが行われた場合は、誤作動（同じ入力での即座の反応等）を防ぐためループを抜ける
                 if (sceneStack_.size() != initialSize) {
@@ -456,15 +457,15 @@ void SceneManager::Draw() {
 
     if (!sceneStack_.empty()) {
         // 上層（末尾）から順に、DrawBlocking が true のシーンを見つける
-        int drawStartIndex = static_cast<int>(sceneStack_.size()) - 1;
-        for (int i = static_cast<int>(sceneStack_.size()) - 1; i >= 0; --i) {
+        int32_t drawStartIndex = static_cast<int32_t>(sceneStack_.size()) - 1;
+        for (int32_t i = static_cast<int32_t>(sceneStack_.size()) - 1; i >= 0; --i) {
             drawStartIndex = i;
             if (sceneStack_[i].scene->IsDrawBlocking()) {
                 break;
             }
         }
         // 見つけたシーンから上層へ順番に Draw を実行
-        for (int i = drawStartIndex; i < static_cast<int>(sceneStack_.size()); ++i) {
+        for (int32_t i = drawStartIndex; i < static_cast<int32_t>(sceneStack_.size()); ++i) {
             sceneStack_[i].scene->Draw();
         }
     }

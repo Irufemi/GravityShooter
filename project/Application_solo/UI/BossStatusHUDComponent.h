@@ -70,8 +70,8 @@ private:
     float ghostDelayTimer_ = 0.0f;
     float hitFlashTimer_ = 0.0f;
     bool wasCoreExposed_ = false;
-    int lastShieldCount_ = -1;
-    int lastHpPercent_ = -1;
+    int32_t lastShieldCount_ = -1;
+    int32_t lastHpPercent_ = -1;
 
     static constexpr float kBarWidth_ = 480.0f;
     static constexpr float kBarHeight_ = 12.0f;

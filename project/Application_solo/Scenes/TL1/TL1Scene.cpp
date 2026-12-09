@@ -1,4 +1,5 @@
 #include "Scenes/TL1/TL1Scene.h"
+#include <cstdint>
 #include "Scenes/TL1/MagicBrushClient.h"
 #include "Engine/Irufemi.h"
 #include "RHI/DirectX12/ShaderCompiler.h"
@@ -210,7 +211,7 @@ void TL1Scene::DrawStandaloneDebugWindows() {
         }
 
         // Input Texture (C++バインド用)
-        static int selectedTextureIndex = 0;
+        static int32_t selectedTextureIndex = 0;
         std::vector<std::string> textureNames = engine_->GetTextureManager()->GetTextureNames();
         // コンボボックス用に const char* の配列を作る
         std::vector<const char*> comboItems;
@@ -219,7 +220,7 @@ void TL1Scene::DrawStandaloneDebugWindows() {
             comboItems.push_back(name.c_str());
         }
         if (ImGui::Combo("Input Texture", &selectedTextureIndex, comboItems.data(),
-                         static_cast<int>(comboItems.size()))) {
+                         static_cast<int32_t>(comboItems.size()))) {
             if (selectedTextureIndex == 0) {
                 textureImagePath_ = "";
             } else {
@@ -248,7 +249,7 @@ void TL1Scene::DrawStandaloneDebugWindows() {
                         PWSTR pszFilePath = nullptr;
                         if (SUCCEEDED(psi->GetDisplayName(SIGDN_FILESYSPATH, &pszFilePath))) {
                             // WideChar -> UTF-8 マルチバイト変換
-                            int size = WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, nullptr, 0, nullptr, nullptr);
+                            int32_t size = WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, nullptr, 0, nullptr, nullptr);
                             if (size > 0 && size <= MAX_PATH) {
                                 WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, outDirBuffer, size, nullptr, nullptr);
 
@@ -383,10 +384,10 @@ void TL1Scene::DrawStandaloneDebugWindows() {
                 if (history.empty()) {
                     ImGui::TextDisabled("No history yet.");
                 } else {
-                    static int selectedHistoryIndex = -1;
+                    static int32_t selectedHistoryIndex = -1;
 
                     ImGui::BeginChild("HistoryList", ImVec2(0, 100), true);
-                    for (int i = static_cast<int>(history.size()) - 1; i >= 0; --i) {
+                    for (int32_t i = static_cast<int32_t>(history.size()) - 1; i >= 0; --i) {
                         const auto& item = history[i];
                         std::string label = "[" + std::to_string(i) + "] " + item.shaderName +
                                             " (Prompt: " + item.prompt.substr(0, 20) + "...)";

@@ -1,4 +1,5 @@
 #include "Combat/Boss/BossStateDestroyed.h"
+#include <cstdint>
 #include "Combat/Boss/BossComponent.h"
 #include "Combat/Boss/BossDamageVisualizerComponent.h"
 #include "Framework/GameObject/GameObject.h"
@@ -76,7 +77,7 @@ constexpr float kCrescendoArcEnd = 3.8f;
 constexpr float kCrescendoChromaticEnd = 0.030f;
 constexpr float kCrescendoTimeRate = 3.5f;
 constexpr float kChainBurstInterval = 0.10f;
-constexpr int kChainBurstMaxCount = 9;
+constexpr int32_t kChainBurstMaxCount = 9;
 constexpr float kChainBurstRangeXZ = 4.5f;
 constexpr float kChainBurstRangeY = 3.5f;
 constexpr float kChainBurstSeVolume = 0.75f;
@@ -354,7 +355,7 @@ public:
         // ポストプロセス LightningCataclysm を起動
         if (auto ppm = engine->GetPostProcessManager()) {
             ppm->AddActiveMode(Irufemi::PostProcessMode::LightningCataclysm, Irufemi::PostProcessManager::Layer::PreUI);
-            auto& lc = ppm->GetLightningCataclysmParams();
+            auto& lc = ppm->EditLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
             lc.arcIntensity = 0.0f;
             lc.empWaveRadius = 0.0f;
@@ -438,7 +439,7 @@ public:
 
         // 4. ポストプロセス LightningCataclysm を駆動（アーク放電が空間を裂く、ドーナツ爆炎は大爆発まで出さない）
         if (auto ppm = engine->GetPostProcessManager()) {
-            auto& lc = ppm->GetLightningCataclysmParams();
+            auto& lc = ppm->EditLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
             lc.arcIntensity = std::lerp(0.0f, kCrescendoArcEnd, progress * progress);
             lc.electricChromatic = std::lerp(0.0f, kCrescendoChromaticEnd, progress);
@@ -487,7 +488,7 @@ private:
     float elapsedTime_ = 0.0f;
     float targetDuration_ = kCrescendoDuration;
     float burstTimer_ = 0.0f;
-    int burstCount_ = 0;
+    int32_t burstCount_ = 0;
     bool isCompleted_ = false;
 
     Irufemi::LightningConfig config_{};
@@ -564,7 +565,7 @@ public:
 
         // 4. ポストプロセス LightningCataclysm: 大爆発ドーナツは出さず、真空の収縮放電タメを演出
         if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
-            auto& lc = ppm->GetLightningCataclysmParams();
+            auto& lc = ppm->EditLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
             lc.arcIntensity = kImplosionArcStart;
             lc.empWaveRadius = 0.0f;
@@ -600,7 +601,7 @@ public:
             }
 
             if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
-                auto& lc = ppm->GetLightningCataclysmParams();
+                auto& lc = ppm->EditLightningCataclysmParams();
                 lc.center = CalculateBossScreenUV(boss);
                 lc.empWaveRadius = 0.0f;
                 lc.empWaveIntensity = 0.0f;
@@ -736,7 +737,7 @@ public:
         // 4. ポストプロセス LightningCataclysm: 瞬間閃光 ＆ 局所屈折衝撃波リング ＆ 連動アーク放電
         // （※全画面を歪ませず、ボスの周囲以内の局所リングのみを上品に歪ませ、全画面色収差は0に維持）
         if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
-            auto& lc = ppm->GetLightningCataclysmParams();
+            auto& lc = ppm->EditLightningCataclysmParams();
             lc.center = CalculateWorldScreenUV(boss->GetEngine(), deadPos_);
             lc.plasmaFlashIntensity = kMainFlashIntensity;
             lc.arcIntensity = kMainArcIntensity;
@@ -762,7 +763,7 @@ public:
         }
 
         // --- 多段連鎖爆発シークエンス（3段階の先行誘爆 -> 最終本爆発） ---
-        while (chainStep_ < static_cast<int>(kSubExplosions.size()) &&
+        while (chainStep_ < static_cast<int32_t>(kSubExplosions.size()) &&
                elapsedTime_ >= kSubExplosions[chainStep_].triggerTime) {
             const auto& step = kSubExplosions[chainStep_];
             PlaySubExplosion(step.offset, step.se, step.seVolume, step.sePitch);
@@ -780,7 +781,7 @@ public:
         if (mainExploded_) {
             auto ppm = boss->GetEngine()->GetPostProcessManager();
             if (ppm) {
-                auto& lc = ppm->GetLightningCataclysmParams();
+                auto& lc = ppm->EditLightningCataclysmParams();
                 bool isVisible = false;
                 lc.center = CalculateWorldScreenUV(boss->GetEngine(), deadPos_, &isVisible);
 
@@ -838,7 +839,7 @@ public:
 private:
     float elapsedTime_ = 0.0f;
     float targetDuration_ = kCataclysmDuration;
-    int chainStep_ = 0;
+    int32_t chainStep_ = 0;
     bool mainExploded_ = false;
     bool isCompleted_ = false;
     Irufemi::Vector3 deadPos_{};

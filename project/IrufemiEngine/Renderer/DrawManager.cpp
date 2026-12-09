@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Core/Utility/Log.h"
 #include "Core/Math/MathFunction.h"
 #include <iostream>
@@ -105,7 +106,7 @@ DrawManager::~DrawManager() {
     registeredQueues_.clear();
 }
 
-DrawManager::LocalRenderQueues& DrawManager::GetLocalQueues() {
+DrawManager::LocalRenderQueues& DrawManager::AcquireLocalQueues() {
     struct ThreadLocalWrapper {
         LocalRenderQueues queues;
         DrawManager* registeredManager = nullptr;
@@ -209,7 +210,7 @@ void DrawManager::MergeThreadLocalQueues() {
 
 void DrawManager::SubmitCustomPass(Irufemi::RenderStage stage, std::function<void()> drawFunc) {
     if (drawFunc && static_cast<size_t>(stage) < customPassQueues_.size()) {
-        GetLocalQueues().customPassQueues[static_cast<size_t>(stage)].push_back(std::move(drawFunc));
+        AcquireLocalQueues().customPassQueues[static_cast<size_t>(stage)].push_back(std::move(drawFunc));
     }
 }
 
@@ -307,7 +308,7 @@ void DrawManager::ExecuteComputePasses() {
 
     // フェーズ優先度順（Skinning -> Default -> Particle）に安定ソートして実行
     std::stable_sort(uniqueTasks.begin(), uniqueTasks.end(), [](const IComputeTask* a, const IComputeTask* b) {
-        return static_cast<int>(a->GetComputePhase()) < static_cast<int>(b->GetComputePhase());
+        return static_cast<int32_t>(a->GetComputePhase()) < static_cast<int32_t>(b->GetComputePhase());
     });
 
     bool hasPrevPhase = false;
@@ -390,7 +391,7 @@ void DrawManager::OnResize(int32_t width, int32_t height) {
         renderGraph_->OnResize();
 
         // 永続リソースであるシャドウマップのステートも再登録する
-        for (int i = 0; i < kMaxFramesInFlight; ++i) {
+        for (int32_t i = 0; i < kMaxFramesInFlight; ++i) {
             if (shadowMaps_[i]) {
                 // フレーム完了時点ではSRV状態になっているため、その状態を登録
                 renderGraph_->SetInitialResourceState(shadowMaps_[i]->GetResource(),
@@ -666,7 +667,7 @@ void DrawManager::SetEnvironmentMap(D3D12_GPU_DESCRIPTOR_HANDLE envMapHandle) {
     environmentMapHandle_ = envMapHandle;
 }
 
-void DrawManager::SubmitSprite(const Object2DResource* resource, int sortingOrder, UILayer layer) {
+void DrawManager::SubmitSprite(const Object2DResource* resource, int32_t sortingOrder, UILayer layer) {
     if (!resource) {
         return;
     }
@@ -681,13 +682,13 @@ void DrawManager::SubmitSprite(const Object2DResource* resource, int sortingOrde
     p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
-        GetLocalQueues().topMostSpriteQueue.push_back(p);
+        AcquireLocalQueues().topMostSpriteQueue.push_back(p);
     } else {
-        GetLocalQueues().spriteQueue.push_back(p);
+        AcquireLocalQueues().spriteQueue.push_back(p);
     }
 }
 
-void DrawManager::SubmitTopMostSprite(const Object2DResource* resource, int sortingOrder, UILayer layer) {
+void DrawManager::SubmitTopMostSprite(const Object2DResource* resource, int32_t sortingOrder, UILayer layer) {
     if (!resource) {
         return;
     }
@@ -716,7 +717,7 @@ void DrawManager::DrawSprite(const RenderPackets::SpritePacket& packet) {
 }
 
 void DrawManager::SubmitSpriteBatch(const RenderPackets::SpriteBatchPacket& packet) {
-    GetLocalQueues().spriteBatchQueue.push_back(packet);
+    AcquireLocalQueues().spriteBatchQueue.push_back(packet);
 }
 
 void DrawManager::DrawSpriteBatch(const RenderPackets::SpriteBatchPacket& packet) {
@@ -735,14 +736,14 @@ void DrawManager::DrawSpriteBatch(const RenderPackets::SpriteBatchPacket& packet
 }
 
 void DrawManager::SubmitTopMostSpriteBatch(const RenderPackets::SpriteBatchPacket& packet) {
-    GetLocalQueues().topMostSpriteBatchQueue.push_back(packet);
+    AcquireLocalQueues().topMostSpriteBatchQueue.push_back(packet);
 }
 
 void DrawManager::DrawTopMostSpriteBatch(const RenderPackets::SpriteBatchPacket& packet) {
     DrawSpriteBatch(packet);
 }
 
-void DrawManager::SubmitText(const Object2DResource* resource, int sortingOrder, UILayer layer) {
+void DrawManager::SubmitText(const Object2DResource* resource, int32_t sortingOrder, UILayer layer) {
     if (!resource) {
         return;
     }
@@ -757,13 +758,13 @@ void DrawManager::SubmitText(const Object2DResource* resource, int sortingOrder,
     p.customCBVAddress = resource->GetCustomCBVAddress();
 
     if (layer >= UILayer::SystemOverlay) {
-        GetLocalQueues().topMostTextQueue.push_back(p);
+        AcquireLocalQueues().topMostTextQueue.push_back(p);
     } else {
-        GetLocalQueues().textQueue.push_back(p);
+        AcquireLocalQueues().textQueue.push_back(p);
     }
 }
 
-void DrawManager::SubmitTopMostText(const Object2DResource* resource, int sortingOrder, UILayer layer) {
+void DrawManager::SubmitTopMostText(const Object2DResource* resource, int32_t sortingOrder, UILayer layer) {
     if (!resource) {
         return;
     }
@@ -788,7 +789,7 @@ void DrawManager::DrawText(const RenderPackets::SpritePacket& packet) {
 }
 
 void DrawManager::SubmitModelBatch(const ModelBatchPacket& packet) {
-    GetLocalQueues().modelBatchQueue.push_back(packet);
+    AcquireLocalQueues().modelBatchQueue.push_back(packet);
 }
 
 void DrawManager::DrawModelBatch(const RenderPackets::ModelBatchPacket& packet) {
@@ -880,7 +881,7 @@ void DrawManager::DispatchGPUCulling(const RenderPackets::ModelBatchPacket& pack
 }
 
 void DrawManager::SubmitPrimitiveBatch(const RenderPackets::PrimitiveBatchPacket& packet) {
-    GetLocalQueues().primitiveBatchQueue.push_back(packet);
+    AcquireLocalQueues().primitiveBatchQueue.push_back(packet);
 }
 
 void DrawManager::DrawPrimitiveBatch(const RenderPackets::PrimitiveBatchPacket& packet) {
@@ -904,7 +905,7 @@ void DrawManager::DrawPrimitiveBatch(const RenderPackets::PrimitiveBatchPacket& 
 }
 
 void DrawManager::SubmitPrimitive2DBatch(const RenderPackets::Primitive2DBatchPacket& packet) {
-    GetLocalQueues().primitive2DBatchQueue.push_back(packet);
+    AcquireLocalQueues().primitive2DBatchQueue.push_back(packet);
 }
 
 void DrawManager::DrawPrimitive2DBatch(const RenderPackets::Primitive2DBatchPacket& packet) {
@@ -941,7 +942,7 @@ void DrawManager::SubmitLineInstanced(const LineResource* resource,
     p.blendMode = dxCommon_->GetEngine()->GetBlend();
     p.depthWrite = depthWrite;
     p.cullMode = dxCommon_->GetEngine()->GetCull();
-    GetLocalQueues().lineQueue.push_back(p);
+    AcquireLocalQueues().lineQueue.push_back(p);
 }
 
 void DrawManager::DrawLineInstanced(const RenderPackets::LinePacket& packet) {
@@ -970,7 +971,7 @@ void DrawManager::SubmitDebugPrimitive(const RenderPackets::DebugPrimitivePacket
     p.blendMode = dxCommon_->GetEngine()->GetBlend();
     p.depthWrite = dxCommon_->GetEngine()->GetDepthWrite();
     p.cullMode = dxCommon_->GetEngine()->GetCull();
-    GetLocalQueues().debugPrimitiveQueue.push_back(p);
+    AcquireLocalQueues().debugPrimitiveQueue.push_back(p);
 }
 
 void DrawManager::DrawDebugPrimitive(const RenderPackets::DebugPrimitivePacket& packet) {
@@ -1036,7 +1037,7 @@ void DrawManager::SubmitSkybox(const D3D12_VERTEX_BUFFER_VIEW& vertexBufferView,
     packet.indexCount = indexCount;
     // packet.textureHandle is removed
 
-    GetLocalQueues().skyboxQueue.push_back(packet);
+    AcquireLocalQueues().skyboxQueue.push_back(packet);
 }
 
 void DrawManager::DrawSkybox(const RenderPackets::SkyboxPacket& packet) {
@@ -1057,7 +1058,7 @@ void DrawManager::DrawSkybox(const RenderPackets::SkyboxPacket& packet) {
 void DrawManager::SubmitSkydome(D3D12_GPU_VIRTUAL_ADDRESS materialAddress) {
     RenderPackets::SkydomePacket packet;
     packet.materialAddress = materialAddress;
-    GetLocalQueues().skydomeQueue.push_back(packet);
+    AcquireLocalQueues().skydomeQueue.push_back(packet);
 }
 
 void DrawManager::DrawSkydome(const RenderPackets::SkydomePacket& packet) {
@@ -1092,7 +1093,7 @@ void DrawManager::SubmitStandard3D(const Object3DResource* resource,
     p.overrideMaterialCBV = overrideMaterialCBV;
     p.castShadows = castShadows;
     p.distanceToCamera = 0.0f; // Standardの場合は不要
-    GetLocalQueues().standard3DQueue.push_back(p);
+    AcquireLocalQueues().standard3DQueue.push_back(p);
 }
 
 void DrawManager::SubmitTransparent3D(const Object3DResource* resource,
@@ -1126,7 +1127,7 @@ void DrawManager::SubmitTransparent3D(const Object3DResource* resource,
             p.distanceToCamera = dx * dx + dy * dy + dz * dz; // 距離の2乗（比較用なら2乗のままで十分）
         }
     }
-    GetLocalQueues().transparent3DQueue.push_back(p);
+    AcquireLocalQueues().transparent3DQueue.push_back(p);
 }
 
 void DrawManager::SubmitUI3D(const Object3DResource* resource,
@@ -1142,7 +1143,7 @@ void DrawManager::SubmitUI3D(const Object3DResource* resource,
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.customPSO = resource->GetCustomPSO();
     p.customCBVAddress = resource->GetCustomCBVAddress();
-    GetLocalQueues().ui3DQueue.push_back(p);
+    AcquireLocalQueues().ui3DQueue.push_back(p);
 }
 
 void DrawManager::SubmitOutlineMask(const Object3DResource* resource,
@@ -1160,7 +1161,7 @@ void DrawManager::SubmitOutlineMask(const Object3DResource* resource,
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.customPSO = resource->GetCustomPSO();
     p.customCBVAddress = resource->GetCustomCBVAddress();
-    GetLocalQueues().selectionMaskQueue.push_back(p);
+    AcquireLocalQueues().selectionMaskQueue.push_back(p);
 }
 
 void DrawManager::SubmitTextOutlineMask(const Object2DResource* resource) {
@@ -1174,7 +1175,7 @@ void DrawManager::SubmitTextOutlineMask(const Object2DResource* resource) {
     p.cullMode = dxCommon_->GetEngine()->GetCull();
     p.customPSO = resource->GetCustomPSO();
     p.customCBVAddress = resource->GetCustomCBVAddress();
-    GetLocalQueues().selectionMaskQueue2D.push_back(p);
+    AcquireLocalQueues().selectionMaskQueue2D.push_back(p);
 }
 
 void DrawManager::DrawStandard3D(const RenderPackets::Standard3DPacket& packet) {
@@ -1215,7 +1216,7 @@ void DrawManager::SubmitGPUParticle(const RenderPackets::GPUParticlePacket& pack
     if (packet.instanceCount == 0) {
         return;
     }
-    GetLocalQueues().gpuParticleQueue.push_back(packet);
+    AcquireLocalQueues().gpuParticleQueue.push_back(packet);
 }
 
 void DrawManager::DrawGPUParticle(const RenderPackets::GPUParticlePacket& packet) {
@@ -1273,7 +1274,7 @@ void DrawManager::SubmitVoxelParticle(uint32_t instanceCount, const D3D12_VERTEX
     p.particleDataHandle = particleDataHandle;
     p.particleResource = particleResource;
     p.drawPSO = drawPSO;
-    GetLocalQueues().voxelParticleQueue.push_back(p);
+    AcquireLocalQueues().voxelParticleQueue.push_back(p);
 }
 
 void DrawManager::DrawVoxelParticle(const RenderPackets::VoxelParticlePacket& packet) {

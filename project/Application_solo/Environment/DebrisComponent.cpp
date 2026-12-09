@@ -1,4 +1,5 @@
 #include "Environment/DebrisComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Core/System/IrufemiEngine.h"
@@ -27,65 +28,184 @@
 #include "Physics/CollisionManager.h"
 #include "Audio/SoundHelper.h"
 
+namespace {
+// 共通の数値許容誤差・数学定数
+constexpr float kEpsilon = 0.001f;
+constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+
+// DebrisManager 未接続時のフォールバック既定値
+constexpr float kDefaultPullSpeed = 10.0f;
+constexpr float kDefaultThrowSpeed = 50.0f;
+constexpr float kDefaultOrbitSpeed = 2.0f;
+constexpr float kDefaultBossDamage = 10.0f;
+constexpr float kDefaultEnemyDamage = 100.0f;
+constexpr float kDefaultCameraShakeIntensity = 0.5f;
+constexpr int32_t kDefaultCameraShakeDurationFrames = 10;
+const Irufemi::Vector4 kDefaultPlayerAuraColor = {0.0f, 0.8f, 1.0f, 0.4f};
+const Irufemi::Vector4 kDefaultBossAuraColor = {0.8f, 0.0f, 0.6f, 0.4f};
+constexpr float kDefaultCatchDistanceSq = 2.0f;
+constexpr float kDefaultBossShieldRadius = 8.0f;
+constexpr float kDefaultPullYOffset = 2.0f;
+constexpr float kDefaultOrbitScaleMultiplier = 0.45f;
+constexpr float kDefaultThrownScaleMultiplier = 1.05f;
+constexpr float kDefaultOrbitAuraScaleRatio = 0.58f;
+constexpr float kDefaultPullAuraScaleRatio = 0.62f;
+constexpr float kDefaultThrownAuraScaleRatio = 0.72f;
+constexpr float kDefaultOrbitSideXScale = 1.08f;
+constexpr float kDefaultOrbitFrontZScale = 0.85f;
+constexpr float kDefaultOrbitBackZScale = 0.55f;
+
+// 初期位相・衝突判定・ヒット演出パラメータ
+constexpr float kMaxInitialIdlePhase = 100.0f;
+constexpr float kDefaultFallbackDamage = 1.0f;
+constexpr float kEnvironmentHitShatterVolume = 0.45f;
+constexpr float kEnvironmentHitShatterPitch = 0.85f;
+constexpr float kEnvironmentHitShakeDuration = 0.12f;
+constexpr float kEnvironmentHitShakeIntensity = 0.08f;
+constexpr float kEnvironmentHitShakeFrequency = 14.0f;
+constexpr float kDirectHitShatterVolume = 0.85f;
+constexpr float kDirectHitShatterPitch = 1.0f;
+constexpr float kDirectHitStopDuration = 0.04f;
+
+// ステート別オーラ・アウトライン視覚プリセット
+constexpr int32_t kGlowingOutlineEffectType = 31;
+constexpr size_t kDebrisStateCount = 5;
+const Irufemi::Vector4 kPlayerOutlineColor = {0.20f, 1.45f, 1.75f, 1.0f};
+constexpr float kPlayerOutlineParam = 2.2f;
+const Irufemi::Vector4 kBossOutlineColor = {1.80f, 0.22f, 1.35f, 1.0f};
+constexpr float kBossOutlineParam = 2.6f;
+
+const Irufemi::Vector3 kPullAuraColorScale = {1.0f, 1.25f, 1.30f};
+const Irufemi::Vector3 kPullAuraColorMin = {0.15f, 1.00f, 1.25f};
+constexpr float kPullAuraFixedAlpha = 0.34f;
+
+const Irufemi::Vector3 kOrbitAuraColorScale = {1.0f, 1.15f, 1.20f};
+const Irufemi::Vector3 kOrbitAuraColorMin = {0.12f, 0.90f, 1.15f};
+constexpr float kOrbitAuraFixedAlpha = 0.28f;
+
+const Irufemi::Vector3 kBossAuraColorScale = {1.55f, 1.0f, 1.65f};
+const Irufemi::Vector3 kBossAuraColorMin = {1.25f, 0.20f, 1.00f};
+constexpr float kBossAuraMinAlphaNegated = -0.65f;
+constexpr float kBossAuraFixedScaleMult = 1.18f;
+
+const Irufemi::Vector3 kThrownAuraColorScale = {1.0f, 1.35f, 1.40f};
+const Irufemi::Vector3 kThrownAuraColorMin = {0.18f, 1.10f, 1.35f};
+constexpr float kThrownAuraFixedAlpha = 0.42f;
+
+const Irufemi::Vector4 kFallbackInactiveAuraColor = {0.6f, 0.2f, 1.0f, 0.4f};
+
+// ボスシールド公転パラメータ
+constexpr float kBossOrbitSpeedXRange = 1.2f;
+constexpr float kBossOrbitSpeedYRange = 3.0f;
+constexpr float kBossOrbitSpeedZRange = 1.2f;
+constexpr float kBossOrbitRadiusOffsetRange = 1.0f;
+constexpr float kBossOverrideRadiusOffsetScale = 0.25f;
+constexpr float kBossShieldSelfRotMultiplier = 2.0f;
+
+// Halo スロット配置・引き寄せ・自機周回・投擲パラメータ
+constexpr float kHaloLowerTierBaseY = 0.85f;
+constexpr float kHaloUpperTierBaseY = 1.35f;
+constexpr float kHaloBobAmplitudeY = 0.16f;
+constexpr float kHaloBobSpeed = 2.2f;
+
+constexpr float kPullChargeDuration = 0.06f; // ① 初動「ため・重力捕捉」
+constexpr float kPullTravelDuration = 0.24f; // ② 急加速カーブ吸引
+constexpr float kPullTotalDuration = kPullChargeDuration + kPullTravelDuration;
+constexpr float kPullChargeLiftY = 0.65f;
+constexpr float kPullChargePushOutRatio = 0.035f;
+constexpr float kPullEaseQuadWeight = 0.4f;
+constexpr float kPullEaseCubicWeight = 0.6f;
+constexpr float kPullSideArcDistRatio = 0.14f;
+constexpr float kPullMaxSideArc = 3.0f;
+constexpr float kPullUpArcDistRatio = 0.07f;
+constexpr float kPullMaxUpArc = 1.5f;
+constexpr float kPullTumbleSpeedX = 3.2f;
+constexpr float kPullTumbleSpeedY = 4.5f;
+
+constexpr float kMinOrbitScale = 0.1f;
+constexpr float kMinFallbackOrbitRadius = 0.5f;
+constexpr float kOrbitAngleAlignSpeed = 5.0f;
+constexpr float kOrbitRadiusSmoothSpeed = 8.0f;
+constexpr float kOrbitLowerTierLagSpeed = 9.5f;
+constexpr float kOrbitUpperTierLagSpeed = 11.5f;
+constexpr float kOrbitBounceDuration = 0.14f;
+constexpr float kOrbitBounceDecayRatio = 0.35f;
+constexpr float kOrbitBounceAmplitude = 0.11f;
+constexpr float kOrbitTumbleSpeedXMultiplier = 1.5f;
+constexpr float kOrbitTumbleSpeedYMultiplier = 2.0f;
+constexpr float kThrownExpandDuration = 0.12f;
+
+// 破壊時ボクセル爆発エフェクトパラメータ
+constexpr uint32_t kDebrisExplosiveParticleType = 5;
+constexpr float kExplosionParticleLifeTime = 1.0f;
+constexpr float kExplosionParticleGravity = 5.0f;
+constexpr float kExplosionParticleDispersion = 12.0f;
+const Irufemi::Vector3 kExplosionParticleScale = {0.5f, 0.5f, 0.5f};
+const Irufemi::Vector4 kExplosionRockColor = {1.5f, 1.2f, 1.0f, 1.0f};
+constexpr float kExplosionAuraBoost = 2.0f;
+const Irufemi::Vector4 kExplosionEndColor = {0.2f, 0.2f, 0.2f, 1.0f};
+const Irufemi::Vector3Int kExplosionVoxelResolution = {2, 2, 2};
+} // namespace
+
 float DebrisComponent::GetPullSpeed() const {
-    return manager_ ? manager_->GetDebrisPullSpeed() : 10.0f;
+    return manager_ ? manager_->GetDebrisPullSpeed() : kDefaultPullSpeed;
 }
 float DebrisComponent::GetThrowSpeed() const {
-    return manager_ ? manager_->GetDebrisThrowSpeed() : 50.0f;
+    return manager_ ? manager_->GetDebrisThrowSpeed() : kDefaultThrowSpeed;
 }
 float DebrisComponent::GetOrbitSpeed() const {
-    return manager_ ? manager_->GetDebrisOrbitSpeed() : 2.0f;
+    return manager_ ? manager_->GetDebrisOrbitSpeed() : kDefaultOrbitSpeed;
 }
 float DebrisComponent::GetBossDamage() const {
-    return manager_ ? manager_->GetDebrisDamage() : 10.0f;
+    return manager_ ? manager_->GetDebrisDamage() : kDefaultBossDamage;
 }
 float DebrisComponent::GetEnemyDamage() const {
-    return manager_ ? manager_->GetDebrisEnemyDamage() : 100.0f;
+    return manager_ ? manager_->GetDebrisEnemyDamage() : kDefaultEnemyDamage;
 }
 float DebrisComponent::GetCameraShakeIntensity() const {
-    return manager_ ? manager_->GetCameraShakeIntensity() : 0.5f;
+    return manager_ ? manager_->GetCameraShakeIntensity() : kDefaultCameraShakeIntensity;
 }
-int DebrisComponent::GetCameraShakeDurationFrames() const {
-    return manager_ ? manager_->GetCameraShakeDurationFrames() : 10;
+int32_t DebrisComponent::GetCameraShakeDurationFrames() const {
+    return manager_ ? manager_->GetCameraShakeDurationFrames() : kDefaultCameraShakeDurationFrames;
 }
 Irufemi::Vector4 DebrisComponent::GetPlayerAuraColor() const {
-    return manager_ ? manager_->GetPlayerAuraColor() : Irufemi::Vector4{0.0f, 0.8f, 1.0f, 0.4f};
+    return manager_ ? manager_->GetPlayerAuraColor() : kDefaultPlayerAuraColor;
 }
 Irufemi::Vector4 DebrisComponent::GetBossAuraColor() const {
-    return manager_ ? manager_->GetBossAuraColor() : Irufemi::Vector4{0.8f, 0.0f, 0.6f, 0.4f};
+    return manager_ ? manager_->GetBossAuraColor() : kDefaultBossAuraColor;
 }
 float DebrisComponent::GetCatchDistanceSq() const {
-    return manager_ ? manager_->GetCatchDistanceSq() : 2.0f;
+    return manager_ ? manager_->GetCatchDistanceSq() : kDefaultCatchDistanceSq;
 }
 float DebrisComponent::GetBossShieldRadius() const {
-    return manager_ ? manager_->GetBossShieldRadius() : 8.0f;
+    return manager_ ? manager_->GetBossShieldRadius() : kDefaultBossShieldRadius;
 }
 float DebrisComponent::GetPullYOffset() const {
-    return manager_ ? manager_->GetDebrisPullYOffset() : 2.0f;
+    return manager_ ? manager_->GetDebrisPullYOffset() : kDefaultPullYOffset;
 }
 float DebrisComponent::GetOrbitScaleMultiplier() const {
-    return manager_ ? manager_->GetOrbitScaleMultiplier() : 0.45f;
+    return manager_ ? manager_->GetOrbitScaleMultiplier() : kDefaultOrbitScaleMultiplier;
 }
 float DebrisComponent::GetThrownScaleMultiplier() const {
-    return manager_ ? manager_->GetThrownScaleMultiplier() : 1.05f;
+    return manager_ ? manager_->GetThrownScaleMultiplier() : kDefaultThrownScaleMultiplier;
 }
 float DebrisComponent::GetOrbitAuraScaleRatio() const {
-    return manager_ ? manager_->GetOrbitAuraScaleRatio() : 0.58f;
+    return manager_ ? manager_->GetOrbitAuraScaleRatio() : kDefaultOrbitAuraScaleRatio;
 }
 float DebrisComponent::GetPullAuraScaleRatio() const {
-    return manager_ ? manager_->GetPullAuraScaleRatio() : 0.62f;
+    return manager_ ? manager_->GetPullAuraScaleRatio() : kDefaultPullAuraScaleRatio;
 }
 float DebrisComponent::GetThrownAuraScaleRatio() const {
-    return manager_ ? manager_->GetThrownAuraScaleRatio() : 0.72f;
+    return manager_ ? manager_->GetThrownAuraScaleRatio() : kDefaultThrownAuraScaleRatio;
 }
 float DebrisComponent::GetOrbitSideXScale() const {
-    return manager_ ? manager_->GetOrbitSideXScale() : 1.08f;
+    return manager_ ? manager_->GetOrbitSideXScale() : kDefaultOrbitSideXScale;
 }
 float DebrisComponent::GetOrbitFrontZScale() const {
-    return manager_ ? manager_->GetOrbitFrontZScale() : 0.85f;
+    return manager_ ? manager_->GetOrbitFrontZScale() : kDefaultOrbitFrontZScale;
 }
 float DebrisComponent::GetOrbitBackZScale() const {
-    return manager_ ? manager_->GetOrbitBackZScale() : 0.55f;
+    return manager_ ? manager_->GetOrbitBackZScale() : kDefaultOrbitBackZScale;
 }
 
 void DebrisComponent::CaptureBaseScaleIfNeeded() {
@@ -94,7 +214,7 @@ void DebrisComponent::CaptureBaseScaleIfNeeded() {
     }
     if (auto transform = GetTransform()) {
         Irufemi::Vector3 s = transform->GetScale();
-        if (std::abs(s.x) > 0.001f && std::abs(s.y) > 0.001f && std::abs(s.z) > 0.001f) {
+        if (std::abs(s.x) > kEpsilon && std::abs(s.y) > kEpsilon && std::abs(s.z) > kEpsilon) {
             baseScale_ = s;
         } else if (manager_) {
             baseScale_ = manager_->GetDebrisBaseScale();
@@ -123,7 +243,7 @@ void DebrisComponent::Initialize() {
 void DebrisComponent::OnEnable() {
     state_ = DebrisState::Idle;
     targetObject_.reset();
-    idleTimeY_ = Irufemi::Random::GeneratorFloat(0.0f, 100.0f); // ランダムな位相で開始
+    idleTimeY_ = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase); // ランダムな位相で開始
 
     if (gameObject_) {
         if (auto targetable = gameObject_->GetComponent<TargetableComponent>()) {
@@ -222,7 +342,7 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
             {DamageableType::Boss, &DebrisComponent::GetBossDamage},
             {DamageableType::Enemy, &DebrisComponent::GetEnemyDamage},
         };
-        float damage = 1.0f;
+        float damage = kDefaultFallbackDamage;
         if (auto it = kDamageGetters.find(damageable->GetDamageableType()); it != kDamageGetters.end()) {
             damage = (this->*(it->second))();
         }
@@ -247,18 +367,19 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
     if (hit) {
         // 敵・シールド直撃時はヒットストップ＋強シェイク＋破砕SE、壁衝突時はヒットストップ無し＋微小シェイクに分離
         if (isEnvironmentHit) {
-            SoundHelper::Play(GameSE::DebrisShatter, 0.45f, 0.85f);
+            SoundHelper::Play(GameSE::DebrisShatter, kEnvironmentHitShatterVolume, kEnvironmentHitShatterPitch);
             if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                 if (auto mainCam = scene->FindGameObject("MainCamera")) {
                     if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                        shake->PlayShakeSeconds(0.12f, 0.08f, 14.0f);
+                        shake->PlayShakeSeconds(kEnvironmentHitShakeDuration, kEnvironmentHitShakeIntensity,
+                                                kEnvironmentHitShakeFrequency);
                     }
                 }
             }
         } else {
-            SoundHelper::Play(GameSE::DebrisShatter, 0.85f, 1.0f);
+            SoundHelper::Play(GameSE::DebrisShatter, kDirectHitShatterVolume, kDirectHitShatterPitch);
             if (auto engine = GetEngine()) {
-                engine->TriggerHitStop(0.04f);
+                engine->TriggerHitStop(kDirectHitStopDuration);
 
                 // 【Juice】衝突のインパクトを演出するカメラシェイク
                 if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
@@ -293,7 +414,7 @@ void DebrisComponent::UpdateAuraVisuals() {
     enum class AuraScaleSource { Fixed, Pull, Orbit, Thrown };
     struct DebrisAuraVisualPreset {
         bool enableOutline;
-        int outlineEffectType;
+        int32_t outlineEffectType;
         Irufemi::Vector4 outlineColor;
         float outlineParam1;
         bool enableAuraSphere;
@@ -305,9 +426,8 @@ void DebrisComponent::UpdateAuraVisuals() {
         float fixedScaleMult;
     };
 
-    static constexpr int kGlowingOutlineEffectType = 31;
     // DebrisState の定義順 (Idle, Pulled, Orbiting, BossOrbiting, Thrown) に対応したデータテーブル
-    static constexpr std::array<DebrisAuraVisualPreset, 5> kVisualPresets = {{
+    static const std::array<DebrisAuraVisualPreset, kDebrisStateCount> kVisualPresets = {{
         // Idle: 未回収（個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す）
         {false,
          0,
@@ -323,49 +443,49 @@ void DebrisComponent::UpdateAuraVisuals() {
         // Pulled: 自機支配下（引き寄せ中・タイトなシアンエネルギー被膜で圧縮感を演出）
         {true,
          kGlowingOutlineEffectType,
-         {0.20f, 1.45f, 1.75f, 1.0f},
-         2.2f,
+         kPlayerOutlineColor,
+         kPlayerOutlineParam,
          true,
          false,
-         {1.0f, 1.25f, 1.30f},
-         {0.15f, 1.00f, 1.25f},
-         0.34f,
+         kPullAuraColorScale,
+         kPullAuraColorMin,
+         kPullAuraFixedAlpha,
          AuraScaleSource::Pull,
          1.0f},
         // Orbiting: 自機支配下（周回中・10個保持でも照準を遮らない繊細でタイトな被膜）
         {true,
          kGlowingOutlineEffectType,
-         {0.20f, 1.45f, 1.75f, 1.0f},
-         2.2f,
+         kPlayerOutlineColor,
+         kPlayerOutlineParam,
          true,
          false,
-         {1.0f, 1.15f, 1.20f},
-         {0.12f, 0.90f, 1.15f},
-         0.28f,
+         kOrbitAuraColorScale,
+         kOrbitAuraColorMin,
+         kOrbitAuraFixedAlpha,
          AuraScaleSource::Orbit,
          1.0f},
         // BossOrbiting: 敵・ボスシールド（高輝度マゼンタ発光アウトライン＋鮮明なマゼンタ被膜）
         {true,
          kGlowingOutlineEffectType,
-         {1.80f, 0.22f, 1.35f, 1.0f},
-         2.6f,
+         kBossOutlineColor,
+         kBossOutlineParam,
          true,
          true,
-         {1.55f, 1.0f, 1.65f},
-         {1.25f, 0.20f, 1.00f},
-         -0.65f,
+         kBossAuraColorScale,
+         kBossAuraColorMin,
+         kBossAuraMinAlphaNegated,
          AuraScaleSource::Fixed,
-         1.18f},
+         kBossAuraFixedScaleMult},
         // Thrown: 自機支配下（投擲解放中・エネルギー解放に合わせ少し強めの発光被膜）
         {true,
          kGlowingOutlineEffectType,
-         {0.20f, 1.45f, 1.75f, 1.0f},
-         2.2f,
+         kPlayerOutlineColor,
+         kPlayerOutlineParam,
          true,
          false,
-         {1.0f, 1.35f, 1.40f},
-         {0.18f, 1.10f, 1.35f},
-         0.42f,
+         kThrownAuraColorScale,
+         kThrownAuraColorMin,
+         kThrownAuraFixedAlpha,
          AuraScaleSource::Thrown,
          1.0f},
     }};
@@ -391,7 +511,7 @@ void DebrisComponent::UpdateAuraVisuals() {
     for (auto& child : gameObject_->GetChildren()) {
         if (child && child->GetName() == "DebrisAura") {
             const bool isActive = preset.enableAuraSphere;
-            Irufemi::Vector4 auraColor = {0.6f, 0.2f, 1.0f, 0.4f};
+            Irufemi::Vector4 auraColor = kFallbackInactiveAuraColor;
             float auraScaleMult = preset.fixedScaleMult;
 
             if (isActive) {
@@ -564,13 +684,14 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
             ApplyScaleMultiplier(1.0f);
         }
         isOrbitBounceActive_ = false;
-        bossOrbitAngleX_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
-        bossOrbitAngleY_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
-        bossOrbitAngleZ_ = Irufemi::Random::GeneratorFloat(0.0f, Irufemi::Math::PI * 2.0f);
-        bossOrbitSpeedX_ = Irufemi::Random::GeneratorFloat(-1.2f, 1.2f);
-        bossOrbitSpeedY_ = Irufemi::Random::GeneratorFloat(-3.0f, 3.0f);
-        bossOrbitSpeedZ_ = Irufemi::Random::GeneratorFloat(-1.2f, 1.2f);
-        bossOrbitRadiusOffset_ = Irufemi::Random::GeneratorFloat(-1.0f, 1.0f);
+        bossOrbitAngleX_ = Irufemi::Random::GeneratorFloat(0.0f, kTwoPi);
+        bossOrbitAngleY_ = Irufemi::Random::GeneratorFloat(0.0f, kTwoPi);
+        bossOrbitAngleZ_ = Irufemi::Random::GeneratorFloat(0.0f, kTwoPi);
+        bossOrbitSpeedX_ = Irufemi::Random::GeneratorFloat(-kBossOrbitSpeedXRange, kBossOrbitSpeedXRange);
+        bossOrbitSpeedY_ = Irufemi::Random::GeneratorFloat(-kBossOrbitSpeedYRange, kBossOrbitSpeedYRange);
+        bossOrbitSpeedZ_ = Irufemi::Random::GeneratorFloat(-kBossOrbitSpeedZRange, kBossOrbitSpeedZRange);
+        bossOrbitRadiusOffset_ =
+            Irufemi::Random::GeneratorFloat(-kBossOrbitRadiusOffsetRange, kBossOrbitRadiusOffsetRange);
     }
 
     if (state_ == DebrisState::Thrown && gameObject_) {
@@ -611,7 +732,7 @@ std::shared_ptr<Irufemi::Component> DebrisComponent::Clone() {
 }
 
 Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::TransformComponent* targetTransform,
-                                                         float angle, float radius, int tier, float bobPhase) const {
+                                                         float angle, float radius, int32_t tier, float bobPhase) const {
     if (!targetTransform) {
         return {0.0f, 0.0f, 0.0f};
     }
@@ -621,7 +742,7 @@ Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::Transfor
     Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
     float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
     forward =
-        (len > 0.001f) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
+        (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
     Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
 
@@ -630,8 +751,8 @@ Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::Transfor
     const float rawX = std::cos(angle) * radius;
     const float rawZ = std::sin(angle) * radius;
     const float zScale = (rawZ < 0.0f) ? GetOrbitBackZScale() : GetOrbitFrontZScale();
-    const float baseY = (tier == 0) ? 0.85f : 1.35f;
-    const float bobY = std::sin(bobPhase) * 0.16f;
+    const float baseY = (tier == 0) ? kHaloLowerTierBaseY : kHaloUpperTierBaseY;
+    const float bobY = std::sin(bobPhase) * kHaloBobAmplitudeY;
 
     const Irufemi::Vector3 localOffset = {rawX * sideX, baseY + bobY, rawZ * zScale};
     return right * localOffset.x + up * localOffset.y + forward * localOffset.z;
@@ -657,11 +778,7 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
     }
 
     pullTimer_ += deltaTime;
-    idleTimeY_ += deltaTime * 2.2f;
-
-    constexpr float kChargeDuration = 0.06f; // ① 初動「ため・重力捕捉」
-    constexpr float kTravelDuration = 0.24f; // ② 急加速カーブ吸引
-    constexpr float kTotalDuration = kChargeDuration + kTravelDuration;
+    idleTimeY_ += deltaTime * kHaloBobSpeed;
 
     const float startDist = Irufemi::Math::Length(pullStartOffset_);
     const float slotAngle = sharedOrbitPhase + orbitSlotPhaseOffset_;
@@ -670,11 +787,11 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
 
     Irufemi::Vector3 currentOffset = pullStartOffset_;
 
-    if (pullTimer_ < kChargeDuration) {
+    if (pullTimer_ < kPullChargeDuration) {
         // ① 初動の「ため」: 重い質量が慣性に逆らって一瞬グッと浮き上がる（元サイズ1.0x維持で重量感を演出）
-        float u = pullTimer_ / kChargeDuration;
-        float liftY = std::sin(u * Irufemi::Math::PI * 0.5f) * 0.65f;
-        float pushOut = 1.0f + 0.035f * std::sin(u * Irufemi::Math::PI);
+        float u = pullTimer_ / kPullChargeDuration;
+        float liftY = std::sin(u * Irufemi::Math::PI * 0.5f) * kPullChargeLiftY;
+        float pushOut = 1.0f + kPullChargePushOutRatio * std::sin(u * Irufemi::Math::PI);
         currentOffset = {
             pullStartOffset_.x * pushOut,
             pullStartOffset_.y * pushOut + liftY,
@@ -683,12 +800,12 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
         ApplyScaleMultiplier(1.0f);
     } else {
         // ② 予約された2段Haloスロット座標へ直接カーブ吸引（着地時の位置・高さ段差ゼロ）
-        float t = std::clamp((pullTimer_ - kChargeDuration) / kTravelDuration, 0.0f, 1.0f);
-        float accel = t * t * (0.4f + 0.6f * t); // EaseInQuad と EaseInCubic の中間カーブ
+        float t = std::clamp((pullTimer_ - kPullChargeDuration) / kPullTravelDuration, 0.0f, 1.0f);
+        float accel = t * t * (kPullEaseQuadWeight + kPullEaseCubicWeight * t); // EaseInQuad と EaseInCubic の中間カーブ
         float scaleSmooth = t * t * (3.0f - 2.0f * t);
         ApplyScaleMultiplier(std::lerp(1.0f, GetOrbitScaleMultiplier(), scaleSmooth));
 
-        Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + 0.65f, pullStartOffset_.z};
+        Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + kPullChargeLiftY, pullStartOffset_.z};
         currentOffset = {
             std::lerp(startWithLift.x, endOffset.x, accel),
             std::lerp(startWithLift.y, endOffset.y, accel),
@@ -698,28 +815,28 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
         // 重力流に沿う緩やかな横・上アーク膨らみ（t=1.0 で厳密に0へ収束）
         float arc = std::sin(t * Irufemi::Math::PI);
         float horizLen = std::hypot(pullStartOffset_.x - endOffset.x, pullStartOffset_.z - endOffset.z);
-        if (horizLen > 0.001f) {
+        if (horizLen > kEpsilon) {
             float dx = (pullStartOffset_.x - endOffset.x) / horizLen;
             float dz = (pullStartOffset_.z - endOffset.z) / horizLen;
             float perpX = -dz;
             float perpZ = dx;
-            float sideArc = (std::min)(startDist * 0.14f, 3.0f) * arc * pullArcSign_;
+            float sideArc = (std::min)(startDist * kPullSideArcDistRatio, kPullMaxSideArc) * arc * pullArcSign_;
             currentOffset.x += perpX * sideArc;
             currentOffset.z += perpZ * sideArc;
         }
-        currentOffset.y += (std::min)(startDist * 0.07f, 1.5f) * arc;
+        currentOffset.y += (std::min)(startDist * kPullUpArcDistRatio, kPullMaxUpArc) * arc;
     }
 
     transform->SetWorldPosition(targetPos + currentOffset);
 
     // 捕縛中の重量感ある回転加速
     Irufemi::Vector3 rot = transform->GetRotation();
-    rot.x += deltaTime * 3.2f;
-    rot.y += deltaTime * 4.5f;
+    rot.x += deltaTime * kPullTumbleSpeedX;
+    rot.y += deltaTime * kPullTumbleSpeedY;
     transform->SetRotation(rot);
 
     // ③ 捕縛完了（スロット位置へ100%厳密に着地）
-    if (pullTimer_ >= kTotalDuration) {
+    if (pullTimer_ >= kPullTotalDuration) {
         orbitAngle_ = slotAngle;
         currentOrbitRadius_ = orbitRadius_;
         pullTimer_ = 0.0f;
@@ -751,23 +868,23 @@ void DebrisComponent::InitializeOrbitTransition(const Irufemi::TransformComponen
     Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
     float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
     forward =
-        (len > 0.001f) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
+        (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
 
     Irufemi::Vector3 diff = transform->GetWorldPosition() - targetTransform->GetWorldPosition();
     float localX = Irufemi::Math::Dot(diff, right);
     float localZ = Irufemi::Math::Dot(diff, forward);
 
-    const float sideX = (std::max)(GetOrbitSideXScale(), 0.1f);
-    const float zScale =
-        (localZ < 0.0f) ? (std::max)(GetOrbitBackZScale(), 0.1f) : (std::max)(GetOrbitFrontZScale(), 0.1f);
+    const float sideX = (std::max)(GetOrbitSideXScale(), kMinOrbitScale);
+    const float zScale = (localZ < 0.0f) ? (std::max)(GetOrbitBackZScale(), kMinOrbitScale)
+                                         : (std::max)(GetOrbitFrontZScale(), kMinOrbitScale);
     const float normX = localX / sideX;
     const float normZ = localZ / zScale;
 
-    if (std::abs(normX) > 0.001f || std::abs(normZ) > 0.001f) {
+    if (std::abs(normX) > kEpsilon || std::abs(normZ) > kEpsilon) {
         orbitAngle_ = std::atan2(normZ, normX);
         float currentDist = std::sqrt(normX * normX + normZ * normZ);
-        currentOrbitRadius_ = (std::max)(currentDist, 0.5f);
+        currentOrbitRadius_ = (std::max)(currentDist, kMinFallbackOrbitRadius);
     } else {
         currentOrbitRadius_ = orbitRadius_;
     }
@@ -783,19 +900,18 @@ void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targe
     // 1. 公転角度更新 ＋ 投擲・増減時の滑らかな等間隔リング再整列（最短角補間）
     orbitAngle_ += orbitSpeed * deltaTime;
     if (hasTargetOrbitAngle_) {
-        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
         float angleDiff = std::fmod(targetOrbitAngle_ - orbitAngle_ + Irufemi::Math::PI, kTwoPi);
         if (angleDiff < 0.0f) {
             angleDiff += kTwoPi;
         }
         angleDiff -= Irufemi::Math::PI;
-        float alignBlend = 1.0f - std::exp(-5.0f * deltaTime);
+        float alignBlend = 1.0f - std::exp(-kOrbitAngleAlignSpeed * deltaTime);
         orbitAngle_ += angleDiff * alignBlend;
     }
 
     // 2. 無重力ボビング位相 ＆ 半径スムージング
-    idleTimeY_ += deltaTime * 2.2f;
-    float radiusBlend = 1.0f - std::exp(-8.0f * deltaTime);
+    idleTimeY_ += deltaTime * kHaloBobSpeed;
+    float radiusBlend = 1.0f - std::exp(-kOrbitRadiusSmoothSpeed * deltaTime);
     currentOrbitRadius_ = std::lerp(currentOrbitRadius_, orbitRadius_, radiusBlend);
 
     // 3. GRAVITY DAZE 風 無重力慣性ラグ追従：
@@ -807,7 +923,7 @@ void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targe
         hasOrbitAnchor_ = true;
     } else {
         orbitAnchorPos_ = orbitAnchorPos_ + cartDelta;
-        const float lagSpeed = (orbitTier_ == 0) ? 9.5f : 11.5f;
+        const float lagSpeed = (orbitTier_ == 0) ? kOrbitLowerTierLagSpeed : kOrbitUpperTierLagSpeed;
         const float lagBlend = 1.0f - std::exp(-lagSpeed * deltaTime);
         orbitAnchorPos_ = {
             std::lerp(orbitAnchorPos_.x, targetPos.x, lagBlend),
@@ -824,24 +940,24 @@ void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targe
     // 5. 回収完了スナップバウンス（3D局所重力波紋と同期して高密度圧縮の定着感を演出）
     const float targetOrbitScale = GetOrbitScaleMultiplier();
     if (isOrbitBounceActive_) {
-        constexpr float kBounceDuration = 0.14f;
         orbitBounceTimer_ += deltaTime;
-        if (orbitBounceTimer_ >= kBounceDuration) {
+        if (orbitBounceTimer_ >= kOrbitBounceDuration) {
             isOrbitBounceActive_ = false;
             ApplyScaleMultiplier(targetOrbitScale);
         } else {
-            float u = orbitBounceTimer_ / kBounceDuration;
-            float bounce = std::sin(u * Irufemi::Math::PI) * (1.0f - u * 0.35f) * 0.11f;
+            float u = orbitBounceTimer_ / kOrbitBounceDuration;
+            float bounce =
+                std::sin(u * Irufemi::Math::PI) * (1.0f - u * kOrbitBounceDecayRatio) * kOrbitBounceAmplitude;
             ApplyScaleMultiplier(targetOrbitScale + bounce);
         }
-    } else if (std::abs(currentScaleMultiplier_ - targetOrbitScale) > 0.001f) {
+    } else if (std::abs(currentScaleMultiplier_ - targetOrbitScale) > kEpsilon) {
         ApplyScaleMultiplier(targetOrbitScale);
     }
 
     // 6. 自転（Tumbling）回転の付与：公転に合わせてガレキ本体もタンブリング回転
     Irufemi::Vector3 currentRot = transform->GetRotation();
-    currentRot.x += orbitSpeed * 1.5f * deltaTime;
-    currentRot.y += orbitSpeed * 2.0f * deltaTime;
+    currentRot.x += orbitSpeed * kOrbitTumbleSpeedXMultiplier * deltaTime;
+    currentRot.y += orbitSpeed * kOrbitTumbleSpeedYMultiplier * deltaTime;
     transform->SetRotation(currentRot);
 }
 
@@ -859,7 +975,7 @@ void DebrisComponent::UpdateBossShieldOrbit(const Irufemi::Vector3& targetPos, f
     Irufemi::Matrix4x4 rotMatrix =
         Irufemi::Math::MakeRotateXYZMatrix(Irufemi::Vector3{bossOrbitAngleX_, bossOrbitAngleY_, bossOrbitAngleZ_});
     float currentRadius = (bossOrbitRadiusOverride_ > 0.0f)
-                              ? (bossOrbitRadiusOverride_ + bossOrbitRadiusOffset_ * 0.25f)
+                              ? (bossOrbitRadiusOverride_ + bossOrbitRadiusOffset_ * kBossOverrideRadiusOffsetScale)
                               : (currentRadiusBase + bossOrbitRadiusOffset_);
     Irufemi::Vector3 baseOffset = {0, 0, currentRadius};
     Irufemi::Vector3 localPos = Irufemi::Math::TransformNormal(baseOffset, rotMatrix);
@@ -867,7 +983,9 @@ void DebrisComponent::UpdateBossShieldOrbit(const Irufemi::Vector3& targetPos, f
     Irufemi::Vector3 pos = {targetPos.x + localPos.x, targetPos.y + localPos.y, targetPos.z + localPos.z};
     transform->SetWorldPosition(pos);
 
-    transform->SetRotation({bossOrbitAngleX_ * 2.0f, bossOrbitAngleY_ * 2.0f, bossOrbitAngleZ_ * 2.0f});
+    transform->SetRotation({bossOrbitAngleX_ * kBossShieldSelfRotMultiplier,
+                            bossOrbitAngleY_ * kBossShieldSelfRotMultiplier,
+                            bossOrbitAngleZ_ * kBossShieldSelfRotMultiplier});
 }
 
 bool DebrisComponent::UpdateThrownMovement(float throwSpeed, float maxDistSq, float deltaTime,
@@ -878,15 +996,14 @@ bool DebrisComponent::UpdateThrownMovement(float throwSpeed, float maxDistSq, fl
     }
 
     // 投擲射出時のエネルギー解放膨張（0.12秒で圧縮サイズから元の迫力サイズへ高速復元）
-    constexpr float kExpandDuration = 0.12f;
     const float targetThrownScale = GetThrownScaleMultiplier();
-    if (thrownScaleTimer_ < kExpandDuration) {
+    if (thrownScaleTimer_ < kThrownExpandDuration) {
         thrownScaleTimer_ += deltaTime;
-        float u = std::clamp(thrownScaleTimer_ / kExpandDuration, 0.0f, 1.0f);
+        float u = std::clamp(thrownScaleTimer_ / kThrownExpandDuration, 0.0f, 1.0f);
         float inv = 1.0f - u;
         float easeOutCubic = 1.0f - inv * inv * inv;
         ApplyScaleMultiplier(std::lerp(thrownStartScaleMultiplier_, targetThrownScale, easeOutCubic));
-    } else if (std::abs(currentScaleMultiplier_ - targetThrownScale) > 0.001f) {
+    } else if (std::abs(currentScaleMultiplier_ - targetThrownScale) > kEpsilon) {
         ApplyScaleMultiplier(targetThrownScale);
     }
 
@@ -932,18 +1049,20 @@ void DebrisComponent::PlayBreakEffect(const Irufemi::Vector3& hitPos) {
     auto engine = GetEngine();
     if (auto voxelManager = engine ? engine->GetVoxelParticleManager() : nullptr) {
         Irufemi::VoxelEmitter p{};
-        p.particleType = 5; // DebrisExplosive
-        p.lifeTime = 1.0f;
-        p.gravity = 5.0f;
-        p.dispersion = 12.0f;
-        p.scale = {0.5f, 0.5f, 0.5f};
+        p.particleType = kDebrisExplosiveParticleType; // DebrisExplosive
+        p.lifeTime = kExplosionParticleLifeTime;
+        p.gravity = kExplosionParticleGravity;
+        p.dispersion = kExplosionParticleDispersion;
+        p.scale = kExplosionParticleScale;
 
         Irufemi::Vector4 aura = (state_ == DebrisState::BossOrbiting) ? GetBossAuraColor() : GetPlayerAuraColor();
-        Irufemi::Vector4 rockColor = {1.5f, 1.2f, 1.0f, 1.0f};
-        p.startColor = {rockColor.x + aura.x * 2.0f, rockColor.y + aura.y * 2.0f, rockColor.z + aura.z * 2.0f, 1.0f};
-        p.endColor = {0.2f, 0.2f, 0.2f, 1.0f};
+        const Irufemi::Vector4& rockColor = kExplosionRockColor;
+        p.startColor = {rockColor.x + aura.x * kExplosionAuraBoost, rockColor.y + aura.y * kExplosionAuraBoost,
+                        rockColor.z + aura.z * kExplosionAuraBoost, 1.0f};
+        p.endColor = kExplosionEndColor;
         p.dissolveEdgeColor = aura;
 
-        voxelManager->PlayExplosion(explosionModelPath_, hitPos, {0, 0, 0}, {0, 0, 0}, {1, 1, 1}, p, {2, 2, 2});
+        voxelManager->PlayExplosion(explosionModelPath_, hitPos, {0, 0, 0}, {0, 0, 0}, {1, 1, 1}, p,
+                                    kExplosionVoxelResolution);
     }
 }

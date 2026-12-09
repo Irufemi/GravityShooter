@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <cstdint>
 #include <unordered_set>
 #include <memory>
 #include <string>
@@ -100,11 +101,11 @@ public:
     /**
      * @brief RemoveLayer を実行する。
      */
-    void RemoveLayer(int index);
+    void RemoveLayer(int32_t index);
     /**
      * @brief RenameLayer を実行する。
      */
-    void RenameLayer(int index, const std::string& name);
+    void RenameLayer(int32_t index, const std::string& name);
 
     /// @brief レイヤー名からビットマスクを取得する
     uint32_t GetLayerMask(const std::string& name) const;
@@ -150,7 +151,7 @@ private:
     // --- 遅延登録用キュー ---
     struct PendingRemove {
         Irufemi::ColliderComponent* collider;
-        int bvhNodeId;
+        int32_t bvhNodeId;
     };
     struct PendingCommands {
         std::vector<Irufemi::ColliderComponent*> adds;

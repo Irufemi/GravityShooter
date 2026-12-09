@@ -1,4 +1,5 @@
 #include "Resource/Model/ModelManager.h"
+#include <cstdint>
 #include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/StringUtility.h"
 #include "Core/Utility/Log.h"
@@ -695,15 +696,15 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     Irufemi::Vector3 voxelSize = {aabbSize.x / resolution.x, aabbSize.y / resolution.y, aabbSize.z / resolution.z};
 
     // 2. 全てのボクセルをループ処理
-    for (int z = 0; z < resolution.z; ++z) {
-        for (int y = 0; y < resolution.y; ++y) {
-            for (int x = 0; x < resolution.x; ++x) {
+    for (int32_t z = 0; z < resolution.z; ++z) {
+        for (int32_t y = 0; y < resolution.y; ++y) {
+            for (int32_t x = 0; x < resolution.x; ++x) {
                 // 3. 各ボクセルの中心座標を計算
                 Irufemi::Vector3 voxelCenter = {result.aabbMin.x + (x + 0.5f) * voxelSize.x,
                                                 result.aabbMin.y + (y + 0.5f) * voxelSize.y,
                                                 result.aabbMin.z + (z + 0.5f) * voxelSize.z};
 
-                int intersections = 0;
+                int32_t intersections = 0;
 
                 // 3方向にレイを飛ばして多数決で内外判定 (1方向だと法線平行のポリゴンで誤判定しやすい)
                 const Irufemi::Vector3 rayDirs[3] = {
@@ -711,7 +712,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                     {0.0f, 1.0f, 0.0f}, // Y+
                     {0.0f, 0.0f, 1.0f}, // Z+
                 };
-                int intersectionPerDir[3] = {0, 0, 0};
+                int32_t intersectionPerDir[3] = {0, 0, 0};
 
                 float minDistance = (std::numeric_limits<float>::max)();
                 const ObjMesh* closestMesh = nullptr;
@@ -732,7 +733,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                         Irufemi::Vector3 p2 = {v2.position.x, v2.position.y, v2.position.z};
 
                         // 3方向それぞれ独立にカウント
-                        for (int d = 0; d < 3; ++d) {
+                        for (int32_t d = 0; d < 3; ++d) {
                             float t;
                             if (IntersectRayTriangle(voxelCenter, rayDirs[d], p0, p1, p2, t) && t > 0.0f) {
                                 intersectionPerDir[d]++;
@@ -755,8 +756,8 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                 }
 
                 // 5. 内外判定：各方向の交差回数が奇数なら「内部」→ 2/3以上で内部と判断（多数決）
-                int insideVotes = 0;
-                for (int d = 0; d < 3; ++d) {
+                int32_t insideVotes = 0;
+                for (int32_t d = 0; d < 3; ++d) {
                     if (intersectionPerDir[d] % 2 != 0) {
                         insideVotes++;
                     }
@@ -810,11 +811,11 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                             const DirectX::ScratchImage* nimg =
                                 textureManager->GetScratchImage(closestMesh->material.normalMapFilePath);
                             if (nimg && nimg->GetMetadata().width > 0 && nimg->GetMetadata().height > 0) {
-                                int nwidth = static_cast<int>(nimg->GetMetadata().width);
-                                int nheight = static_cast<int>(nimg->GetMetadata().height);
+                                int32_t nwidth = static_cast<int32_t>(nimg->GetMetadata().width);
+                                int32_t nheight = static_cast<int32_t>(nimg->GetMetadata().height);
 
-                                int ntexX = static_cast<int>(interpolatedUV.x * nwidth) % nwidth;
-                                int ntexY = static_cast<int>(interpolatedUV.y * nheight) % nheight;
+                                int32_t ntexX = static_cast<int32_t>(interpolatedUV.x * nwidth) % nwidth;
+                                int32_t ntexY = static_cast<int32_t>(interpolatedUV.y * nheight) % nheight;
                                 if (ntexX < 0) {
                                     ntexX += nwidth;
                                 }
@@ -885,11 +886,11 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                                 textureManager->GetScratchImage(closestMesh->material.textureFilePath);
 
                             if (img && img->GetMetadata().width > 0 && img->GetMetadata().height > 0) {
-                                int width = static_cast<int>(img->GetMetadata().width);
-                                int height = static_cast<int>(img->GetMetadata().height);
+                                int32_t width = static_cast<int32_t>(img->GetMetadata().width);
+                                int32_t height = static_cast<int32_t>(img->GetMetadata().height);
 
-                                int texX = static_cast<int>(interpolatedUV.x * width) % width;
-                                int texY = static_cast<int>(interpolatedUV.y * height) % height;
+                                int32_t texX = static_cast<int32_t>(interpolatedUV.x * width) % width;
+                                int32_t texY = static_cast<int32_t>(interpolatedUV.y * height) % height;
                                 if (texX < 0) {
                                     texX += width;
                                 }
@@ -937,7 +938,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     // その場合、メッシュ表面の各ポリゴン重心をボクセルグリッドにサンプリングして確実にボクセルを生成する。
     if (result.voxels.empty()) {
         std::unordered_set<uint64_t> occupiedCells;
-        auto getCellKey = [](int x, int y, int z) -> uint64_t {
+        auto getCellKey = [](int32_t x, int32_t y, int32_t z) -> uint64_t {
             return (static_cast<uint64_t>(x & 0x1FFFFF) << 42) | (static_cast<uint64_t>(y & 0x1FFFFF) << 21) |
                    (static_cast<uint64_t>(z & 0x1FFFFF));
         };
@@ -957,14 +958,14 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                 Irufemi::Vector3 centroid = {(p0.x + p1.x + p2.x) / 3.0f, (p0.y + p1.y + p2.y) / 3.0f,
                                              (p0.z + p1.z + p2.z) / 3.0f};
 
-                int gx =
-                    std::clamp(static_cast<int>((centroid.x - result.aabbMin.x) / (std::max)(voxelSize.x, 0.0001f)), 0,
+                int32_t gx =
+                    std::clamp(static_cast<int32_t>((centroid.x - result.aabbMin.x) / (std::max)(voxelSize.x, 0.0001f)), 0,
                                resolution.x - 1);
-                int gy =
-                    std::clamp(static_cast<int>((centroid.y - result.aabbMin.y) / (std::max)(voxelSize.y, 0.0001f)), 0,
+                int32_t gy =
+                    std::clamp(static_cast<int32_t>((centroid.y - result.aabbMin.y) / (std::max)(voxelSize.y, 0.0001f)), 0,
                                resolution.y - 1);
-                int gz =
-                    std::clamp(static_cast<int>((centroid.z - result.aabbMin.z) / (std::max)(voxelSize.z, 0.0001f)), 0,
+                int32_t gz =
+                    std::clamp(static_cast<int32_t>((centroid.z - result.aabbMin.z) / (std::max)(voxelSize.z, 0.0001f)), 0,
                                resolution.z - 1);
 
                 uint64_t key = getCellKey(gx, gy, gz);
@@ -993,11 +994,11 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                 if (!mesh.material.textureFilePath.empty() && textureManager) {
                     const DirectX::ScratchImage* img = textureManager->GetScratchImage(mesh.material.textureFilePath);
                     if (img) {
-                        int width = static_cast<int>(img->GetMetadata().width);
-                        int height = static_cast<int>(img->GetMetadata().height);
+                        int32_t width = static_cast<int32_t>(img->GetMetadata().width);
+                        int32_t height = static_cast<int32_t>(img->GetMetadata().height);
                         if (width > 0 && height > 0) {
-                            int texX = static_cast<int>(avgUV.x * width) % width;
-                            int texY = static_cast<int>(avgUV.y * height) % height;
+                            int32_t texX = static_cast<int32_t>(avgUV.x * width) % width;
+                            int32_t texY = static_cast<int32_t>(avgUV.y * height) % height;
                             if (texX < 0) {
                                 texX += width;
                             }

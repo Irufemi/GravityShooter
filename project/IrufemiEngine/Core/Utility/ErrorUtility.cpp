@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Core/Utility/Log.h"
 #include "Core/Utility/StringUtility.h"
 #include <iostream>
@@ -6,7 +7,7 @@
 
 namespace Irufemi {
 
-void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char* file, int line) {
+void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char* file, int32_t line) {
     if (FAILED(hr)) {
         std::string errMsg = GetErrorMessage(hr);
         std::string hexHr = std::format("0x{:08X}", static_cast<uint32_t>(hr));
@@ -23,7 +24,7 @@ void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char*
         Log::OutPutLog(std::cerr, fullMsg);
 
 #if defined(_DEBUG)
-        int result = MessageBoxW(
+        int32_t result = MessageBoxW(
             nullptr,
             ConvertString(fullMsg + "\nPress Abort to break into debugger, Retry to ignore, Ignore to continue.")
                 .c_str(),
@@ -39,12 +40,12 @@ void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char*
         throw std::runtime_error(fullMsg);
 #else
         ShowErrorBox("Error", "DirectX encountered an unrecoverable error and will now exit.");
-        std::exit(static_cast<int>(hr));
+        std::exit(static_cast<int32_t>(hr));
 #endif
     }
 }
 
-bool ErrorUtility::ReportDxError(HRESULT hr, const std::string& msg, const char* func, const char* file, int line) {
+bool ErrorUtility::ReportDxError(HRESULT hr, const std::string& msg, const char* func, const char* file, int32_t line) {
     if (SUCCEEDED(hr)) {
         return true;
     }
@@ -98,7 +99,7 @@ void ErrorUtility::ShowErrorBox(const std::string& title, const std::string& mes
     MessageBoxW(nullptr, ConvertString(message).c_str(), ConvertString(title).c_str(), MB_OK | MB_ICONERROR);
 }
 
-void ErrorUtility::Assert(bool condition, const std::string& msg, const char* file, int line) {
+void ErrorUtility::Assert(bool condition, const std::string& msg, const char* file, int32_t line) {
     if (!condition) {
         std::string fullMsg = "Assertion Failed!\n";
         if (!msg.empty()) {
@@ -114,7 +115,7 @@ void ErrorUtility::Assert(bool condition, const std::string& msg, const char* fi
 
 #ifdef _DEBUG
         // Debugビルド時はダイアログを出してからデバッガで停止
-        int result = MessageBoxW(
+        int32_t result = MessageBoxW(
             nullptr,
             ConvertString(fullMsg + "\nPress Abort to break into debugger, Retry to ignore, Ignore to continue.")
                 .c_str(),
@@ -129,7 +130,7 @@ void ErrorUtility::Assert(bool condition, const std::string& msg, const char* fi
     }
 }
 
-void ErrorUtility::Warning(bool condition, const std::string& msg, const char* file, int line) {
+void ErrorUtility::Warning(bool condition, const std::string& msg, const char* file, int32_t line) {
     if (!condition) {
         std::string fullMsg = "[WARNING] ";
         if (!msg.empty()) {

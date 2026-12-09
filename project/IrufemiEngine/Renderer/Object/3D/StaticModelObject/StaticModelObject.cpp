@@ -175,14 +175,14 @@ void StaticModelObject::Update() {
             meshWorld = transformationMatrix_.world; // スキニング時は fallback
         }
 
-        res->GetTransformationMatrix().world = meshWorld;
+        res->EditTransformationMatrix().world = meshWorld;
 
         Irufemi::Matrix4x4 worldForNormal = meshWorld;
         worldForNormal.m[3][0] = 0.0f;
         worldForNormal.m[3][1] = 0.0f;
         worldForNormal.m[3][2] = 0.0f;
         worldForNormal.m[3][3] = 1.0f;
-        res->GetTransformationMatrix().WorldInverseTranspose =
+        res->EditTransformationMatrix().WorldInverseTranspose =
             Irufemi::Math::Transpose(Irufemi::Math::Inverse(worldForNormal));
 
         res->MarkAsDirty();

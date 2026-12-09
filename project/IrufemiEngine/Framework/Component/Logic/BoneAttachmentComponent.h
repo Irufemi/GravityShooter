@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <string>
 
 namespace Irufemi {
@@ -98,7 +99,7 @@ private:
     std::weak_ptr<GameObject> cachedTargetObj_;
     class SkinnedMeshRendererComponent* cachedRenderer_ = nullptr;
     class TransformComponent* cachedTargetTransform_ = nullptr;
-    int cachedBoneIndex_ = -1;
+    int32_t cachedBoneIndex_ = -1;
 };
 
 } // namespace Irufemi

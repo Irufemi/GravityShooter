@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <cstdint>
 #include <variant>
 #include <unordered_map>
 #include <functional>
@@ -20,8 +21,8 @@ struct CVar {
     std::string description;
     Type type;
 
-    std::variant<int, float, bool, std::string> value;
-    std::variant<int, float, bool, std::string> defaultValue;
+    std::variant<int32_t, float, bool, std::string> value;
+    std::variant<int32_t, float, bool, std::string> defaultValue;
 
     // Optional callback when value changes
     std::function<void()> onChangeCallback;
@@ -37,20 +38,20 @@ public:
     using RegistryType = std::unordered_map<std::string, std::unique_ptr<CVar>>;
 
     // マクロから自動登録される関数
-    static void RegisterInt(const std::string& name, int defaultValue, const std::string& description);
+    static void RegisterInt(const std::string& name, int32_t defaultValue, const std::string& description);
     static void RegisterFloat(const std::string& name, float defaultValue, const std::string& description);
     static void RegisterBool(const std::string& name, bool defaultValue, const std::string& description);
     static void RegisterString(const std::string& name, const std::string& defaultValue,
                                const std::string& description);
 
     // 取得
-    static int GetInt(const std::string& name);
+    static int32_t GetInt(const std::string& name);
     static float GetFloat(const std::string& name);
     static bool GetBool(const std::string& name);
     static std::string GetString(const std::string& name);
 
     // 更新
-    static void SetInt(const std::string& name, int value);
+    static void SetInt(const std::string& name, int32_t value);
     static void SetFloat(const std::string& name, float value);
     static void SetBool(const std::string& name, bool value);
     static void SetString(const std::string& name, const std::string& value);
@@ -131,7 +132,7 @@ private:
     CVar* cachedCVar_ = nullptr;
 };
 
-using AutoCVarInt = AutoCVarRef<int>;
+using AutoCVarInt = AutoCVarRef<int32_t>;
 using AutoCVarFloat = AutoCVarRef<float>;
 using AutoCVarBool = AutoCVarRef<bool>;
 using AutoCVarString = AutoCVarRef<std::string>;

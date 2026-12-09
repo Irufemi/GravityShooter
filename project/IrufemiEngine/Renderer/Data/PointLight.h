@@ -20,8 +20,8 @@ struct PointLight {
     //!< 有効フラグ
     int32_t isActive;
 
-private:
-    float padding;
+    //!< 16byteアラインメント用パディング
+    float padding = 0.0f;
 };
 
 static_assert(sizeof(PointLight) == 48, "PointLight size mismatch with HLSL");

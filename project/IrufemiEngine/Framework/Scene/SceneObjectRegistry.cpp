@@ -1,4 +1,5 @@
 #include "Framework/Scene/SceneObjectRegistry.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include <algorithm>
 #include <regex>
@@ -188,7 +189,7 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
     }
 
     std::string prefix = baseName;
-    int nextIndex = 1;
+    int32_t nextIndex = 1;
 
     static const std::regex re(R"(^(.*) \((\d+)\)$)");
     std::smatch match;
@@ -198,7 +199,7 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
     }
 
     // 同一プレフィックスの最大インデックスを走査して試行回数を最小化
-    int maxIndex = nextIndex - 1;
+    int32_t maxIndex = nextIndex - 1;
     std::string prefixTag = prefix + " (";
     auto ScanMaxIndex = [&](const std::string& name) {
         if (name.rfind(prefixTag, 0) == 0 && name.back() == ')') {
@@ -206,7 +207,7 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
             size_t len = name.length() - start - 1;
             if (len > 0) {
                 try {
-                    int val = std::stoi(name.substr(start, len));
+                    int32_t val = std::stoi(name.substr(start, len));
                     if (val > maxIndex) {
                         maxIndex = val;
                     }

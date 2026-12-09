@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Renderer/System/VoxelParticle/VoxelParticleSystem.h"
 #include "Core/Math/Vector3Int.h"
 #include <string>
@@ -87,14 +88,14 @@ public:
      * @brief PreAllocateCount を取得する。
      * @return 取得された PreAllocateCount
      */
-    int GetPreAllocateCount() const {
+    int32_t GetPreAllocateCount() const {
         return preAllocateCount_;
     }
     /**
      * @brief PreAllocateCount を設定する。
      * @param[in] count 設定する PreAllocateCount の値
      */
-    void SetPreAllocateCount(int count) {
+    void SetPreAllocateCount(int32_t count) {
         preAllocateCount_ = count;
     }
 
@@ -102,7 +103,7 @@ public:
      * @brief EmitterParams を取得する。
      * @return 取得された EmitterParams
      */
-    Irufemi::VoxelEmitter& GetEmitterParams() {
+    Irufemi::VoxelEmitter& EditEmitterParams() {
         return emitterParams_;
     }
     /**
@@ -133,7 +134,7 @@ private:
 
     // システム設定
     Irufemi::Vector3Int resolution_ = {32, 32, 32}; ///< ボクセルの分割数
-    int preAllocateCount_ = 1;                      ///< シーン開始時に確保・事前計算しておく数
+    int32_t preAllocateCount_ = 1;                  ///< シーン開始時に確保・事前計算しておく数
     std::string overrideModelName_;                 ///< 空欄ならMeshRenderer等を利用、指定があればプロキシモデルを利用
 
     // キャッシュ用

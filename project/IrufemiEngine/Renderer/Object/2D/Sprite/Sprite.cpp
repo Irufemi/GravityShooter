@@ -1,4 +1,5 @@
 #include "Renderer/Object/2D/Sprite/Sprite.h"
+#include <cstdint>
 
 #include "Framework/UI/DebugUI.h"
 #include "Resource/Texture/TextureManager.h"
@@ -27,20 +28,20 @@ void Sprite::Initialize(const std::string& textureName) {
 
     // 頂点はユニットクワッド(0..1)に統一(サイズはscaleで与える)
     // 左下
-    resource_->GetVertexDataList().push_back({{0.0f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
+    resource_->EditVertexDataList().push_back({{0.0f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
     // 左上
-    resource_->GetVertexDataList().push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.00}, {0.0f, 0.0f, -1.0f}});
+    resource_->EditVertexDataList().push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.00}, {0.0f, 0.0f, -1.0f}});
     // 右下
-    resource_->GetVertexDataList().push_back({{1.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
+    resource_->EditVertexDataList().push_back({{1.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
     // 右上
-    resource_->GetVertexDataList().push_back({{1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}});
+    resource_->EditVertexDataList().push_back({{1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}});
 
-    resource_->GetIndexDataList().push_back(0);
-    resource_->GetIndexDataList().push_back(1);
-    resource_->GetIndexDataList().push_back(2);
-    resource_->GetIndexDataList().push_back(1);
-    resource_->GetIndexDataList().push_back(3);
-    resource_->GetIndexDataList().push_back(2);
+    resource_->EditIndexDataList().push_back(0);
+    resource_->EditIndexDataList().push_back(1);
+    resource_->EditIndexDataList().push_back(2);
+    resource_->EditIndexDataList().push_back(1);
+    resource_->EditIndexDataList().push_back(3);
+    resource_->EditIndexDataList().push_back(2);
 
     // リソースのメモリを確保
     resource_->CreateResource();
@@ -103,7 +104,7 @@ void Sprite::Initialize(const std::string& textureName) {
         auto textureNames = texMgr->GetTextureNamesForDebug();
         auto it = std::find(textureNames.begin(), textureNames.end(), textureName);
         selectedTextureIndex_ =
-            (it != textureNames.end()) ? static_cast<int>(std::distance(textureNames.begin(), it)) : 0;
+            (it != textureNames.end()) ? static_cast<int32_t>(std::distance(textureNames.begin(), it)) : 0;
     }
 }
 
@@ -121,7 +122,7 @@ void Sprite::Update() {
     ApplyAnchorToVertices();
 
     // 基本的な行列更新の前にスケールを適用
-    resource_->GetTransform().scale = {size_.x * uiScale_, size_.y * uiScale_, 1.0f};
+    resource_->EditTransform().scale = {size_.x * uiScale_, size_.y * uiScale_, 1.0f};
     resource_->UpdateTransform(*activeCam);
 
     // UV 変換(flip → crop → userUV)
@@ -197,7 +198,7 @@ void Sprite::SetSize(float width, float height) {
     size_.y = height;
     // 実サイズはscaleとuiScale_で表現
     if (resource_) {
-        resource_->GetTransform().scale = {size_.x * uiScale_, size_.y * uiScale_, 1.0f};
+        resource_->EditTransform().scale = {size_.x * uiScale_, size_.y * uiScale_, 1.0f};
     }
     isDirty_ = true;
 }
@@ -222,24 +223,24 @@ void Sprite::ApplyAnchorToVertices() {
 
     // 頂点の並び
     // 0: 左下, 1: 左上, 2: 右下, 3: 右上
-    resource_->GetVertexDataList()[0].position = {left, bottom, 0.0f, 1.0f};
-    resource_->GetVertexDataList()[1].position = {left, top, 0.0f, 1.0f};
-    resource_->GetVertexDataList()[2].position = {right, bottom, 0.0f, 1.0f};
-    resource_->GetVertexDataList()[3].position = {right, top, 0.0f, 1.0f};
+    resource_->EditVertexDataList()[0].position = {left, bottom, 0.0f, 1.0f};
+    resource_->EditVertexDataList()[1].position = {left, top, 0.0f, 1.0f};
+    resource_->EditVertexDataList()[2].position = {right, bottom, 0.0f, 1.0f};
+    resource_->EditVertexDataList()[3].position = {right, top, 0.0f, 1.0f};
 }
 
-bool Sprite::SetTextureRectPixels(int x, int y, int w, int h, bool autoResize) {
+bool Sprite::SetTextureRectPixels(int32_t x, int32_t y, int32_t w, int32_t h, bool autoResize) {
     if (textureSize_.x <= 0.0f || textureSize_.y <= 0.0f) {
         return false;
     }
 
-    const int texW = static_cast<int>(textureSize_.x);
-    const int texH = static_cast<int>(textureSize_.y);
+    const int32_t texW = static_cast<int32_t>(textureSize_.x);
+    const int32_t texH = static_cast<int32_t>(textureSize_.y);
 
-    int sx = std::clamp(x, 0, texW);
-    int sy = std::clamp(y, 0, texH);
-    int ex = std::clamp(sx + (std::max)(w, 0), 0, texW);
-    int ey = std::clamp(sy + (std::max)(h, 0), 0, texH);
+    int32_t sx = std::clamp(x, 0, texW);
+    int32_t sy = std::clamp(y, 0, texH);
+    int32_t ex = std::clamp(sx + (std::max)(w, 0), 0, texW);
+    int32_t ey = std::clamp(sy + (std::max)(h, 0), 0, texH);
     if (ex <= sx || ey <= sy) {
         return false;
     }
@@ -282,7 +283,7 @@ void Sprite::SetTexture(const std::string& textureName) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
         auto it = std::find(textureNames.begin(), textureNames.end(), textureName);
         selectedTextureIndex_ =
-            (it != textureNames.end()) ? static_cast<int>(std::distance(textureNames.begin(), it)) : 0;
+            (it != textureNames.end()) ? static_cast<int32_t>(std::distance(textureNames.begin(), it)) : 0;
 
         isDirty_ = true;
     }
@@ -291,7 +292,7 @@ void Sprite::SetTexture(const std::string& textureName) {
 std::string Sprite::GetTextureName() const {
     if (textureManager_) {
         auto names = textureManager_->GetTextureNamesForDebug();
-        if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int>(names.size())) {
+        if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int32_t>(names.size())) {
             return names[selectedTextureIndex_];
         }
     }
@@ -308,7 +309,7 @@ void Sprite::AdjustTextureSize() {
         return;
     }
 
-    selectedTextureIndex_ = std::clamp(selectedTextureIndex_, 0, static_cast<int>(names.size()) - 1);
+    selectedTextureIndex_ = std::clamp(selectedTextureIndex_, 0, static_cast<int32_t>(names.size()) - 1);
 
     uint32_t tw = 0, th = 0;
     if (textureManager_->GetTextureSize(names[selectedTextureIndex_], tw, th) && tw > 0 && th > 0) {
@@ -323,10 +324,10 @@ void Sprite::Debug([[maybe_unused]] const char* spriteName) {
     ImGui::Begin(name.c_str());
 
     if (ui_ && resource_) {
-        ui_->DebugTransform2D(resource_->GetTransform());
+        ui_->DebugTransform2D(resource_->EditTransform());
         ui_->DebugMaterialBy2D(resource_->GetMaterialData());
         ui_->DebugTexture(resource_.get(), selectedTextureIndex_);
-        ui_->DebugUvTransform(resource_->GetUVTransform());
+        ui_->DebugUvTransform(resource_->EditUVTransform());
 
         ImGui::Checkbox("Flip X", &isFlipX_);
         ImGui::Checkbox("Flip Y", &isFlipY_);
@@ -367,8 +368,8 @@ void Sprite::Debug([[maybe_unused]] const char* spriteName) {
                     ClearTextureRect();
                 }
             }
-            int lt[2] = {static_cast<int>(texRectLeftTop_.x), static_cast<int>(texRectLeftTop_.y)};
-            int szpx[2] = {static_cast<int>(texRectSize_.x), static_cast<int>(texRectSize_.y)};
+            int32_t lt[2] = {static_cast<int32_t>(texRectLeftTop_.x), static_cast<int32_t>(texRectLeftTop_.y)};
+            int32_t szpx[2] = {static_cast<int32_t>(texRectSize_.x), static_cast<int32_t>(texRectSize_.y)};
             bool changed = false;
             changed |= ImGui::DragInt2("LeftTop", lt, 1);
             changed |= ImGui::DragInt2("Size", szpx, 1);

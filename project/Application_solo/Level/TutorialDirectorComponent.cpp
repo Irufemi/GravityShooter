@@ -1,4 +1,5 @@
 #include "Level/TutorialDirectorComponent.h"
+#include <cstdint>
 
 #include "Core/GameApplication.h"
 #include "Core/System/IrufemiEngine.h"
@@ -31,6 +32,100 @@
 #include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <windows.h>
+
+namespace {
+
+// 入力・回避判定パラメータ
+constexpr float kStickDeadZone = 0.15f;
+constexpr float kMinEvadeDirLength = 0.1f;
+
+// 進行しきい値・補給最小在庫数
+constexpr int32_t kMultiLockMinCount = 2;
+constexpr int32_t kStep2MinDebrisStock = 1;
+constexpr int32_t kStep3MinDebrisStock = 3;
+
+// スポットライト演出時間・半径
+constexpr float kDestroySpotlightFadeSec = 0.01f;
+constexpr float kSkipSpotlightFadeSec = 0.15f;
+constexpr float kGaugeSpotlightFadeSec = 0.18f;
+constexpr float kStepTransitionSpotlightFadeSec = 0.20f;
+constexpr float kStep2SpotlightFadeSec = 0.22f;
+constexpr float kWorldSpotlightFadeSec = 0.22f;
+constexpr float kPullSpotlightFadeSec = 0.25f;
+constexpr float kWorldSpotlightRadius = 72.0f;
+
+// スポットライト UI 座標・サイズ・カラー
+const Irufemi::Vector2 kDefaultStatusRootPos = {45.0f, 32.0f};
+constexpr float kGaugeSpotlightOffsetX = 115.0f;
+constexpr float kDebrisGaugeOffsetY = 38.0f;
+const Irufemi::Vector2 kDebrisGaugeSize = {124.0f, 16.0f};
+constexpr float kDebrisGaugeCornerRadius = 8.0f;
+constexpr float kShiftGaugeOffsetY = 55.0f;
+const Irufemi::Vector2 kShiftGaugeSize = {124.0f, 14.0f};
+constexpr float kShiftGaugeCornerRadius = 7.0f;
+const Irufemi::Vector4 kUiSpotlightOverlayColor = {0.02f, 0.04f, 0.08f, 0.52f};
+const Irufemi::Vector4 kUiSpotlightRingColor = {0.25f, 0.95f, 1.00f, 1.00f};
+const Irufemi::Vector4 kWorldSpotlightOverlayColor = {0.02f, 0.04f, 0.08f, 0.56f};
+const Irufemi::Vector4 kWorldSpotlightRingColor = {0.20f, 0.92f, 1.00f, 1.00f};
+
+// 完了バナー演出
+const Irufemi::Vector4 kCompletedBannerColor = {0.30f, 1.00f, 0.70f, 1.00f};
+constexpr float kCompletedBannerDurationSec = 1.6f;
+
+// SE 再生パラメータ
+constexpr float kTipSeVolume = 0.85f;
+constexpr float kTipSePitch = 1.15f;
+constexpr float kStep4IntroSeVolume = 0.80f;
+constexpr float kStep4IntroSePitch = 0.90f;
+constexpr float kCompletedSeVolume = 0.9f;
+constexpr float kSkipSeVolume = 0.8f;
+constexpr float kWorldFocusSeVolume = 0.7f;
+constexpr float kContinueSeVolume = 0.75f;
+constexpr float kContinueSePitch = 1.1f;
+constexpr float kBeamEvadePromptSeVolume = 0.90f;
+constexpr float kBeamEvadePromptSePitch = 1.25f;
+
+// チュートリアル敵配置・挙動パラメータ
+const Irufemi::Vector2 kStep2EnemyOffset = {0.0f, 0.5f};
+constexpr float kStep2EnemyTargetDist = 55.0f;
+const Irufemi::Vector2 kStep3LeaderOffset = {0.0f, 2.5f};
+constexpr float kStep3LeaderTargetDist = 60.0f;
+const Irufemi::Vector2 kStep3LeftWingOffset = {-6.5f, -0.5f};
+const Irufemi::Vector2 kStep3RightWingOffset = {6.5f, -0.5f};
+constexpr float kStep3WingTargetDist = 62.0f;
+constexpr float kTutorialEnemyCombatDurationSec = 999.0f;
+constexpr float kTutorialEnemyShootIntervalSec = 999.0f;
+constexpr float kTutorialEnemyBulletSpeed = 25.0f;
+constexpr float kTutorialEnemyMoveSpeed = 18.0f;
+constexpr float kTutorialEnemyApproachOffsetDist = 22.0f;
+const Irufemi::Vector3 kTutorialEnemySpawnRot = {0.0f, 3.14159265f, 0.0f};
+
+// 瓦礫クラスター配置・補給パラメータ
+struct ClusterOffsetSpec {
+    float distOffset;
+    float rightOffset;
+    float upOffset;
+    float scaleMult;
+};
+constexpr ClusterOffsetSpec kClusterLayout[] = {
+    {0.0f, 0.0f, 0.6f, 1.18f},  // 手前・カメラ正面中央の母岩（スポットライト最優先候補）
+    {3.2f, -3.6f, 1.9f, 0.88f}, // 左上の衛星破片
+    {4.5f, 3.4f, -0.4f, 0.96f}, // 右下の衛星破片
+    {6.8f, 1.4f, 1.8f, 0.82f},  // 奥の衛星破片
+};
+constexpr float kDebrisPullSearchRadius = 95.0f;
+constexpr float kDebrisEnsureSpawnDist = 28.0f;
+constexpr float kStep1InitialClusterDist = 26.0f;
+constexpr float kStep1RefillClusterDist = 25.0f;
+constexpr float kStep1DebrisRefillIntervalSec = 0.45f;
+constexpr float kCombatDebrisRefillIntervalSec = 2.0f;
+
+// スキップ・シーン遷移・ビームフォールバック
+constexpr float kSkipDecayRate = 3.0f;
+constexpr float kInGameTransitionFadeSec = 0.5f;
+const Irufemi::Vector3 kFallbackBeamTargetOffset = {0.0f, 0.0f, -50.0f};
+
+} // namespace
 
 void TutorialDirectorComponent::Initialize() {
     step_ = TutorialStep::WaitingIntro;
@@ -130,18 +225,18 @@ void TutorialDirectorComponent::Start() {
 
     // 4. 行動検知コールバックの登録
     if (gravityPlayer_) {
-        gravityPlayer_->SetOnPullSucceededCallback([this](int currentOrbitCount, bool /*wasShieldSteal*/) {
+        gravityPlayer_->SetOnPullSucceededCallback([this](int32_t currentOrbitCount, bool /*wasShieldSteal*/) {
             if (step_ == TutorialStep::Step1_Pull && !hasClearedFirstDebrisFocus_ && currentOrbitCount >= 1) {
                 hasClearedFirstDebrisFocus_ = true;
                 isSpotlightFocusedOnDebris_ = false;
                 if (spotlight_) {
-                    spotlight_->ClearFocus(0.25f);
+                    spotlight_->ClearFocus(kPullSpotlightFadeSec);
                 }
             }
         });
 
-        gravityPlayer_->SetOnThrowStartedCallback([this](int lockCount, int /*throwCount*/) {
-            if (step_ == TutorialStep::Step3_MultiLock && lockCount >= 2) {
+        gravityPlayer_->SetOnThrowStartedCallback([this](int32_t lockCount, int32_t /*throwCount*/) {
+            if (step_ == TutorialStep::Step3_MultiLock && lockCount >= kMultiLockMinCount) {
                 achievedMultiLockThrow_ = true;
             }
         });
@@ -150,7 +245,7 @@ void TutorialDirectorComponent::Start() {
     if (targetingComp_) {
         targetingComp_->SetOnTargetMarkedCallback([this](size_t currentLockCount) {
             if (step_ == TutorialStep::Step3_MultiLock) {
-                maxLockObservedInStep3_ = (std::max)(maxLockObservedInStep3_, static_cast<int>(currentLockCount));
+                maxLockObservedInStep3_ = (std::max)(maxLockObservedInStep3_, static_cast<int32_t>(currentLockCount));
             }
         });
     }
@@ -168,7 +263,7 @@ void TutorialDirectorComponent::OnDestroy() {
         engine->SetTimeScale(1.0f);
     }
     if (spotlight_) {
-        spotlight_->ClearFocus(0.01f);
+        spotlight_->ClearFocus(kDestroySpotlightFadeSec);
     }
     if (tutorialHud_) {
         tutorialHud_->SetPromptBlink(false);
@@ -246,19 +341,18 @@ Irufemi::Vector3 TutorialDirectorComponent::ResolveEvadeShiftDirection() const {
         if (input->IsKeyDown('D') || input->IsKeyDown(VK_RIGHT)) {
             moveDir.x += 1.0f;
         }
-        constexpr float kDeadZone = 0.15f;
         float padX = input->GetLeftStickX();
         float padY = input->GetLeftStickY();
-        if (std::abs(padX) > kDeadZone) {
+        if (std::abs(padX) > kStickDeadZone) {
             moveDir.x += padX;
         }
-        if (std::abs(padY) > kDeadZone) {
+        if (std::abs(padY) > kStickDeadZone) {
             moveDir.y += padY;
         }
     }
 
     float len = std::sqrt(moveDir.x * moveDir.x + moveDir.y * moveDir.y);
-    if (len > 0.1f) {
+    if (len > kMinEvadeDirLength) {
         return {moveDir.x / len, moveDir.y / len, 0.0f};
     }
 
@@ -323,11 +417,11 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                                       L"CALIBRATION COMPLETE");
             tutorialHud_->TriggerStepClearFlash(L"CALIBRATION COMPLETE");
         }
-        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
+        SoundHelper::Play(GameSE::FcsOnline, kTipSeVolume, kTipSePitch);
 
         // 左上 DEBRIS ゲージ領域を HUD_PlayerStatusRoot の実座標から動的算出して角丸ハイライト
         if (spotlight_) {
-            Irufemi::Vector2 rootPos = {45.0f, 32.0f};
+            Irufemi::Vector2 rootPos = kDefaultStatusRootPos;
             if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                 if (auto statusRoot = scene->FindGameObject("HUD_PlayerStatusRoot")) {
                     if (auto t = statusRoot->GetTransform()) {
@@ -336,9 +430,10 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                     }
                 }
             }
-            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
-            spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
-            spotlight_->FocusRoundedRectScreen({rootPos.x + 115.0f, rootPos.y + 38.0f}, {124.0f, 16.0f}, 8.0f, 0.18f);
+            spotlight_->SetOverlayColor(kUiSpotlightOverlayColor);
+            spotlight_->SetRingColor(kUiSpotlightRingColor);
+            spotlight_->FocusRoundedRectScreen({rootPos.x + kGaugeSpotlightOffsetX, rootPos.y + kDebrisGaugeOffsetY},
+                                               kDebrisGaugeSize, kDebrisGaugeCornerRadius, kGaugeSpotlightFadeSec);
         }
         break;
     }
@@ -349,7 +444,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
             playerFollower_->SetSpeedMultiplier(kStep2SpeedMultiplier_);
         }
         if (spotlight_) {
-            spotlight_->ClearFocus(0.22f);
+            spotlight_->ClearFocus(kStep2SpotlightFadeSec);
         }
         if (gravityPlayer_) {
             gravityPlayer_->SetPullEnabled(true);
@@ -357,7 +452,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
             gravityPlayer_->SetThrowEnabled(true);
         }
         stepEnemies_.clear();
-        SpawnTutorialEnemy({0.0f, 0.5f}, 55.0f);
+        SpawnTutorialEnemy(kStep2EnemyOffset, kStep2EnemyTargetDist);
 
         if (tutorialHud_) {
             tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 04 : 質量投擲",
@@ -376,7 +471,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                                       L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能", L"TARGET DESTROYED");
             tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED");
         }
-        SoundHelper::Play(GameSE::HudSnap, 0.85f, 1.15f);
+        SoundHelper::Play(GameSE::HudSnap, kTipSeVolume, kTipSePitch);
         break;
     }
 
@@ -392,13 +487,13 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
             gravityPlayer_->SetMarkEnabled(true);
             gravityPlayer_->SetThrowEnabled(true);
         }
-        EnsureDebrisAvailable(3);
+        EnsureDebrisAvailable(kStep3MinDebrisStock);
 
         // V字3機編隊を前方60mに配置（攻撃なし）
         stepEnemies_.clear();
-        SpawnTutorialEnemy({0.0f, 2.5f}, 60.0f);
-        SpawnTutorialEnemy({-6.5f, -0.5f}, 62.0f);
-        SpawnTutorialEnemy({6.5f, -0.5f}, 62.0f);
+        SpawnTutorialEnemy(kStep3LeaderOffset, kStep3LeaderTargetDist);
+        SpawnTutorialEnemy(kStep3LeftWingOffset, kStep3WingTargetDist);
+        SpawnTutorialEnemy(kStep3RightWingOffset, kStep3WingTargetDist);
 
         if (tutorialHud_) {
             tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射",
@@ -419,7 +514,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
             playerFollower_->SetSpeedMultiplier(kStep4SpeedMultiplier_);
         }
         if (spotlight_) {
-            spotlight_->ClearFocus(0.20f);
+            spotlight_->ClearFocus(kStepTransitionSpotlightFadeSec);
         }
 
         // ビーム射線ロックまで自機の移動・攻撃入力を一時ロックし、発射直前の回避体験を確実に演出
@@ -450,7 +545,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                                       L"WARNING // ボス高出力ビーム照射を検知 — 発射直前を待て",
                                       L"EVASION STANDBY : 回避シークエンス待機中");
         }
-        SoundHelper::Play(GameSE::FcsOnline, 0.80f, 0.90f);
+        SoundHelper::Play(GameSE::FcsOnline, kStep4IntroSeVolume, kStep4IntroSePitch);
         break;
     }
 
@@ -479,11 +574,11 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                                       L"EVASION COMPLETE");
             tutorialHud_->TriggerStepClearFlash(L"EVASION COMPLETE");
         }
-        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
+        SoundHelper::Play(GameSE::FcsOnline, kTipSeVolume, kTipSePitch);
 
         // 左上 SHIFT クールダウンゲージ領域（kShiftRowY = 55.0f）を角丸ハイライト
         if (spotlight_) {
-            Irufemi::Vector2 rootPos = {45.0f, 32.0f};
+            Irufemi::Vector2 rootPos = kDefaultStatusRootPos;
             if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                 if (auto statusRoot = scene->FindGameObject("HUD_PlayerStatusRoot")) {
                     if (auto t = statusRoot->GetTransform()) {
@@ -492,9 +587,10 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
                     }
                 }
             }
-            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
-            spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
-            spotlight_->FocusRoundedRectScreen({rootPos.x + 115.0f, rootPos.y + 55.0f}, {124.0f, 14.0f}, 7.0f, 0.18f);
+            spotlight_->SetOverlayColor(kUiSpotlightOverlayColor);
+            spotlight_->SetRingColor(kUiSpotlightRingColor);
+            spotlight_->FocusRoundedRectScreen({rootPos.x + kGaugeSpotlightOffsetX, rootPos.y + kShiftGaugeOffsetY},
+                                               kShiftGaugeSize, kShiftGaugeCornerRadius, kGaugeSpotlightFadeSec);
         }
         break;
     }
@@ -502,7 +598,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
     case TutorialStep::Completed: {
         SetTutorialTimePaused(false);
         if (spotlight_) {
-            spotlight_->ClearFocus(0.20f);
+            spotlight_->ClearFocus(kStepTransitionSpotlightFadeSec);
         }
         if (tutorialHud_) {
             std::wstring msg = achievedMultiLockThrow_ ? L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃"
@@ -513,9 +609,9 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         }
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
             scoreMgr->TriggerCenterBanner(L"FCS CALIBRATION COMPLETE", L"LAUNCHING TO STAGE 1...",
-                                          {0.30f, 1.00f, 0.70f, 1.00f}, 1.6f);
+                                          kCompletedBannerColor, kCompletedBannerDurationSec);
         }
-        SoundHelper::Play(GameSE::RankStamp, 0.9f, 1.0f);
+        SoundHelper::Play(GameSE::RankStamp, kCompletedSeVolume, 1.0f);
         break;
     }
 
@@ -531,23 +627,24 @@ void TutorialDirectorComponent::SpawnTutorialEnemy(const Irufemi::Vector2& forma
     EnemyBuilder builder(enemySpawner_);
     builder.WithPrefab("resources/prefabs/Enemy_GravityGolem.json")
         .WithTargetDistance(targetDist)
-        .WithCombatDuration(999.0f)
-        .WithShootInterval(999.0f)
-        .WithBulletSpeed(25.0f)
-        .WithSpeed(18.0f)
+        .WithCombatDuration(kTutorialEnemyCombatDurationSec)
+        .WithShootInterval(kTutorialEnemyShootIntervalSec)
+        .WithBulletSpeed(kTutorialEnemyBulletSpeed)
+        .WithSpeed(kTutorialEnemyMoveSpeed)
         .WithBehaviorType(EnemyBehaviorType::StandardGunner);
 
     if (splineComp_ && playerFollower_) {
-        builder.WithRailTrackingParams(splineComp_, playerFollower_, targetDist + 22.0f, targetDist, formationOffset);
+        builder.WithRailTrackingParams(splineComp_, playerFollower_, targetDist + kTutorialEnemyApproachOffsetDist,
+                                       targetDist, formationOffset);
     }
 
-    if (Irufemi::GameObject* enemyObj = builder.Build({0.0f, 0.0f, 0.0f}, {0.0f, 3.14159265f, 0.0f}, 1.0f)) {
+    if (Irufemi::GameObject* enemyObj = builder.Build({0.0f, 0.0f, 0.0f}, kTutorialEnemySpawnRot, 1.0f)) {
         stepEnemies_.push_back(enemyObj->shared_from_this());
     }
 }
 
-int TutorialDirectorComponent::CountAliveTutorialEnemies() const {
-    int alive = 0;
+int32_t TutorialDirectorComponent::CountAliveTutorialEnemies() const {
+    int32_t alive = 0;
     for (const auto& enemy : stepEnemies_) {
         if (!enemy || !enemy->GetIsActive() || enemy->IsDestroyed()) {
             continue;
@@ -574,19 +671,6 @@ void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetD
     }
 
     // カメラ視線軸を基準に、手前母岩（画面中央やや上）＋周囲の大小破片3個の有機的な重力異常クラスターを配置
-    struct OffsetSpec {
-        float distOffset;
-        float rightOffset;
-        float upOffset;
-        float scaleMult;
-    };
-    static constexpr OffsetSpec kClusterLayout[] = {
-        {0.0f, 0.0f, 0.6f, 1.18f},  // 手前・カメラ正面中央の母岩（スポットライト最優先候補）
-        {3.2f, -3.6f, 1.9f, 0.88f}, // 左上の衛星破片
-        {4.5f, 3.4f, -0.4f, 0.96f}, // 右下の衛星破片
-        {6.8f, 1.4f, 1.8f, 0.82f},  // 奥の衛星破片
-    };
-
     // 最優先: 現在のアクティブカメラのワールド行列（視線軸）基準で配置し、カーブ中でも美しい正面画角を保証
     if (auto engine = GetEngine()) {
         if (auto camMgr = engine->GetCameraManager()) {
@@ -632,16 +716,17 @@ void TutorialDirectorComponent::SpawnTutorialAnomalyCluster(float forwardOffsetD
     }
 }
 
-void TutorialDirectorComponent::EnsureDebrisAvailable(int minStockPlusField) {
+void TutorialDirectorComponent::EnsureDebrisAvailable(int32_t minStockPlusField) {
     if (!debrisMgr_ || !gravityPlayer_) {
         return;
     }
     if (gravityPlayer_->GetOrbitingDebrisCount() < minStockPlusField) {
         if (auto player = playerObj_.lock()) {
             if (auto pt = player->GetTransform()) {
-                PullCandidateInfo existing = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+                PullCandidateInfo existing =
+                    debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), kDebrisPullSearchRadius);
                 if (!existing.isValid || !existing.isInScreen) {
-                    SpawnTutorialAnomalyCluster(28.0f);
+                    SpawnTutorialAnomalyCluster(kDebrisEnsureSpawnDist);
                 }
             }
         }
@@ -662,11 +747,11 @@ void TutorialDirectorComponent::UpdateSkipInput(float dt) {
             tutorialHud_->SetSkipProgress(skipHoldTimer_ / kSkipHoldDuration_);
         }
         if (skipHoldTimer_ >= kSkipHoldDuration_) {
-            SoundHelper::Play(GameSE::MenuDecide, 0.8f, 1.0f);
+            SoundHelper::Play(GameSE::MenuDecide, kSkipSeVolume, 1.0f);
             TransitionToInGame();
         }
     } else if (skipHoldTimer_ > 0.0f) {
-        skipHoldTimer_ = (std::max)(0.0f, skipHoldTimer_ - dt * 3.0f);
+        skipHoldTimer_ = (std::max)(0.0f, skipHoldTimer_ - dt * kSkipDecayRate);
         if (tutorialHud_) {
             tutorialHud_->SetSkipProgress(skipHoldTimer_ / kSkipHoldDuration_);
         }
@@ -681,14 +766,15 @@ void TutorialDirectorComponent::TransitionToInGame() {
     SetTutorialTimePaused(false);
 
     if (spotlight_) {
-        spotlight_->ClearFocus(0.15f);
+        spotlight_->ClearFocus(kSkipSpotlightFadeSec);
     }
     if (tutorialHud_) {
         tutorialHud_->SetPromptBlink(false);
     }
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
-            sm->TransitionTo(std::string(GameScenes::InGame), Irufemi::SceneTransition::Type::Fade, 0.5f);
+            sm->TransitionTo(std::string(GameScenes::InGame), Irufemi::SceneTransition::Type::Fade,
+                             kInGameTransitionFadeSec);
         }
     }
 }
@@ -726,7 +812,7 @@ void TutorialDirectorComponent::Update() {
     }
 
     case TutorialStep::Step1_Pull: {
-        int currentCount = gravityPlayer_ ? gravityPlayer_->GetOrbitingDebrisCount() : 0;
+        int32_t currentCount = gravityPlayer_ ? gravityPlayer_->GetOrbitingDebrisCount() : 0;
 
         // 初回フォーカスによるインタラクティブ・ポーズ中：最小表示時間後に [E / LT] 1押しで即再開＆引き寄せ発動
         if (isTimePausedByTutorial_ && !hasClearedFirstDebrisFocus_) {
@@ -743,7 +829,7 @@ void TutorialDirectorComponent::Update() {
                     hasClearedFirstDebrisFocus_ = true;
                     isSpotlightFocusedOnDebris_ = false;
                     if (spotlight_) {
-                        spotlight_->ClearFocus(0.25f);
+                        spotlight_->ClearFocus(kPullSpotlightFadeSec);
                     }
                     if (tutorialHud_) {
                         tutorialHud_->SetPromptBlink(false);
@@ -763,7 +849,7 @@ void TutorialDirectorComponent::Update() {
                 break;
             }
             hasSpawnedInitialCluster_ = true;
-            SpawnTutorialAnomalyCluster(26.0f);
+            SpawnTutorialAnomalyCluster(kStep1InitialClusterDist);
             break; // 次フレームの描画位置確定後にスポットライト停止へ移行
         }
 
@@ -771,15 +857,17 @@ void TutorialDirectorComponent::Update() {
         if (debrisMgr_) {
             if (auto player = playerObj_.lock()) {
                 if (auto pt = player->GetTransform()) {
-                    PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+                    PullCandidateInfo candidate =
+                        debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), kDebrisPullSearchRadius);
 
                     // 通り過ぎて視界内に瓦礫が無くなった場合のみ、前方に新しい破片群を配置
                     if (!candidate.isValid || !candidate.isInScreen) {
                         debrisRefillTimer_ += realDt;
-                        if (debrisRefillTimer_ >= 0.45f) {
+                        if (debrisRefillTimer_ >= kStep1DebrisRefillIntervalSec) {
                             debrisRefillTimer_ = 0.0f;
-                            SpawnTutorialAnomalyCluster(25.0f);
-                            candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 95.0f);
+                            SpawnTutorialAnomalyCluster(kStep1RefillClusterDist);
+                            candidate =
+                                debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), kDebrisPullSearchRadius);
                         }
                     } else {
                         debrisRefillTimer_ = 0.0f;
@@ -787,9 +875,10 @@ void TutorialDirectorComponent::Update() {
 
                     // 初回1個目が視界に入った瞬間、時間を完全停止してSDFスポットライト＆HUDで注目誘導
                     if (!hasClearedFirstDebrisFocus_ && spotlight_ && candidate.isValid && candidate.isInScreen) {
-                        spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
-                        spotlight_->SetRingColor({0.20f, 0.92f, 1.00f, 1.00f});
-                        spotlight_->FocusWorldPosition(candidate.worldPos, 72.0f, 0.22f);
+                        spotlight_->SetOverlayColor(kWorldSpotlightOverlayColor);
+                        spotlight_->SetRingColor(kWorldSpotlightRingColor);
+                        spotlight_->FocusWorldPosition(candidate.worldPos, kWorldSpotlightRadius,
+                                                       kWorldSpotlightFadeSec);
                         isSpotlightFocusedOnDebris_ = true;
                         if (tutorialHud_) {
                             tutorialHud_->SetVisible(true);
@@ -797,7 +886,7 @@ void TutorialDirectorComponent::Update() {
                                                       L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
                                                       L"浮遊質量を捕捉して回収せよ");
                         }
-                        SoundHelper::Play(GameSE::FcsOnline, 0.7f, 1.0f);
+                        SoundHelper::Play(GameSE::FcsOnline, kWorldFocusSeVolume, 1.0f);
                         SetTutorialTimePaused(true);
                         break;
                     }
@@ -807,9 +896,9 @@ void TutorialDirectorComponent::Update() {
 
         // 進捗表示更新
         if (tutorialHud_) {
-            int clamped = (std::min)(currentCount, kStep1TargetDebrisCount);
+            int32_t clamped = (std::min)(currentCount, kStep1TargetDebrisCount);
             std::wstring bars;
-            for (int i = 0; i < kStep1TargetDebrisCount; ++i) {
+            for (int32_t i = 0; i < kStep1TargetDebrisCount; ++i) {
                 bars += (i < clamped) ? L"■ " : L"□ ";
             }
             tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
@@ -835,7 +924,7 @@ void TutorialDirectorComponent::Update() {
                 hasShownContinuePrompt_ = true;
             }
             if (IsContinueInputPressed() || IsPullInputPressed()) {
-                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                SoundHelper::Play(GameSE::MenuDecide, kContinueSeVolume, kContinueSePitch);
                 EnterStep(TutorialStep::Step2_Single);
             }
         }
@@ -845,9 +934,9 @@ void TutorialDirectorComponent::Update() {
     case TutorialStep::Step2_Single: {
         // 弾切れで詰まないように適宜前方へ瓦礫を供給
         debrisRefillTimer_ += realDt;
-        if (debrisRefillTimer_ >= 2.0f) {
+        if (debrisRefillTimer_ >= kCombatDebrisRefillIntervalSec) {
             debrisRefillTimer_ = 0.0f;
-            EnsureDebrisAvailable(1);
+            EnsureDebrisAvailable(kStep2MinDebrisStock);
         }
 
         if (AreAllTutorialEnemiesDefeated()) {
@@ -867,7 +956,7 @@ void TutorialDirectorComponent::Update() {
                 hasShownContinuePrompt_ = true;
             }
             if (IsContinueInputPressed()) {
-                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                SoundHelper::Play(GameSE::MenuDecide, kContinueSeVolume, kContinueSePitch);
                 EnterStep(TutorialStep::Step3_MultiLock);
             }
         }
@@ -876,16 +965,16 @@ void TutorialDirectorComponent::Update() {
 
     case TutorialStep::Step3_MultiLock: {
         debrisRefillTimer_ += realDt;
-        if (debrisRefillTimer_ >= 2.0f) {
+        if (debrisRefillTimer_ >= kCombatDebrisRefillIntervalSec) {
             debrisRefillTimer_ = 0.0f;
-            EnsureDebrisAvailable(3);
+            EnsureDebrisAvailable(kStep3MinDebrisStock);
         }
 
-        int alive = CountAliveTutorialEnemies();
+        int32_t alive = CountAliveTutorialEnemies();
         size_t lockCount = targetingComp_ ? targetingComp_->GetQueuedTargets().size() : 0;
 
         if (tutorialHud_) {
-            if (lockCount >= 2) {
+            if (lockCount >= static_cast<size_t>(kMultiLockMinCount)) {
                 tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射",
                                           L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲",
                                           L"LOCKED: " + std::to_wstring(lockCount) + L"  /  残り " +
@@ -919,7 +1008,7 @@ void TutorialDirectorComponent::Update() {
         if (!hasFiredTutorialBeam_) {
             if (stepTimer_ >= kStep4BeamDelaySec_) {
                 Irufemi::Vector3 startPos = bossBeam_->GetCurrentMuzzlePosition();
-                Irufemi::Vector3 targetPos = startPos + Irufemi::Vector3{0.0f, 0.0f, -50.0f};
+                Irufemi::Vector3 targetPos = startPos + kFallbackBeamTargetOffset;
                 if (auto player = playerObj_.lock()) {
                     if (auto pt = player->GetTransform()) {
                         targetPos = pt->GetWorldPosition();
@@ -943,7 +1032,7 @@ void TutorialDirectorComponent::Update() {
                                           L">> PRESS [Shift / Space / X] ビームを回避して再開 <<");
                 tutorialHud_->SetPromptBlink(true);
             }
-            SoundHelper::Play(GameSE::FcsOnline, 0.90f, 1.25f);
+            SoundHelper::Play(GameSE::FcsOnline, kBeamEvadePromptSeVolume, kBeamEvadePromptSePitch);
             break;
         }
 
@@ -988,7 +1077,7 @@ void TutorialDirectorComponent::Update() {
                 hasShownContinuePrompt_ = true;
             }
             if (IsContinueInputPressed() || IsShiftInputPressed()) {
-                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                SoundHelper::Play(GameSE::MenuDecide, kContinueSeVolume, kContinueSePitch);
                 EnterStep(TutorialStep::Completed);
             }
         }

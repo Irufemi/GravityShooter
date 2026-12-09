@@ -19,6 +19,29 @@
 #include <cmath>
 #include <unordered_set>
 
+namespace {
+
+constexpr float kLockonRadius2DMin = 10.0f;
+constexpr float kLockonRadius2DMax = 1000.0f;
+constexpr float kWeightMin = 0.0f;
+constexpr float kWeightMax = 100.0f;
+
+constexpr uint32_t kAllCollisionLayersMask = 0xFFFFFFFFu;
+constexpr float kOcclusionDistanceMargin = 1.0f;
+constexpr float kVisibilityRaycastPadding = 10.0f;
+constexpr float kVisibilityCheckInterval = 0.1f;
+
+constexpr float kLockonSeBasePitch = 1.0f;
+constexpr float kLockonSeMaxPitchSteps = 5.0f;
+constexpr float kLockonSePitchStep = 0.08f;
+constexpr float kLockonSeVolume = 0.75f;
+constexpr float kCancelSeVolume = 0.55f;
+constexpr float kCancelSePitch = 1.15f;
+
+const Irufemi::Vector4 kLockonHighlightColor = {1.0f, 1.0f, 0.0f, 1.0f};
+
+} // namespace
+
 PlayerTargetingComponent::~PlayerTargetingComponent() {
     RestoreAllOutlineHighlights();
 }
@@ -124,9 +147,9 @@ void PlayerTargetingComponent::Update() {
 
 void PlayerTargetingComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
-    RegisterPropertyRange("Lockon Radius 2D", &lockonRadius2D_, 10.0f, 1000.0f);
-    RegisterPropertyRange("Weight 2D", &weight2D_, 0.0f, 100.0f);
-    RegisterPropertyRange("Weight 3D", &weight3D_, 0.0f, 100.0f);
+    RegisterPropertyRange("Lockon Radius 2D", &lockonRadius2D_, kLockonRadius2DMin, kLockonRadius2DMax);
+    RegisterPropertyRange("Weight 2D", &weight2D_, kWeightMin, kWeightMax);
+    RegisterPropertyRange("Weight 3D", &weight3D_, kWeightMin, kWeightMax);
     RegisterProperty("Max Lockon Count", &maxLockonCount_);
 }
 
@@ -177,7 +200,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                     float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(targetPos, cameraPos));
 
                     if (hit && hitInfo.hitObject != nullptr) {
-                        if (hitInfo.hitObject != targetObj.get() && hitInfo.distance < dist3D - 1.0f) {
+                        if (hitInfo.hitObject != targetObj.get() && hitInfo.distance < dist3D - kOcclusionDistanceMargin) {
                             canSee = false; // 障害物に遮蔽されている
                         }
                     }
@@ -200,7 +223,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
     auto playerObj = gameObject_;
     auto collisionManager = engine->GetCollisionManager();
     // 遮蔽判定は建造物（Environment）のみを対象とし、自機周囲の保持ガレキ等による誤遮蔽を防止
-    uint32_t envMask = collisionManager ? collisionManager->GetLayerMask("Environment") : 0xFFFFFFFF;
+    uint32_t envMask = collisionManager ? collisionManager->GetLayerMask("Environment") : kAllCollisionLayersMask;
 
     // 2. ターゲット候補のスコアリングと評価
     for (auto targetComp : TargetableComponent::GetTargets()) {
@@ -246,12 +269,13 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             ray.diff = dir;
                             Irufemi::RaycastHit hitInfo{};
                             bool hit = collisionManager
-                                           ? collisionManager->Raycast(ray, hitInfo, dist3D + 10.0f, envMask, playerObj)
+                                           ? collisionManager->Raycast(ray, hitInfo, dist3D + kVisibilityRaycastPadding,
+                                                                       envMask, playerObj)
                                            : false;
 
                             bool canSee = true;
                             if (hit && hitInfo.hitObject != nullptr) {
-                                if (hitInfo.hitObject != obj && hitInfo.distance < dist3D - 1.0f) {
+                                if (hitInfo.hitObject != obj && hitInfo.distance < dist3D - kOcclusionDistanceMargin) {
                                     canSee = false;
                                 }
                             }
@@ -259,8 +283,9 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             cache.hasCheckedOnce = true;
                             cache.lastCheckTime = currentTime;
                         } else {
-                            // 2回目以降: 0.1秒以上経過していれば、非同期レイキャストを発行（Amortization）
-                            if (currentTime - cache.lastCheckTime > 0.1f && !cache.pendingTask && collisionManager) {
+                            // 2回目以降: 一定時間以上経過していれば、非同期レイキャストを発行（Amortization）
+                            if (currentTime - cache.lastCheckTime > kVisibilityCheckInterval && !cache.pendingTask &&
+                                collisionManager) {
                                 cache.lastCheckTime = currentTime;
                                 Irufemi::Vector3 dir = Irufemi::Math::Normalize(toTarget);
                                 Irufemi::Ray ray;
@@ -268,8 +293,9 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                                 ray.diff = dir;
 
                                 cache.pendingTask = std::make_unique<std::future<std::pair<bool, Irufemi::RaycastHit>>>(
-                                    collisionManager->RaycastAsync(engine->GetThreadPool(), ray, dist3D + 10.0f,
-                                                                   envMask, playerObj));
+                                    collisionManager->RaycastAsync(engine->GetThreadPool(), ray,
+                                                                   dist3D + kVisibilityRaycastPadding, envMask,
+                                                                   playerObj));
                             }
                         }
 
@@ -295,8 +321,10 @@ void PlayerTargetingComponent::MarkTarget(size_t maxLockOn) {
     if (hoverTarget_) {
         queuedTargets_.push_back(hoverTarget_);
         // 【Juice】ロックオン数に応じた音階上昇SE（Rez風マルチロック感）
-        float pitch = 1.0f + (std::min)(static_cast<float>(queuedTargets_.size() - 1), 5.0f) * 0.08f;
-        SoundHelper::Play(GameSE::HudSnap, 0.75f, pitch);
+        float pitch = kLockonSeBasePitch +
+                      (std::min)(static_cast<float>(queuedTargets_.size() - 1), kLockonSeMaxPitchSteps) *
+                          kLockonSePitchStep;
+        SoundHelper::Play(GameSE::HudSnap, kLockonSeVolume, pitch);
         if (onTargetMarkedCallback_) {
             onTargetMarkedCallback_(queuedTargets_.size());
         }
@@ -308,7 +336,7 @@ void PlayerTargetingComponent::ClearTargets(bool playCancelSE) {
     RestoreAllOutlineHighlights();
     queuedTargets_.clear();
     if (playCancelSE && hadTargets) {
-        SoundHelper::Play(GameSE::MenuCancel, 0.55f, 1.15f);
+        SoundHelper::Play(GameSE::MenuCancel, kCancelSeVolume, kCancelSePitch);
     }
 }
 
@@ -402,7 +430,6 @@ void PlayerTargetingComponent::UpdateOutlineHighlights() {
     }
 
     // 2. 確定ロックオン中のターゲットを警告レモンイエローにハイライト
-    const Irufemi::Vector4 lockonYellow = {1.0f, 1.0f, 0.0f, 1.0f};
     auto applyHighlight = [&](const std::shared_ptr<Irufemi::GameObject>& obj) {
         if (!obj || !obj->GetIsActive() || obj->IsDestroyed()) {
             return;
@@ -413,7 +440,7 @@ void PlayerTargetingComponent::UpdateOutlineHighlights() {
                 originalOutlineColors_[id] = maskComp->GetCustomParams().color1;
             }
             auto params = maskComp->GetCustomParams();
-            params.color1 = lockonYellow;
+            params.color1 = kLockonHighlightColor;
             maskComp->SetCustomParams(params);
         }
     };

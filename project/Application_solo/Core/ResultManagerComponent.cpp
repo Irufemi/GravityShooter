@@ -1,4 +1,5 @@
 #include "Core/ResultManagerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Component/TransformComponent.h"
@@ -84,11 +85,11 @@ constexpr float kRankStampPhaseDuration = 0.40f;
 constexpr float kCubicDecayPower = 3.0f;
 
 constexpr float kClearRadialBlurWidth = 0.040f;
-constexpr int kClearRadialBlurSamples = 16;
+constexpr int32_t kClearRadialBlurSamples = 16;
 constexpr float kGameOverChromaticIntensity = 0.035f;
 
-constexpr int kMaxMultiLockDisplayThreshold = 5;
-constexpr int kSecondsPerMinute = 60;
+constexpr int32_t kMaxMultiLockDisplayThreshold = 5;
+constexpr int32_t kSecondsPerMinute = 60;
 constexpr float kTenthsScale = 10.0f;
 
 // -------------------------------------------------------------------------
@@ -119,7 +120,7 @@ constexpr Vector4 kColorStatLabelRgb{0.65f, 0.72f, 0.85f, 0.0f};
 constexpr Vector4 kColorStatValueRgb{0.35f, 0.92f, 1.0f, 0.0f};
 
 struct RankTier {
-    int minScore;
+    int32_t minScore;
     const wchar_t* label;
     Vector4 color;
 };
@@ -502,9 +503,9 @@ void ResultManagerComponent::SetupStatsUI() {
     rows.push_back({L"[03] PURGED ENEMIES", std::to_wstring(stats_.enemiesKilled) + L" UNITS"});
     rows.push_back({L"[04] BULLETS BLOCKED", std::to_wstring(stats_.bulletsBlocked) + L" SHOTS"});
 
-    int mins = static_cast<int>(stats_.clearTimeSeconds) / kSecondsPerMinute;
-    int secs = static_cast<int>(stats_.clearTimeSeconds) % kSecondsPerMinute;
-    int millis = static_cast<int>((stats_.clearTimeSeconds - static_cast<int>(stats_.clearTimeSeconds)) * kTenthsScale);
+    int32_t mins = static_cast<int32_t>(stats_.clearTimeSeconds) / kSecondsPerMinute;
+    int32_t secs = static_cast<int32_t>(stats_.clearTimeSeconds) % kSecondsPerMinute;
+    int32_t millis = static_cast<int32_t>((stats_.clearTimeSeconds - static_cast<int32_t>(stats_.clearTimeSeconds)) * kTenthsScale);
     wchar_t timeBuf[32];
     swprintf_s(timeBuf, L"%02d:%02d.%1d", mins, secs, millis);
     rows.push_back({L"[05] CLEAR TIME", timeBuf});
@@ -729,26 +730,26 @@ void ResultManagerComponent::ApplyEntryPostProcess() {
     if (ResultScene::IsClear()) {
         // ステージクリア: 勝利の超光速ブレイク・放射ブラー (PreUIレイヤー)
         ppm->AddActiveMode(PostProcessMode::RadialBlur, PostProcessManager::Layer::PreUI);
-        auto& rb = ppm->GetRadialBlurParams();
+        auto& rb = ppm->EditRadialBlurParams();
         rb.center = {0.5f, 0.5f};
         rb.blurWidth = kClearRadialBlurWidth;
         rb.numSamples = kClearRadialBlurSamples;
 
         // KOインパクト・ホワイトフラッシュ（PreUIレイヤーで背景を眩く包む）
         ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
-        ppm->GetFadeParams().color = Irufemi::Vector4{1.0f, 1.0f, 1.0f, 1.0f};
-        ppm->GetFadeParams().intensity = 1.0f;
+        ppm->EditFadeParams().color = Irufemi::Vector4{1.0f, 1.0f, 1.0f, 1.0f};
+        ppm->EditFadeParams().intensity = 1.0f;
         hasWhiteFlash_ = true;
     } else {
         // ゲームオーバー: 重力異常グリッチ・色収差 (PreUIレイヤー)
         ppm->AddActiveMode(PostProcessMode::ChromaticAberration, PostProcessManager::Layer::PreUI);
-        auto& ca = ppm->GetChromaticAberrationParams();
+        auto& ca = ppm->EditChromaticAberrationParams();
         ca.intensity = kGameOverChromaticIntensity;
 
         // スーパーノヴァ爆発の全画面白光を引き継ぎ、暗幕へと滑らかに収束させる
         ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
-        ppm->GetFadeParams().color = Irufemi::Vector4{1.0f, 1.0f, 1.0f, 1.0f};
-        ppm->GetFadeParams().intensity = 1.0f;
+        ppm->EditFadeParams().color = Irufemi::Vector4{1.0f, 1.0f, 1.0f, 1.0f};
+        ppm->EditFadeParams().intensity = 1.0f;
         hasWhiteFlash_ = true;
     }
 
@@ -771,16 +772,16 @@ void ResultManagerComponent::UpdateEntryPostProcess(float progress) {
     float factor = (1.0f - progress) * (1.0f - progress); // 2次減衰
 
     if (ResultScene::IsClear()) {
-        auto& rb = ppm->GetRadialBlurParams();
+        auto& rb = ppm->EditRadialBlurParams();
         rb.blurWidth = kClearRadialBlurWidth * factor;
     } else {
-        auto& ca = ppm->GetChromaticAberrationParams();
+        auto& ca = ppm->EditChromaticAberrationParams();
         ca.intensity = kGameOverChromaticIntensity * factor;
     }
 
     // クリア・ゲームオーバー問わず、前シーンからの白光を3次減衰カーブでスッと収束
     if (hasWhiteFlash_) {
-        ppm->GetFadeParams().intensity = std::pow(1.0f - progress, kCubicDecayPower);
+        ppm->EditFadeParams().intensity = std::pow(1.0f - progress, kCubicDecayPower);
     }
 
     if (progress >= 1.0f) {

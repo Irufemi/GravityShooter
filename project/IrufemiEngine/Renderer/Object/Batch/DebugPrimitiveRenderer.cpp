@@ -1,4 +1,5 @@
 #include "Renderer/Object/Batch/DebugPrimitiveRenderer.h"
+#include <cstdint>
 #include "Renderer/Camera/CameraManager.h"
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/DrawManager.h"
@@ -61,9 +62,9 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
     std::vector<VertexData> vertices;
     std::vector<uint32_t> indices;
 
-    const int segments = 32;
-    for (int ring = 0; ring < 3; ++ring) {
-        for (int i = 0; i < segments; ++i) {
+    const int32_t segments = 32;
+    for (int32_t ring = 0; ring < 3; ++ring) {
+        for (int32_t i = 0; i < segments; ++i) {
             float angle = static_cast<float>(i) / segments * Irufemi::Math::TwoPI;
             float c = std::cos(angle);
             float s = std::sin(angle);
@@ -128,7 +129,7 @@ void DebugPrimitiveRenderer::CreateCubeResource() {
         {-0.5f, 0.5f, -0.5f},  {0.5f, 0.5f, -0.5f},  {0.5f, 0.5f, 0.5f},  {-0.5f, 0.5f, 0.5f},
     };
 
-    for (int i = 0; i < 8; ++i) {
+    for (int32_t i = 0; i < 8; ++i) {
         VertexData vd{};
         vd.position = {positions[i].x, positions[i].y, positions[i].z, 1.0f};
         vd.color = {1.0f, 1.0f, 1.0f, 1.0f};

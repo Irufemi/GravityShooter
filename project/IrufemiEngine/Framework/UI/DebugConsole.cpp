@@ -1,4 +1,5 @@
 #include "Framework/UI/DebugConsole.h"
+#include <cstdint>
 #include "Framework/Utility/ConsoleCommandSystem.h"
 #include "Core/Utility/Log.h"
 
@@ -139,19 +140,19 @@ void DebugConsole::Draw([[maybe_unused]] bool isF1Triggered) {
 
     // コマンド入力欄
     ImGuiInputTextFlags inputFlags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory;
-    auto historyCallback = [](ImGuiInputTextCallbackData* data) -> int {
+    auto historyCallback = [](ImGuiInputTextCallbackData* data) -> int32_t {
         auto* console = static_cast<DebugConsole*>(data->UserData);
         if (data->EventFlag == ImGuiInputTextFlags_CallbackHistory) {
-            const int prevHistoryPos = console->historyPos_;
+            const int32_t prevHistoryPos = console->historyPos_;
             if (data->EventKey == ImGuiKey_UpArrow) {
                 if (console->historyPos_ == -1) {
-                    console->historyPos_ = static_cast<int>(console->commandHistory_.size()) - 1;
+                    console->historyPos_ = static_cast<int32_t>(console->commandHistory_.size()) - 1;
                 } else if (console->historyPos_ > 0) {
                     console->historyPos_--;
                 }
             } else if (data->EventKey == ImGuiKey_DownArrow) {
                 if (console->historyPos_ != -1) {
-                    if (++console->historyPos_ >= static_cast<int>(console->commandHistory_.size())) {
+                    if (++console->historyPos_ >= static_cast<int32_t>(console->commandHistory_.size())) {
                         console->historyPos_ = -1;
                     }
                 }

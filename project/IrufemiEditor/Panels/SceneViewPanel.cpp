@@ -521,7 +521,7 @@ void SceneViewPanel::DrawImGuizmo(ImVec2 minPos, ImVec2 size) {
 
 void SceneViewPanel::HandleDragAndDrop(ImVec2 minPos, ImVec2 size) {
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadAssetPath)) {
             std::string droppedPathStr = static_cast<const char*>(payload->Data);
 
             Irufemi::Vector3 dropPos = {0.0f, 0.0f, 0.0f};

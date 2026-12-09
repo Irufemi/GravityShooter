@@ -1,4 +1,5 @@
 #include "Scenes/Options/OptionsScene.h"
+#include <cstdint>
 #include "Framework/Scene/SceneSerializer.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Component/UI/ButtonComponent.h"
@@ -27,6 +28,23 @@ namespace {
 // 感度マッピング定数（250.0f 〜 1250.0f、基準 650.0f = 0.4x）
 constexpr float kMinCursorSpeed = 250.0f;
 constexpr float kMaxCursorSpeed = 1250.0f;
+constexpr float kDefaultCursorSpeed = 650.0f;
+
+// 画面オープン直後の入力ガード時間（秒）
+constexpr float kOpenCooldownDuration = 0.15f;
+
+// CLOSEボタンの見た目設定
+const Irufemi::Vector4 kCloseButtonHoverColor = {0.15f, 0.55f, 0.75f, 1.0f};
+const Irufemi::Vector4 kCloseButtonNormalColor = {0.08f, 0.25f, 0.35f, 0.9f};
+
+// 仮想カーソルの見た目設定
+constexpr float kHoveredCursorScale = 1.2f;
+const Irufemi::Vector4 kCursorHoverColor = {0.2f, 1.0f, 0.95f, 1.0f};
+const Irufemi::Vector4 kCursorNormalColor = {0.1f, 0.95f, 1.0f, 0.85f};
+
+// スライダー調整・表示設定
+constexpr float kSliderDirectAdjustSpeed = 0.5f;
+constexpr float kPercentScale = 100.0f;
 } // namespace
 
 std::vector<OptionsScene::SliderBinding> OptionsScene::GetSliderBindings() {
@@ -40,7 +58,7 @@ std::vector<OptionsScene::SliderBinding> OptionsScene::GetSliderBindings() {
              []() {
                  float speed = Irufemi::CVarSystem::GetFloat("i.CursorSpeed");
                  if (speed <= 0.0f) {
-                     speed = 650.0f;
+                     speed = kDefaultCursorSpeed;
                  }
                  return std::clamp((speed - kMinCursorSpeed) / (kMaxCursorSpeed - kMinCursorSpeed), 0.0f, 1.0f);
              },
@@ -72,7 +90,7 @@ void OptionsScene::Initialize(IrufemiEngine* engine) {
     isDraggingSlider_ = false;
     draggingSlider_ = nullptr;
     lastHoveredTarget_ = nullptr;
-    openCooldownTimer_ = 0.15f; // 前画面からのクリック残存をガード
+    openCooldownTimer_ = kOpenCooldownDuration; // 前画面からのクリック残存をガード
     uiBound_ = false;
     transition_.StartOpen();
     uiAnimator_.Clear();
@@ -80,7 +98,7 @@ void OptionsScene::Initialize(IrufemiEngine* engine) {
 
 void OptionsScene::OnEnter() {
     Irufemi::BaseScene::OnEnter();
-    openCooldownTimer_ = 0.15f;
+    openCooldownTimer_ = kOpenCooldownDuration;
     transition_.StartOpen();
     uiAnimator_.Clear();
 }
@@ -268,8 +286,7 @@ void OptionsScene::UpdateVirtualCursor(float deltaTime) {
     if (buttonClose_) {
         if (auto obj = buttonClose_->GetGameObject()) {
             if (auto sprite = obj->GetComponent<Irufemi::SpriteRendererComponent>()) {
-                sprite->SetColor(isOverClose ? Irufemi::Vector4{0.15f, 0.55f, 0.75f, 1.0f}
-                                             : Irufemi::Vector4{0.08f, 0.25f, 0.35f, 0.9f});
+                sprite->SetColor(isOverClose ? kCloseButtonHoverColor : kCloseButtonNormalColor);
             }
         }
     }
@@ -284,16 +301,14 @@ void OptionsScene::UpdateVirtualCursor(float deltaTime) {
         if (auto trans = virtualCursorObj_->GetTransform()) {
             trans->SetPosition({newCursorPos.x, newCursorPos.y, 0.0f});
 
-            float targetScale = (currentHovered != nullptr) ? 1.2f : 1.0f;
+            float targetScale = (currentHovered != nullptr) ? kHoveredCursorScale : 1.0f;
             trans->SetScale({targetScale, targetScale, 1.0f});
         }
 
         if (virtualCursorRenderer_) {
             // ゲームパッド操作中のみリングカーソルを表示し、物理マウス操作時はマウスカーソルに委ねる（非表示）
             if (input->IsUsingGamepadCursor()) {
-                virtualCursorRenderer_->SetColor((currentHovered != nullptr)
-                                                     ? Irufemi::Vector4{0.2f, 1.0f, 0.95f, 1.0f}
-                                                     : Irufemi::Vector4{0.1f, 0.95f, 1.0f, 0.85f});
+                virtualCursorRenderer_->SetColor((currentHovered != nullptr) ? kCursorHoverColor : kCursorNormalColor);
             } else {
                 virtualCursorRenderer_->SetColor({0.0f, 0.0f, 0.0f, 0.0f});
             }
@@ -322,9 +337,9 @@ void OptionsScene::UpdateSliderDrag() {
     // =========================================================================
     float directAdjust = 0.0f;
     if (input->DPadRight() || input->IsKeyDown(VK_RIGHT) || input->IsKeyDown('D')) {
-        directAdjust = 0.5f * dt;
+        directAdjust = kSliderDirectAdjustSpeed * dt;
     } else if (input->DPadLeft() || input->IsKeyDown(VK_LEFT) || input->IsKeyDown('A')) {
-        directAdjust = -0.5f * dt;
+        directAdjust = -kSliderDirectAdjustSpeed * dt;
     }
 
     if (directAdjust != 0.0f) {
@@ -381,7 +396,7 @@ void OptionsScene::UpdateSliderDrag() {
 void OptionsScene::UpdateValueTexts() {
     for (const auto& binding : GetSliderBindings()) {
         if (binding.textRef && binding.sliderRef) {
-            int percent = static_cast<int>(std::round(binding.sliderRef->GetValue() * 100.0f));
+            int32_t percent = static_cast<int32_t>(std::round(binding.sliderRef->GetValue() * kPercentScale));
             binding.textRef->SetText(std::to_wstring(percent) + L"%");
         }
     }

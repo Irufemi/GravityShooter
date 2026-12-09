@@ -1,4 +1,5 @@
 #include "UI/ComponentUIHelpers.h"
+#include <cstdint>
 #include "UI/PropertyDrawer.h"
 #include "UI/EditorDragDrop.h"
 
@@ -63,8 +64,8 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
         ImGui::TableSetColumnIndex(2);
         ImGui::Separator();
 
-        int currentLayerIndex = 0;
-        for (int i = 0; i < layerNames.size(); ++i) {
+        int32_t currentLayerIndex = 0;
+        for (int32_t i = 0; i < layerNames.size(); ++i) {
             if (layer == (1u << i)) {
                 currentLayerIndex = i;
                 break;
@@ -76,7 +77,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
         ImGui::TableSetColumnIndex(1);
         ImGui::PushItemWidth(-1);
         if (ImGui::BeginCombo("##Layer", layerNames[currentLayerIndex].c_str())) {
-            for (int i = 0; i < layerNames.size(); ++i) {
+            for (int32_t i = 0; i < layerNames.size(); ++i) {
                 bool isSelected = (currentLayerIndex == i);
                 if (ImGui::Selectable(layerNames[i].c_str(), isSelected)) {
                     uint32_t newLayer = (1u << i);
@@ -110,7 +111,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
                 PushInstantUndo(actionManager, mask, 0u, &mask);
             }
 
-            for (int i = 0; i < layerNames.size(); ++i) {
+            for (int32_t i = 0; i < layerNames.size(); ++i) {
                 ImGui::TableNextRow();
                 DrawPropertyLabel(layerNames[i].c_str());
                 ImGui::TableSetColumnIndex(1);
@@ -142,7 +143,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
         ImGui::Text("Manage Collision Layers");
         ImGui::Separator();
 
-        for (int i = 0; i < layerNames.size(); ++i) {
+        for (int32_t i = 0; i < layerNames.size(); ++i) {
             ImGui::PushID(i);
             ImGui::Text("%2d: ", i);
             ImGui::SameLine();
@@ -225,8 +226,8 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
                         }
                         case ComponentPropertyType::Enum:
                         case ComponentPropertyType::Int: {
-                            if (auto* v = prop.GetData<int>()) {
-                                isModified = (*v != prop.defaultValue.get<int>());
+                            if (auto* v = prop.GetData<int32_t>()) {
+                                isModified = (*v != prop.defaultValue.get<int32_t>());
                             }
                             break;
                         }
@@ -299,8 +300,8 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
                                 }
                                 case ComponentPropertyType::Enum:
                                 case ComponentPropertyType::Int: {
-                                    if (auto* ptr = prop.GetData<int>()) {
-                                        PushInstantUndo(actionManager, *ptr, prop.defaultValue.get<int>(), ptr,
+                                    if (auto* ptr = prop.GetData<int32_t>()) {
+                                        PushInstantUndo(actionManager, *ptr, prop.defaultValue.get<int32_t>(), ptr,
                                                         prop.onChanged);
                                     }
                                     break;
@@ -401,7 +402,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
 
                     ImGui::TableSetColumnIndex(1);
                     auto* arr = static_cast<std::vector<Irufemi::Vector3>*>(prop.GetRawData());
-                    int size = static_cast<int>(arr->size());
+                    int32_t size = static_cast<int32_t>(arr->size());
                     ImGui::PushItemWidth(-1);
                     if (ImGui::InputInt(("##Size" + prop.name).c_str(), &size)) {
                         if (size >= 0) {
@@ -415,7 +416,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
 
                     if (treeOpen) {
                         for (size_t i = 0; i < arr->size(); ++i) {
-                            ImGui::PushID(static_cast<int>(i));
+                            ImGui::PushID(static_cast<int32_t>(i));
                             ImGui::TableNextRow();
                             ImGui::TableSetColumnIndex(0);
 
@@ -423,7 +424,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
                             ImGui::TreeNodeEx("ElementNode",
                                               ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
                                                   ImGuiTreeNodeFlags_Bullet,
-                                              "Element %d", (int)i);
+                                              "Element %d", (int32_t)i);
 
                             ImGui::TableSetColumnIndex(1);
                             ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - 30.0f);
@@ -754,7 +755,7 @@ std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const ch
                                                   std::initializer_list<const char*> stripPrefixes) {
     std::optional<std::string> result;
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadAssetPath)) {
             std::string droppedPathStr = static_cast<const char*>(payload->Data);
             std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
             std::string ext = droppedPath.extension().string();

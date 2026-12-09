@@ -1,4 +1,5 @@
 #include "Framework/Component/Renderer/PrimitiveRendererComponent.h"
+#include <cstdint>
 
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -71,7 +72,7 @@ Irufemi::IRenderable* PrimitiveRendererComponent::GetRenderable() {
 }
 
 void PrimitiveRendererComponent::SetShape(Irufemi::PrimitiveType type) {
-    currentTypeIndex_ = static_cast<int>(type);
+    currentTypeIndex_ = static_cast<int32_t>(type);
     if (primitive_) {
         primitive_->SetShape(type);
     }
@@ -91,37 +92,37 @@ void PrimitiveRendererComponent::SetTexture(const std::string& texturePath) {
 
 void PrimitiveRendererComponent::SetEnableLighting(bool enable) {
     if (primitive_) {
-        primitive_->GetMaterial().enableLighting = enable;
+        primitive_->EditMaterial().enableLighting = enable;
     }
 }
 
-void PrimitiveRendererComponent::SetLightingMode(int mode) {
+void PrimitiveRendererComponent::SetLightingMode(int32_t mode) {
     if (primitive_) {
-        primitive_->GetMaterial().lightingMode = mode;
+        primitive_->EditMaterial().lightingMode = mode;
     }
 }
 
 void PrimitiveRendererComponent::SetMetallic(float metallic) {
     if (primitive_) {
-        primitive_->GetMaterial().metallic = metallic;
+        primitive_->EditMaterial().metallic = metallic;
     }
 }
 
 void PrimitiveRendererComponent::SetRoughness(float roughness) {
     if (primitive_) {
-        primitive_->GetMaterial().roughness = roughness;
+        primitive_->EditMaterial().roughness = roughness;
     }
 }
 
 void PrimitiveRendererComponent::SetAlphaReference(float alphaRef) {
     if (primitive_) {
-        primitive_->GetMaterial().alphaReference = alphaRef;
+        primitive_->EditMaterial().alphaReference = alphaRef;
     }
 }
 
 void PrimitiveRendererComponent::SetUseClampSampler(int32_t useClamp) {
     if (primitive_) {
-        primitive_->GetMaterial().useClampSampler = useClamp;
+        primitive_->EditMaterial().useClampSampler = useClamp;
     }
 }
 
@@ -369,7 +370,7 @@ void PrimitiveRendererComponent::Deserialize(const nlohmann::json& j) {
     // マテリアル情報の復元
     if (j.contains("material") && primitive_) {
         const auto& matJson = j["material"];
-        auto& mat = primitive_->GetMaterial();
+        auto& mat = primitive_->EditMaterial();
 
         if (matJson.contains("texturePath")) {
             mat.texturePath = matJson["texturePath"];
@@ -429,39 +430,9 @@ bool PrimitiveRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDist
     // プリミティブ形状の基本AABB（一辺1のキューブ）
     Irufemi::Vector3 localHalfSize = {0.5f, 0.5f, 0.5f};
 
-    Irufemi::OBB obb;
-    obb.center = GetTransform()->GetWorldPosition();
-
     const Irufemi::Matrix4x4& wmat = GetTransform()->GetWorldMatrix();
-    Irufemi::Vector3 xAxis = {wmat.m[0][0], wmat.m[0][1], wmat.m[0][2]};
-    Irufemi::Vector3 yAxis = {wmat.m[1][0], wmat.m[1][1], wmat.m[1][2]};
-    Irufemi::Vector3 zAxis = {wmat.m[2][0], wmat.m[2][1], wmat.m[2][2]};
-
-    float lenX = Irufemi::Math::Length(xAxis);
-    float lenY = Irufemi::Math::Length(yAxis);
-    float lenZ = Irufemi::Math::Length(zAxis);
-
-    if (lenX > 0.0001f) {
-        obb.orientations[0] = Irufemi::Math::Normalize(xAxis);
-    } else {
-        obb.orientations[0] = {1.0f, 0.0f, 0.0f};
-    }
-
-    if (lenY > 0.0001f) {
-        obb.orientations[1] = Irufemi::Math::Normalize(yAxis);
-    } else {
-        obb.orientations[1] = {0.0f, 1.0f, 0.0f};
-    }
-
-    if (lenZ > 0.0001f) {
-        obb.orientations[2] = Irufemi::Math::Normalize(zAxis);
-    } else {
-        obb.orientations[2] = {0.0f, 0.0f, 1.0f};
-    }
-
-    obb.size.x = localHalfSize.x * lenX;
-    obb.size.y = localHalfSize.y * lenY;
-    obb.size.z = localHalfSize.z * lenZ;
+    Irufemi::OBB obb = Irufemi::OBB::FromLocalBounds({0.0f, 0.0f, 0.0f}, localHalfSize, wmat);
+    obb.center = GetTransform()->GetWorldPosition();
 
     return Irufemi::Collision::IsCollision(ray, obb, outDistance);
 }

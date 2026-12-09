@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector3.h"
 
 namespace Irufemi {
@@ -66,10 +67,10 @@ public:
         isDirty_ = true;
     }
 
-    int GetFogType() const {
+    int32_t GetFogType() const {
         return fogType_;
     }
-    void SetFogType(int type) {
+    void SetFogType(int32_t type) {
         fogType_ = type;
         isDirty_ = true;
     }
@@ -90,7 +91,7 @@ private:
     float fogStart_ = 200.0f;                           ///< 開始距離 (m)
     float fogEnd_ = 2000.0f;                            ///< 終了距離 (m)
     float fogDensity_ = 1.0f;                           ///< 密度
-    int fogType_ = 0;                                   ///< 0: Linear, 1: Exponential
+    int32_t fogType_ = 0;                                   ///< 0: Linear, 1: Exponential
     bool enabled_ = true;                               ///< 有効/無効フラグ
     bool isDirty_ = true;                               ///< エンジン同期フラグ
 };

@@ -1,4 +1,5 @@
 #include "Inspectors/Rendering/TextRendererComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -57,8 +58,8 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 ComponentUIHelpers::DrawPropertyLabel("Font ID");
                 ImGui::TableSetColumnIndex(1);
                 auto fontIds = fm->GetLoadedFontIds();
-                int currentIndex = 0;
-                for (int i = 0; i < (int)fontIds.size(); ++i) {
+                int32_t currentIndex = 0;
+                for (int32_t i = 0; i < (int32_t)fontIds.size(); ++i) {
                     if (fontIds[i] == fontId) {
                         currentIndex = i;
                         break;
@@ -67,7 +68,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 const char* currentPreview = fontIds.empty() ? "" : fontIds[currentIndex].c_str();
                 ImGui::PushItemWidth(-1);
                 if (ImGui::BeginCombo("##Font ID", currentPreview)) {
-                    for (int i = 0; i < fontIds.size(); ++i) {
+                    for (int32_t i = 0; i < fontIds.size(); ++i) {
                         bool isSelected = (currentIndex == i);
                         if (ImGui::Selectable(fontIds[i].c_str(), isSelected)) {
                             std::string oldFontId = comp->GetFontId();
@@ -127,9 +128,9 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ComponentUIHelpers::DrawPropertyLabel("Alignment");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
-            if (ImGui::BeginCombo("##Alignment", alignments[static_cast<int>(align)])) {
-                for (int i = 0; i < 3; ++i) {
-                    bool isSelected = (static_cast<int>(align) == i);
+            if (ImGui::BeginCombo("##Alignment", alignments[static_cast<int32_t>(align)])) {
+                for (int32_t i = 0; i < 3; ++i) {
+                    bool isSelected = (static_cast<int32_t>(align) == i);
                     if (ImGui::Selectable(alignments[i], isSelected)) {
                         TextAlignment oldAlign = comp->GetAlignment();
                         TextAlignment newAlign = static_cast<TextAlignment>(i);

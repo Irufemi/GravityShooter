@@ -1,4 +1,5 @@
 #include "Core/GameApplication.h"
+#include <cstdint>
 #include "Scenes/Pause/PauseScene.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/GameObject/GameObject.h"
@@ -18,9 +19,43 @@
 #include <cmath>
 
 namespace {
-// メニュー項目のY座標
+// オーディオ・入力ガード定数
+constexpr float kBgmDuckingRatio = 0.45f;
+constexpr float kOpenCooldownDuration = 0.2f;
+
+// レイアウト・フォント定数
+const Irufemi::Vector2 kFallbackResolution = {1280.0f, 720.0f};
+constexpr float kDarkOverlayPosZ = 5.0f;
+constexpr int32_t kDarkOverlaySortingOrder = 100;
+constexpr float kTitlePosY = 150.0f;
+constexpr float kTitleFontScale = 56.0f;
+constexpr int32_t kTitleSortingOrder = 110;
 constexpr float kMenuStartY = 260.0f;
 constexpr float kMenuItemSpacing = 68.0f;
+constexpr float kMenuItemFontScale = 34.0f;
+constexpr int32_t kMenuItemSortingOrder = 120;
+
+// シーン遷移定数
+constexpr float kRetryTransitionDuration = 0.45f;
+constexpr float kTitleTransitionDuration = 0.6f;
+const Irufemi::Vector4 kSceneTransitionColor = {0.01f, 0.03f, 0.06f, 1.0f};
+constexpr float kTransitionStartScale = 0.92f;
+
+// 選択・ヒットテスト定数
+constexpr float kInitialBestDistY = 1e9f;
+constexpr float kSelectedItemScale = 1.15f;
+constexpr float kSelectionScaleLerpSpeed = 15.0f;
+constexpr float kItemHitTestPadX = 22.0f;
+constexpr float kItemHitTestPadY = 12.0f;
+constexpr float kFallbackItemHalfWidth = 140.0f;
+constexpr float kFallbackItemHalfHeight = 26.0f;
+
+// ポストプロセス定数
+constexpr float kBlurRadius = 1.35f;
+constexpr int32_t kBlurIterationCount = 3;
+constexpr float kVignetteRadius = 0.85f;
+constexpr float kVignetteSoftness = 0.45f;
+const Irufemi::Vector4 kVignetteColor = {0.0f, 0.0f, 0.0f, 0.65f};
 
 // カラー定数
 const Irufemi::Vector4 kColorSelected = {0.2f, 1.0f, 1.0f, 1.0f};     // 発光シアン
@@ -52,16 +87,16 @@ void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
 
     // 現在のBGM音量を退避し、ポーズ中は50%にダッキング
     originalBGMVolume_ = Irufemi::CVarSystem::GetFloat("a.BGMVolume");
-    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * 0.45f);
+    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * kBgmDuckingRatio);
 
     CreateUIElements();
 
-    openCooldownTimer_ = 0.2f;
+    openCooldownTimer_ = kOpenCooldownDuration;
 }
 
 void PauseScene::OnEnter() {
     Irufemi::BaseScene::OnEnter();
-    openCooldownTimer_ = 0.2f;
+    openCooldownTimer_ = kOpenCooldownDuration;
     transition_.StartOpen();
 
     ApplyPausePostProcess();
@@ -92,7 +127,7 @@ void PauseScene::OnResume() {
     Irufemi::BaseScene::OnResume();
     isSuspended_ = false;
     SetUIVisible(true);
-    openCooldownTimer_ = 0.2f; // OptionsSceneを閉じた直後の誤入力防止
+    openCooldownTimer_ = kOpenCooldownDuration; // OptionsSceneを閉じた直後の誤入力防止
 
     transition_.state = ModalTransition::State::Open;
     ApplyPausePostProcess(); // ポーズ画面復帰時にPreUIブラーを再適用
@@ -100,7 +135,7 @@ void PauseScene::OnResume() {
 
     // オプション画面で変更された可能性のある最新のBGM音量を取得し、ダッキングを再適用
     originalBGMVolume_ = Irufemi::CVarSystem::GetFloat("a.BGMVolume");
-    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * 0.45f);
+    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * kBgmDuckingRatio);
 
     if (engine_) {
         engine_->SetCursorLocked(false);
@@ -126,9 +161,9 @@ void PauseScene::CreateUIElements() {
     auto darkOverlayObj = std::make_shared<Irufemi::GameObject>("Pause_DarkOverlay");
     AddGameObject(darkOverlayObj);
     darkOverlayObj_ = darkOverlayObj;
-    Irufemi::Vector2 gameRes = engine_ ? engine_->GetGameResolution() : Irufemi::Vector2{1280.0f, 720.0f};
+    Irufemi::Vector2 gameRes = engine_ ? engine_->GetGameResolution() : kFallbackResolution;
     if (auto t = darkOverlayObj->GetTransform()) {
-        t->SetPosition({gameRes.x * 0.5f, gameRes.y * 0.5f, 5.0f});
+        t->SetPosition({gameRes.x * 0.5f, gameRes.y * 0.5f, kDarkOverlayPosZ});
     }
     auto sprite = darkOverlayObj->AddComponent<Irufemi::SpriteRendererComponent>();
     if (sprite) {
@@ -137,7 +172,7 @@ void PauseScene::CreateUIElements() {
         sprite->SetAnchor({0.5f, 0.5f});
         sprite->SetColor(kColorDarkMask);
         sprite->SetLayer(Irufemi::UILayer::Menu);
-        sprite->SetSortingOrder(100);
+        sprite->SetSortingOrder(kDarkOverlaySortingOrder);
         darkOverlaySprite_ = sprite;
     }
     darkOverlayObj->Initialize();
@@ -147,17 +182,17 @@ void PauseScene::CreateUIElements() {
     AddGameObject(titleObj);
     titleObj_ = titleObj;
     if (auto t = titleObj->GetTransform()) {
-        t->SetPosition({gameRes.x * 0.5f, 150.0f, 0.0f});
+        t->SetPosition({gameRes.x * 0.5f, kTitlePosY, 0.0f});
     }
     auto titleText = titleObj->AddComponent<Irufemi::TextRendererComponent>();
     if (titleText) {
         titleText->SetFontId("toro_glitch");
         titleText->SetText(L"- PAUSE -");
-        titleText->SetBaseScale(56.0f);
+        titleText->SetBaseScale(kTitleFontScale);
         titleText->SetAlignment(Irufemi::TextAlignment::Center);
         titleText->SetColor(kColorTitle);
         titleText->SetLayer(Irufemi::UILayer::Menu);
-        titleText->SetSortingOrder(110);
+        titleText->SetSortingOrder(kTitleSortingOrder);
         titleTextComp_ = titleText;
     }
     titleObj->Initialize();
@@ -186,8 +221,8 @@ void PauseScene::CreateUIElements() {
                  if (retryTarget.empty()) {
                      retryTarget = std::string(GameScenes::InGame);
                  }
-                 sm->LoadScene(retryTarget, Irufemi::SceneTransition::Type::RadialBlur, 0.45f,
-                               Irufemi::EaseType::EaseInOutQuad, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+                 sm->LoadScene(retryTarget, Irufemi::SceneTransition::Type::RadialBlur, kRetryTransitionDuration,
+                               Irufemi::EaseType::EaseInOutQuad, kSceneTransitionColor);
              }
          }},
         {L"OPTIONS", MenuItem::Options,
@@ -204,8 +239,8 @@ void PauseScene::CreateUIElements() {
                  engine_->SetTimeScale(1.0f);
              }
              if (auto sm = engine_ ? engine_->GetSceneManager() : nullptr) {
-                 sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, 0.6f,
-                                  Irufemi::EaseType::EaseInCubic, Irufemi::Vector4{0.01f, 0.03f, 0.06f, 1.0f});
+                 sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, kTitleTransitionDuration,
+                                  Irufemi::EaseType::EaseInCubic, kSceneTransitionColor);
              }
          }},
         {L"QUIT", MenuItem::Quit, [this]() {
@@ -218,7 +253,7 @@ void PauseScene::CreateUIElements() {
          }}};
 
     menuItems_.clear();
-    const float centerX = (engine_ ? engine_->GetGameResolution().x : 1280.0f) * 0.5f;
+    const float centerX = (engine_ ? engine_->GetGameResolution().x : kFallbackResolution.x) * 0.5f;
     for (size_t i = 0; i < entries.size(); ++i) {
         float y = kMenuStartY + static_cast<float>(i) * kMenuItemSpacing;
 
@@ -232,11 +267,11 @@ void PauseScene::CreateUIElements() {
         if (textComp) {
             textComp->SetFontId("NotoSansJP-Bold");
             textComp->SetText(entries[i].text);
-            textComp->SetBaseScale(34.0f);
+            textComp->SetBaseScale(kMenuItemFontScale);
             textComp->SetAlignment(Irufemi::TextAlignment::Center);
             textComp->SetColor(kColorUnselected);
             textComp->SetLayer(Irufemi::UILayer::Menu);
-            textComp->SetSortingOrder(120);
+            textComp->SetSortingOrder(kMenuItemSortingOrder);
         }
         itemObj->Initialize();
 
@@ -253,9 +288,9 @@ void PauseScene::CreateUIElements() {
 
     selectedIndex_ = 0;
     lastHoveredIndex_ = -1;
-    nav_.SetItemCount(static_cast<int>(menuItems_.size()));
+    nav_.SetItemCount(static_cast<int32_t>(menuItems_.size()));
     nav_.SetSelectedIndex(0, false);
-    nav_.SetOnSelectionChanged([](int) { UISound::PlayCursor(); });
+    nav_.SetOnSelectionChanged([](int32_t) { UISound::PlayCursor(); });
 }
 
 void PauseScene::Update() {
@@ -320,7 +355,7 @@ void PauseScene::UpdateInput(float deltaTime) {
     if (navMoved) {
         selectedIndex_ = nav_.GetSelectedIndex();
         // 仮想カーソルを選択項目位置へスナップ同期
-        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int>(menuItems_.size())) {
+        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int32_t>(menuItems_.size())) {
             if (auto obj = menuItems_[selectedIndex_].gameObject.lock()) {
                 if (auto t = obj->GetTransform()) {
                     input->SetVirtualCursorPosition({t->GetPosition().x, t->GetPosition().y});
@@ -331,14 +366,14 @@ void PauseScene::UpdateInput(float deltaTime) {
 
     // 3. マウス/仮想カーソルによるホバー判定（navMoved直後は上書きせず、複数ヒット時はY距離最小を採用）
     const auto& cursorPos = input->GetVirtualCursorPosition();
-    int mouseHoveredIndex = -1;
-    float bestDistY = 1e9f;
+    int32_t mouseHoveredIndex = -1;
+    float bestDistY = kInitialBestDistY;
     for (size_t i = 0; i < menuItems_.size(); ++i) {
-        if (IsCursorOverItem(static_cast<int>(i), cursorPos)) {
+        if (IsCursorOverItem(static_cast<int32_t>(i), cursorPos)) {
             float distY = std::abs(cursorPos.y - menuItems_[i].yPos);
             if (distY < bestDistY) {
                 bestDistY = distY;
-                mouseHoveredIndex = static_cast<int>(i);
+                mouseHoveredIndex = static_cast<int32_t>(i);
             }
         }
     }
@@ -356,7 +391,7 @@ void PauseScene::UpdateInput(float deltaTime) {
         isDecide = InputHelper::IsActionPressed(input, GameAction::UI_Submit);
     }
     if (isDecide) {
-        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int>(menuItems_.size())) {
+        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int32_t>(menuItems_.size())) {
             ExecuteAction(selectedIndex_);
         }
         return;
@@ -384,7 +419,7 @@ void PauseScene::UpdateInput(float deltaTime) {
     }
 
     if (isDecide) {
-        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int>(menuItems_.size())) {
+        if (selectedIndex_ >= 0 && selectedIndex_ < static_cast<int32_t>(menuItems_.size())) {
             ExecuteAction(selectedIndex_);
         }
     }
@@ -398,18 +433,18 @@ void PauseScene::UpdateSelectionVisuals(float deltaTime) {
             continue;
         }
 
-        bool isSelected = (static_cast<int>(i) == selectedIndex_);
-        float targetScale = isSelected ? 1.15f : 1.0f;
+        bool isSelected = (static_cast<int32_t>(i) == selectedIndex_);
+        float targetScale = isSelected ? kSelectedItemScale : 1.0f;
         // スムーズなイージング補間
-        item.currentScale += (targetScale - item.currentScale) * std::clamp(deltaTime * 15.0f, 0.0f, 1.0f);
+        item.currentScale += (targetScale - item.currentScale) * std::clamp(deltaTime * kSelectionScaleLerpSpeed, 0.0f, 1.0f);
 
-        textComp->SetBaseScale(34.0f * item.currentScale);
+        textComp->SetBaseScale(kMenuItemFontScale * item.currentScale);
         textComp->SetColor(isSelected ? kColorSelected : kColorUnselected);
     }
 }
 
-void PauseScene::ExecuteAction(int index) {
-    if (index >= 0 && index < static_cast<int>(menuItems_.size())) {
+void PauseScene::ExecuteAction(int32_t index) {
+    if (index >= 0 && index < static_cast<int32_t>(menuItems_.size())) {
         if (menuItems_[index].action) {
             menuItems_[index].action();
         }
@@ -427,8 +462,8 @@ void PauseScene::ExecuteAction(MenuItem item) {
     }
 }
 
-bool PauseScene::IsCursorOverItem(int index, const Irufemi::Vector2& cursorPos) const {
-    if (index < 0 || index >= static_cast<int>(menuItems_.size())) {
+bool PauseScene::IsCursorOverItem(int32_t index, const Irufemi::Vector2& cursorPos) const {
+    if (index < 0 || index >= static_cast<int32_t>(menuItems_.size())) {
         return false;
     }
 
@@ -451,20 +486,17 @@ bool PauseScene::IsCursorOverItem(int index, const Irufemi::Vector2& cursorPos) 
 
     // テキスト幾何バウンディングボックスが有効な場合
     if (minB.x != maxB.x && minB.y != maxB.y) {
-        const float kPadX = 22.0f;
-        const float kPadY = 12.0f;
-
-        float left = pos.x + (minB.x - kPadX) * scale.x;
-        float right = pos.x + (maxB.x + kPadX) * scale.x;
-        float top = pos.y + (minB.y - kPadY) * scale.y;
-        float bottom = pos.y + (maxB.y + kPadY) * scale.y;
+        float left = pos.x + (minB.x - kItemHitTestPadX) * scale.x;
+        float right = pos.x + (maxB.x + kItemHitTestPadX) * scale.x;
+        float top = pos.y + (minB.y - kItemHitTestPadY) * scale.y;
+        float bottom = pos.y + (maxB.y + kItemHitTestPadY) * scale.y;
 
         return (cursorPos.x >= left && cursorPos.x <= right && cursorPos.y >= top && cursorPos.y <= bottom);
     }
 
     // フォールバック
-    float halfW = 140.0f * scale.x;
-    float halfH = 26.0f * scale.y;
+    float halfW = kFallbackItemHalfWidth * scale.x;
+    float halfH = kFallbackItemHalfHeight * scale.y;
     return (std::abs(cursorPos.x - pos.x) <= halfW && std::abs(cursorPos.y - pos.y) <= halfH);
 }
 
@@ -482,10 +514,10 @@ void PauseScene::ApplyPausePostProcess() {
 
     // 1. カワセブラー (PreUIレイヤー: UIの背後の3Dワールドのみを美しくボカす)
     ppm->AddActiveMode(Irufemi::PostProcessMode::DualKawaseBlur, Irufemi::PostProcessManager::Layer::PreUI);
-    auto& kawase = ppm->GetDualKawaseBlurParams();
-    kawase.blurRadius = 1.35f;
+    auto& kawase = ppm->EditDualKawaseBlurParams();
+    kawase.blurRadius = kBlurRadius;
     kawase.intensity = 1.0f;
-    kawase.iterationCount = 3;
+    kawase.iterationCount = kBlurIterationCount;
 
     // 2. ビネット (PreUIレイヤー: 下位シーンの既存ビネット状態を退避し、非破壊にオーバーライド)
     prevVignetteActive_ = ppm->HasActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
@@ -498,10 +530,10 @@ void PauseScene::ApplyPausePostProcess() {
     if (!prevVignetteActive_) {
         ppm->AddActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
     }
-    auto& vig = ppm->GetVignetteParams();
-    vig.radius = 0.85f;
-    vig.softness = 0.45f;
-    vig.color = {0.0f, 0.0f, 0.0f, 0.65f};
+    auto& vig = ppm->EditVignetteParams();
+    vig.radius = kVignetteRadius;
+    vig.softness = kVignetteSoftness;
+    vig.color = kVignetteColor;
 
     isPostProcessActive_ = true;
 }
@@ -513,7 +545,7 @@ void PauseScene::RemovePausePostProcess() {
     if (engine_) {
         if (auto ppm = engine_->GetPostProcessManager()) {
             ppm->RemoveActiveMode(Irufemi::PostProcessMode::DualKawaseBlur);
-            auto& vig = ppm->GetVignetteParams();
+            auto& vig = ppm->EditVignetteParams();
             vig.color = prevVignetteColor_;
             vig.radius = prevVignetteRadius_;
             vig.softness = prevVignetteSoftness_;
@@ -536,41 +568,40 @@ void PauseScene::ApplyTransition(float progress) {
     if (engine_) {
         if (auto ppm = engine_->GetPostProcessManager()) {
             if (isPostProcessActive_) {
-                auto& kawase = ppm->GetDualKawaseBlurParams();
+                auto& kawase = ppm->EditDualKawaseBlurParams();
                 kawase.intensity = progress;
-                kawase.blurRadius = 1.35f * progress;
+                kawase.blurRadius = kBlurRadius * progress;
 
-                auto& vig = ppm->GetVignetteParams();
+                auto& vig = ppm->EditVignetteParams();
                 if (prevVignetteActive_) {
-                    constexpr Irufemi::Vector4 kPauseVigColor = {0.0f, 0.0f, 0.0f, 0.65f};
-                    vig.color = {std::lerp(prevVignetteColor_.x, kPauseVigColor.x, progress),
-                                 std::lerp(prevVignetteColor_.y, kPauseVigColor.y, progress),
-                                 std::lerp(prevVignetteColor_.z, kPauseVigColor.z, progress),
-                                 std::lerp(prevVignetteColor_.w, kPauseVigColor.w, progress)};
-                    vig.radius = std::lerp(prevVignetteRadius_, 0.85f, progress);
-                    vig.softness = std::lerp(prevVignetteSoftness_, 0.45f, progress);
+                    vig.color = {std::lerp(prevVignetteColor_.x, kVignetteColor.x, progress),
+                                 std::lerp(prevVignetteColor_.y, kVignetteColor.y, progress),
+                                 std::lerp(prevVignetteColor_.z, kVignetteColor.z, progress),
+                                 std::lerp(prevVignetteColor_.w, kVignetteColor.w, progress)};
+                    vig.radius = std::lerp(prevVignetteRadius_, kVignetteRadius, progress);
+                    vig.softness = std::lerp(prevVignetteSoftness_, kVignetteSoftness, progress);
                 } else {
-                    vig.color = {0.0f, 0.0f, 0.0f, 0.65f * progress};
+                    vig.color = {kVignetteColor.x, kVignetteColor.y, kVignetteColor.z, kVignetteColor.w * progress};
                 }
             }
         }
     }
 
     // 3. UIテキスト群を中心から弾性スケールイン/アウト (0.92 -> 1.0)
-    Irufemi::Vector2 gameRes = engine_ ? engine_->GetGameResolution() : Irufemi::Vector2{1280.0f, 720.0f};
+    Irufemi::Vector2 gameRes = engine_ ? engine_->GetGameResolution() : kFallbackResolution;
     const Irufemi::Vector3 center{gameRes.x * 0.5f, gameRes.y * 0.5f, 0.0f};
-    float scaleMul = std::lerp(0.92f, 1.0f, progress);
+    float scaleMul = std::lerp(kTransitionStartScale, 1.0f, progress);
 
     auto titleObj = titleObj_.lock();
     auto titleTextComp = titleTextComp_.lock();
     if (titleObj && titleTextComp) {
         if (auto t = titleObj->GetTransform()) {
-            Irufemi::Vector3 basePos{center.x, 150.0f, 0.0f};
+            Irufemi::Vector3 basePos{center.x, kTitlePosY, 0.0f};
             Irufemi::Vector3 offset = basePos - center;
             t->SetPosition(center + offset * scaleMul);
         }
         titleTextComp->SetColor({kColorTitle.x, kColorTitle.y, kColorTitle.z, kColorTitle.w * progress});
-        titleTextComp->SetBaseScale(56.0f * scaleMul);
+        titleTextComp->SetBaseScale(kTitleFontScale * scaleMul);
     }
 
     for (size_t i = 0; i < menuItems_.size(); ++i) {
@@ -586,9 +617,9 @@ void PauseScene::ApplyTransition(float progress) {
             t->SetPosition(center + offset * scaleMul);
         }
 
-        bool isSelected = (static_cast<int>(i) == selectedIndex_);
+        bool isSelected = (static_cast<int32_t>(i) == selectedIndex_);
         const auto& baseColor = isSelected ? kColorSelected : kColorUnselected;
         textComp->SetColor({baseColor.x, baseColor.y, baseColor.z, baseColor.w * progress});
-        textComp->SetBaseScale(34.0f * item.currentScale * scaleMul);
+        textComp->SetBaseScale(kMenuItemFontScale * item.currentScale * scaleMul);
     }
 }

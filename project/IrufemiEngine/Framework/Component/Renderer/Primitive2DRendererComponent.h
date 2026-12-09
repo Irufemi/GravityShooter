@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Renderer/Object/2D/Primitive/Primitive2DObject.h"
 #include "Core/Type/Primitive2DType.h"
 #include <memory>
@@ -108,7 +109,7 @@ public:
      * @brief 円などの曲線の分割数を設定します
      * @param[in] subdivision 分割数
      */
-    void SetSubdivision(int subdivision);
+    void SetSubdivision(int32_t subdivision);
 
     /**
      * @brief UI描画階層（UILayer）を設定します
@@ -128,13 +129,13 @@ public:
      * @brief レイヤー内の描画優先度（SortingOrder）を設定します
      * @param[in] order ソート順（大きいほど手前に描画）
      */
-    void SetSortingOrder(int order);
+    void SetSortingOrder(int32_t order);
 
     /**
      * @brief レイヤー内の描画優先度を取得します
      * @return ソート順
      */
-    int GetSortingOrder() const {
+    int32_t GetSortingOrder() const {
         return sortingOrder_;
     }
 
@@ -204,7 +205,7 @@ public:
      * @brief 曲線の分割数を取得します
      * @return 分割数
      */
-    int GetSubdivision() const {
+    int32_t GetSubdivision() const {
         return subdivision_;
     }
 
@@ -238,18 +239,18 @@ public:
 
 private:
     std::unique_ptr<Irufemi::Primitive2DObject> primitive_;
-    int currentTypeIndex_ = 0; // デフォルトは Rect
+    int32_t currentTypeIndex_ = 0; // デフォルトは Rect
     std::string texturePath_ = "";
     bool isTopMost_ = false;
     Irufemi::UILayer layer_ = Irufemi::UILayer::GameHUD;
-    int sortingOrder_ = 0;
+    int32_t sortingOrder_ = 0;
 
     // 描画パラメータのバックアップ（Primitive2DObject生成前やSerialize用）
     Irufemi::Vector2 size_ = {100.0f, 100.0f};
     Irufemi::Vector2 pivot_ = {0.5f, 0.5f};
     Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
     float thickness_ = 2.0f;
-    int subdivision_ = 32;
+    int32_t subdivision_ = 32;
 };
 
 } // namespace Irufemi

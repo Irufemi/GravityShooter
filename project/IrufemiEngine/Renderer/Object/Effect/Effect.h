@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #include <memory>
 #include <string>
@@ -108,7 +109,7 @@ public:
         Irufemi::Vector3 startScaleMax = {0.05f, 1.5f, 1.0f};
         Irufemi::Vector3 endScaleMin = {0.05f, 0.0f, 1.0f};
         Irufemi::Vector3 endScaleMax = {0.05f, 0.0f, 1.0f};
-        int emitCount = 8;
+        int32_t emitCount = 8;
     };
 
     struct ImpactConfig {
@@ -123,11 +124,11 @@ public:
 
         // Plane固有設定
         bool planeEnableRandomRotation = true;
-        int planeEmitCount = 4;
+        int32_t planeEmitCount = 4;
 
         // Ring固有設定
         bool ringEnableRandomRotation = false;
-        int ringEmitCount = 1;
+        int32_t ringEmitCount = 1;
 
         float jitter = 0.0f; // 座標のゆらぎ（時間経過での移動を防ぐため0.0）
         Irufemi::Vector3 planeStartScaleMin = {0.05f, 0.4f, 1.0f};

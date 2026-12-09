@@ -1,4 +1,5 @@
 #include "Physics/Collision/Collision.h"
+#include <cstdint>
 #include "Core/Math/Math.h"
 #include "Core/Math/Geometry/AABB.h"
 #include "Core/Math/Geometry/OBB.h"
@@ -134,8 +135,8 @@ CollisionResult GetCollisionResult(const OBB& a, const OBB& b) {
     }
 
     float R[3][3], AbsR[3][3];
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
+    for (int32_t i = 0; i < 3; i++) {
+        for (int32_t j = 0; j < 3; j++) {
             R[i][j] = Math::Dot(a.orientations[i], b.orientations[j]);
             AbsR[i][j] = std::abs(R[i][j]) + 1e-6f;
         }
@@ -163,7 +164,7 @@ CollisionResult GetCollisionResult(const OBB& a, const OBB& b) {
     };
 
     // --- aの各軸 (3本) ---
-    for (int i = 0; i < 3; i++) {
+    for (int32_t i = 0; i < 3; i++) {
         ra = (i == 0) ? a.size.x : (i == 1) ? a.size.y : a.size.z;
         rb = b.size.x * AbsR[i][0] + b.size.y * AbsR[i][1] + b.size.z * AbsR[i][2];
         float tProj = (i == 0) ? t.x : (i == 1) ? t.y : t.z;
@@ -173,7 +174,7 @@ CollisionResult GetCollisionResult(const OBB& a, const OBB& b) {
     }
 
     // --- bの各軸 (3本) ---
-    for (int i = 0; i < 3; i++) {
+    for (int32_t i = 0; i < 3; i++) {
         ra = a.size.x * AbsR[0][i] + a.size.y * AbsR[1][i] + a.size.z * AbsR[2][i];
         rb = (i == 0) ? b.size.x : (i == 1) ? b.size.y : b.size.z;
         float tProj = t.x * R[0][i] + t.y * R[1][i] + t.z * R[2][i];
@@ -183,8 +184,8 @@ CollisionResult GetCollisionResult(const OBB& a, const OBB& b) {
     }
 
     // --- aの各軸 x bの各軸 の外積 (9本) ---
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
+    for (int32_t i = 0; i < 3; i++) {
+        for (int32_t j = 0; j < 3; j++) {
             Vector3 axis = Math::Cross(a.orientations[i], b.orientations[j]);
             float len = Math::Length(axis);
             if (len > 1e-4f) {
@@ -537,7 +538,7 @@ bool IsCollision(const OBB& obb, const Ray& ray) {
     const float* diffArr = &localDiff.x;
     const float* sizeArr = &obb.size.x;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         // diffがほぼ0(線がこの軸に対して動いていない)場合
         if (std::abs(diffArr[i]) < 1e-6f) {
             // 始点がOBBの外側なら、平行なので一生当たらない
@@ -578,7 +579,7 @@ bool IsCollision(const OBB& obb, const Line& line) {
     const float* diffArr = &localDiff.x;
     const float* sizeArr = &obb.size.x;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         if (std::abs(diffArr[i]) < 1e-6f) {
             if (std::abs(originArr[i]) > sizeArr[i]) {
                 return false;
@@ -605,8 +606,8 @@ bool IsCollision(const OBB& a, const OBB& b) {
 
     // 1. 準備：回転行列(相対方向)と中心差分の計算
     float R[3][3], AbsR[3][3];
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
+    for (int32_t i = 0; i < 3; i++) {
+        for (int32_t j = 0; j < 3; j++) {
             // aの軸iとbの軸jの内積
             R[i][j] = Math::Dot(a.orientations[i], b.orientations[j]);
             // 絶対値(浮動小数点の誤差対策で僅かな値を加算)
@@ -625,7 +626,7 @@ bool IsCollision(const OBB& a, const OBB& b) {
     // 2. 分離軸の判定(全15パターン)
 
     // --- aの各軸 (3本) ---
-    for (int i = 0; i < 3; i++) {
+    for (int32_t i = 0; i < 3; i++) {
         const float sizeA[] = {a.size.x, a.size.y, a.size.z};
         const float sizeB[] = {b.size.x, b.size.y, b.size.z};
         const float tArr[] = {t.x, t.y, t.z};
@@ -638,7 +639,7 @@ bool IsCollision(const OBB& a, const OBB& b) {
     }
 
     // --- bの各軸 (3本) ---
-    for (int i = 0; i < 3; i++) {
+    for (int32_t i = 0; i < 3; i++) {
         ra = a.size.x * AbsR[0][i] + a.size.y * AbsR[1][i] + a.size.z * AbsR[2][i];
         rb = (i == 0) ? b.size.x : (i == 1) ? b.size.y : b.size.z;
         float tRel = t.x * R[0][i] + t.y * R[1][i] + t.z * R[2][i];
@@ -752,7 +753,7 @@ bool IsCollision(const Ray& ray, const AABB& aabb, float& outDistance) {
     float tmin = 0.0f;
     float tmax = 10000.0f; // 十分大きな値
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         float origin = i == 0 ? ray.origin.x : (i == 1 ? ray.origin.y : ray.origin.z);
         float minVal = i == 0 ? aabb.min.x : (i == 1 ? aabb.min.y : aabb.min.z);
         float maxVal = i == 0 ? aabb.max.x : (i == 1 ? aabb.max.y : aabb.max.z);
@@ -813,7 +814,7 @@ bool IsCollision(const Ray& ray, const OBB& obb, float& outDistance) {
     Vector3 orientations[3] = {obb.orientations[0], obb.orientations[1], obb.orientations[2]};
     float size[3] = {obb.size.x, obb.size.y, obb.size.z};
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         float e = Math::Dot(orientations[i], p);
         float f = Math::Dot(orientations[i], dir);
 
@@ -1065,7 +1066,7 @@ bool GetOBBSegmentIntersection(const OBB& obb, const Segment& segment, Vector3& 
     const float* diffArr = &localDiff.x;
     const float* sizeArr = &obb.size.x;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         if (std::abs(diffArr[i]) < 1e-6f) {
             if (std::abs(originArr[i]) > sizeArr[i]) {
                 return false;

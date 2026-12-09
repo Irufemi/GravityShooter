@@ -1,4 +1,5 @@
 #include "Framework/UI/UINavigationController.h"
+#include <cstdint>
 #include "Platform/Input/InputManager.h"
 
 namespace Irufemi {
@@ -15,7 +16,7 @@ bool UINavigationController::Update(Irufemi::InputManager* input, float deltaTim
     }
 
     // 2. 移動入力の検出（デジタルボタン：十字キー / キーボード）
-    int digitalMove = 0;
+    int32_t digitalMove = 0;
     if (isHorizontal_) {
         if (input->IsNavLeftPressed()) {
             digitalMove = -1;
@@ -33,7 +34,7 @@ bool UINavigationController::Update(Irufemi::InputManager* input, float deltaTim
     // 3. アナログスティック入力（左スティック）と長押しリピート
     float stickVal = isHorizontal_ ? input->GetLeftStickX() : input->GetLeftStickY();
     // 垂直ナビゲーションの場合、スティック上(+)はインデックス減少(-1)、スティック下(-)はインデックス増加(+1)
-    int currentStickDir = 0;
+    int32_t currentStickDir = 0;
     if (isHorizontal_) {
         if (stickVal > kStickThreshold_) {
             currentStickDir = 1;
@@ -48,7 +49,7 @@ bool UINavigationController::Update(Irufemi::InputManager* input, float deltaTim
         }
     }
 
-    int moveDelta = 0;
+    int32_t moveDelta = 0;
 
     // デジタル入力があった場合は即座に1ステップ移動
     if (digitalMove != 0) {
@@ -95,7 +96,7 @@ bool UINavigationController::Update(Irufemi::InputManager* input, float deltaTim
 
     // 4. フォーカス移動の適用
     if (moveDelta != 0) {
-        int oldIndex = selectedIndex_;
+        int32_t oldIndex = selectedIndex_;
         if (wrapEnabled_) {
             selectedIndex_ = (selectedIndex_ + moveDelta + itemCount_) % itemCount_;
         } else {
@@ -113,7 +114,7 @@ bool UINavigationController::Update(Irufemi::InputManager* input, float deltaTim
     return false;
 }
 
-bool UINavigationController::TrySetHoveredIndex(int hoveredIndex, Irufemi::InputManager* input) {
+bool UINavigationController::TrySetHoveredIndex(int32_t hoveredIndex, Irufemi::InputManager* input) {
     if (hoveredIndex < 0 || hoveredIndex >= itemCount_) {
         return false;
     }

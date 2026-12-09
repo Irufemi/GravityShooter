@@ -2,6 +2,7 @@
 
 #ifdef EditorMode
 #include "IrufemiEditor/Core/IComponentEditor.h"
+#include <cstdint>
 #include "Level/WaveManagerComponent.h"
 #include <vector>
 
@@ -15,6 +16,6 @@ public:
 private:
     std::vector<WaveEventData> oldState_;
     bool isDraggingModified_ = false;
-    int draggingNodeIndex_ = -1;
+    int32_t draggingNodeIndex_ = -1;
 };
 #endif

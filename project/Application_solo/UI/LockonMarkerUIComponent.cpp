@@ -1,4 +1,5 @@
 #include "UI/LockonMarkerUIComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Scene/BaseScene.h"
@@ -17,6 +18,31 @@
 #include <cmath>
 #include <algorithm>
 #include <unordered_map>
+
+namespace {
+// スケール・距離・サイズ定数
+constexpr float kLockonInitialScale = 3.0f;
+constexpr float kDistanceReference = 50.0f;
+constexpr float kMinDistanceScale = 0.3f;
+constexpr float kMaxDistanceScale = 1.2f;
+constexpr float kBaseMarkerSize = 64.0f;
+constexpr float kHoverSizeScale = 1.15f;
+
+// アニメーション・回転定数
+constexpr float kLockonAnimationSpeed = 5.0f;
+constexpr float kStackRotationSpeed = 2.0f;
+constexpr float kBaseRotationSpeed = 1.5f;
+
+// カラー・スタック演出定数
+const Irufemi::Vector4 kHoverColor = {0.35f, 0.90f, 1.0f, 0.55f};
+const Irufemi::Vector4 kPrimaryLockColor = {1.0f, 0.95f, 0.25f, 1.0f};
+constexpr float kStackColorGreenMax = 0.85f;
+constexpr float kStackColorGreenStep = 0.25f;
+constexpr float kStackColorGreenMin = 0.12f;
+constexpr float kStackColorBlue = 0.15f;
+constexpr float kStackScaleMin = 0.45f;
+constexpr float kStackScaleStep = 0.15f;
+} // namespace
 
 void LockonMarkerUIComponent::Initialize() {
     auto engine = GetEngine();
@@ -46,10 +72,10 @@ void LockonMarkerUIComponent::SyncTargets(const std::vector<std::shared_ptr<Iruf
             continue;
         }
 
-        int occurrenceIndex = targetCountsCache_[target->GetInstanceID()]++;
+        int32_t occurrenceIndex = targetCountsCache_[target->GetInstanceID()]++;
 
         bool found = false;
-        int activeOccurrence = 0;
+        int32_t activeOccurrence = 0;
         for (const auto& active : activeMarkers_) {
             if (active.target.lock() == target) {
                 if (activeOccurrence == occurrenceIndex) {
@@ -65,7 +91,7 @@ void LockonMarkerUIComponent::SyncTargets(const std::vector<std::shared_ptr<Iruf
             // 新規ロックオン対象
             LockonMarkerState newState;
             newState.target = target;
-            newState.currentScale = 3.0f; // 初期スケール（大きめに出現）
+            newState.currentScale = kLockonInitialScale; // 初期スケール（大きめに出現）
             newState.animationT = 0.0f;
             nextMarkersCache_.push_back(newState);
         }
@@ -113,9 +139,8 @@ void LockonMarkerUIComponent::Update() {
                     Irufemi::Vector2 uiPos = camera->ScreenToUIPosition({screenX, screenY});
 
                     float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
-                    float distanceScale = std::clamp(50.0f / (std::max)(dist3D, 1.0f), 0.3f, 1.2f);
-                    float size = 64.0f * distanceScale * 1.15f;
-                    constexpr Irufemi::Vector4 kHoverColor = {0.35f, 0.90f, 1.0f, 0.55f};
+                    float distanceScale = std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
+                    float size = kBaseMarkerSize * distanceScale * kHoverSizeScale;
                     markerBatch_->AddInstance(uiPos, Irufemi::Vector2{size, size}, 0.0f, kHoverColor);
                 }
             }
@@ -154,12 +179,12 @@ void LockonMarkerUIComponent::Update() {
 
         // 距離に応じた基本スケールの計算（遠近法: 基準距離50.0fとして反比例）
         float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
-        float distanceScale = std::clamp(50.0f / (std::max)(dist3D, 1.0f), 0.3f, 1.2f);
+        float distanceScale = std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
         marker.targetScale = distanceScale;
 
         // アニメーション（イージング）の進行
         if (marker.animationT < 1.0f) {
-            marker.animationT += deltaTime * 5.0f; // アニメーション速度 (約0.2秒で完了)
+            marker.animationT += deltaTime * kLockonAnimationSpeed; // アニメーション速度 (約0.2秒で完了)
             if (marker.animationT > 1.0f) {
                 marker.animationT = 1.0f;
             }
@@ -167,9 +192,9 @@ void LockonMarkerUIComponent::Update() {
 
         // EaseOutCubic を使ってシュッと縮小するアニメーション
         float easedT = Irufemi::EaseOutCubic(marker.animationT);
-        marker.currentScale = std::lerp(3.0f, marker.targetScale, easedT);
+        marker.currentScale = std::lerp(kLockonInitialScale, marker.targetScale, easedT);
 
-        int idx = drawCountsCache_[target->GetInstanceID()]++;
+        int32_t idx = drawCountsCache_[target->GetInstanceID()]++;
         float finalScale = marker.currentScale;
         Irufemi::Vector2 finalPos = {screenPos.x, screenPos.y};
 
@@ -179,24 +204,24 @@ void LockonMarkerUIComponent::Update() {
         float rotation = 0.0f;
 
         // 1ロック目は高輝度レモンイエロー、重複スタックするごとにオレンジ→クリムゾンへ変化
-        Irufemi::Vector4 color = {1.0f, 0.95f, 0.25f, 1.0f};
+        Irufemi::Vector4 color = kPrimaryLockColor;
         if (idx > 0) {
-            float green = std::clamp(0.85f - (idx * 0.25f), 0.12f, 0.85f);
-            color = {1.0f, green, 0.15f, 1.0f};
+            float green = std::clamp(kStackColorGreenMax - (idx * kStackColorGreenStep), kStackColorGreenMin, kStackColorGreenMax);
+            color = {1.0f, green, kStackColorBlue, 1.0f};
 
             // 同心円（スタック）方式：重なるごとに少しずつ小さくする
-            finalScale *= (std::max)(0.45f, 1.0f - idx * 0.15f);
+            finalScale *= (std::max)(kStackScaleMin, 1.0f - idx * kStackScaleStep);
 
             // 上限数で分割した角度ずつずらして回転させる
-            float rotationSpeed = (idx % 2 == 0) ? 2.0f : -2.0f;
+            float rotationSpeed = (idx % 2 == 0) ? kStackRotationSpeed : -kStackRotationSpeed;
             rotation = idx * angleStep + (engine->GetGameTime() * rotationSpeed);
         } else {
             // ベースの確定マーカーも回転
-            rotation = engine->GetGameTime() * 1.5f;
+            rotation = engine->GetGameTime() * kBaseRotationSpeed;
         }
 
         // バッチにインスタンスを追加
-        float size = 64.0f * finalScale;
+        float size = kBaseMarkerSize * finalScale;
         markerBatch_->AddInstance(finalPos, Irufemi::Vector2{size, size}, rotation, color);
     }
 

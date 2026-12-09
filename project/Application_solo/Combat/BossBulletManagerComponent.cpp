@@ -1,4 +1,5 @@
 #include "Combat/BossBulletManagerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
@@ -119,7 +120,7 @@ void BossBulletManagerComponent::Update() {
                                    -(std::numeric_limits<float>::max)()};
 
     for (size_t i = 0; i < activeVirtualIds_.size();) {
-        int vid = activeVirtualIds_[i];
+        int32_t vid = activeVirtualIds_[i];
         auto& data = bulletDataList_[vid];
         data.lifeTimer -= dt;
 
@@ -220,7 +221,7 @@ void BossBulletManagerComponent::Update() {
 
     // --- Phase 3: 弾 vs 事前フェッチされた被弾候補のバッチ判定 ---
     for (size_t i = 0; i < activeVirtualIds_.size();) {
-        int vid = activeVirtualIds_[i];
+        int32_t vid = activeVirtualIds_[i];
         auto* vi = virtualManager_->GetInstance(vid);
         if (!vi) {
             ReleaseBullet(vid);
@@ -322,7 +323,7 @@ void BossBulletManagerComponent::SpawnBullet(const Irufemi::Vector3& position, c
         return;
     }
 
-    int vid = virtualManager_->AddVirtualInstance(position, {0, 0, 0}, bulletScale_);
+    int32_t vid = virtualManager_->AddVirtualInstance(position, {0, 0, 0}, bulletScale_);
     if (vid >= 0 && vid < maxBullets_) {
         BossBulletData data;
         data.velocity = velocity;
@@ -332,7 +333,7 @@ void BossBulletManagerComponent::SpawnBullet(const Irufemi::Vector3& position, c
     }
 }
 
-void BossBulletManagerComponent::ReleaseBullet(int virtualId) {
+void BossBulletManagerComponent::ReleaseBullet(int32_t virtualId) {
     if (virtualManager_) {
         virtualManager_->RemoveVirtualInstance(virtualId);
     }
@@ -342,7 +343,7 @@ void BossBulletManagerComponent::ClearAllBullets() {
     if (!virtualManager_) {
         return;
     }
-    for (int vid : activeVirtualIds_) {
+    for (int32_t vid : activeVirtualIds_) {
         virtualManager_->RemoveVirtualInstance(vid);
     }
     activeVirtualIds_.clear();

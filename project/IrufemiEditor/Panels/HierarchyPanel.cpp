@@ -185,14 +185,14 @@ void HierarchyPanel::Draw() {
                 // --- Drag and Drop Source ---
                 if (!obj->GetIsLocked() && ImGui::BeginDragDropSource()) {
                     GameObject* ptr = obj.get();
-                    ImGui::SetDragDropPayload(EditorDragDrop::PayloadGameObject, &ptr, sizeof(GameObject*));
+                    ImGui::SetDragDropPayload(EditorDragDrop::kPayloadGameObject, &ptr, sizeof(GameObject*));
                     ImGui::Text("Move %s", obj->GetName().c_str());
                     ImGui::EndDragDropSource();
                 }
 
                 // --- Drag and Drop Target ---
                 if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadGameObject)) {
+                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadGameObject)) {
                         GameObject* payload_ptr = *(GameObject**)payload->Data;
 
                         // 自分自身にはDropできない
@@ -231,14 +231,14 @@ void HierarchyPanel::Draw() {
             // --- 余白でのD&D（ルートへ移動 ＆ アセット配置） ---
             ImGui::InvisibleButton("HierarchyDropZone", ImGui::GetContentRegionAvail());
             if (ImGui::BeginDragDropTarget()) {
-                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadGameObject)) {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadGameObject)) {
                     GameObject* payload_ptr = *(GameObject**)payload->Data;
                     if (auto obj = baseScene->FindGameObject(payload_ptr)) {
                         obj->SetParent(nullptr); // 親を解除してルートに
                     }
                 }
                 // --- アセットのドロップを受け付ける ---
-                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::PayloadAssetPath)) {
+                if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadAssetPath)) {
                     std::string droppedPathStr = static_cast<const char*>(payload->Data);
                     if (auto am = editorManager_->GetActionManager()) {
                         am->CreateObjectFromAsset(droppedPathStr);

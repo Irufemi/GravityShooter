@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer/System/ParticleGPU/GPUParticleSystem.h"
+#include <cstdint>
 #include "Core/Utility/Synchronized.h"
 #include <unordered_map>
 #include <memory>
@@ -71,15 +72,15 @@ public:
      * @brief 現在稼働しているパーティクルシステム（テクスチャ）の種類数を取得する。
      * @return アクティブなシステム数
      */
-    int GetActiveSystemCount() const {
-        return static_cast<int>(state_.Read()->systems.size());
+    int32_t GetActiveSystemCount() const {
+        return static_cast<int32_t>(state_.Read()->systems.size());
     }
 
     /**
      * @brief 使用中の全エミッター数を取得する。
      * @return エミッターの総数
      */
-    int GetTotalEmittersUsed() const;
+    int32_t GetTotalEmittersUsed() const;
 
     /**
      * @brief 指定したテクスチャ、ブレンドモード、タイムスケール設定に対するシステムを取得し、エミッターを登録する
@@ -142,7 +143,7 @@ public:
      * @brief デバッグ表示用に登録済み各パーティクルシステムへ安全に走査アクセスする
      * @param[in] visitor 各システム (texturePath, activeEmitterCount, maxEmitterCount, system) に対するコールバック
      */
-    void ForEachSystemForDebug(const std::function<void(const std::string&, int, int, GPUParticleSystem*)>& visitor);
+    void ForEachSystemForDebug(const std::function<void(const std::string&, int32_t, int32_t, GPUParticleSystem*)>& visitor);
 
 private:
     GPUParticleManager(const GPUParticleManager&) = delete;
@@ -173,10 +174,10 @@ private:
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
             std::size_t h1 = std::hash<std::string>()(k.texturePath);
-            std::size_t h2 = std::hash<int>()(static_cast<int>(k.blendMode));
+            std::size_t h2 = std::hash<int32_t>()(static_cast<int32_t>(k.blendMode));
             std::size_t h3 = std::hash<bool>()(k.isUnscaledTime);
             std::size_t h4 = std::hash<bool>()(k.enableLighting);
-            std::size_t h5 = std::hash<int>()(static_cast<int>(k.depthWrite));
+            std::size_t h5 = std::hash<int32_t>()(static_cast<int32_t>(k.depthWrite));
             return h1 ^ (h2 << 1) ^ (h3 << 2) ^ (h4 << 3) ^ (h5 << 4);
         }
     };

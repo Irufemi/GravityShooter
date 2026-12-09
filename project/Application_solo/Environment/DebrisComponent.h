@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector3.h"
 
 class DebrisManagerComponent;
@@ -154,7 +155,7 @@ public:
      * @brief 仮想管理IDを設定する
      * @param id ガレキ固有のID
      */
-    void SetVirtualId(int id) {
+    void SetVirtualId(int32_t id) {
         virtualId_ = id;
     }
 
@@ -162,7 +163,7 @@ public:
      * @brief 仮想管理IDを取得する
      * @return ガレキ固有のID
      */
-    int GetVirtualId() const {
+    int32_t GetVirtualId() const {
         return virtualId_;
     }
 
@@ -178,7 +179,7 @@ public:
      * @brief バリエーションモデルのインデックスを設定する
      * @param index バリエーションインデックス
      */
-    void SetVariationIndex(int index) {
+    void SetVariationIndex(int32_t index) {
         variationIndex_ = index;
     }
 
@@ -186,7 +187,7 @@ public:
      * @brief バリエーションモデルのインデックスを取得する
      * @return バリエーションインデックス
      */
-    int GetVariationIndex() const {
+    int32_t GetVariationIndex() const {
         return variationIndex_;
     }
 
@@ -213,7 +214,7 @@ public:
      * @param phaseOffset 共通公転位相からの相対角度オフセット（ラジアン）
      * @param tier 段インデックス（0: 下段/胸高さ, 1: 上段/肩〜頭上高さ）
      */
-    void SetHaloSlot(float phaseOffset, int tier) {
+    void SetHaloSlot(float phaseOffset, int32_t tier) {
         orbitSlotPhaseOffset_ = phaseOffset;
         orbitTier_ = tier;
         hasHaloSlot_ = true;
@@ -225,7 +226,7 @@ public:
     float GetOrbitSlotPhaseOffset() const {
         return orbitSlotPhaseOffset_;
     }
-    int GetOrbitTier() const {
+    int32_t GetOrbitTier() const {
         return orbitTier_;
     }
     float GetOrbitAngle() const {
@@ -320,8 +321,8 @@ private:
     DebrisState state_ = DebrisState::Idle;
     bool hasConsumedHit_ = false; ///< ヒット判定の消費フラグ (多重ダメージ防止用)
 
-    int virtualId_ = -1;
-    int variationIndex_ = -1;
+    int32_t virtualId_ = -1;
+    int32_t variationIndex_ = -1;
     DebrisManagerComponent* manager_ = nullptr;
 
     // 追従・目標用の対象
@@ -334,7 +335,7 @@ private:
     float GetThrowSpeed() const;
     float GetOrbitSpeed() const;
     float GetCameraShakeIntensity() const;
-    int GetCameraShakeDurationFrames() const;
+    int32_t GetCameraShakeDurationFrames() const;
     Irufemi::Vector4 GetPlayerAuraColor() const;
     Irufemi::Vector4 GetBossAuraColor() const;
     float GetCatchDistanceSq() const;
@@ -364,7 +365,7 @@ private:
      * @brief 指定角度・半径・段に対する自機基準Haloスロットのワールドオフセットを算出する（引き寄せ着地・周回共通）
      */
     Irufemi::Vector3 ComputeHaloWorldOffset(const Irufemi::TransformComponent* targetTransform, float angle,
-                                            float radius, int tier, float bobPhase) const;
+                                            float radius, int32_t tier, float bobPhase) const;
 
     // Orbit Radiusは動的に設定されるためローカルに保持
     float orbitRadius_ = 2.0f;
@@ -372,7 +373,7 @@ private:
 
     // Halo スロット整列 ＆ 無重力慣性追従（GRAVITY DAZE 風）
     float orbitSlotPhaseOffset_ = 0.0f;                    ///< 共有公転位相からの予約角度オフセット
-    int orbitTier_ = 0;                                    ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
+    int32_t orbitTier_ = 0;                                    ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
     bool hasHaloSlot_ = false;                             ///< Haloスロット予約済みフラグ
     float targetOrbitAngle_ = 0.0f;                        ///< 再整列時の目標公転角
     bool hasTargetOrbitAngle_ = false;                     ///< 再整列目標角の有効フラグ

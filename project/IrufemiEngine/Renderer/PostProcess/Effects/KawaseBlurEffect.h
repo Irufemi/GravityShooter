@@ -38,7 +38,7 @@ public:
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
-    DualKawaseBlurParams& GetParams() {
+    DualKawaseBlurParams& EditParams() {
         return params_;
     }
     const DualKawaseBlurParams& GetParams() const {

@@ -1,4 +1,5 @@
 #include "Level/WaveEventHandlers.h"
+#include <cstdint>
 #include "Level/EnemyBuilder.h"
 #include "Combat/EnemySpawnerComponent.h"
 #include "Combat/Boss/BossComponent.h"
@@ -25,6 +26,22 @@
 #include <iostream>
 
 using namespace Irufemi;
+
+namespace {
+constexpr float kDefaultFormationSpacing = 5.0f;
+constexpr float kDefaultCombatDuration = 7.5f;
+constexpr float kDefaultTargetDistance = 65.0f;
+constexpr float kDefaultShootInterval = 1.8f;
+constexpr float kDefaultBulletSpeed = 32.0f;
+constexpr float kDefaultEnemySpeed = 15.0f;
+constexpr float kDefaultShieldRadius = 3.5f;
+
+#if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
+const Irufemi::Vector3 kDefaultPreviewBaseScale = {1.2f, 1.2f, 1.2f};
+constexpr float kDefaultPreviewColliderRadius = 2.0f;
+const Irufemi::Vector4 kPreviewSphereColor = {0.0f, 1.0f, 0.5f, 0.85f};
+#endif
+} // namespace
 
 std::vector<Irufemi::Vector3> SpawnEnemyHandler::CalculateSpawnPositions(WaveManagerComponent* manager,
                                                                          const WaveEventData& data,
@@ -69,17 +86,17 @@ std::vector<Irufemi::Vector3> SpawnEnemyHandler::CalculateSpawnPositions(WaveMan
         spawnPos.z += railRight.z * ox + railUp.z * oy + railForward.z * oz;
     }
 
-    int count = 1;
+    int32_t count = 1;
     std::string formation = "Center";
     if (data.parameters.contains("Count")) {
-        count = data.parameters["Count"].get<int>();
+        count = data.parameters["Count"].get<int32_t>();
     }
     if (data.parameters.contains("Formation")) {
         formation = data.parameters["Formation"].get<std::string>();
     }
-    float formationSpacing = data.parameters.value("FormationSpacing", 5.0f);
+    float formationSpacing = data.parameters.value("FormationSpacing", kDefaultFormationSpacing);
 
-    for (int i = 0; i < count; ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         Irufemi::Vector3 currentSpawnPos = spawnPos;
         // 簡単なフォーメーションの計算
         if (formation == "V_Shape" && count > 1) {
@@ -117,12 +134,12 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
     auto positions = CalculateSpawnPositions(manager, data, railPos, railForward, railRight);
     Irufemi::Vector3 spawnRot = {0.0f, std::atan2(-railForward.x, -railForward.z), 0.0f};
 
-    float combatDuration = data.parameters.value("CombatDuration", 7.5f);
-    float targetDistance = data.parameters.value("TargetDistance", 65.0f);
+    float combatDuration = data.parameters.value("CombatDuration", kDefaultCombatDuration);
+    float targetDistance = data.parameters.value("TargetDistance", kDefaultTargetDistance);
     float scaleMultiplier = data.parameters.value("Scale", 1.0f);
-    float shootInterval = data.parameters.value("ShootInterval", 1.8f);
-    float bulletSpeed = data.parameters.value("BulletSpeed", 32.0f);
-    float speed = data.parameters.value("Speed", 15.0f);
+    float shootInterval = data.parameters.value("ShootInterval", kDefaultShootInterval);
+    float bulletSpeed = data.parameters.value("BulletSpeed", kDefaultBulletSpeed);
+    float speed = data.parameters.value("Speed", kDefaultEnemySpeed);
 
     // プレイヤーのSplineFollowerComponentおよびスプラインを取得
     SplineFollowerComponent* playerFollower = nullptr;
@@ -150,8 +167,8 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
         oz = offsetJson.value("z", 0.0f);
     }
     std::string formation = data.parameters.value("Formation", "Center");
-    float formationSpacing = data.parameters.value("FormationSpacing", 5.0f);
-    int count = data.parameters.value("Count", 1);
+    float formationSpacing = data.parameters.value("FormationSpacing", kDefaultFormationSpacing);
+    int32_t count = data.parameters.value("Count", 1);
 
     if (auto spawner = GetOrFindSpawner(manager)) {
         for (size_t i = 0; i < positions.size(); ++i) {
@@ -186,12 +203,12 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
                 .WithRailTrackingParams(spline, playerFollower, initialDistOffset, targetDistance, formationOffset);
 
             if (data.parameters.contains("BehaviorType")) {
-                int bt = data.parameters["BehaviorType"].get<int>();
+                int32_t bt = data.parameters["BehaviorType"].get<int32_t>();
                 builder.WithBehaviorType(static_cast<EnemyBehaviorType>(bt));
             }
 
-            int shieldCount = data.parameters.value("ShieldCount", 0);
-            float shieldRadius = data.parameters.value("ShieldRadius", 3.5f);
+            int32_t shieldCount = data.parameters.value("ShieldCount", 0);
+            float shieldRadius = data.parameters.value("ShieldRadius", kDefaultShieldRadius);
             if (shieldCount > 0) {
                 builder.WithShield(shieldCount, shieldRadius);
             }
@@ -223,8 +240,8 @@ void SpawnEnemyHandler::DrawEditorPreview(WaveManagerComponent* manager, const W
 
     std::string prefabPath = data.parameters.value("Prefab", "resources/prefabs/Enemy_GravityGolem.json");
     std::string modelPath = "Enemy_GravityGolem_A/SM_Enemy_GravityGolem_A.obj";
-    Irufemi::Vector3 baseScale = {1.2f, 1.2f, 1.2f};
-    float baseRadius = 2.0f;
+    Irufemi::Vector3 baseScale = kDefaultPreviewBaseScale;
+    float baseRadius = kDefaultPreviewColliderRadius;
 
     auto metrics = PrefabUtility::ExtractMetrics(prefabPath);
     if (!metrics.modelPath.empty()) {
@@ -251,14 +268,12 @@ void SpawnEnemyHandler::DrawEditorPreview(WaveManagerComponent* manager, const W
 
             // 当たり判定の球体（ワイヤー球: エメラルドグリーン）をリアルタイム描画
             if (auto debugRenderer = engine->GetDebugPrimitiveRenderer()) {
-                Irufemi::Vector4 sphereColor = {0.0f, 1.0f, 0.5f, 0.85f}; // 見やすい緑色のワイヤー球
-                debugRenderer->AddSphere(positions[i], finalRadius, sphereColor, Irufemi::DebugCategory::Level);
+                debugRenderer->AddSphere(positions[i], finalRadius, kPreviewSphereColor, Irufemi::DebugCategory::Level);
             }
         }
     } else if (auto debugRenderer = engine->GetDebugPrimitiveRenderer()) {
-        Irufemi::Vector4 sphereColor = {0.0f, 1.0f, 0.5f, 0.85f};
         for (const auto& pos : positions) {
-            debugRenderer->AddSphere(pos, finalRadius, sphereColor, Irufemi::DebugCategory::Level);
+            debugRenderer->AddSphere(pos, finalRadius, kPreviewSphereColor, Irufemi::DebugCategory::Level);
         }
     }
 }

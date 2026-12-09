@@ -1,9 +1,45 @@
 #ifdef EditorMode
 #include "Editor/BossComponentEditor.h"
+#include <cstddef>
+#include <cstdint>
 #include "Combat/Boss/BossComponent.h"
 #include "Core/Utility/JsonUtility.h"
 #include <imgui/imgui.h>
 #include <string>
+
+namespace {
+
+constexpr size_t kPathBufferSize = 256;
+
+constexpr float kDefaultMaxHp = 1000.0f;
+constexpr float kMaxHpDragSpeed = 10.0f;
+constexpr float kMinMaxHp = 1.0f;
+constexpr float kMaxMaxHp = 100000.0f;
+
+constexpr int32_t kDefaultMaxShieldCount = 100;
+constexpr float kMaxShieldCountDragSpeed = 1.0f;
+constexpr int32_t kMinMaxShieldCount = 0;
+constexpr int32_t kMaxShieldCountLimit = 500;
+
+constexpr float kDefaultShieldRadius = 8.0f;
+constexpr float kShieldRadiusDragSpeed = 0.1f;
+constexpr float kMinShieldRadius = 1.0f;
+constexpr float kMaxShieldRadius = 50.0f;
+
+constexpr float kDefaultBeamInterval = 10.0f;
+constexpr float kBeamIntervalDragSpeed = 0.1f;
+constexpr float kMinBeamInterval = 0.1f;
+constexpr float kMaxBeamInterval = 60.0f;
+
+constexpr float kDefaultBeamRange = 1000.0f;
+constexpr float kBeamRangeDragSpeed = 10.0f;
+constexpr float kMinBeamRange = 10.0f;
+constexpr float kMaxBeamRange = 10000.0f;
+
+constexpr int32_t kJsonIndentSpaces = 4;
+const ImVec4 kErrorTextColor(1.0f, 0.0f, 0.0f, 1.0f);
+
+} // namespace
 
 void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManager* /*actionManager*/) {
     auto comp = dynamic_cast<BossComponent*>(component);
@@ -15,7 +51,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
     ImGui::Separator();
 
     std::string path = comp->GetStatusDataPath();
-    char buffer[256];
+    char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
     buffer[sizeof(buffer) - 1] = '\0';
 
@@ -47,40 +83,40 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
 
             if (ImGui::TreeNodeEx("Gameplay Data (Saved in JSON)", ImGuiTreeNodeFlags_DefaultOpen)) {
 
-                float maxHp = cachedJson_.value("maxHp", 1000.0f);
-                if (ImGui::DragFloat("Max HP", &maxHp, 10.0f, 1.0f, 100000.0f)) {
+                float maxHp = cachedJson_.value("maxHp", kDefaultMaxHp);
+                if (ImGui::DragFloat("Max HP", &maxHp, kMaxHpDragSpeed, kMinMaxHp, kMaxMaxHp)) {
                     cachedJson_["maxHp"] = maxHp;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                int maxShieldCount = cachedJson_.value("maxShieldCount", 100);
-                if (ImGui::DragInt("Max Shield Count", &maxShieldCount, 1, 0, 500)) {
+                int32_t maxShieldCount = cachedJson_.value("maxShieldCount", kDefaultMaxShieldCount);
+                if (ImGui::DragInt("Max Shield Count", &maxShieldCount, kMaxShieldCountDragSpeed, kMinMaxShieldCount, kMaxShieldCountLimit)) {
                     cachedJson_["maxShieldCount"] = maxShieldCount;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float shieldRadius = cachedJson_.value("shieldRadius", 8.0f);
-                if (ImGui::DragFloat("Shield Radius", &shieldRadius, 0.1f, 1.0f, 50.0f)) {
+                float shieldRadius = cachedJson_.value("shieldRadius", kDefaultShieldRadius);
+                if (ImGui::DragFloat("Shield Radius", &shieldRadius, kShieldRadiusDragSpeed, kMinShieldRadius, kMaxShieldRadius)) {
                     cachedJson_["shieldRadius"] = shieldRadius;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float beamInterval = cachedJson_.value("beamInterval", 10.0f);
-                if (ImGui::DragFloat("Beam Interval", &beamInterval, 0.1f, 0.1f, 60.0f)) {
+                float beamInterval = cachedJson_.value("beamInterval", kDefaultBeamInterval);
+                if (ImGui::DragFloat("Beam Interval", &beamInterval, kBeamIntervalDragSpeed, kMinBeamInterval, kMaxBeamInterval)) {
                     cachedJson_["beamInterval"] = beamInterval;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
                     needSave = true;
                 }
 
-                float beamRange = cachedJson_.value("beamRange", 1000.0f);
-                if (ImGui::DragFloat("Beam Range", &beamRange, 10.0f, 10.0f, 10000.0f)) {
+                float beamRange = cachedJson_.value("beamRange", kDefaultBeamRange);
+                if (ImGui::DragFloat("Beam Range", &beamRange, kBeamRangeDragSpeed, kMinBeamRange, kMaxBeamRange)) {
                     cachedJson_["beamRange"] = beamRange;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -91,12 +127,12 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
             }
 
             if (needSave) {
-                if (Irufemi::JsonUtility::SaveToFile(cachedPath_, cachedJson_, 4)) {
+                if (Irufemi::JsonUtility::SaveToFile(cachedPath_, cachedJson_, kJsonIndentSpaces)) {
                     comp->LoadStatusFromJson();
                 }
             }
         } else {
-            ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "JSON File Not Found or Invalid!");
+            ImGui::TextColored(kErrorTextColor, "JSON File Not Found or Invalid!");
         }
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include <functional>
@@ -100,14 +101,14 @@ public:
     /**
      * @brief 現在プレイヤー周囲を回転・保持しているガレキ数を取得する
      */
-    int GetOrbitingDebrisCount() const {
-        return static_cast<int>(orbitingDebris_.size());
+    int32_t GetOrbitingDebrisCount() const {
+        return static_cast<int32_t>(orbitingDebris_.size());
     }
 
     /**
      * @brief ガレキの最大保持数を取得する
      */
-    int GetMaxOrbitCount() const {
+    int32_t GetMaxOrbitCount() const {
         return maxOrbitCount_;
     }
 
@@ -136,7 +137,7 @@ public:
      * @brief 引き寄せ成功時のコールバックを設定する
      * @param callback (現在の保持ガレキ数, シールド強奪かどうか)
      */
-    void SetOnPullSucceededCallback(std::function<void(int, bool)> callback) {
+    void SetOnPullSucceededCallback(std::function<void(int32_t, bool)> callback) {
         onPullSucceededCallback_ = std::move(callback);
     }
 
@@ -144,7 +145,7 @@ public:
      * @brief 投擲シーケンス開始時のコールバックを設定する
      * @param callback (確定ロック数, 今回の射出予定数)
      */
-    void SetOnThrowStartedCallback(std::function<void(int, int)> callback) {
+    void SetOnThrowStartedCallback(std::function<void(int32_t, int32_t)> callback) {
         onThrowStartedCallback_ = std::move(callback);
     }
 
@@ -188,7 +189,7 @@ private:
 private:
     std::vector<std::shared_ptr<Irufemi::GameObject>>
         orbitingDebris_;        ///< 現在プレイヤーの周囲を回転しているガレキのリスト
-    int maxOrbitCount_ = 5;     ///< 最大保持数
+    int32_t maxOrbitCount_ = 5;     ///< 最大保持数
     float pullRadius_ = 100.0f; ///< 引き寄せ検知半径
 
     PlayerTargetingComponent* targetingComp_ = nullptr;   ///< 敵ターゲティングコンポーネントの参照
@@ -205,7 +206,7 @@ private:
     float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
     float throwInterval_ = 0.15f; ///< 投擲インターバル（秒）
-    int throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
+    int32_t throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
 
     /// ノーロック射撃時に、レイキャストが何にも当たらなかった場合の最大飛距離
     float noLockThrowDistance_ = 1000.0f;
@@ -225,6 +226,6 @@ private:
     bool isThrowEnabled_ = true;
     float pullHoldTimer_ = 0.0f;                       ///< 長押し連続捕縛用タイマー
     static constexpr float kPullHoldInterval_ = 0.22f; ///< 長押し時の重厚捕縛リズム間隔 (sec)
-    std::function<void(int, bool)> onPullSucceededCallback_;
-    std::function<void(int, int)> onThrowStartedCallback_;
+    std::function<void(int32_t, bool)> onPullSucceededCallback_;
+    std::function<void(int32_t, int32_t)> onThrowStartedCallback_;
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 namespace Irufemi {
 /**
@@ -11,16 +12,16 @@ struct Matrix4x4 final {
     /** @name 複合代入演算子 */
     /** @{ */
     constexpr Matrix4x4& operator+=(const Matrix4x4& rhs) noexcept {
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
+        for (int32_t i = 0; i < 4; ++i) {
+            for (int32_t j = 0; j < 4; ++j) {
                 m[i][j] += rhs.m[i][j];
             }
         }
         return *this;
     }
     constexpr Matrix4x4& operator-=(const Matrix4x4& rhs) noexcept {
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
+        for (int32_t i = 0; i < 4; ++i) {
+            for (int32_t j = 0; j < 4; ++j) {
                 m[i][j] -= rhs.m[i][j];
             }
         }
@@ -28,9 +29,9 @@ struct Matrix4x4 final {
     }
     constexpr Matrix4x4& operator*=(const Matrix4x4& rhs) noexcept {
         Matrix4x4 result{};
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) {
-                for (int k = 0; k < 4; ++k) {
+        for (int32_t i = 0; i < 4; ++i) {
+            for (int32_t j = 0; j < 4; ++j) {
+                for (int32_t k = 0; k < 4; ++k) {
                     result.m[i][j] += m[i][k] * rhs.m[k][j];
                 }
             }
@@ -80,8 +81,8 @@ struct Matrix4x4 final {
  */
 [[nodiscard]] constexpr inline Matrix4x4 operator-(const Matrix4x4& m) noexcept {
     Matrix4x4 result{};
-    for (int i = 0; i < 4; ++i) {
-        for (int j = 0; j < 4; ++j) {
+    for (int32_t i = 0; i < 4; ++i) {
+        for (int32_t j = 0; j < 4; ++j) {
             result.m[i][j] = -m.m[i][j];
         }
     }

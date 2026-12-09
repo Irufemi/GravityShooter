@@ -43,7 +43,7 @@ public:
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
-    BloomParams& GetParams() {
+    BloomParams& EditParams() {
         return params_;
     }
     const BloomParams& GetParams() const {

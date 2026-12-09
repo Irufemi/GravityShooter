@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <cstdint>
 #include <dxgi1_6.h>
 #include <wrl.h>
 #include <array>
@@ -159,13 +160,13 @@ public: // メンバ関数
      * @param[in,out] resource 編集対象の3Dリソース
      * @param[in,out] selectedTextureIndex 選択中のテクスチャインデックス
      */
-    void DebugTexture(Irufemi::Object3DResource* resource, int& selectedTextureIndex);
+    void DebugTexture(Irufemi::Object3DResource* resource, int32_t& selectedTextureIndex);
     /**
      * @brief 2Dスプライト用テクスチャの選択・差し替えUIを表示する
      * @param[in,out] resource 編集対象の2Dリソース
      * @param[in,out] selectedTextureIndex 選択中のテクスチャインデックス
      */
-    void DebugTexture(Irufemi::Object2DResource* resource, int& selectedTextureIndex);
+    void DebugTexture(Irufemi::Object2DResource* resource, int32_t& selectedTextureIndex);
 
     /**
      * @brief 平行光源（DirectionalLight）の向き・色・強度を編集するImGui UIを表示する

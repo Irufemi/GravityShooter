@@ -1,4 +1,5 @@
 #include "Framework/Component/Renderer/SkeletonDebugRendererComponent.h"
+#include <cstdint>
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -103,7 +104,7 @@ void SkeletonDebugRendererComponent::Update() {
         transform->GetWorldScale(), transform->GetWorldRotation(), transform->GetWorldPosition());
 
     // ジョイント階層深度の一括事前計算 (O(N))
-    std::vector<int> jointDepths(currentPose->jointPoses.size(), 0);
+    std::vector<int32_t> jointDepths(currentPose->jointPoses.size(), 0);
     for (size_t i = 0; i < currentPose->jointPoses.size(); ++i) {
         if (currentPose->data->joints[i].parent) {
             int32_t pIdx = *currentPose->data->joints[i].parent;
@@ -120,7 +121,7 @@ void SkeletonDebugRendererComponent::Update() {
 
         float currentBoneLength = 0.05f; // Fallback for root or bones without parents
         Irufemi::Vector3 parentPosition = jointPosition;
-        int depth = 0;
+        int32_t depth = 0;
 
         if (currentPose->data->joints[i].parent) {
             const int32_t parentIndex = *currentPose->data->joints[i].parent;

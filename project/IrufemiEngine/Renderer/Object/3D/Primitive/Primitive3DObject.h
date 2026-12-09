@@ -79,7 +79,7 @@ public:
      * @brief Transform を取得する。
      * @return 取得された Transform
      */
-    PrimitiveTransform& GetTransform() {
+    PrimitiveTransform& EditTransform() {
         return transform_;
     }
     /**
@@ -93,7 +93,7 @@ public:
      * @brief Mesh を取得する。
      * @return 取得された Mesh
      */
-    MeshDesc& GetMesh() {
+    MeshDesc& EditMesh() {
         return mesh_;
     }
     /**
@@ -107,7 +107,7 @@ public:
      * @brief Material を取得する。
      * @return 取得された Material
      */
-    MaterialDesc& GetMaterial() {
+    MaterialDesc& EditMaterial() {
         return material_;
     }
     /**

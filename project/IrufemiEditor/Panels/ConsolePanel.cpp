@@ -1,4 +1,5 @@
 #include "Panels/ConsolePanel.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -29,9 +30,9 @@ void ConsolePanel::Draw() {
 
     Log::WithLogHistory([this](const Log::LogContainer& logHistory) {
         ImGuiListClipper clipper;
-        clipper.Begin(static_cast<int>(logHistory.size()));
+        clipper.Begin(static_cast<int32_t>(logHistory.size()));
         while (clipper.Step()) {
-            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+            for (int32_t i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
                 const auto& logEntry = logHistory[i];
                 if (logEntry.isError) {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.2f, 0.2f, 1.0f));

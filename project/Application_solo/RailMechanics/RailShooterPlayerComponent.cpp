@@ -1,4 +1,5 @@
 #include "RailMechanics/RailShooterPlayerComponent.h"
+#include <cstdint>
 #include "Player/PlayerHealthComponent.h"
 #include "Input/GameAction.h"
 #include "Framework/GameObject/GameObject.h"
@@ -12,6 +13,84 @@
 #include "Core/AttractDemoManager.h"
 #include <algorithm>
 #include <cmath>
+
+namespace {
+
+// インスペクタプロパティ範囲
+constexpr float kShiftDurationMin = 0.1f;
+constexpr float kShiftDurationMax = 0.6f;
+constexpr float kSlideBrakeDurationMin = 0.05f;
+constexpr float kSlideBrakeDurationMax = 0.8f;
+constexpr float kSlideBrakeFrictionMin = 0.5f;
+constexpr float kSlideBrakeFrictionMax = 10.0f;
+constexpr float kShiftCooldownMin = 0.2f;
+constexpr float kShiftCooldownMax = 3.0f;
+constexpr float kShiftInvincibilityMin = 0.05f;
+constexpr float kShiftInvincibilityMax = 0.5f;
+constexpr float kShiftSpeedMultiplierMin = 1.5f;
+constexpr float kShiftSpeedMultiplierMax = 5.0f;
+constexpr float kShiftMaxRollBonusMin = 0.0f;
+constexpr float kShiftMaxRollBonusMax = 0.8f;
+
+// グラビティ・シフト演出・物理パラメータ
+constexpr float kShiftShakeIntensity = 0.12f;
+constexpr int32_t kShiftShakeFrames = 5;
+constexpr float kShiftShakeFrequency = 28.0f;
+constexpr float kShiftSpeedDecayCurve = 0.38f;
+constexpr float kBrakeSteerFactor = 0.55f;
+constexpr float kMinDenominatorEpsilon = 0.001f;
+
+// 体幹ボーン制御（グラビティ・シフト姿勢）
+constexpr float kShiftSpine1BasePitch = 0.06f;
+constexpr float kShiftSpine1PitchByDirY = 0.06f;
+constexpr float kShiftSpine1YawByDirX = 0.10f;
+constexpr float kShiftSpine1RollByDirX = 0.08f;
+constexpr float kShiftSpine2BasePitch = 0.05f;
+constexpr float kShiftSpine2PitchByDirY = 0.05f;
+constexpr float kShiftSpine2YawByDirX = 0.08f;
+constexpr float kShiftSpine2RollByDirX = 0.06f;
+constexpr float kShiftNeckBasePitch = -0.05f;
+constexpr float kShiftNeckPitchByDirY = 0.04f;
+constexpr float kShiftNeckYawByDirX = 0.09f;
+constexpr float kShiftNeckRollByDirX = 0.04f;
+
+// 体幹ボーン制御（ブレーキ姿勢・補間）
+constexpr float kBrakeSpine1Pitch = -0.08f;
+constexpr float kBrakeSpine1Yaw = 0.04f;
+constexpr float kBrakeSpine1Roll = 0.03f;
+constexpr float kBrakeSpine2Pitch = -0.06f;
+constexpr float kBrakeSpine2Yaw = 0.03f;
+constexpr float kBrakeSpine2Roll = 0.02f;
+constexpr float kBrakeNeckPitch = 0.05f;
+constexpr float kBrakeNeckYaw = 0.04f;
+constexpr float kShiftBodyPoseLerpSpeed = 22.0f;
+constexpr float kBrakeBodyPoseLerpSpeed = 10.0f;
+constexpr float kBodyPoseResidualThreshold = 0.005f;
+
+// ステート遷移しきい値
+constexpr float kBoostInputThreshold = 0.8f;
+constexpr float kBoostSpeedRatio = 0.80f;
+constexpr float kBrakeInputMax = 0.1f;
+constexpr float kBrakeSpeedMin = 3.0f;
+constexpr float kCruiseSpeedMin = 0.3f;
+
+// 入力しきい値
+constexpr float kAnalogStickDeadZone = 0.1f;
+constexpr float kInputThreshold = 0.1f;
+
+// 姿勢制御・ホバリングパラメータ
+constexpr float kMaxHumanoidShiftRoll = 0.65f;
+constexpr float kShiftMaxPitchBonus = 0.08f;
+constexpr float kShiftRollPitchLerpSpeed = 22.0f;
+constexpr float kBoostRollPitchLerpSpeed = 14.0f;
+constexpr float kNormalRollPitchLerpSpeed = 10.0f;
+constexpr float kYawLerpSpeed = 8.0f;
+constexpr float kHoverPitchFreq = 0.85f;
+constexpr float kHoverPitchAmp = 0.02f;
+constexpr float kHoverRollFreq = 0.65f;
+constexpr float kHoverRollAmp = 0.025f;
+
+} // namespace
 
 void RailShooterPlayerComponent::Initialize() {
     shiftTimer_ = 0.0f;
@@ -47,13 +126,13 @@ void RailShooterPlayerComponent::OnRegisterProperties() {
     RegisterProperty("MaxYawAngle", &maxYawAngle_);
     RegisterProperty("HoverAmplitude", &hoverAmplitude_);
     RegisterProperty("HoverFrequency", &hoverFrequency_);
-    RegisterPropertyRange("Shift Duration", &shiftDuration_, 0.1f, 0.6f);
-    RegisterPropertyRange("Slide Brake Duration", &slideBrakeDuration_, 0.05f, 0.8f);
-    RegisterPropertyRange("Slide Brake Friction", &slideBrakeFriction_, 0.5f, 10.0f);
-    RegisterPropertyRange("Shift Cooldown", &shiftCooldown_, 0.2f, 3.0f);
-    RegisterPropertyRange("Shift Invincibility", &shiftInvincibilityDuration_, 0.05f, 0.5f);
-    RegisterPropertyRange("Shift Speed Multiplier", &shiftSpeedMultiplier_, 1.5f, 5.0f);
-    RegisterPropertyRange("Shift Max Roll Bonus", &shiftMaxRollBonus_, 0.0f, 0.8f);
+    RegisterPropertyRange("Shift Duration", &shiftDuration_, kShiftDurationMin, kShiftDurationMax);
+    RegisterPropertyRange("Slide Brake Duration", &slideBrakeDuration_, kSlideBrakeDurationMin, kSlideBrakeDurationMax);
+    RegisterPropertyRange("Slide Brake Friction", &slideBrakeFriction_, kSlideBrakeFrictionMin, kSlideBrakeFrictionMax);
+    RegisterPropertyRange("Shift Cooldown", &shiftCooldown_, kShiftCooldownMin, kShiftCooldownMax);
+    RegisterPropertyRange("Shift Invincibility", &shiftInvincibilityDuration_, kShiftInvincibilityMin, kShiftInvincibilityMax);
+    RegisterPropertyRange("Shift Speed Multiplier", &shiftSpeedMultiplier_, kShiftSpeedMultiplierMin, kShiftSpeedMultiplierMax);
+    RegisterPropertyRange("Shift Max Roll Bonus", &shiftMaxRollBonus_, kShiftMaxRollBonusMin, kShiftMaxRollBonusMax);
 }
 
 bool RailShooterPlayerComponent::RemoveOnStateChangeListener(ListenerId id) {
@@ -117,9 +196,6 @@ void RailShooterPlayerComponent::TriggerGravityShift(const Irufemi::Vector3& shi
         if (auto scene = gameObject_->GetScene()) {
             if (auto mainCam = scene->FindGameObject("MainCamera")) {
                 if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                    constexpr float kShiftShakeIntensity = 0.12f;
-                    constexpr int kShiftShakeFrames = 5;
-                    constexpr float kShiftShakeFrequency = 28.0f;
                     shake->PlayShake(kShiftShakeIntensity, kShiftShakeFrames, kShiftShakeFrequency);
                 }
             }
@@ -182,22 +258,28 @@ void RailShooterPlayerComponent::UpdateShiftBodyPose(float dt) {
         // スライド滑走中：横倒しにならない範囲で進行方向へ軽く肩を入れ、自然なしなりを作る
         const float dirX = shiftDir_.x;
         const float dirY = shiftDir_.y;
-        targetSpine1 = {0.06f - dirY * 0.06f, dirX * 0.10f, -dirX * 0.08f};
-        targetSpine2 = {0.05f - dirY * 0.05f, dirX * 0.08f, -dirX * 0.06f};
-        targetNeck = {-0.05f + dirY * 0.04f, -dirX * 0.09f, dirX * 0.04f};
+        targetSpine1 = {kShiftSpine1BasePitch - dirY * kShiftSpine1PitchByDirY,
+                        dirX * kShiftSpine1YawByDirX,
+                        -dirX * kShiftSpine1RollByDirX};
+        targetSpine2 = {kShiftSpine2BasePitch - dirY * kShiftSpine2PitchByDirY,
+                        dirX * kShiftSpine2YawByDirX,
+                        -dirX * kShiftSpine2RollByDirX};
+        targetNeck = {kShiftNeckBasePitch + dirY * kShiftNeckPitchByDirY,
+                      -dirX * kShiftNeckYawByDirX,
+                      dirX * kShiftNeckRollByDirX};
         hasActiveShiftBodyPose_ = true;
     } else if (isBraking) {
         // GRAVITY DAZE 風の制動余韻：慣性で滑りながらスッと胸を起こして通常滑空へ戻す
         const float brakeRatio =
-            (slideBrakeDuration_ > 0.001f) ? std::clamp(slideBrakeTimer_ / slideBrakeDuration_, 0.0f, 1.0f) : 0.0f;
+            (slideBrakeDuration_ > kMinDenominatorEpsilon) ? std::clamp(slideBrakeTimer_ / slideBrakeDuration_, 0.0f, 1.0f) : 0.0f;
         const float dirX = shiftDir_.x;
-        targetSpine1 = {-0.08f * brakeRatio, dirX * 0.04f * brakeRatio, -dirX * 0.03f * brakeRatio};
-        targetSpine2 = {-0.06f * brakeRatio, dirX * 0.03f * brakeRatio, -dirX * 0.02f * brakeRatio};
-        targetNeck = {0.05f * brakeRatio, -dirX * 0.04f * brakeRatio, 0.0f};
+        targetSpine1 = {kBrakeSpine1Pitch * brakeRatio, dirX * kBrakeSpine1Yaw * brakeRatio, -dirX * kBrakeSpine1Roll * brakeRatio};
+        targetSpine2 = {kBrakeSpine2Pitch * brakeRatio, dirX * kBrakeSpine2Yaw * brakeRatio, -dirX * kBrakeSpine2Roll * brakeRatio};
+        targetNeck = {kBrakeNeckPitch * brakeRatio, -dirX * kBrakeNeckYaw * brakeRatio, 0.0f};
         hasActiveShiftBodyPose_ = true;
     }
 
-    const float lerpSpeed = isShifting ? 22.0f : 10.0f;
+    const float lerpSpeed = isShifting ? kShiftBodyPoseLerpSpeed : kBrakeBodyPoseLerpSpeed;
     const float blend = 1.0f - std::exp(-lerpSpeed * dt);
     currentSpine1Euler_ = {std::lerp(currentSpine1Euler_.x, targetSpine1.x, blend),
                            std::lerp(currentSpine1Euler_.y, targetSpine1.y, blend),
@@ -213,7 +295,7 @@ void RailShooterPlayerComponent::UpdateShiftBodyPose(float dt) {
     const float residual = std::abs(currentSpine1Euler_.x) + std::abs(currentSpine1Euler_.y) +
                            std::abs(currentSpine1Euler_.z) + std::abs(currentSpine2Euler_.x) +
                            std::abs(currentSpine2Euler_.y) + std::abs(currentSpine2Euler_.z);
-    if (!isShifting && !isBraking && residual < 0.005f) {
+    if (!isShifting && !isBraking && residual < kBodyPoseResidualThreshold) {
         ClearShiftBodyPose();
         return;
     }
@@ -236,12 +318,6 @@ void RailShooterPlayerComponent::UpdateStateTransitions(float inputLen, float cu
     PlayerFlightState nextState = currentState_;
 
     // 入力および速度に基づくステートマシン遷移判定
-    constexpr float kBoostInputThreshold = 0.8f;
-    constexpr float kBoostSpeedRatio = 0.80f;
-    constexpr float kBrakeInputMax = 0.1f;
-    constexpr float kBrakeSpeedMin = 3.0f;
-    constexpr float kCruiseSpeedMin = 0.3f;
-
     if (inputLen > kBoostInputThreshold && currentSpeed > maxSpeed_ * kBoostSpeedRatio) {
         nextState = PlayerFlightState::Boost;
     } else if (inputLen < kBrakeInputMax && currentSpeed > kBrakeSpeedMin) {
@@ -316,7 +392,6 @@ void RailShooterPlayerComponent::Update() {
         }
 
         // ゲームパッド（左スティック）の入力
-        constexpr float kAnalogStickDeadZone = 0.1f;
         float padX = input->GetLeftStickX();
         float padY = input->GetLeftStickY();
         if (std::abs(padX) > kAnalogStickDeadZone) {
@@ -335,7 +410,6 @@ void RailShooterPlayerComponent::Update() {
         len = 1.0f;
     }
 
-    constexpr float kInputThreshold = 0.1f;
     if (len > kInputThreshold) {
         lastMoveDir_ = {moveDir.x / len, moveDir.y / len, 0.0f};
     }
@@ -365,9 +439,9 @@ void RailShooterPlayerComponent::Update() {
     if (shiftTimer_ > 0.0f) {
         // 1. グラビティ・シフト滑走フェーズ：鋭い初速で空間を切り裂き、終了時に低摩擦制動余韻へ接続
         shiftTimer_ = (std::max)(0.0f, shiftTimer_ - deltaTime);
-        float duration = (std::max)(shiftDuration_, 0.001f);
+        float duration = (std::max)(shiftDuration_, kMinDenominatorEpsilon);
         float progress = 1.0f - (shiftTimer_ / duration);
-        float speedCurve = 1.0f - 0.38f * progress * progress;
+        float speedCurve = 1.0f - kShiftSpeedDecayCurve * progress * progress;
         float shiftSpeed = maxSpeed_ * shiftSpeedMultiplier_ * speedCurve;
         currentVelocity_.x = shiftDir_.x * shiftSpeed;
         currentVelocity_.y = shiftDir_.y * shiftSpeed;
@@ -384,7 +458,6 @@ void RailShooterPlayerComponent::Update() {
         currentVelocity_.y *= brakeDecay;
 
         if (len > kInputThreshold) {
-            constexpr float kBrakeSteerFactor = 0.55f;
             currentVelocity_.x += moveDir.x * acceleration_ * kBrakeSteerFactor * deltaTime;
             currentVelocity_.y += moveDir.y * acceleration_ * kBrakeSteerFactor * deltaTime;
         }
@@ -439,26 +512,21 @@ void RailShooterPlayerComponent::Update() {
     // --- 3軸姿勢制御（Pitch / Yaw / Roll）の計算 ---
     const bool isShifting = (currentState_ == PlayerFlightState::GravityShift);
     const float speedNormBase = isShifting ? (maxSpeed_ * shiftSpeedMultiplier_) : maxSpeed_;
-    const float normVx = (speedNormBase > 0.001f) ? std::clamp(currentVelocity_.x / speedNormBase, -1.0f, 1.0f) : 0.0f;
-    const float normVy = (speedNormBase > 0.001f) ? std::clamp(currentVelocity_.y / speedNormBase, -1.0f, 1.0f) : 0.0f;
+    const float normVx = (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.x / speedNormBase, -1.0f, 1.0f) : 0.0f;
+    const float normVy = (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.y / speedNormBase, -1.0f, 1.0f) : 0.0f;
 
     // 1. ロール（左右移動時の動的バンク：人型が横倒しにならない約37度以内に制限）
-    constexpr float kMaxHumanoidShiftRoll = 0.65f;
     const float effectiveMaxRoll =
         isShifting ? (std::min)(maxRollAngle_ + shiftMaxRollBonus_, kMaxHumanoidShiftRoll) : maxRollAngle_;
     float targetRoll = -normVx * effectiveMaxRoll;
     // 2. ピッチ（上下移動入力によるノーズアップ/ノーズダウン: 上昇時に体を起こす）
-    const float effectiveMaxPitch = isShifting ? (maxPitchAngle_ + 0.08f) : maxPitchAngle_;
+    const float effectiveMaxPitch = isShifting ? (maxPitchAngle_ + kShiftMaxPitchBonus) : maxPitchAngle_;
     float targetPitch = baseFlightPitch_ - normVy * effectiveMaxPitch;
 
     // 3. ヨー（左右移動時のスリップ角・首振り）
     float targetYaw = normVx * maxYawAngle_;
 
     // フレームレート非依存のLerp補間
-    constexpr float kShiftRollPitchLerpSpeed = 22.0f;
-    constexpr float kBoostRollPitchLerpSpeed = 14.0f;
-    constexpr float kNormalRollPitchLerpSpeed = 10.0f;
-    constexpr float kYawLerpSpeed = 8.0f;
     float rollPitchLerpSpeed = kNormalRollPitchLerpSpeed;
     if (isShifting) {
         rollPitchLerpSpeed = kShiftRollPitchLerpSpeed;
@@ -473,10 +541,6 @@ void RailShooterPlayerComponent::Update() {
     yawAngle_ = std::lerp(yawAngle_, targetYaw, yawLerpFactor);
 
     // --- 多軸ホバリング（リサージュ曲線による有機的な呼吸感） ---
-    constexpr float kHoverPitchFreq = 0.85f;
-    constexpr float kHoverPitchAmp = 0.02f;
-    constexpr float kHoverRollFreq = 0.65f;
-    constexpr float kHoverRollAmp = 0.025f;
     hoverTimer_ += deltaTime * hoverFrequency_;
     float hoverY = std::sin(hoverTimer_) * hoverAmplitude_;
     float hoverPitchWobble = std::sin(hoverTimer_ * kHoverPitchFreq) * kHoverPitchAmp;

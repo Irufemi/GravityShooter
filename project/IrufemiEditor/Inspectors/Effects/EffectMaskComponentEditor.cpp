@@ -1,4 +1,5 @@
 #include "Inspectors/Effects/EffectMaskComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -71,7 +72,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                                          "DepthOfField",
                                          "LightShafts"};
 
-            int type = maskComp->GetCustomEffectType();
+            int32_t type = maskComp->GetCustomEffectType();
             if (ImGui::Combo("##CustomEffectType", &type, effectTypes, IM_ARRAYSIZE(effectTypes))) {
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<int32_t>>(
                     maskComp->GetCustomEffectType(), type,
@@ -94,7 +95,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                 }
             };
 
-            if (type == static_cast<int>(PostProcessMode::Dissolve)) {
+            if (type == static_cast<int32_t>(PostProcessMode::Dissolve)) {
                 if (ImGui::ColorEdit4("Edge Color", &params.color1.x)) {
                     changed = true;
                 }
@@ -111,7 +112,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                     changed = true;
                 }
                 checkActive();
-                int noiseType = static_cast<int>(params.param3);
+                int32_t noiseType = static_cast<int32_t>(params.param3);
                 if (ImGui::Combo("Noise Type", &noiseType, "Type 0\0Type 1\0")) {
                     params.param3 = static_cast<float>(noiseType);
                     changed = true;
@@ -178,7 +179,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
             }
 
             if (changed) {
-                maskComp->GetCustomParams() = params;
+                maskComp->EditCustomParams() = params;
             }
 
             if (ImGui::IsItemDeactivatedAfterEdit() || (isDragging && !ImGui::IsAnyItemActive())) {
@@ -187,7 +188,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                         std::make_unique<ChangeValueCommand<PostProcessManager::CustomEffectParams>>(
                             startParams, maskComp->GetCustomParams(),
                             [maskComp](const PostProcessManager::CustomEffectParams& val) {
-                                maskComp->GetCustomParams() = val;
+                                maskComp->EditCustomParams() = val;
                             }));
                     isDragging = false;
                 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "RHI/DirectX12/ConstantBuffer.h"
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
@@ -102,6 +103,6 @@ private: // メンバ変数
     Irufemi::Vector2 prevRawMouseUV_{0.5f, 0.5f};       //!< 前フレームのマウスUV
     Irufemi::Vector2 smoothedVelocity_{0.0f, 0.0f};     //!< 平滑化されたマウス移動速度ベクトル
     Irufemi::Vector2 parallaxOffset_{0.0f, 0.0f};       //!< パララックスオフセット
-    int initialSnapFrames_ =
+    int32_t initialSnapFrames_ =
         5; //!< 起動直後およびシーン開始直後のワープ外力を完全に防止する初期スナップフレームカウンタ
 };

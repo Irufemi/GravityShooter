@@ -1,4 +1,5 @@
 #include "Combat/EnemyBulletComponent.h"
+#include <cstdint>
 #include "Combat/EnemyBulletManagerComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -15,7 +16,7 @@ void EnemyBulletComponent::Initialize() {
     lifeTimer_ = 0.0f;
 }
 
-void EnemyBulletComponent::Launch(const Irufemi::Vector3& direction, float speed, int damage) {
+void EnemyBulletComponent::Launch(const Irufemi::Vector3& direction, float speed, int32_t damage) {
     velocity_ = {direction.x * speed, direction.y * speed, direction.z * speed};
     damage_ = damage;
     lifeTimer_ = 0.0f;

@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #define NOMINMAX
 #include "Renderer/Camera/CameraManager.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleSystem.h"
@@ -41,7 +42,7 @@ VoxelParticleSystem::~VoxelParticleSystem() {
                 srvPool->FreeAfterFence(voxelSrvIndex_, fv);
                 srvPool->FreeAfterFence(particleUavIndex_, fv);
                 srvPool->FreeAfterFence(particleSrvIndex_, fv);
-                for (int i = 0; i < 3; ++i) {
+                for (int32_t i = 0; i < 3; ++i) {
                     srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
                 }
             }
@@ -49,7 +50,7 @@ VoxelParticleSystem::~VoxelParticleSystem() {
             dxCommon->ReleaseAfterFence(particleBuffer_);
             dxCommon->ReleaseAfterFence(cubeVertexBuffer_);
             dxCommon->ReleaseAfterFence(cubeIndexBuffer_);
-            for (int i = 0; i < 3; ++i) {
+            for (int32_t i = 0; i < 3; ++i) {
                 if (emittersMappedData_[i]) {
                     emittersBuffer_[i]->Unmap(0, nullptr);
                 }
@@ -431,7 +432,7 @@ void VoxelParticleSystem::CreateResources() {
     particleSrvDesc.Buffer.StructureByteStride = sizeof(VoxelParticle);
     device->CreateShaderResourceView(particleBuffer_.Get(), &particleSrvDesc, particleSrvHandleCPU_);
 
-    for (int i = 0; i < 3; ++i) {
+    for (int32_t i = 0; i < 3; ++i) {
         emittersBuffer_[i] = dxCommon->CreateBufferResource(sizeof(VoxelEmitter) * maxInstances_);
         emittersBuffer_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));
 

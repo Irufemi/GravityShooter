@@ -1,4 +1,5 @@
 #include "Framework/Component/Camera/CameraComponent.h"
+#include <cstdint>
 #include "Renderer/Camera/CameraManager.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -38,8 +39,8 @@ void CameraComponent::OnAwake() {
         camera_ = std::make_shared<Camera>();
 
         auto* engine = GetEngine();
-        int clientWidth = engine ? engine->GetGameResolutionWidth() : 1280;
-        int clientHeight = engine ? engine->GetGameResolutionHeight() : 720;
+        int32_t clientWidth = engine ? engine->GetGameResolutionWidth() : 1280;
+        int32_t clientHeight = engine ? engine->GetGameResolutionHeight() : 720;
         camera_->Initialize(clientWidth, clientHeight);
 
         // プロパティ値を適用（3D透視投影パラメータのみを設定し、2D正射影空間を保護）

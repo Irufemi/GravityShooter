@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 #include <cassert>
 
 namespace Irufemi {
@@ -25,7 +26,7 @@ struct Vector3 final {
      * @param index 成分のインデックス (0:x, 1:y, 2:z)
      * @return 成分への参照
      */
-    float& operator[](int index) noexcept {
+    float& operator[](int32_t index) noexcept {
         assert(index >= 0 && index < 3);
         return (&x)[index];
     }
@@ -35,7 +36,7 @@ struct Vector3 final {
      * @param index 成分のインデックス (0:x, 1:y, 2:z)
      * @return 成分の値
      */
-    float operator[](int index) const noexcept {
+    float operator[](int32_t index) const noexcept {
         assert(index >= 0 && index < 3);
         return (&x)[index];
     }

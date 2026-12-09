@@ -91,39 +91,9 @@ bool ModelBatchRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDis
     // エディタ等での簡易選択用として親のTransformにのみ当たり判定を付ける
     Irufemi::Vector3 localHalfSize = {0.5f, 0.5f, 0.5f};
 
-    Irufemi::OBB obb;
     const Irufemi::Matrix4x4& wmat = GetTransform()->GetWorldMatrix();
+    Irufemi::OBB obb = Irufemi::OBB::FromLocalBounds({0.0f, 0.0f, 0.0f}, localHalfSize, wmat);
     obb.center = GetTransform()->GetWorldPosition();
-
-    Irufemi::Vector3 xAxis = {wmat.m[0][0], wmat.m[0][1], wmat.m[0][2]};
-    Irufemi::Vector3 yAxis = {wmat.m[1][0], wmat.m[1][1], wmat.m[1][2]};
-    Irufemi::Vector3 zAxis = {wmat.m[2][0], wmat.m[2][1], wmat.m[2][2]};
-
-    float lenX = Irufemi::Math::Length(xAxis);
-    float lenY = Irufemi::Math::Length(yAxis);
-    float lenZ = Irufemi::Math::Length(zAxis);
-
-    if (lenX > 0.0001f) {
-        obb.orientations[0] = Irufemi::Math::Normalize(xAxis);
-    } else {
-        obb.orientations[0] = {1.0f, 0.0f, 0.0f};
-    }
-
-    if (lenY > 0.0001f) {
-        obb.orientations[1] = Irufemi::Math::Normalize(yAxis);
-    } else {
-        obb.orientations[1] = {0.0f, 1.0f, 0.0f};
-    }
-
-    if (lenZ > 0.0001f) {
-        obb.orientations[2] = Irufemi::Math::Normalize(zAxis);
-    } else {
-        obb.orientations[2] = {0.0f, 0.0f, 1.0f};
-    }
-
-    obb.size.x = localHalfSize.x * lenX;
-    obb.size.y = localHalfSize.y * lenY;
-    obb.size.z = localHalfSize.z * lenZ;
 
     return Irufemi::Collision::IsCollision(ray, obb, outDistance);
 }

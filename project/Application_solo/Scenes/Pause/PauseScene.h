@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Scene/BaseScene.h"
+#include <cstdint>
 #include "Framework/UI/UINavigationController.h"
 #include "Core/Math/Vector2.h"
 #include "Scenes/Common/ModalTransitionHelper.h"
@@ -69,7 +70,7 @@ private:
     void UpdateInput(float deltaTime);
     void UpdateSelectionVisuals(float deltaTime);
     void ExecuteAction(MenuItem item);
-    void ExecuteAction(int index);
+    void ExecuteAction(int32_t index);
     void SetUIVisible(bool visible);
 
     /**
@@ -79,7 +80,7 @@ private:
      * @param[in] cursorPos 判定するカーソル座標
      * @return 領域内にある場合は true
      */
-    bool IsCursorOverItem(int index, const Irufemi::Vector2& cursorPos) const;
+    bool IsCursorOverItem(int32_t index, const Irufemi::Vector2& cursorPos) const;
 
     bool isSuspended_ = false;
 
@@ -94,9 +95,9 @@ private:
     };
 
     std::vector<ItemData> menuItems_;
-    int selectedIndex_ = 0;
-    int lastHoveredIndex_ = -1;
-    int pressedItemIndex_ = -1;
+    int32_t selectedIndex_ = 0;
+    int32_t lastHoveredIndex_ = -1;
+    int32_t pressedItemIndex_ = -1;
     Irufemi::UINavigationController nav_;
 
     float openCooldownTimer_ = 0.2f;

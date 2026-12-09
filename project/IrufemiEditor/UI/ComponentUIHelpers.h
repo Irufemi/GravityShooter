@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #ifdef EditorMode
 #include <memory>
@@ -89,7 +90,7 @@ void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const 
         }));
 }
 
-template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int> = 0>
+template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int32_t> = 0>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, Func&& setter) {
     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, std::forward<Func>(setter)));
 }
@@ -127,7 +128,7 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
     if (BeginPropertyTable("ColliderProperties")) {
         // Collider Type Switcher
         ColliderComponent::ColliderType currentType = comp->GetColliderType();
-        int currentIdx = 0;
+        int32_t currentIdx = 0;
         if (currentType == ColliderComponent::ColliderType::AABB) {
             currentIdx = 0;
         } else if (currentType == ColliderComponent::ColliderType::Sphere) {
@@ -141,7 +142,7 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
         DrawPropertyLabel("Collider Type");
         ImGui::TableSetColumnIndex(1);
         ImGui::PushItemWidth(-1);
-        int selectedIdx = currentIdx;
+        int32_t selectedIdx = currentIdx;
         if (ImGui::Combo("##ColliderType", &selectedIdx, typeNames, IM_ARRAYSIZE(typeNames))) {
             if (selectedIdx != currentIdx) {
                 ColliderComponent::ColliderType newType = ColliderComponent::ColliderType::Sphere;

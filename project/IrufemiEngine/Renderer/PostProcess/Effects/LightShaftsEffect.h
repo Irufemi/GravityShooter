@@ -43,7 +43,7 @@ public:
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
-    LightShaftsParams& GetParams() {
+    LightShaftsParams& EditParams() {
         return params_;
     }
     const LightShaftsParams& GetParams() const {

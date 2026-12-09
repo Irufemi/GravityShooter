@@ -40,26 +40,17 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
 
-    ID3D12PipelineState* psoH = (mode_ == PostProcessManager::Mode::Smoothing) ? manager->smoothingBlurPSO_.Get()
-                                                                               : manager->gaussianBlurPSO_.Get();
-    ID3D12PipelineState* psoV = nullptr;
-    if (mode_ == PostProcessManager::Mode::Smoothing) {
-        psoV = writeToScreen ? manager->finalSmoothingBlurPSO_.Get() : manager->smoothingBlurPSO_.Get();
-    } else {
-        psoV = writeToScreen ? manager->finalGaussianBlurPSO_.Get() : manager->gaussianBlurPSO_.Get();
-    }
+    ID3D12PipelineState* psoH = (mode_ == PostProcessManager::Mode::Smoothing) ? manager->GetSmoothingBlurPSO(false)
+                                                                               : manager->GetGaussianBlurPSO(false);
+    ID3D12PipelineState* psoV = (mode_ == PostProcessManager::Mode::Smoothing)
+                                    ? manager->GetSmoothingBlurPSO(writeToScreen)
+                                    : manager->GetGaussianBlurPSO(writeToScreen);
 
     // 1. Horizontal Blur Pass
     if (mode_ == PostProcessManager::Mode::Smoothing) {
-        manager->smoothingParams_.direction = {1.0f, 0.0f};
-        if (manager->mappedSmoothing_) {
-            *(manager->mappedSmoothing_) = manager->smoothingParams_;
-        }
+        manager->UpdateSmoothingDirection({1.0f, 0.0f});
     } else {
-        manager->gaussianParams_.direction = {1.0f, 0.0f};
-        if (manager->mappedGaussian_) {
-            *(manager->mappedGaussian_) = manager->gaussianParams_;
-        }
+        manager->UpdateGaussianDirection({1.0f, 0.0f});
     }
     manager->DrawSinglePass(commandList, mode_, currentSource, blurH->GetRtvHandle(), false, psoH);
 
@@ -68,15 +59,9 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
 
     // 2. Vertical Blur Pass
     if (mode_ == PostProcessManager::Mode::Smoothing) {
-        manager->smoothingParams_.direction = {0.0f, 1.0f};
-        if (manager->mappedSmoothing_) {
-            *(manager->mappedSmoothing_) = manager->smoothingParams_;
-        }
+        manager->UpdateSmoothingDirection({0.0f, 1.0f});
     } else {
-        manager->gaussianParams_.direction = {0.0f, 1.0f};
-        if (manager->mappedGaussian_) {
-            *(manager->mappedGaussian_) = manager->gaussianParams_;
-        }
+        manager->UpdateGaussianDirection({0.0f, 1.0f});
     }
 
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
@@ -118,19 +103,13 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
             }
 
             ID3D12PipelineState* psoH = (mode_ == PostProcessManager::Mode::Smoothing)
-                                            ? manager->smoothingBlurPSO_.Get()
-                                            : manager->gaussianBlurPSO_.Get();
+                                            ? manager->GetSmoothingBlurPSO(false)
+                                            : manager->GetGaussianBlurPSO(false);
 
             if (mode_ == PostProcessManager::Mode::Smoothing) {
-                manager->smoothingParams_.direction = {1.0f, 0.0f};
-                if (manager->mappedSmoothing_) {
-                    *(manager->mappedSmoothing_) = manager->smoothingParams_;
-                }
+                manager->UpdateSmoothingDirection({1.0f, 0.0f});
             } else {
-                manager->gaussianParams_.direction = {1.0f, 0.0f};
-                if (manager->mappedGaussian_) {
-                    *(manager->mappedGaussian_) = manager->gaussianParams_;
-                }
+                manager->UpdateGaussianDirection({1.0f, 0.0f});
             }
             manager->DrawSinglePass(cmdList, mode_, inputTex, blurIntermediateTex->GetRtvHandle(), false, psoH);
         });
@@ -166,23 +145,14 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
                 targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
             }
 
-            ID3D12PipelineState* psoV = nullptr;
-            if (mode_ == PostProcessManager::Mode::Smoothing) {
-                psoV = writeToScreen ? manager->finalSmoothingBlurPSO_.Get() : manager->smoothingBlurPSO_.Get();
-            } else {
-                psoV = writeToScreen ? manager->finalGaussianBlurPSO_.Get() : manager->gaussianBlurPSO_.Get();
-            }
+            ID3D12PipelineState* psoV = (mode_ == PostProcessManager::Mode::Smoothing)
+                                            ? manager->GetSmoothingBlurPSO(writeToScreen)
+                                            : manager->GetGaussianBlurPSO(writeToScreen);
 
             if (mode_ == PostProcessManager::Mode::Smoothing) {
-                manager->smoothingParams_.direction = {0.0f, 1.0f};
-                if (manager->mappedSmoothing_) {
-                    *(manager->mappedSmoothing_) = manager->smoothingParams_;
-                }
+                manager->UpdateSmoothingDirection({0.0f, 1.0f});
             } else {
-                manager->gaussianParams_.direction = {0.0f, 1.0f};
-                if (manager->mappedGaussian_) {
-                    *(manager->mappedGaussian_) = manager->gaussianParams_;
-                }
+                manager->UpdateGaussianDirection({0.0f, 1.0f});
             }
 
             cmdList->OMSetRenderTargets(1, &targetRtv, false, nullptr);

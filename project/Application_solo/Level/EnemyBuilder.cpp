@@ -1,4 +1,5 @@
 #include "Level/EnemyBuilder.h"
+#include <cstdint>
 #include "Combat/EnemySpawnerComponent.h"
 #include "RailMechanics/RailShooterEnemyComponent.h"
 #include "Framework/GameObject/GameObject.h"
@@ -40,7 +41,7 @@ EnemyBuilder& EnemyBuilder::WithBehaviorType(EnemyBehaviorType type) {
     return *this;
 }
 
-EnemyBuilder& EnemyBuilder::WithShield(int count, float radius) {
+EnemyBuilder& EnemyBuilder::WithShield(int32_t count, float radius) {
     shieldCount_ = count;
     shieldRadius_ = radius;
     return *this;

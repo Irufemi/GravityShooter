@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <cstdint>
 #include <unordered_map>
 #include <variant>
 #include <functional>
@@ -36,7 +37,7 @@ enum class ComponentPropertyType {
  * @brief コンポーネントプロパティの型安全なデータポインタ保持用バリアント
  */
 using ComponentPropertyData =
-    std::variant<std::monostate, float*, int*, bool*, std::string*, uint64_t*, Irufemi::Vector2*, Irufemi::Vector3*,
+    std::variant<std::monostate, float*, int32_t*, bool*, std::string*, uint64_t*, Irufemi::Vector2*, Irufemi::Vector3*,
                  Irufemi::Vector4*, std::vector<Irufemi::Vector3>*>;
 
 struct ComponentProperty {
@@ -291,14 +292,14 @@ public:
     /**
      * @brief RegisterProperty を実行する。
      */
-    ComponentProperty& RegisterProperty(const std::string& name, int* ptr) {
+    ComponentProperty& RegisterProperty(const std::string& name, int32_t* ptr) {
         properties_.push_back({name, ComponentPropertyType::Int, ptr, 0.0f, 0.0f, {}, "", *ptr});
         return properties_.back();
     }
     /**
      * @brief RegisterPropertyRange を実行する。
      */
-    ComponentProperty& RegisterPropertyRange(const std::string& name, int* ptr, int min, int max) {
+    ComponentProperty& RegisterPropertyRange(const std::string& name, int32_t* ptr, int32_t min, int32_t max) {
         properties_.push_back(
             {name, ComponentPropertyType::Int, ptr, static_cast<float>(min), static_cast<float>(max), {}, "", *ptr});
         return properties_.back();
@@ -306,7 +307,7 @@ public:
     /**
      * @brief RegisterEnum を実行する。
      */
-    ComponentProperty& RegisterEnum(const std::string& name, int* ptr, const std::vector<std::string>& enumNames) {
+    ComponentProperty& RegisterEnum(const std::string& name, int32_t* ptr, const std::vector<std::string>& enumNames) {
         properties_.push_back({name, ComponentPropertyType::Enum, ptr, 0.0f, 0.0f, enumNames, "", *ptr});
         return properties_.back();
     }
@@ -396,7 +397,7 @@ public:
                         if (ptr) {
                             j[prop.name] = *ptr;
                         }
-                    } else if constexpr (std::is_same_v<T, int*>) {
+                    } else if constexpr (std::is_same_v<T, int32_t*>) {
                         if (ptr) {
                             j[prop.name] = *ptr;
                         }
@@ -454,9 +455,9 @@ public:
                         if (ptr) {
                             *ptr = j[prop.name].get<float>();
                         }
-                    } else if constexpr (std::is_same_v<T, int*>) {
+                    } else if constexpr (std::is_same_v<T, int32_t*>) {
                         if (ptr) {
-                            *ptr = j[prop.name].get<int>();
+                            *ptr = j[prop.name].get<int32_t>();
                         }
                     } else if constexpr (std::is_same_v<T, bool*>) {
                         if (ptr) {

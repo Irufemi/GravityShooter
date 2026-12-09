@@ -83,7 +83,7 @@ public:
     const Irufemi::Transform& GetTransform() const {
         return transform_;
     }
-    Irufemi::Transform& GetTransform() {
+    Irufemi::Transform& EditTransform() {
         return transform_;
     }
     void SetTransform(const Irufemi::Transform& transform) {
@@ -93,7 +93,7 @@ public:
     const Irufemi::Transform& GetUVTransform() const {
         return uvTransform_;
     }
-    Irufemi::Transform& GetUVTransform() {
+    Irufemi::Transform& EditUVTransform() {
         return uvTransform_;
     }
     void SetUVTransform(const Irufemi::Transform& uvTransform) {
@@ -103,7 +103,7 @@ public:
     const Irufemi::TransformationMatrix& GetTransformationMatrix() const {
         return transformationMatrix_;
     }
-    Irufemi::TransformationMatrix& GetTransformationMatrix() {
+    Irufemi::TransformationMatrix& EditTransformationMatrix() {
         return transformationMatrix_;
     }
 
@@ -131,7 +131,7 @@ public:
     }
 
     // --- 頂点・インデックス配列アクセサ ---
-    std::vector<Irufemi::VertexData>& GetVertexDataList() {
+    std::vector<Irufemi::VertexData>& EditVertexDataList() {
         return vertexDataList_;
     }
     const std::vector<Irufemi::VertexData>& GetVertexDataList() const {
@@ -141,7 +141,7 @@ public:
         return vertexData_;
     }
 
-    std::vector<uint32_t>& GetIndexDataList() {
+    std::vector<uint32_t>& EditIndexDataList() {
         return indexDataList_;
     }
     const std::vector<uint32_t>& GetIndexDataList() const {

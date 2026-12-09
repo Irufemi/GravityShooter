@@ -1,4 +1,5 @@
 #include "Scenes/Title/TitleSceneDirectorComponent.h"
+#include <cstdint>
 #include "Scenes/Title/State/ITitleLaunchState.h"
 #include "Scenes/Title/State/TitleLaunchStateCharge.h"
 #include "Scenes/Title/State/TitleLaunchStateAccelerate.h"
@@ -50,7 +51,7 @@ constexpr float kInitialThrusterScaleZ = 0.85f;
 // -------------------------------------------------------------------------
 constexpr const char* kAsteroidModelPath = "resources/model/Debris/Generic/Debris_Generic.obj";
 constexpr uint32_t kAsteroidRngSeed = 1337u;
-constexpr int kAsteroidCount = 42;
+constexpr int32_t kAsteroidCount = 42;
 constexpr float kAsteroidDistZMin = 28.0f;
 constexpr float kAsteroidDistZMax = 215.0f;
 constexpr float kAsteroidZStart = 12.0f;
@@ -143,7 +144,7 @@ constexpr float kBreakVignetteEnd = 0.52f;
 constexpr float kBreakBlurEnd = 0.032f;
 constexpr float kBreakChromaEnd = 0.014f;
 constexpr float kLaunchVignetteSoftness = 0.45f;
-constexpr int kLaunchRadialBlurSamples = 24;
+constexpr int32_t kLaunchRadialBlurSamples = 24;
 
 constexpr float kInitialBestClipZ = 9999.0f;
 constexpr float kMinFrontDebrisClipZ = 0.05f;
@@ -374,7 +375,7 @@ void TitleSceneDirectorComponent::SpawnAsteroidBelt() {
 
     asteroidInstances_.reserve(kAsteroidCount);
 
-    for (int i = 0; i < kAsteroidCount; ++i) {
+    for (int32_t i = 0; i < kAsteroidCount; ++i) {
         // Z座標を奥へ均等かつ自然に分散
         float progress = static_cast<float>(i) / static_cast<float>(kAsteroidCount);
         float z = std::lerp(kAsteroidZStart, kAsteroidZEnd, progress) +
@@ -1011,19 +1012,19 @@ void TitleSceneDirectorComponent::UpdateLaunchPostProcess(float deltaTime) {
 
     // --- 各ポストプロセスパラメータの安全な適用 ---
     // 1. トンネル視野狭窄 (Vignette): 深遠な重力シアンブラックで外周を包み込み、中央の特異点へ視線を誘導
-    auto& vig = ppm->GetVignetteParams();
+    auto& vig = ppm->EditVignetteParams();
     vig.color = kSingularityFadeColor;
     vig.radius = targetVignetteRadius;
     vig.softness = kLaunchVignetteSoftness;
 
     // 2. 特異点ラジアルブラー (RadialBlur): 特異点に向けて周辺星雲を吸い込み歪曲
-    auto& rb = ppm->GetRadialBlurParams();
+    auto& rb = ppm->EditRadialBlurParams();
     rb.center = kSingularityCenter;
     rb.blurWidth = targetBlurWidth;
     rb.numSamples = kLaunchRadialBlurSamples;
 
     // 3. 光学的赤方偏移 (ChromaticAberration): 超光速突破に伴う繊細な波長ズレ
-    auto& ca = ppm->GetChromaticAberrationParams();
+    auto& ca = ppm->EditChromaticAberrationParams();
     ca.intensity = targetChroma;
 }
 
@@ -1041,11 +1042,11 @@ void TitleSceneDirectorComponent::CleanupLaunchPostProcess() {
                 ppm->RemoveActiveMode(PostProcessMode::ChromaticAberration);
 
                 // パラメータを安全にデフォルト初期化
-                auto& rb = ppm->GetRadialBlurParams();
+                auto& rb = ppm->EditRadialBlurParams();
                 rb.blurWidth = 0.0f;
-                auto& vig = ppm->GetVignetteParams();
+                auto& vig = ppm->EditVignetteParams();
                 vig.radius = 1.0f;
-                auto& ca = ppm->GetChromaticAberrationParams();
+                auto& ca = ppm->EditChromaticAberrationParams();
                 ca.intensity = 0.0f;
             }
         }

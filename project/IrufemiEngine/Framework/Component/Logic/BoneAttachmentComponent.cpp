@@ -1,4 +1,5 @@
 #include "Framework/Component/Logic/BoneAttachmentComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/TransformComponent.h"
@@ -60,7 +61,7 @@ void BoneAttachmentComponent::Update() {
     // O(1) で即座にボーン姿勢を取得して同期
     if (cachedRenderer_ && cachedRenderer_->GetRawObject() && cachedBoneIndex_ >= 0) {
         const SkeletonPose* pose = cachedRenderer_->GetRawObject()->GetInternalSkeletonPose();
-        if (pose && cachedBoneIndex_ < static_cast<int>(pose->jointPoses.size())) {
+        if (pose && cachedBoneIndex_ < static_cast<int32_t>(pose->jointPoses.size())) {
             // ローカルのボーン行列を取得
             Irufemi::Matrix4x4 localMat = pose->jointPoses[cachedBoneIndex_].skeletonSpaceMatrix;
 

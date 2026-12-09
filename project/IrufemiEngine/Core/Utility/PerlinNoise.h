@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <cstdint>
 
 namespace Irufemi {
 
@@ -26,11 +27,11 @@ public:
     float Noise3D(float x, float y, float z) const;
 
 private:
-    std::vector<int> p;
+    std::vector<int32_t> p;
 
     float Fade(float t) const;
     float Lerp(float t, float a, float b) const;
-    float Grad(int hash, float x, float y, float z) const;
+    float Grad(int32_t hash, float x, float y, float z) const;
 };
 
 } // namespace Irufemi

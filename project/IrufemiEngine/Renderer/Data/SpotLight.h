@@ -26,8 +26,8 @@ struct SpotLight {
     //!< 有効フラグ
     int32_t isActive;
 
-private:
-    float padding[4]; // 16byteアラインメント用 (合計80バイト)
+    //!< 16byteアラインメント用パディング (合計80バイト)
+    float padding[4] = {};
 };
 
 static_assert(sizeof(SpotLight) == 80, "SpotLight size mismatch with HLSL");

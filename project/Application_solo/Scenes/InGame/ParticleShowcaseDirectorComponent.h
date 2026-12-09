@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -113,7 +114,7 @@ public:
     /**
      * @brief 指定個数に達するまでガレキを引き寄せる
      */
-    void PullDebrisToCount(int desiredCount);
+    void PullDebrisToCount(int32_t desiredCount);
 
     /**
      * @brief 管理中のデモ敵がすべて撃破されたかを判定する

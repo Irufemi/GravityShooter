@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <string>
 #include <memory>
 #include "Renderer/Object/Particle/ParticleObject.h"
@@ -105,7 +106,7 @@ public:
     /**
      * @brief EmitBurst を実行する。
      */
-    void EmitBurst(int count);
+    void EmitBurst(int32_t count);
 
     // エディタや他スクリプトから実体へアクセスするためのゲッター
     /**

@@ -1,4 +1,5 @@
 #include "Core/EditorManager.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include "Core/System/IrufemiEngine.h"
@@ -388,8 +389,8 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
     // シーン内 GameObject ではなく純粋なカメラとして登録することで、Update ループによる強制上書きを防ぎ、
     // OrbitCameraController による自由な視点操作（回転・パン・ドリー）を可能にする
     stageCamera_ = std::make_shared<Camera>();
-    int clientWidth = engine_->GetGameResolutionWidth();
-    int clientHeight = engine_->GetGameResolutionHeight();
+    int32_t clientWidth = engine_->GetGameResolutionWidth();
+    int32_t clientHeight = engine_->GetGameResolutionHeight();
     stageCamera_->Initialize(clientWidth > 0 ? clientWidth : 1280, clientHeight > 0 ? clientHeight : 720);
     stageCamera_->SetNearZ(0.1f);
     stageCamera_->SetFarZ(1000.0f);

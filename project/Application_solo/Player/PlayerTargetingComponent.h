@@ -71,7 +71,7 @@ public:
     std::shared_ptr<Irufemi::GameObject> PopTarget();
 
     void SetMaxLockonCount(size_t count) {
-        maxLockonCount_ = static_cast<int>(count);
+        maxLockonCount_ = static_cast<int32_t>(count);
     }
 
     /**
@@ -137,7 +137,7 @@ public:
 
 private:
     bool isEnabled_ = true;
-    int maxLockonCount_ = 1;
+    int32_t maxLockonCount_ = 1;
     std::deque<std::shared_ptr<Irufemi::GameObject>> queuedTargets_;
     std::shared_ptr<Irufemi::GameObject> hoverTarget_ = nullptr;
 

@@ -1,10 +1,12 @@
 #include "Renderer/Pipeline/RenderGraph/MainTransparentPass.h"
+#include <cstdint>
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/Fluid/FluidSimulation2D.h"
 #include "RHI/DirectX12/ShadowMap.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
+#include "Renderer/Pipeline/RenderGraph/RenderPassUtils.h"
 #include "RHI/DirectX12/RootSignatureConfig.h"
 #include "RHI/DirectX12/DirectXUtils.h"
 #include "Renderer/Data/RenderContext.h"
@@ -53,7 +55,7 @@ void MainTransparentPass::Setup(RenderGraphBuilder& builder, const Irufemi::Rend
         // 半透明・水面膜等で参照される流体テクスチャをピクセルシェーダー読み取り状態として自動要求
         // Ping-Pong 実行後の面切替に依らず常に SRV 状態を保証するため両面を要求する
         if (auto fluid = engine->GetFluidSimulation()) {
-            for (int i = 0; i < 2; ++i) {
+            for (int32_t i = 0; i < 2; ++i) {
                 if (auto* vel = fluid->GetVelocityResource(i)) {
                     builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
                 }
@@ -91,66 +93,25 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
     cmdList->OMSetRenderTargets(2, rtvHandles, false, &readOnlyDsvHandle);
     cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::DepthMap), dxCommon->GetDepthSRVGPUHandle());
 
-    Irufemi::BlendMode currentBlend = Irufemi::BlendMode::kBlendModeNormal;
-    PSOManager::DepthWrite currentDepth = PSOManager::DepthWrite::Enable;
-    PSOManager::CullMode currentCull = PSOManager::CullMode::Back;
-    ID3D12PipelineState* currentCustomPSO = nullptr;
-    D3D12_GPU_VIRTUAL_ADDRESS currentCustomCBV = 0;
-    bool psoApplied = false;
-    bool first = true;
-
-    auto ResetPSOState = [&]() {
-        currentBlend = Irufemi::BlendMode::kBlendModeNormal;
-        currentDepth = PSOManager::DepthWrite::Enable;
-        currentCull = PSOManager::CullMode::Back;
-        currentCustomPSO = nullptr;
-        currentCustomCBV = 0;
-        psoApplied = false;
-        first = true;
-    };
+    RenderStateTracker tracker;
 
     auto ApplyAndDrawPacket = [&](const auto& p, auto drawFunc, bool isParticle, bool isLine, bool isDebugPrimitive,
                                   bool isGPUParticle = false) {
-        bool stateChanged =
-            first || p.blendMode != currentBlend || p.depthWrite != currentDepth || p.cullMode != currentCull;
-        bool psoChanged = (p.customPSO != currentCustomPSO);
-
-        if (stateChanged || psoChanged || !psoApplied) {
-            engine->SetBlend(p.blendMode);
-            engine->SetDepthWrite(p.depthWrite);
-            engine->SetCull(p.cullMode);
-
-            if (p.customPSO) {
-                drawManager->BindPSO(p.customPSO);
+        auto applyDefault = [&]() {
+            if (isParticle) {
+                engine->ApplyPSO("Particle");
+            } else if (isLine) {
+                engine->ApplyPSO("LineBatch");
+            } else if (isDebugPrimitive) {
+                engine->ApplyPSO("DebugPrimitive");
+            } else if (isGPUParticle) {
+                engine->ApplyPSO("GpuParticle");
             } else {
-                if (isParticle) {
-                    engine->ApplyPSO("Particle");
-                } else if (isLine) {
-                    engine->ApplyPSO("LineBatch");
-                } else if (isDebugPrimitive) {
-                    engine->ApplyPSO("DebugPrimitive");
-                } else if (isGPUParticle) {
-                    engine->ApplyPSO("GpuParticle");
-                } else {
-                    engine->ApplyPSO("Object3D");
-                }
+                engine->ApplyPSO("Object3D");
             }
-
-            currentBlend = p.blendMode;
-            currentDepth = p.depthWrite;
-            currentCull = p.cullMode;
-            currentCustomPSO = p.customPSO;
-            currentCustomCBV = 0; // Force re-bind
-            psoApplied = true;
-            first = false;
-        }
-
-        if (p.customCBVAddress != 0 && p.customCBVAddress != currentCustomCBV) {
-            engine->BindCustomConstantBuffer(p.customCBVAddress);
-            currentCustomCBV = p.customCBVAddress;
-        }
-
-        drawFunc(p);
+        };
+        tracker.ApplyAndDraw(
+            engine, p, applyDefault, [&](ID3D12PipelineState* pso) { drawManager->BindPSO(pso); }, drawFunc);
     };
 
     auto DrawWithPSO = [&](const auto& queue, auto drawFunc, bool isParticle = false, bool isLine = false,
@@ -158,7 +119,7 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
         if (queue.empty()) {
             return;
         }
-        ResetPSOState();
+        tracker.Reset();
         for (const auto& p : queue) {
             ApplyAndDrawPacket(p, drawFunc, isParticle, isLine, isDebugPrimitive, isGPUParticle);
         }
@@ -169,7 +130,7 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
         if (sortKeys.empty()) {
             return;
         }
-        ResetPSOState();
+        tracker.Reset();
         for (const auto& key : sortKeys) {
             ApplyAndDrawPacket(queue[key.packetIndex], drawFunc, isParticle, isLine, isDebugPrimitive);
         }

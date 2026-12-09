@@ -1,5 +1,6 @@
 #pragma once
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Core/Utility/Log.h"
 #include <iostream>
 #include <d3d12.h>
@@ -12,7 +13,7 @@ namespace Irufemi {
 /**
  * @brief CheckHResult を実行する。
  */
-inline void CheckHResult(HRESULT hr, const char* msg, const char* file, int line) {
+inline void CheckHResult(HRESULT hr, const char* msg, const char* file, int32_t line) {
     if (FAILED(hr)) {
         std::string errorMsg = std::string("DirectX Error! [") + msg + "]\n";
         errorMsg += "File: " + std::string(file) + "\n";

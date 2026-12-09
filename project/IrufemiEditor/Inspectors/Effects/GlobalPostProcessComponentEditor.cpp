@@ -1,4 +1,5 @@
 #include "GlobalPostProcessComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include "Framework/Component/Effect/GlobalPostProcessComponent.h"
@@ -108,7 +109,7 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
     }
 
     const auto& overrides = pp->GetOverrides();
-    int indexToRemove = -1;
+    int32_t indexToRemove = -1;
 
     for (size_t i = 0; i < overrides.size(); ++i) {
         auto& setting = overrides[i];
@@ -134,7 +135,7 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
         // ゴミ箱アイコン（削除ボタン）をヘッダーの右端に配置
         ImGui::SameLine(ImGui::GetWindowWidth() - 40.0f);
         if (ImGui::Button((ICON_FA_TRASH_CAN "##remove_" + std::to_string(i)).c_str())) {
-            indexToRemove = static_cast<int>(i);
+            indexToRemove = static_cast<int32_t>(i);
         }
 
         if (open) {
@@ -194,7 +195,7 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
 
     // エフェクト追加用のドロップダウン
     const char* effects[] = {"Bloom", "Color Grading", "Vignette", "Outline", "BandeDessineeOutline"};
-    static int selectedEffect = 0;
+    static int32_t selectedEffect = 0;
 
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 100.0f);
     ImGui::Combo("##AddEffectCombo", &selectedEffect, effects, IM_ARRAYSIZE(effects));

@@ -31,6 +31,33 @@
 
 using namespace Irufemi;
 
+namespace {
+// 初回シールド敵遭遇スポットライト演出パラメータ
+const Irufemi::Vector4 kShieldHintOverlayColor = {0.02f, 0.04f, 0.08f, 0.56f};
+const Irufemi::Vector4 kShieldHintPrimaryRingColor = {1.00f, 0.25f, 0.85f, 1.00f};
+const Irufemi::Vector4 kShieldHintSecondaryRingColor = {0.25f, 0.85f, 1.00f, 0.45f};
+constexpr float kShieldHintPrimaryRadiusPx = 62.0f;
+constexpr float kShieldHintSecondaryRadiusPx = 92.0f;
+constexpr float kShieldHintFocusFadeInSec = 0.20f;
+constexpr float kShieldHintFocusFadeOutSec = 0.22f;
+constexpr float kShieldHintAlertVolume = 0.85f;
+constexpr float kShieldHintAlertPitch = 1.1f;
+constexpr float kShieldHintDecideVolume = 0.75f;
+constexpr float kShieldHintDecidePitch = 1.1f;
+
+// ボス逃げ切り警告・敗北演出パラメータ
+const Irufemi::Vector4 kWarning30SecBannerColor = {1.0f, 0.45f, 0.15f, 1.0f};
+constexpr float kWarning30SecBannerDurationSec = 3.0f;
+const Irufemi::Vector4 kWarning10SecBannerColor = {1.0f, 0.15f, 0.15f, 1.0f};
+constexpr float kWarning10SecBannerDurationSec = 2.8f;
+const Irufemi::Vector4 kBossEscapedBannerColor = {1.0f, 0.15f, 0.2f, 1.0f};
+constexpr float kBossEscapedBannerDurationSec = 2.2f;
+constexpr float kBossEscapedBgmFadeSec = 0.40f;
+
+// プレイヤー死亡時BGMフェード時間 (秒)
+constexpr float kPlayerDiedBgmFadeSec = 0.20f;
+} // namespace
+
 GameLoopManagerComponent::~GameLoopManagerComponent() {
     if (isShieldHintPaused_) {
         if (auto engine = GetEngine()) {
@@ -186,10 +213,11 @@ void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
     // Multi-Spot SDF 階層ハイライト:
     // Primary（各シールド）を鮮明なマゼンタ脈動リングで個別強調、Secondary（敵本体）を控えめシアン枠で文脈表示
     if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
-        spotlight->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.56f});
-        spotlight->SetRingColor({1.00f, 0.25f, 0.85f, 1.00f});
-        spotlight->SetSecondaryRingColor({0.25f, 0.85f, 1.00f, 0.45f});
-        spotlight->FocusMultipleWorldObjects(shieldObjs, 62.0f, enemyObj, 92.0f, 0.20f);
+        spotlight->SetOverlayColor(kShieldHintOverlayColor);
+        spotlight->SetRingColor(kShieldHintPrimaryRingColor);
+        spotlight->SetSecondaryRingColor(kShieldHintSecondaryRingColor);
+        spotlight->FocusMultipleWorldObjects(shieldObjs, kShieldHintPrimaryRadiusPx, enemyObj,
+                                             kShieldHintSecondaryRadiusPx, kShieldHintFocusFadeInSec);
     }
     if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
         hud->SetSkipHintVisible(false);
@@ -199,7 +227,7 @@ void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
                          L"シールド展開中は本体防御 — 瓦礫投擲で破壊、または [E / LT] で強奪せよ",
                          L"SHIELD DETECTED // 強奪すれば自機の弾として即座に撃ち返せる");
     }
-    SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.1f);
+    SoundHelper::Play(GameSE::FcsOnline, kShieldHintAlertVolume, kShieldHintAlertPitch);
 }
 
 void GameLoopManagerComponent::Update() {
@@ -240,7 +268,7 @@ void GameLoopManagerComponent::Update() {
                                 isShieldHintPaused_ = false;
                                 engine->SetTimeScale(1.0f);
                                 if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
-                                    spotlight->ClearFocus(0.22f);
+                                    spotlight->ClearFocus(kShieldHintFocusFadeOutSec);
                                 }
                                 if (auto hud = TutorialHUDComponent::GetOrCreate(scene)) {
                                     hud->SetPromptBlink(false);
@@ -253,7 +281,8 @@ void GameLoopManagerComponent::Update() {
                                         }
                                     }
                                 } else {
-                                    SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                                    SoundHelper::Play(GameSE::MenuDecide, kShieldHintDecideVolume,
+                                                      kShieldHintDecidePitch);
                                 }
                             }
                         }
@@ -333,7 +362,7 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
         hasWarned30Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
             scoreMgr->TriggerCenterBanner(L"WARNING // TARGET ESCAPING", L"30 SECONDS LEFT — DESTROY IT NOW!",
-                                          {1.0f, 0.45f, 0.15f, 1.0f}, 3.0f);
+                                          kWarning30SecBannerColor, kWarning30SecBannerDurationSec);
         }
     }
 
@@ -341,7 +370,7 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
         hasWarned10Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
             scoreMgr->TriggerCenterBanner(L"CRITICAL // FINAL 10 SECONDS!", L"TARGET APPROACHING ESCAPE BOUNDARY!",
-                                          {1.0f, 0.15f, 0.15f, 1.0f}, 2.8f);
+                                          kWarning10SecBannerColor, kWarning10SecBannerDurationSec);
         }
     }
 
@@ -361,7 +390,7 @@ void GameLoopManagerComponent::OnBossEscaped() {
 
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
         scoreMgr->TriggerCenterBanner(L"MISSION FAILED // TARGET ESCAPED", L"GRAVITY SINGULARITY LOST...",
-                                      {1.0f, 0.15f, 0.2f, 1.0f}, 2.2f);
+                                      kBossEscapedBannerColor, kBossEscapedBannerDurationSec);
     }
 
     if (auto player = playerObj_.lock()) {
@@ -373,7 +402,7 @@ void GameLoopManagerComponent::OnBossEscaped() {
     if (auto engine = GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             SoundHelper::Play(GameSE::ResultImpact);
-            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.40f);
+            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, kBossEscapedBgmFadeSec);
         }
         engine->SetTimeScale(timeScaleAtResult_);
     }
@@ -409,7 +438,7 @@ void GameLoopManagerComponent::OnPlayerDied() {
         if (auto am = engine->GetAudioManager()) {
             SoundHelper::Play(GameSE::ResultImpact);
             // 死亡の瞬間、BGMを急消音（0.20秒フェード）して爆発前の真空の静寂を際立たせる
-            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, 0.20f);
+            am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, kPlayerDiedBgmFadeSec);
         }
         engine->SetTimeScale(timeScaleAtResult_);
     }

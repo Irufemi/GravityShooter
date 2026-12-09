@@ -1,4 +1,5 @@
 #include "Core/Profiler/CpuProfiler.h"
+#include <cstdint>
 #include "Core/Utility/FileSystem.h"
 #include "Core/Utility/Log.h"
 
@@ -45,7 +46,7 @@ struct CpuProfiler::ThreadLocalBuffer {
 };
 
 namespace {
-CpuProfiler::ThreadLocalBuffer& GetThreadLocalBuffer() {
+CpuProfiler::ThreadLocalBuffer& AcquireThreadLocalBuffer() {
     thread_local CpuProfiler::ThreadLocalBuffer buffer;
     return buffer;
 }
@@ -202,7 +203,7 @@ void CpuProfiler::RecordEvent(ProfileEvent&& ev) {
     }
 
     const uint64_t currentGen = sessionGeneration_.load(std::memory_order_relaxed);
-    auto& buf = GetThreadLocalBuffer();
+    auto& buf = AcquireThreadLocalBuffer();
 
     std::lock_guard<std::mutex> lock(buf.mutex);
     if (buf.lastGeneration != currentGen) {
@@ -389,7 +390,7 @@ std::string CpuProfiler::EscapeJsonString(const std::string& src) {
         default:
             if (c < 0x20) {
                 std::ostringstream oss;
-                oss << "\\u" << std::hex << std::setw(4) << std::setfill('0') << static_cast<int>(c);
+                oss << "\\u" << std::hex << std::setw(4) << std::setfill('0') << static_cast<int32_t>(c);
                 out += oss.str();
             } else {
                 out.push_back(static_cast<char>(c));

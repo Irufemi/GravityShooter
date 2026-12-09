@@ -168,16 +168,14 @@ void BloomEffect::Render(const PostProcessRenderContext& context) {
     float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
     commandList->SetPipelineState(writeToScreen ? finalCombinePSO_.Get() : combinePSO_.Get());
-    commandList->SetGraphicsRootSignature(manager->rootSig_);
+    commandList->SetGraphicsRootSignature(manager->GetRootSignature());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-        currentSource ? currentSource->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = blurV ? blurV->GetSrvIndex() : 0;
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+    PostProcessManager::BindlessParams bindlessParams{};
+    bindlessParams.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
+    bindlessParams.extraTextureIndex = blurV ? blurV->GetSrvIndex() : 0;
+    const D3D12_GPU_VIRTUAL_ADDRESS bindlessAddr = manager->UploadBindlessCB(bindlessParams);
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon, bindlessAddr);
 
     if (cbvExtract != 0) {
         commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvExtract);
@@ -291,18 +289,14 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(targetRtv, clearColor, 0, nullptr);
             cmdList->SetPipelineState(writeToScreen ? finalCombinePSO_.Get() : combinePSO_.Get());
-            cmdList->SetGraphicsRootSignature(manager->rootSig_);
+            cmdList->SetGraphicsRootSignature(manager->GetRootSignature());
             cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-                inputTex ? inputTex->GetSrvIndex() : 0;
-            manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex =
-                extractTex ? extractTex->GetSrvIndex() : 0;
-            cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
-                                                       manager->bindlessCB_->GetGPUVirtualAddress() +
-                                                           manager->bindlessBufferOffset_ *
-                                                               sizeof(PostProcessManager::BindlessParams));
-            manager->TryIncrementBindlessOffset();
+            PostProcessManager::BindlessParams bindlessParams{};
+            bindlessParams.mainTextureIndex = inputTex ? inputTex->GetSrvIndex() : 0;
+            bindlessParams.extraTextureIndex = extractTex ? extractTex->GetSrvIndex() : 0;
+            const D3D12_GPU_VIRTUAL_ADDRESS bindlessAddr = manager->UploadBindlessCB(bindlessParams);
+            cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon, bindlessAddr);
 
             if (cbvExtract != 0) {
                 cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvExtract);

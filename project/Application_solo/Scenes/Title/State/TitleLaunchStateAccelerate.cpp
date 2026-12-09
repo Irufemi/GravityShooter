@@ -13,6 +13,39 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+    // 突入モーション遷移時間（秒）
+    constexpr float kLaunchPoseTransitionDuration = 0.15f;
+
+    // マイクロフリーズ（予兆）シェイク設定
+    constexpr float kFreezeShakeAmplitude = 0.035f;
+    constexpr float kFreezeShakeFrequency = 28.0f;
+
+    // マイクロフリーズ中の機体微震動設定
+    constexpr float kFreezeJitterFreqX = 160.0f;
+    constexpr float kFreezeJitterAmpX = 0.015f;
+    constexpr float kFreezeJitterFreqY = 130.0f;
+    constexpr float kFreezeJitterAmpY = 0.008f;
+    constexpr float kFreezeJitterRollScale = 2.0f;
+
+    // 自機加速軌道パラメータ
+    constexpr float kShipPullbackOffsetZ = 0.45f;
+    constexpr float kShipBoostDistanceZ = 70.0f;
+    constexpr float kShipSingularityTargetY = 0.52f;
+
+    // カメラ・演出パラメータ
+    constexpr float kCameraDollyDistanceZ = 28.0f;
+    constexpr float kCameraExtraFovDeg = 18.0f;
+    constexpr float kThrusterScaleZStart = 1.2f;
+    constexpr float kThrusterScaleZEnd = 2.4f;
+    constexpr float kNebulaSwirlMaxMultiplier = 2.2f;
+
+    // 小惑星ブラストウェーブ散開・回転パラメータ
+    constexpr float kAsteroidBlastVelocityScale = 1.8f;
+    constexpr float kAsteroidRotationSpeedX = 3.5f;
+    constexpr float kAsteroidRotationSpeedY = 5.0f;
+}
+
 void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     if (!director) {
         return;
@@ -29,7 +62,7 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     // 足首オフセット完全解除＆飛行ポーズ・前傾100%保証
     director->SetIdleFootFloatWeight(0.0f);
     director->SetLaunchPitchWeight(1.0f);
-    director->TransitionToLaunchPose(0.15f);
+    director->TransitionToLaunchPose(kLaunchPoseTransitionDuration);
 
     // 自機スラスターノズル内のGPUパーティクルを瞬間オーバードライブ再点火
     if (auto thruster = director->GetThrusterObject().lock()) {
@@ -42,7 +75,7 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     // 予兆としての単発衝撃インパルス（振幅 0.035m の瞬間シェイク）
     if (auto camObj = director->GetCameraObject().lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(0.035f, TitleSceneDirectorComponent::kDurationFreeze_, 28.0f);
+            shake->PlayShakeSeconds(kFreezeShakeAmplitude, TitleSceneDirectorComponent::kDurationFreeze_, kFreezeShakeFrequency);
         }
     }
 }
@@ -67,10 +100,10 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
         if (director->GetFreezeTimer() < TitleSceneDirectorComponent::kDurationFreeze_) {
             if (shipTransform) {
                 float timer = director->GetFreezeTimer();
-                float jitterX = std::sin(timer * 160.0f) * 0.015f;
-                float jitterY = std::cos(timer * 130.0f) * 0.008f;
-                shipTransform->SetPosition({jitterX, initialShipPos.y + jitterY, initialShipPos.z - 0.45f});
-                shipTransform->SetRotationQuat(Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * 2.0f}));
+                float jitterX = std::sin(timer * kFreezeJitterFreqX) * kFreezeJitterAmpX;
+                float jitterY = std::cos(timer * kFreezeJitterFreqY) * kFreezeJitterAmpY;
+                shipTransform->SetPosition({jitterX, initialShipPos.y + jitterY, initialShipPos.z - kShipPullbackOffsetZ});
+                shipTransform->SetRotationQuat(Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * kFreezeJitterRollScale}));
             }
             return; // フリーズ待機（前進加速・破砕展開を一時保留）
         }
@@ -89,40 +122,40 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
 
     // 自機の超推力突進（画面中央 X=0.0 から奥の特異点 Y=0.52 へ向けて一直線に急加速突入）
     if (shipTransform) {
-        float boostZ = initialShipPos.z - 0.45f + accelCurve * 70.0f;
-        float targetY = std::lerp(initialShipPos.y, 0.52f, accelCurve);
+        float boostZ = initialShipPos.z - kShipPullbackOffsetZ + accelCurve * kShipBoostDistanceZ;
+        float targetY = std::lerp(initialShipPos.y, kShipSingularityTargetY, accelCurve);
         shipTransform->SetPosition({0.0f, targetY, boostZ});
         shipTransform->SetRotationQuat(Irufemi::Math::IdentityQuaternion());
     }
 
     // カメラ滑らかドリーイン（自機を見送りつつ衝撃波に乗って前進）
     if (cameraTransform) {
-        float camDollyZ = initialCameraPos.z + accelCurve * 28.0f;
+        float camDollyZ = initialCameraPos.z + accelCurve * kCameraDollyDistanceZ;
         cameraTransform->SetPosition({initialCameraPos.x, initialCameraPos.y, camDollyZ});
     }
 
     // 動的FOV（ワープスピード効果）: 加速に合わせて自然にワイドに広がる
     if (camComp) {
-        float extraFov = Irufemi::Math::ToRadian(18.0f) * (p2 * p2);
+        float extraFov = Irufemi::Math::ToRadian(kCameraExtraFovDeg) * (p2 * p2);
         camComp->SetFovAngleY(director->GetInitialCameraFov() + extraFov);
     }
 
     // スラスター急伸長
-    director->SetTargetThrusterScaleZ(std::lerp(1.2f, 2.4f, p2));
+    director->SetTargetThrusterScaleZ(std::lerp(kThrusterScaleZStart, kThrusterScaleZEnd, p2));
 
     // 星雲渦の連動加速（自機の加速に伴い、角運動量注入で渦の回転が立ち上がる）
     if (auto nebulaComp = director->GetNebulaComponent()) {
-        nebulaComp->SetSwirlMultiplier(std::lerp(1.0f, 2.2f, accelCurve));
+        nebulaComp->SetSwirlMultiplier(std::lerp(1.0f, kNebulaSwirlMaxMultiplier, accelCurve));
     }
 
     // 遠景・中景小惑星群のスラスター衝撃波散開（Blast Wave）更新
     for (auto& ast : director->GetAsteroidInstances()) {
         if (ast.blastVelocity.x != 0.0f || ast.blastVelocity.y != 0.0f || ast.blastVelocity.z != 0.0f) {
-            ast.currentPos.x += ast.blastVelocity.x * dt * p2 * 1.8f;
-            ast.currentPos.y += ast.blastVelocity.y * dt * p2 * 1.8f;
-            ast.currentPos.z += ast.blastVelocity.z * dt * p2 * 1.8f;
-            ast.rotation.x += dt * 3.5f;
-            ast.rotation.y += dt * 5.0f;
+            ast.currentPos.x += ast.blastVelocity.x * dt * p2 * kAsteroidBlastVelocityScale;
+            ast.currentPos.y += ast.blastVelocity.y * dt * p2 * kAsteroidBlastVelocityScale;
+            ast.currentPos.z += ast.blastVelocity.z * dt * p2 * kAsteroidBlastVelocityScale;
+            ast.rotation.x += dt * kAsteroidRotationSpeedX;
+            ast.rotation.y += dt * kAsteroidRotationSpeedY;
         }
     }
 

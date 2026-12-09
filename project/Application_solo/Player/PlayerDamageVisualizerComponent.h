@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Renderer/PostProcess/PostProcessHandle.h"
 #include "Core/Math/Quaternion.h"
 #include "Core/Math/Vector3.h"
@@ -235,7 +236,7 @@ private:
 
     // カメラシェイクパラメータ
     float shakeIntensity_ = 1.0f;
-    int shakeFrames_ = 30;
+    int32_t shakeFrames_ = 30;
     float shakeFrequency_ = 20.0f;
 
     // キャッシュ参照

@@ -1,4 +1,5 @@
 #include "Renderer/Object/Particle/ParticleObject.h"
+#include <cstdint>
 #include "Renderer/System/ParticleGPU/GPUParticleManager.h"
 #include "Resource/Model/ModelManager.h"
 #include "Resource/Model/AnimationManager.h"
@@ -67,7 +68,7 @@ void ParticleObject::Stop() {
     MarkDirty();
 }
 
-void ParticleObject::EmitBurst(int count) {
+void ParticleObject::EmitBurst(int32_t count) {
     burstCountPending_ += count;
     Play();
 }
@@ -381,8 +382,8 @@ void ParticleObject::UpdateSystem() {
 
 void ParticleObject::Serialize(nlohmann::json& j) const {
     j["texturePath"] = texturePath_;
-    j["blendMode"] = static_cast<int>(blendMode_);
-    j["depthWrite"] = static_cast<int>(depthWrite_);
+    j["blendMode"] = static_cast<int32_t>(blendMode_);
+    j["depthWrite"] = static_cast<int32_t>(depthWrite_);
     j["enableLighting"] = enableLighting_;
     j["isUnscaledTime"] = isUnscaledTime_;
     j["emitOnAwake"] = emitOnAwake_;
@@ -488,7 +489,7 @@ void ParticleObject::Serialize(nlohmann::json& j) const {
     if (emitType_ == 6 || !meshSamplingFilter_.IsEmpty() || meshBindingMode_ != MeshBindingMode::AutoParentOrSelf ||
         meshNormalVelMode_ != MeshNormalVelocityMode::SurfaceNormal || meshSurfaceOffset_ != 0.0f) {
         nlohmann::json ms;
-        ms["bindingMode"] = static_cast<int>(meshBindingMode_);
+        ms["bindingMode"] = static_cast<int32_t>(meshBindingMode_);
         ms["normalVelocityMode"] = static_cast<uint32_t>(meshNormalVelMode_);
         ms["surfaceOffset"] = meshSurfaceOffset_;
         if (!meshSamplingFilter_.boneNames.empty()) {
@@ -517,10 +518,10 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
         SetTexturePath(j["texturePath"]);
     }
     if (j.contains("blendMode")) {
-        SetBlendMode(static_cast<Irufemi::BlendMode>(j["blendMode"].get<int>()));
+        SetBlendMode(static_cast<Irufemi::BlendMode>(j["blendMode"].get<int32_t>()));
     }
     if (j.contains("depthWrite")) {
-        SetDepthWrite(static_cast<PSOManager::DepthWrite>(j["depthWrite"].get<int>()));
+        SetDepthWrite(static_cast<PSOManager::DepthWrite>(j["depthWrite"].get<int32_t>()));
     }
     if (j.contains("enableLighting")) {
         SetEnableLighting(j["enableLighting"].get<bool>());
@@ -533,7 +534,7 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
     }
 
     if (j.contains("emitType")) {
-        emitType_ = j["emitType"].get<int>();
+        emitType_ = j["emitType"].get<int32_t>();
     }
     if (j.contains("emissionRate")) {
         emissionRate_ = j["emissionRate"].get<float>();
@@ -555,10 +556,10 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
     }
 
     if (j.contains("atlasRows")) {
-        atlasRows_ = j["atlasRows"].get<int>();
+        atlasRows_ = j["atlasRows"].get<int32_t>();
     }
     if (j.contains("atlasCols")) {
-        atlasCols_ = j["atlasCols"].get<int>();
+        atlasCols_ = j["atlasCols"].get<int32_t>();
     }
 
     if (j.contains("gravity")) {
@@ -600,10 +601,10 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
     }
 
     if (j.contains("billboardMode")) {
-        billboardMode_ = j["billboardMode"].get<int>();
+        billboardMode_ = j["billboardMode"].get<int32_t>();
     }
     if (j.contains("burstCountOnAwake")) {
-        burstCountOnAwake_ = j["burstCountOnAwake"].get<int>();
+        burstCountOnAwake_ = j["burstCountOnAwake"].get<int32_t>();
     }
     if (j.contains("color") && j["color"].size() == 4) {
         color_ = {j["color"][0], j["color"][1], j["color"][2], j["color"][3]};
@@ -634,7 +635,7 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
     if (j.contains("meshSampling") && j["meshSampling"].is_object()) {
         const auto& ms = j["meshSampling"];
         if (ms.contains("bindingMode")) {
-            meshBindingMode_ = static_cast<MeshBindingMode>(ms["bindingMode"].get<int>());
+            meshBindingMode_ = static_cast<MeshBindingMode>(ms["bindingMode"].get<int32_t>());
         }
         if (ms.contains("normalVelocityMode")) {
             meshNormalVelMode_ = static_cast<MeshNormalVelocityMode>(ms["normalVelocityMode"].get<uint32_t>());
@@ -788,7 +789,7 @@ void ParticleObject::RegisterProperties(Component* comp) {
     comp->RegisterHeader("Visuals");
     comp->RegisterProperty("Texture Path", &texturePath_);
     comp->RegisterEnum("Billboard Mode", &billboardMode_, {"0: None", "1: Billboard", "2: Velocity Billboard"});
-    comp->RegisterEnum("Blend Mode", reinterpret_cast<int*>(&blendMode_),
+    comp->RegisterEnum("Blend Mode", reinterpret_cast<int32_t*>(&blendMode_),
                        {"0: None", "1: Normal (Alpha)", "2: Add", "3: Subtract", "4: Multiply", "5: Screen",
                         "6: Premultiplied"}); // BlendMode enum
 
@@ -821,8 +822,8 @@ void ParticleObject::DrawDebugUI(const char* name) {
             if (textureManager && !textureManager->GetTextureNamesForDebug().empty()) {
                 auto textureNames = textureManager->GetTextureNamesForDebug();
                 std::vector<const char*> namesCStr;
-                int currentIndex = -1;
-                for (int i = 0; i < static_cast<int>(textureNames.size()); ++i) {
+                int32_t currentIndex = -1;
+                for (int32_t i = 0; i < static_cast<int32_t>(textureNames.size()); ++i) {
                     namesCStr.push_back(textureNames[i].c_str());
                     if (texturePath_ == textureNames[i]) {
                         currentIndex = i;
@@ -832,7 +833,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
                     currentIndex = 0;
                 }
 
-                if (ImGui::Combo("Texture", &currentIndex, namesCStr.data(), static_cast<int>(namesCStr.size()))) {
+                if (ImGui::Combo("Texture", &currentIndex, namesCStr.data(), static_cast<int32_t>(namesCStr.size()))) {
                     if (texturePath_ != textureNames[currentIndex]) {
                         SetTexturePath(textureNames[currentIndex]);
                         changed = true;
@@ -841,13 +842,13 @@ void ParticleObject::DrawDebugUI(const char* name) {
             }
 
             const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen", "Premultiplied"};
-            int currentBlend = static_cast<int>(blendMode_);
+            int32_t currentBlend = static_cast<int32_t>(blendMode_);
             if (ImGui::Combo("Blend Mode", &currentBlend, blendNames, IM_ARRAYSIZE(blendNames))) {
                 SetBlendMode(static_cast<BlendMode>(currentBlend));
                 changed = true;
             }
 
-            int currentDepthWrite = static_cast<int>(depthWrite_);
+            int32_t currentDepthWrite = static_cast<int32_t>(depthWrite_);
             const char* depthWriteNames[] = {"Enable", "Disable", "Off"};
             if (ImGui::Combo("Depth Write", &currentDepthWrite, depthWriteNames, IM_ARRAYSIZE(depthWriteNames))) {
                 SetDepthWrite(static_cast<PSOManager::DepthWrite>(currentDepthWrite));

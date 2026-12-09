@@ -1,4 +1,5 @@
 #include "Renderer/Fluid/FluidSimulation2D.h"
+#include <cstdint>
 
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/DescriptorPool.h"
@@ -56,7 +57,7 @@ FluidSimulation2D::~FluidSimulation2D() {
                 dxCommon_->ReleaseAfterFence(std::move(injectParamsCB_[f]));
             }
         }
-        for (int i = 0; i < 2; ++i) {
+        for (int32_t i = 0; i < 2; ++i) {
             if (velocityTex_[i]) {
                 dxCommon_->ReleaseAfterFence(std::move(velocityTex_[i]));
             }
@@ -73,7 +74,7 @@ FluidSimulation2D::~FluidSimulation2D() {
 
         auto* pool = dxCommon_->GetSrvPool();
         if (pool) {
-            for (int i = 0; i < 2; ++i) {
+            for (int32_t i = 0; i < 2; ++i) {
                 if (velocitySrvIndices_[i] != DescriptorPool::kInvalid) {
                     pool->FreeAfterFence(velocitySrvIndices_[i], fv);
                 }
@@ -303,14 +304,14 @@ D3D12_GPU_DESCRIPTOR_HANDLE FluidSimulation2D::GetVelocitySRV() const {
     return {0};
 }
 
-ID3D12Resource* FluidSimulation2D::GetVelocityResource(int index) const {
+ID3D12Resource* FluidSimulation2D::GetVelocityResource(int32_t index) const {
     if (index >= 0 && index < 2) {
         return velocityTex_[index].Get();
     }
     return velocityTex_[velocityPingPong_].Get();
 }
 
-ID3D12Resource* FluidSimulation2D::GetDensityResource(int index) const {
+ID3D12Resource* FluidSimulation2D::GetDensityResource(int32_t index) const {
     if (index >= 0 && index < 2) {
         return densityTex_[index].Get();
     }
@@ -319,7 +320,7 @@ ID3D12Resource* FluidSimulation2D::GetDensityResource(int index) const {
 
 void FluidSimulation2D::Setup(Irufemi::RenderGraphBuilder& builder) {
     // RenderGraph の自動バリア制御: ComputePass で書き込み・演算する全テクスチャを UAV ステートとして要求
-    for (int i = 0; i < 2; ++i) {
+    for (int32_t i = 0; i < 2; ++i) {
         if (velocityTex_[i]) {
             builder.RequireState(velocityTex_[i].Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
@@ -410,7 +411,7 @@ void FluidSimulation2D::DispatchCompute() {
             }
         }
     } restoreGuard{[&]() {
-        for (int i = 0; i < 2; ++i) {
+        for (int32_t i = 0; i < 2; ++i) {
             queueTransition(velocityTex_[i].Get(), velState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
             queueTransition(densityTex_[i].Get(), denState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
             queueTransition(pressureTex_[i].Get(), pressState[i], D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -444,8 +445,8 @@ void FluidSimulation2D::DispatchCompute() {
             commandList->SetComputeRootConstantBufferView((UINT)ComputeRootSlot::CBV_b1,
                                                           injectCB->GetGPUVirtualAddress());
 
-            for (int i = 0; i < 2; ++i) {
-                const int srvIdx = 1 - i;
+            for (int32_t i = 0; i < 2; ++i) {
+                const int32_t srvIdx = 1 - i;
                 // SRV側を NON_PIXEL_SHADER_RESOURCE、UAV側を UNORDERED_ACCESS へ正確に遷移
                 queueTransition(velocityTex_[srvIdx].Get(), velState[srvIdx],
                                 D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -483,7 +484,7 @@ void FluidSimulation2D::DispatchCompute() {
                                                        pool->GetGPUHandle(divergenceUavIndex_));
             commandList->Dispatch(dispatchX, dispatchY, 1);
 
-            for (int i = 0; i < 2; ++i) {
+            for (int32_t i = 0; i < 2; ++i) {
                 commandList->SetComputeRootDescriptorTable((UINT)ComputeRootSlot::UAV_u0,
                                                            pool->GetGPUHandle(pressureUavIndices_[i]));
                 commandList->Dispatch(dispatchX, dispatchY, 1);

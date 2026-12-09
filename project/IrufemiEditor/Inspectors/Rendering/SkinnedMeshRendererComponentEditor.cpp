@@ -1,4 +1,5 @@
 #include "Inspectors/Rendering/SkinnedMeshRendererComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -29,7 +30,7 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
 
             if (ImGui::CollapsingHeader("Materials (Slots)", ImGuiTreeNodeFlags_DefaultOpen)) {
                 for (size_t i = 0; i < meshCount; ++i) {
-                    ImGui::PushID(static_cast<int>(i));
+                    ImGui::PushID(static_cast<int32_t>(i));
 
                     std::string slotName = "Element " + std::to_string(i);
                     if (ImGui::TreeNode(slotName.c_str())) {

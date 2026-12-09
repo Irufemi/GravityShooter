@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <cstdint>
 #include "Audio/AudioManager.h"
 #include "Core/System/ThreadPool.h"
 #include "Core/System/TaskGroup.h"
@@ -23,9 +24,9 @@ std::wstring ToWide(const std::string& s) {
     if (s.empty()) {
         return {};
     }
-    int size = ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    int32_t size = ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int32_t)s.size(), nullptr, 0);
     std::wstring w(size, L'\0');
-    ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), w.data(), size);
+    ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int32_t)s.size(), w.data(), size);
     return w;
 }
 // パス正規化(キーとして安定化させる)

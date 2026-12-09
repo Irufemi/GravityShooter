@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 
@@ -27,7 +28,7 @@ enum class NavigationInputMode {
 class UINavigationController {
 public:
     UINavigationController() = default;
-    explicit UINavigationController(int itemCount, bool isHorizontal = false)
+    explicit UINavigationController(int32_t itemCount, bool isHorizontal = false)
         : itemCount_(itemCount), isHorizontal_(isHorizontal) {}
     ~UINavigationController() = default;
 
@@ -35,7 +36,7 @@ public:
      * @brief 項目数を設定する
      * @param count 選択項目の総数
      */
-    void SetItemCount(int count) {
+    void SetItemCount(int32_t count) {
         itemCount_ = count;
         if (itemCount_ > 0 && selectedIndex_ >= itemCount_) {
             selectedIndex_ = itemCount_ - 1;
@@ -45,14 +46,14 @@ public:
     /**
      * @brief 項目数を取得する
      */
-    int GetItemCount() const {
+    int32_t GetItemCount() const {
         return itemCount_;
     }
 
     /**
      * @brief 現在選択されている項目のインデックスを取得する
      */
-    int GetSelectedIndex() const {
+    int32_t GetSelectedIndex() const {
         return selectedIndex_;
     }
 
@@ -61,12 +62,12 @@ public:
      * @param index 設定するインデックス
      * @param triggerCallback コールバックを発火するかどうか
      */
-    void SetSelectedIndex(int index, bool triggerCallback = true) {
+    void SetSelectedIndex(int32_t index, bool triggerCallback = true) {
         if (itemCount_ <= 0) {
             selectedIndex_ = 0;
             return;
         }
-        int clamped = std::clamp(index, 0, itemCount_ - 1);
+        int32_t clamped = std::clamp(index, 0, itemCount_ - 1);
         if (selectedIndex_ != clamped) {
             selectedIndex_ = clamped;
             if (triggerCallback && onSelectionChanged_) {
@@ -78,7 +79,7 @@ public:
     /**
      * @brief 選択変更時のコールバック関数を設定する
      */
-    void SetOnSelectionChanged(std::function<void(int newIndex)> callback) {
+    void SetOnSelectionChanged(std::function<void(int32_t newIndex)> callback) {
         onSelectionChanged_ = std::move(callback);
     }
 
@@ -111,7 +112,7 @@ public:
      * @param input InputManager へのポインタ
      * @return 選択が更新された場合は true
      */
-    bool TrySetHoveredIndex(int hoveredIndex, Irufemi::InputManager* input);
+    bool TrySetHoveredIndex(int32_t hoveredIndex, Irufemi::InputManager* input);
 
     /**
      * @brief 現在マウスホバーによる選択が許可されている状態か判定
@@ -151,8 +152,8 @@ public:
     }
 
 private:
-    int itemCount_ = 0;
-    int selectedIndex_ = 0;
+    int32_t itemCount_ = 0;
+    int32_t selectedIndex_ = 0;
     bool isHorizontal_ = false;
     bool wrapEnabled_ = true;
 
@@ -161,14 +162,14 @@ private:
     // 長押しリピート制御用パラメータ
     float repeatTimer_ = 0.0f;
     bool isRepeating_ = false;
-    int lastStickDir_ = 0; // -1, 0, 1
+    int32_t lastStickDir_ = 0; // -1, 0, 1
 
     static constexpr float kInitialRepeatDelay_ = 0.35f;    // 長押し開始までの待機時間（秒）
     static constexpr float kRepeatInterval_ = 0.10f;        // 連続送り間隔（秒）
     static constexpr float kStickThreshold_ = 0.55f;        // スティック倒し判定閾値
     static constexpr float kStickReleaseThreshold_ = 0.25f; // スティック戻り判定閾値
 
-    std::function<void(int newIndex)> onSelectionChanged_;
+    std::function<void(int32_t newIndex)> onSelectionChanged_;
 };
 
 } // namespace Irufemi

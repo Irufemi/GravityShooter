@@ -1,4 +1,5 @@
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/Pipeline/PSOManager.h"
 #include <vector>
@@ -181,7 +182,7 @@ void VoxelParticleManager::Draw() {
 }
 
 void VoxelParticleManager::ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
-                                       int preAllocateCount) {
+                                       int32_t preAllocateCount) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto handle = RegisterEmitter(modelName, resolution);
     UnregisterEmitter(handle);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/Vector3.h"
+#include "Core/Math/Matrix4x4.h"
 #include "Core/Math/Geometry/AABB.h"
 #include <cmath>
 #include <array>
@@ -39,6 +40,55 @@ struct OBB {
         aabb.min = {center.x - extents.x, center.y - extents.y, center.z - extents.z};
         aabb.max = {center.x + extents.x, center.y + extents.y, center.z + extents.z};
         return aabb;
+    }
+
+    /**
+     * @brief ローカル境界（中心・半サイズ）とワールド行列からワールド空間の OBB を構築する
+     * @param[in] localCenter ローカル空間の中心座標
+     * @param[in] localHalfSize ローカル空間の半サイズ
+     * @param[in] worldMatrix ワールド変換行列
+     * @return ワールド空間の OBB
+     */
+    [[nodiscard]] static OBB FromLocalBounds(const Vector3& localCenter, const Vector3& localHalfSize,
+                                             const Matrix4x4& worldMatrix) {
+        OBB obb;
+        const float w = localCenter.x * worldMatrix.m[0][3] + localCenter.y * worldMatrix.m[1][3] +
+                        localCenter.z * worldMatrix.m[2][3] + worldMatrix.m[3][3];
+        const float invW = (std::abs(w) > 1e-6f) ? (1.0f / w) : 1.0f;
+        obb.center = {
+            (localCenter.x * worldMatrix.m[0][0] + localCenter.y * worldMatrix.m[1][0] +
+             localCenter.z * worldMatrix.m[2][0] + worldMatrix.m[3][0]) *
+                invW,
+            (localCenter.x * worldMatrix.m[0][1] + localCenter.y * worldMatrix.m[1][1] +
+             localCenter.z * worldMatrix.m[2][1] + worldMatrix.m[3][1]) *
+                invW,
+            (localCenter.x * worldMatrix.m[0][2] + localCenter.y * worldMatrix.m[1][2] +
+             localCenter.z * worldMatrix.m[2][2] + worldMatrix.m[3][2]) *
+                invW,
+        };
+
+        constexpr float kAxisLengthEpsilon = 0.0001f;
+        const Vector3 defaultAxes[3] = {
+            {1.0f, 0.0f, 0.0f},
+            {0.0f, 1.0f, 0.0f},
+            {0.0f, 0.0f, 1.0f},
+        };
+        float axisLengths[3] = {};
+        for (int32_t i = 0; i < 3; ++i) {
+            const Vector3 axis = {worldMatrix.m[i][0], worldMatrix.m[i][1], worldMatrix.m[i][2]};
+            const float len = std::sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+            axisLengths[i] = len;
+            if (len > kAxisLengthEpsilon) {
+                obb.orientations[i] = {axis.x / len, axis.y / len, axis.z / len};
+            } else {
+                obb.orientations[i] = defaultAxes[i];
+            }
+        }
+
+        obb.size.x = localHalfSize.x * axisLengths[0];
+        obb.size.y = localHalfSize.y * axisLengths[1];
+        obb.size.z = localHalfSize.z * axisLengths[2];
+        return obb;
     }
 };
 } // namespace Irufemi

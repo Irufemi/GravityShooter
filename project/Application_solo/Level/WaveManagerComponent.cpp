@@ -1,4 +1,5 @@
 #include "Level/WaveManagerComponent.h"
+#include <cstdint>
 #include "Level/WaveEventHandlers.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
@@ -196,7 +197,7 @@ void WaveManagerComponent::Draw() {
                 }
             };
 
-            if (selectedEventIndex_ >= 0 && selectedEventIndex_ < (int)allEvents_.size()) {
+            if (selectedEventIndex_ >= 0 && selectedEventIndex_ < (int32_t)allEvents_.size()) {
                 // タイムラインで選択中のイベントのみを単独プレビュー
                 drawEvent(allEvents_[selectedEventIndex_]);
             } else {

@@ -34,17 +34,17 @@ void SpriteBatch::Initialize(const std::string& textureName) {
     baseResource_ = std::make_unique<Object2DResource>();
 
     // 頂点データはSpriteと同じ単位矩形
-    baseResource_->GetVertexDataList().push_back({{0.0f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
-    baseResource_->GetVertexDataList().push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.00}, {0.0f, 0.0f, -1.0f}});
-    baseResource_->GetVertexDataList().push_back({{1.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
-    baseResource_->GetVertexDataList().push_back({{1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}});
+    baseResource_->EditVertexDataList().push_back({{0.0f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
+    baseResource_->EditVertexDataList().push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.00}, {0.0f, 0.0f, -1.0f}});
+    baseResource_->EditVertexDataList().push_back({{1.0f, 1.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f}});
+    baseResource_->EditVertexDataList().push_back({{1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}});
 
-    baseResource_->GetIndexDataList().push_back(0);
-    baseResource_->GetIndexDataList().push_back(1);
-    baseResource_->GetIndexDataList().push_back(2);
-    baseResource_->GetIndexDataList().push_back(1);
-    baseResource_->GetIndexDataList().push_back(3);
-    baseResource_->GetIndexDataList().push_back(2);
+    baseResource_->EditIndexDataList().push_back(0);
+    baseResource_->EditIndexDataList().push_back(1);
+    baseResource_->EditIndexDataList().push_back(2);
+    baseResource_->EditIndexDataList().push_back(1);
+    baseResource_->EditIndexDataList().push_back(3);
+    baseResource_->EditIndexDataList().push_back(2);
 
     baseResource_->CreateResource();
     baseResource_->Map();

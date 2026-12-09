@@ -1,4 +1,5 @@
 #include "Renderer/Font/FontManager.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Core/System/ThreadPool.h"
@@ -89,7 +90,7 @@ void FontManager::Initialize(IrufemiEngine* engine) {
     // stb_rect_pack のコンテキスト初期化
     impl_->packNodes.resize(Impl::kAtlasWidth);
     stbrp_init_target(&impl_->packContext, Impl::kAtlasWidth, Impl::kAtlasHeight, impl_->packNodes.data(),
-                      static_cast<int>(impl_->packNodes.size()));
+                      static_cast<int32_t>(impl_->packNodes.size()));
 
     // 2048x2048 のアトラステクスチャ生成 (DirectX12)
     DirectX::TexMetadata metadata{};
@@ -266,8 +267,8 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
         char32_t char32 = 0;
         bool isSpace = false;
         double advance = 0.0;
-        int texWidth = 0;
-        int texHeight = 0;
+        int32_t texWidth = 0;
+        int32_t texHeight = 0;
         msdfgen::Shape::Bounds bounds{};
         msdfgen::Bitmap<float, 3> msdf;
     };
@@ -307,8 +308,8 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
             double width = bounds.r - bounds.l;
             double height = bounds.t - bounds.b;
 
-            int texWidth = static_cast<int>(width * scale) + Impl::kPadding * 2;
-            int texHeight = static_cast<int>(height * scale) + Impl::kPadding * 2;
+            int32_t texWidth = static_cast<int32_t>(width * scale) + Impl::kPadding * 2;
+            int32_t texHeight = static_cast<int32_t>(height * scale) + Impl::kPadding * 2;
 
             if (texWidth > 0 && texHeight > 0) {
                 gen.isSpace = false;
@@ -335,10 +336,10 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
 
     // 3. アトラスへのパッキングおよびキャッシュ登録の瞬間のみ、極小スコープでWriteロックを取得
     bool hasNewGlyphs = false;
-    int dirtyMinX = Impl::kAtlasWidth;
-    int dirtyMinY = Impl::kAtlasHeight;
-    int dirtyMaxX = 0;
-    int dirtyMaxY = 0;
+    int32_t dirtyMinX = Impl::kAtlasWidth;
+    int32_t dirtyMinY = Impl::kAtlasHeight;
+    int32_t dirtyMaxX = 0;
+    int32_t dirtyMaxY = 0;
 
     {
         auto lock = impl_->cache_.Write();
@@ -358,16 +359,16 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
             rect.h = gen.texHeight + Impl::kGutter * 2;
             if (stbrp_pack_rects(&impl_->packContext, &rect, 1) == 1) {
                 // 安全マージン（Gutter）の内側にグリフデータを書き込む（周囲は完全透明の黒のまま保護）
-                int glyphX = rect.x + Impl::kGutter;
-                int glyphY = rect.y + Impl::kGutter;
+                int32_t glyphX = rect.x + Impl::kGutter;
+                int32_t glyphY = rect.y + Impl::kGutter;
 
                 // CPUアトラスにコピー (上下反転に対応するためY座標を反転しながらコピー)
-                for (int y = 0; y < gen.texHeight; ++y) {
-                    for (int x = 0; x < gen.texWidth; ++x) {
+                for (int32_t y = 0; y < gen.texHeight; ++y) {
+                    for (int32_t x = 0; x < gen.texWidth; ++x) {
                         const float* pixel = gen.msdf(x, gen.texHeight - 1 - y); // Y反転
-                        int destX = glyphX + x;
-                        int destY = glyphY + y;
-                        int destIndex = (destY * Impl::kAtlasWidth + destX) * 4;
+                        int32_t destX = glyphX + x;
+                        int32_t destY = glyphY + y;
+                        int32_t destIndex = (destY * Impl::kAtlasWidth + destX) * 4;
                         // msdfgen::generateMSDF で既に [0.0, 1.0] (0.5=エッジ) に正規化されているため、
                         // 二重正規化を廃止し、そのまま [0, 255] へ変換
                         impl_->cpuAtlasData[destIndex + 0] =
@@ -396,10 +397,10 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
                 fontCache[gen.char32] = info;
 
                 hasNewGlyphs = true;
-                dirtyMinX = (std::min)(dirtyMinX, static_cast<int>(rect.x));
-                dirtyMinY = (std::min)(dirtyMinY, static_cast<int>(rect.y));
-                dirtyMaxX = (std::max)(dirtyMaxX, static_cast<int>(rect.x + rect.w));
-                dirtyMaxY = (std::max)(dirtyMaxY, static_cast<int>(rect.y + rect.h));
+                dirtyMinX = (std::min)(dirtyMinX, static_cast<int32_t>(rect.x));
+                dirtyMinY = (std::min)(dirtyMinY, static_cast<int32_t>(rect.y));
+                dirtyMaxX = (std::max)(dirtyMaxX, static_cast<int32_t>(rect.x + rect.w));
+                dirtyMaxY = (std::max)(dirtyMaxY, static_cast<int32_t>(rect.y + rect.h));
             } else {
                 Log::OutPutLog(std::cerr, "Font atlas is full! Could not pack glyph for character.");
                 GlyphInfo info{};
@@ -413,8 +414,8 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
 
     // 4. VRAM(GPU)への一括バッチ転送（ロック外で安全に実行）
     if (hasNewGlyphs && engine_ && engine_->GetDirectXCommon()) {
-        int dirtyW = dirtyMaxX - dirtyMinX;
-        int dirtyH = dirtyMaxY - dirtyMinY;
+        int32_t dirtyW = dirtyMaxX - dirtyMinX;
+        int32_t dirtyH = dirtyMaxY - dirtyMinY;
         if (dirtyW > 0 && dirtyH > 0) {
             uint32_t alignedRowPitch = (dirtyW * 4 + 255) & ~255;
             uint32_t slicePitch = alignedRowPitch * dirtyH;
@@ -423,9 +424,9 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
             if (intermediateResource) {
                 uint8_t* mappedData = nullptr;
                 if (SUCCEEDED(intermediateResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedData)))) {
-                    for (int y = 0; y < dirtyH; ++y) {
-                        int srcY = dirtyMinY + y;
-                        int srcIndex = (srcY * Impl::kAtlasWidth + dirtyMinX) * 4;
+                    for (int32_t y = 0; y < dirtyH; ++y) {
+                        int32_t srcY = dirtyMinY + y;
+                        int32_t srcIndex = (srcY * Impl::kAtlasWidth + dirtyMinX) * 4;
                         std::memcpy(mappedData + y * alignedRowPitch, &impl_->cpuAtlasData[srcIndex], dirtyW * 4);
                     }
                     intermediateResource->Unmap(0, nullptr);

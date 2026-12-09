@@ -1,4 +1,5 @@
 #include "Renderer/Object/2D/Text/Text.h"
+#include <cstdint>
 #include "Renderer/Font/FontManager.h"
 #include "Renderer/DrawManager.h"
 #include "Renderer/Camera/Camera.h"
@@ -57,8 +58,8 @@ void Text::GenerateVertices() {
     // 文字が存在しない可能性があるため、まずは非同期生成要求をかける
     fm->PrecacheText(fontId_, text_);
 
-    resource_->GetVertexDataList().clear();
-    resource_->GetIndexDataList().clear();
+    resource_->EditVertexDataList().clear();
+    resource_->EditIndexDataList().clear();
 
     if (text_.empty()) {
         localBoundsMin_ = {0.0f, 0.0f};
@@ -88,7 +89,7 @@ void Text::GenerateVertices() {
     });
     lineWidths.push_back(currentLineWidth);
 
-    auto getStartX = [&](int lIndex) {
+    auto getStartX = [&](int32_t lIndex) {
         if (alignment_ == TextAlignment::Center) {
             return -lineWidths[lIndex] * 0.5f;
         } else if (alignment_ == TextAlignment::Right) {
@@ -97,7 +98,7 @@ void Text::GenerateVertices() {
         return 0.0f; // Left
     };
 
-    int lineIndex = 0;
+    int32_t lineIndex = 0;
     float currentX = getStartX(lineIndex);
     float currentY = 0.0f;
 
@@ -147,29 +148,29 @@ void Text::GenerateVertices() {
 
         // 頂点の並び: 左下(0), 左上(1), 右下(2), 右上(3)
         // Spriteコンポーネントに合わせて法線は Z=-1
-        resource_->GetVertexDataList().push_back({{left, bottom, 0.0f, 1.0f},
-                                                  {glyph->uvTopLeft.x, glyph->uvBottomRight.y},
-                                                  {0.0f, 0.0f, -1.0f},
-                                                  {1.0f, 1.0f, 1.0f, 1.0f}});
-        resource_->GetVertexDataList().push_back({{left, top, 0.0f, 1.0f},
-                                                  {glyph->uvTopLeft.x, glyph->uvTopLeft.y},
-                                                  {0.0f, 0.0f, -1.0f},
-                                                  {1.0f, 1.0f, 1.0f, 1.0f}});
-        resource_->GetVertexDataList().push_back({{right, bottom, 0.0f, 1.0f},
-                                                  {glyph->uvBottomRight.x, glyph->uvBottomRight.y},
-                                                  {0.0f, 0.0f, -1.0f},
-                                                  {1.0f, 1.0f, 1.0f, 1.0f}});
-        resource_->GetVertexDataList().push_back({{right, top, 0.0f, 1.0f},
-                                                  {glyph->uvBottomRight.x, glyph->uvTopLeft.y},
-                                                  {0.0f, 0.0f, -1.0f},
-                                                  {1.0f, 1.0f, 1.0f, 1.0f}});
+        resource_->EditVertexDataList().push_back({{left, bottom, 0.0f, 1.0f},
+                                                   {glyph->uvTopLeft.x, glyph->uvBottomRight.y},
+                                                   {0.0f, 0.0f, -1.0f},
+                                                   {1.0f, 1.0f, 1.0f, 1.0f}});
+        resource_->EditVertexDataList().push_back({{left, top, 0.0f, 1.0f},
+                                                   {glyph->uvTopLeft.x, glyph->uvTopLeft.y},
+                                                   {0.0f, 0.0f, -1.0f},
+                                                   {1.0f, 1.0f, 1.0f, 1.0f}});
+        resource_->EditVertexDataList().push_back({{right, bottom, 0.0f, 1.0f},
+                                                   {glyph->uvBottomRight.x, glyph->uvBottomRight.y},
+                                                   {0.0f, 0.0f, -1.0f},
+                                                   {1.0f, 1.0f, 1.0f, 1.0f}});
+        resource_->EditVertexDataList().push_back({{right, top, 0.0f, 1.0f},
+                                                   {glyph->uvBottomRight.x, glyph->uvTopLeft.y},
+                                                   {0.0f, 0.0f, -1.0f},
+                                                   {1.0f, 1.0f, 1.0f, 1.0f}});
 
-        resource_->GetIndexDataList().push_back(startIndex + 0);
-        resource_->GetIndexDataList().push_back(startIndex + 1);
-        resource_->GetIndexDataList().push_back(startIndex + 2);
-        resource_->GetIndexDataList().push_back(startIndex + 1);
-        resource_->GetIndexDataList().push_back(startIndex + 3);
-        resource_->GetIndexDataList().push_back(startIndex + 2);
+        resource_->EditIndexDataList().push_back(startIndex + 0);
+        resource_->EditIndexDataList().push_back(startIndex + 1);
+        resource_->EditIndexDataList().push_back(startIndex + 2);
+        resource_->EditIndexDataList().push_back(startIndex + 1);
+        resource_->EditIndexDataList().push_back(startIndex + 3);
+        resource_->EditIndexDataList().push_back(startIndex + 2);
 
         currentX += glyph->advanceX * scaleFactor;
     });
@@ -181,7 +182,7 @@ void Text::GenerateVertices() {
         // Center アライメント時、描画クアッド全体の幾何学的中心が X=0.0f (オブジェクト中心) に一致するよう補正
         if (alignment_ == TextAlignment::Center) {
             float geometricCenterX = (minX + maxX) * 0.5f;
-            for (auto& vertex : resource_->GetVertexDataList()) {
+            for (auto& vertex : resource_->EditVertexDataList()) {
                 vertex.position.x -= geometricCenterX;
             }
             localBoundsMin_.x -= geometricCenterX;
@@ -191,14 +192,14 @@ void Text::GenerateVertices() {
         // 垂直アライメント補正
         if (verticalAlignment_ == TextVerticalAlignment::Middle) {
             float geometricCenterY = (minY + maxY) * 0.5f;
-            for (auto& vertex : resource_->GetVertexDataList()) {
+            for (auto& vertex : resource_->EditVertexDataList()) {
                 vertex.position.y -= geometricCenterY;
             }
             localBoundsMin_.y -= geometricCenterY;
             localBoundsMax_.y -= geometricCenterY;
         } else if (verticalAlignment_ == TextVerticalAlignment::Bottom) {
             float offsetY = maxY;
-            for (auto& vertex : resource_->GetVertexDataList()) {
+            for (auto& vertex : resource_->EditVertexDataList()) {
                 vertex.position.y -= offsetY;
             }
             localBoundsMin_.y -= offsetY;

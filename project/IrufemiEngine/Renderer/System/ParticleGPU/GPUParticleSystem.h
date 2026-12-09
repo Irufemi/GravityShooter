@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer/System/Core/IRenderable.h"
+#include <cstdint>
 
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
@@ -796,7 +797,7 @@ private:
     };
 
     ResourceHandle textureHandle_;
-    int selectedTextureIndex_ = 0;
+    int32_t selectedTextureIndex_ = 0;
 
     uint32_t perFrameSrvIndex_ = 0xFFFFFFFF;
     uint32_t particleUavIndex_ = 0xFFFFFFFF;

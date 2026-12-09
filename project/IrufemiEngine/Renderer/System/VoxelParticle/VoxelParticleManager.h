@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/System/VoxelParticle/VoxelParticleSystem.h"
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include <mutex>
@@ -93,7 +94,7 @@ public:
     /**
      * @brief 事前に指定された数のパーティクルシステムをロード・確保する
      */
-    void ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution, int preAllocateCount = 1000);
+    void ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution, int32_t preAllocateCount = 1000);
 
     /**
      * @brief 全ての登録済みボクセルシステムがロード・初期化完了しているかを判定する
@@ -150,8 +151,8 @@ private:
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.modelName);
-            auto hashCombine = [](std::size_t& s, int v) {
-                s ^= std::hash<int>()(v) + 0x9e3779b9 + (s << 6) + (s >> 2);
+            auto hashCombine = [](std::size_t& s, int32_t v) {
+                s ^= std::hash<int32_t>()(v) + 0x9e3779b9 + (s << 6) + (s >> 2);
             };
             hashCombine(seed, k.resolution.x);
             hashCombine(seed, k.resolution.y);

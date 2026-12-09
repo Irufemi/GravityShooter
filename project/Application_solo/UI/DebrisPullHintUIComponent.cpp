@@ -18,6 +18,43 @@
 #include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+
+namespace {
+// ひし形FCS質量スキャン枠の設定
+constexpr int32_t kDiamondSubdivision = 4;
+const Irufemi::Vector2 kDiamondSize{44.0f, 44.0f};
+constexpr float kDiamondThickness = 1.6f;
+constexpr int32_t kDiamondSortingOrder = 8;
+
+constexpr float kDiamondNormalR = 0.55f;
+constexpr float kDiamondNormalG = 0.92f;
+constexpr float kDiamondNormalB = 1.00f;
+constexpr float kDiamondInitialAlpha = 0.50f;
+
+constexpr float kDiamondStealR = 0.20f;
+constexpr float kDiamondStealG = 1.00f;
+constexpr float kDiamondStealB = 0.92f;
+
+// センサーラベルの設定
+constexpr float kKeyLabelOffsetY = 30.0f;
+constexpr float kKeyLabelBaseScale = 10.0f;
+const Irufemi::Vector4 kKeyLabelNormalColor{0.68f, 0.94f, 1.00f, 0.72f};
+const Irufemi::Vector4 kKeyLabelStealColor{0.25f, 1.00f, 0.95f, 0.95f};
+constexpr int32_t kKeyLabelSortingOrder = 9;
+
+// 引き寄せ候補探索・追従補間・呼吸パルス設定
+constexpr float kMaxPullRadius = 100.0f;
+constexpr float kFollowSmoothSpeed = 22.0f;
+constexpr float kStealPulseAmplitude = 0.11f;
+constexpr float kNormalPulseAmplitude = 0.07f;
+constexpr float kStealPulseSpeed = 6.5f;
+constexpr float kNormalPulseSpeed = 4.2f;
+constexpr float kStealAlphaBase = 0.78f;
+constexpr float kNormalAlphaBase = 0.44f;
+constexpr float kAlphaPulseAmplitude = 0.14f;
+constexpr float kAlphaPulseSpeed = 4.2f;
+} // namespace
 
 DebrisPullHintUIComponent* DebrisPullHintUIComponent::GetOrCreate(Irufemi::BaseScene* scene) {
     if (!scene) {
@@ -71,12 +108,12 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     }
     diamondRenderer_ = diamondObj_->AddComponent<Irufemi::Primitive2DRendererComponent>().get();
     diamondRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-    diamondRenderer_->SetSubdivision(4);
-    diamondRenderer_->SetSize({44.0f, 44.0f});
-    diamondRenderer_->SetThickness(1.6f);
-    diamondRenderer_->SetColor({0.55f, 0.92f, 1.00f, 0.50f});
+    diamondRenderer_->SetSubdivision(kDiamondSubdivision);
+    diamondRenderer_->SetSize(kDiamondSize);
+    diamondRenderer_->SetThickness(kDiamondThickness);
+    diamondRenderer_->SetColor({kDiamondNormalR, kDiamondNormalG, kDiamondNormalB, kDiamondInitialAlpha});
     diamondRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-    diamondRenderer_->SetSortingOrder(8);
+    diamondRenderer_->SetSortingOrder(kDiamondSortingOrder);
     diamondObj_->Initialize();
 
     // 2. 極小 [E] センサーラベル（控えめなアイスシアン）
@@ -84,16 +121,16 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     scene->AddGameObject(keyLabelObj_);
     containerObj_->AddChild(keyLabelObj_);
     if (auto t = keyLabelObj_->GetTransform()) {
-        t->SetPosition({0.0f, 30.0f, 0.0f});
+        t->SetPosition({0.0f, kKeyLabelOffsetY, 0.0f});
     }
     keyLabelText_ = keyLabelObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     keyLabelText_->SetFontId("NotoSansJP-Bold");
     keyLabelText_->SetText(L"[E]");
-    keyLabelText_->SetBaseScale(10.0f);
+    keyLabelText_->SetBaseScale(kKeyLabelBaseScale);
     keyLabelText_->SetAlignment(Irufemi::TextAlignment::Center);
-    keyLabelText_->SetColor({0.68f, 0.94f, 1.00f, 0.72f});
+    keyLabelText_->SetColor(kKeyLabelNormalColor);
     keyLabelText_->SetLayer(Irufemi::UILayer::GameHUD);
-    keyLabelText_->SetSortingOrder(9);
+    keyLabelText_->SetSortingOrder(kKeyLabelSortingOrder);
     keyLabelObj_->Initialize();
 
     isElementsCreated_ = true;
@@ -206,7 +243,7 @@ void DebrisPullHintUIComponent::Update() {
 
     // 2. 通常時：実際の引き寄せ処理と100%同一のSSOT選定結果を参照
     if (!hasTarget) {
-        PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), 100.0f);
+        PullCandidateInfo candidate = debrisMgr_->SelectBestPullCandidate(pt->GetWorldPosition(), kMaxPullRadius);
         if (candidate.isValid && candidate.isInScreen) {
             targetUiPos = candidate.uiPos;
             hasTarget = true;
@@ -223,8 +260,7 @@ void DebrisPullHintUIComponent::Update() {
         isShowingStealHint_ = isStealMode;
         if (keyLabelText_) {
             keyLabelText_->SetText(isStealMode ? L"STEAL [E]" : L"[E]");
-            keyLabelText_->SetColor(isStealMode ? Irufemi::Vector4{0.25f, 1.00f, 0.95f, 0.95f}
-                                                : Irufemi::Vector4{0.68f, 0.94f, 1.00f, 0.72f});
+            keyLabelText_->SetColor(isStealMode ? kKeyLabelStealColor : kKeyLabelNormalColor);
         }
     }
 
@@ -238,7 +274,7 @@ void DebrisPullHintUIComponent::Update() {
         smoothedUiPos_ = targetUiPos;
         hasSmoothedPos_ = true;
     } else {
-        float lerpFactor = 1.0f - std::exp(-22.0f * dt);
+        float lerpFactor = 1.0f - std::exp(-kFollowSmoothSpeed * dt);
         smoothedUiPos_.x = std::lerp(smoothedUiPos_.x, targetUiPos.x, lerpFactor);
         smoothedUiPos_.y = std::lerp(smoothedUiPos_.y, targetUiPos.y, lerpFactor);
     }
@@ -248,15 +284,17 @@ void DebrisPullHintUIComponent::Update() {
     }
 
     // 控えめなFCS呼吸パルス（シールド強奪ホバー時のみやや鮮明に強調）
-    float pulse = 1.0f + (isStealMode ? 0.11f : 0.07f) * std::sin(pulseTime_ * (isStealMode ? 6.5f : 4.2f));
-    float alpha = (isStealMode ? 0.78f : 0.44f) + 0.14f * std::sin(pulseTime_ * 4.2f);
+    float pulse = 1.0f + (isStealMode ? kStealPulseAmplitude : kNormalPulseAmplitude) *
+                             std::sin(pulseTime_ * (isStealMode ? kStealPulseSpeed : kNormalPulseSpeed));
+    float alpha = (isStealMode ? kStealAlphaBase : kNormalAlphaBase) +
+                  kAlphaPulseAmplitude * std::sin(pulseTime_ * kAlphaPulseSpeed);
     if (diamondObj_) {
         if (auto t = diamondObj_->GetTransform()) {
             t->SetScale({pulse, pulse, 1.0f});
         }
     }
     if (diamondRenderer_) {
-        diamondRenderer_->SetColor(isStealMode ? Irufemi::Vector4{0.20f, 1.00f, 0.92f, alpha}
-                                               : Irufemi::Vector4{0.55f, 0.92f, 1.00f, alpha});
+        diamondRenderer_->SetColor(isStealMode ? Irufemi::Vector4{kDiamondStealR, kDiamondStealG, kDiamondStealB, alpha}
+                                               : Irufemi::Vector4{kDiamondNormalR, kDiamondNormalG, kDiamondNormalB, alpha});
     }
 }

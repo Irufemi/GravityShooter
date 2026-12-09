@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 namespace Irufemi {
 /**
@@ -18,8 +19,8 @@ struct Matrix3x3 final {
     /** @name 複合代入演算子 */
     /** @{ */
     constexpr Matrix3x3& operator+=(const Matrix3x3& rhs) noexcept {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
+        for (int32_t i = 0; i < 3; ++i) {
+            for (int32_t j = 0; j < 3; ++j) {
                 m[i][j] += rhs.m[i][j];
             }
         }
@@ -27,8 +28,8 @@ struct Matrix3x3 final {
     }
 
     constexpr Matrix3x3& operator-=(const Matrix3x3& rhs) noexcept {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
+        for (int32_t i = 0; i < 3; ++i) {
+            for (int32_t j = 0; j < 3; ++j) {
                 m[i][j] -= rhs.m[i][j];
             }
         }
@@ -37,9 +38,9 @@ struct Matrix3x3 final {
 
     constexpr Matrix3x3& operator*=(const Matrix3x3& rhs) noexcept {
         Matrix3x3 result{};
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                for (int k = 0; k < 3; ++k) {
+        for (int32_t i = 0; i < 3; ++i) {
+            for (int32_t j = 0; j < 3; ++j) {
+                for (int32_t k = 0; k < 3; ++k) {
                     result.m[i][j] += m[i][k] * rhs.m[k][j];
                 }
             }

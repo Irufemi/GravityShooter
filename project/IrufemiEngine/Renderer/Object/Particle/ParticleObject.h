@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <cstdint>
 #include "Core/Math/Matrix4x4.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
@@ -67,7 +68,7 @@ public:
     /**
      * @brief EmitBurst を実行する。
      */
-    void EmitBurst(int count);
+    void EmitBurst(int32_t count);
     /**
      * @brief Update を実行する。
      */
@@ -253,7 +254,7 @@ public:
      * @brief EmitType を設定する。
      * @param[in] type 設定する EmitType の値
      */
-    void SetEmitType(int type) {
+    void SetEmitType(int32_t type) {
         if (emitType_ != type) {
             emitType_ = type;
             MarkDirty();
@@ -263,7 +264,7 @@ public:
      * @brief EmitType を取得する。
      * @return 取得された EmitType
      */
-    int GetEmitType() const {
+    int32_t GetEmitType() const {
         return emitType_;
     }
 
@@ -379,7 +380,7 @@ public:
      * @brief AtlasRows を設定する。
      * @param[in] rows 設定する AtlasRows の値
      */
-    void SetAtlasRows(int rows) {
+    void SetAtlasRows(int32_t rows) {
         if (atlasRows_ != rows) {
             atlasRows_ = rows;
             MarkDirty();
@@ -389,7 +390,7 @@ public:
      * @brief AtlasRows を取得する。
      * @return 取得された AtlasRows
      */
-    int GetAtlasRows() const {
+    int32_t GetAtlasRows() const {
         return atlasRows_;
     }
 
@@ -397,7 +398,7 @@ public:
      * @brief AtlasCols を設定する。
      * @param[in] cols 設定する AtlasCols の値
      */
-    void SetAtlasCols(int cols) {
+    void SetAtlasCols(int32_t cols) {
         if (atlasCols_ != cols) {
             atlasCols_ = cols;
             MarkDirty();
@@ -407,7 +408,7 @@ public:
      * @brief AtlasCols を取得する。
      * @return 取得された AtlasCols
      */
-    int GetAtlasCols() const {
+    int32_t GetAtlasCols() const {
         return atlasCols_;
     }
 
@@ -541,7 +542,7 @@ public:
      * @brief BillboardMode を設定する。
      * @param[in] mode 設定する BillboardMode の値
      */
-    void SetBillboardMode(int mode) {
+    void SetBillboardMode(int32_t mode) {
         if (billboardMode_ != mode) {
             billboardMode_ = mode;
             MarkDirty();
@@ -551,7 +552,7 @@ public:
      * @brief BillboardMode を取得する。
      * @return 取得された BillboardMode
      */
-    int GetBillboardMode() const {
+    int32_t GetBillboardMode() const {
         return billboardMode_;
     }
 
@@ -925,7 +926,7 @@ private:
     bool enableLighting_ = false;
     bool isUnscaledTime_ = false;
     bool emitOnAwake_ = true;
-    int burstCountOnAwake_ = 0;
+    int32_t burstCountOnAwake_ = 0;
 
     std::string emitterModelPath_;
     Irufemi::ResourceHandle emitterModelHandle_;
@@ -957,7 +958,7 @@ private:
     void EnsureStaticModelLoaded();
 
     // エミッターの基本パラメータ
-    int emitType_ = 0;           // 0: Irufemi::Sphere, 1: Beam, 2: Box, 3: Irufemi::Cylinder
+    int32_t emitType_ = 0;           // 0: Irufemi::Sphere, 1: Beam, 2: Box, 3: Irufemi::Cylinder
     float emissionRate_ = 50.0f; // 1秒あたりの発生数
     float lifeTimeMin_ = 0.5f;
     float lifeTimeMax_ = 1.0f;
@@ -966,8 +967,8 @@ private:
     float spread_ = 0.1f;
 
     // アニメーション設定
-    int atlasRows_ = 1;
-    int atlasCols_ = 1;
+    int32_t atlasRows_ = 1;
+    int32_t atlasCols_ = 1;
 
     // 物理・挙動パラメータ
     float gravity_ = 0.0f;
@@ -984,7 +985,7 @@ private:
     bool showDebugArea_ = true; //!< デバッグエリア表示フラグ
 
     // ビジュアル・ライフタイム
-    int billboardMode_ = 1; // 0: None, 1: Billboard, 2: Y-Axis
+    int32_t billboardMode_ = 1; // 0: None, 1: Billboard, 2: Y-Axis
     Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
     Irufemi::Vector4 midColor_ = {1.0f, 1.0f, 1.0f, 1.0f}; // 中間色
     Irufemi::Vector3 startScale_ = {1.0f, 1.0f, 1.0f};
@@ -1009,7 +1010,7 @@ private:
     static Irufemi::TextureManager* textureManager_;
     GPUParticleManager::EmitterHandle emitterHandle_;
     bool isPlaying_ = false;
-    int burstCountPending_ = 0;
+    int32_t burstCountPending_ = 0;
     bool isDirty_ = true; // パラメータ変更検知フラグ
 };
 

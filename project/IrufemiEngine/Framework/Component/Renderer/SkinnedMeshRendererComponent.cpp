@@ -136,38 +136,7 @@ bool SkinnedMeshRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDi
     Irufemi::Matrix4x4 localOffsetMat = Irufemi::Math::MakeAffineMatrix(
         localOffsetScale_, Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_), localOffsetPosition_);
     Irufemi::Matrix4x4 wmat = rootTransform * localOffsetMat * transform->GetWorldMatrix();
-    obb.center = Irufemi::Math::Transform(localCenter, wmat);
-
-    // ワールド行列の各軸ベクトルを抽出して正規化（回転）＆スケール適用
-    Irufemi::Vector3 xAxis = {wmat.m[0][0], wmat.m[0][1], wmat.m[0][2]};
-    Irufemi::Vector3 yAxis = {wmat.m[1][0], wmat.m[1][1], wmat.m[1][2]};
-    Irufemi::Vector3 zAxis = {wmat.m[2][0], wmat.m[2][1], wmat.m[2][2]};
-
-    float lenX = Irufemi::Math::Length(xAxis);
-    float lenY = Irufemi::Math::Length(yAxis);
-    float lenZ = Irufemi::Math::Length(zAxis);
-
-    if (lenX > 0.0001f) {
-        obb.orientations[0] = Irufemi::Math::Normalize(xAxis);
-    } else {
-        obb.orientations[0] = {1.0f, 0.0f, 0.0f};
-    }
-
-    if (lenY > 0.0001f) {
-        obb.orientations[1] = Irufemi::Math::Normalize(yAxis);
-    } else {
-        obb.orientations[1] = {0.0f, 1.0f, 0.0f};
-    }
-
-    if (lenZ > 0.0001f) {
-        obb.orientations[2] = Irufemi::Math::Normalize(zAxis);
-    } else {
-        obb.orientations[2] = {0.0f, 0.0f, 1.0f};
-    }
-
-    obb.size.x = localHalfSize.x * lenX;
-    obb.size.y = localHalfSize.y * lenY;
-    obb.size.z = localHalfSize.z * lenZ;
+    obb = Irufemi::OBB::FromLocalBounds(localCenter, localHalfSize, wmat);
 
     return Irufemi::Collision::IsCollision(ray, obb, outDistance);
 }

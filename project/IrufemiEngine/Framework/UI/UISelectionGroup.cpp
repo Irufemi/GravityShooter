@@ -1,5 +1,6 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+#include <cstdint>
 #include "Framework/UI/UISelectionGroup.h"
 #include "Platform/Input/InputManager.h"
 #include "Renderer/Object/2D/Sprite/Sprite.h"
@@ -46,14 +47,14 @@ void UISelectionGroup::Update(Irufemi::InputManager* input, float deltaTime) {
                 if (input->IsKeyPressedDIK(DIK_A) || input->IsKeyPressedDIK(DIK_LEFT)) {
                     selectedIndex_--;
                     if (selectedIndex_ < 0) {
-                        selectedIndex_ = static_cast<int>(items_.size()) - 1;
+                        selectedIndex_ = static_cast<int32_t>(items_.size()) - 1;
                     }
                     isMenuChanged = true;
                 }
                 // 右キー (D または RIGHT)
                 if (input->IsKeyPressedDIK(DIK_D) || input->IsKeyPressedDIK(DIK_RIGHT)) {
                     selectedIndex_++;
-                    if (selectedIndex_ >= static_cast<int>(items_.size())) {
+                    if (selectedIndex_ >= static_cast<int32_t>(items_.size())) {
                         selectedIndex_ = 0;
                     }
                     isMenuChanged = true;
@@ -63,14 +64,14 @@ void UISelectionGroup::Update(Irufemi::InputManager* input, float deltaTime) {
                 if (input->IsKeyPressedDIK(DIK_W) || input->IsKeyPressedDIK(DIK_UP)) {
                     selectedIndex_--;
                     if (selectedIndex_ < 0) {
-                        selectedIndex_ = static_cast<int>(items_.size()) - 1;
+                        selectedIndex_ = static_cast<int32_t>(items_.size()) - 1;
                     }
                     isMenuChanged = true;
                 }
                 // 下キー (S または DOWN)
                 if (input->IsKeyPressedDIK(DIK_S) || input->IsKeyPressedDIK(DIK_DOWN)) {
                     selectedIndex_++;
-                    if (selectedIndex_ >= static_cast<int>(items_.size())) {
+                    if (selectedIndex_ >= static_cast<int32_t>(items_.size())) {
                         selectedIndex_ = 0;
                     }
                     isMenuChanged = true;
@@ -95,7 +96,7 @@ void UISelectionGroup::Update(Irufemi::InputManager* input, float deltaTime) {
         Irufemi::Vector4 currentActiveColor = activeBaseColor_;
         currentActiveColor.w *= animAlpha;
 
-        for (int i = 0; i < static_cast<int>(items_.size()); ++i) {
+        for (int32_t i = 0; i < static_cast<int32_t>(items_.size()); ++i) {
             Irufemi::Vector4 applyColor = (i == selectedIndex_) ? currentActiveColor : inactiveColor_;
 
             if (std::holds_alternative<Sprite*>(items_[i])) {
@@ -116,7 +117,7 @@ void UISelectionGroup::Update(Irufemi::InputManager* input, float deltaTime) {
         // 決定されたアイテムだけを高速フラッシュ
         isVisible_ = animator_.GetFlashVisibility(40.0f);
 
-        for (int i = 0; i < static_cast<int>(items_.size()); ++i) {
+        for (int32_t i = 0; i < static_cast<int32_t>(items_.size()); ++i) {
             if (i == selectedIndex_) {
                 // 選択されたものはフラッシュ
                 Irufemi::Vector4 applyColor = activeBaseColor_;

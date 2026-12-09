@@ -1,4 +1,5 @@
 #include "Framework/Component/Effect/FogComponent.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/DrawManager.h"
 #include "Renderer/Data/FogParams.h"
@@ -107,7 +108,7 @@ void FogComponent::Deserialize(const nlohmann::json& j) {
         fogDensity_ = j["fogDensity"].get<float>();
     }
     if (j.contains("fogType")) {
-        fogType_ = j["fogType"].get<int>();
+        fogType_ = j["fogType"].get<int32_t>();
     }
 }
 

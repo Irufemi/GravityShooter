@@ -1,4 +1,5 @@
 #include "Scenes/TL1/MagicBrushClient.h"
+#include <cstdint>
 #include "RHI/DirectX12/ShaderCompiler.h"
 #include "RHI/DirectX12/ShaderManager.h"
 #include "Core/Utility/StringUtility.h"
@@ -368,7 +369,7 @@ void MagicBrushClient::ProcessThread(std::string prompt, std::string referenceIm
     }
 
     // 修復ループ
-    int attempts = 0;
+    int32_t attempts = 0;
     while (attempts <= kMaxFixAttempts) {
         state_ = State::Compiling;
 
@@ -464,7 +465,7 @@ void MagicBrushClient::VisualFixThread(std::string referenceImagePath, std::stri
     }
 
     // 修復後コンパイルループ
-    int attempts = 0;
+    int32_t attempts = 0;
     while (attempts <= kMaxFixAttempts) {
         state_ = State::Compiling;
 

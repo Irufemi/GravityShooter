@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "Core/Math/MathFunction.h"
+#include <cstdint>
 #include <cmath>
 #include <algorithm>
 
@@ -264,7 +265,7 @@ Matrix4x4 Inverse(const Matrix4x4& m) {
     }
 
     float invDet = 1.0f / det;
-    for (int i = 0; i < 16; ++i) {
+    for (int32_t i = 0; i < 16; ++i) {
         o[i] *= invDet;
     }
 
@@ -273,8 +274,8 @@ Matrix4x4 Inverse(const Matrix4x4& m) {
 
 Matrix4x4 Transpose(const Matrix4x4& m) {
     Matrix4x4 tMatrix{};
-    for (int i = 0; i < 4; ++i) {
-        for (int j = 0; j < 4; ++j) {
+    for (int32_t i = 0; i < 4; ++i) {
+        for (int32_t j = 0; j < 4; ++j) {
             tMatrix.m[i][j] = m.m[j][i];
         }
     }

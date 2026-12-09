@@ -17,7 +17,7 @@ void FadeTransitionDriver::OnStart(PostProcessManager* ppm, std::vector<PostProc
 
 void FadeTransitionDriver::OnUpdate(PostProcessManager* ppm, float factor) {
     if (ppm) {
-        ppm->GetFadeParams().intensity = factor;
+        ppm->EditFadeParams().intensity = factor;
     }
 }
 
@@ -28,13 +28,13 @@ void DissolveTransitionDriver::OnStart(PostProcessManager* ppm, std::vector<Post
     if (ppm) {
         ppm->AddActiveMode(PostProcessMode::Dissolve, PostProcessManager::Layer::PostUI);
         activeModes.push_back(PostProcessMode::Dissolve);
-        ppm->GetDissolveParams().edgeColor = {1.0f, 0.4f, 0.3f, 1.0f}; // 炎のようなオレンジ色
+        ppm->EditDissolveParams().edgeColor = {1.0f, 0.4f, 0.3f, 1.0f}; // 炎のようなオレンジ色
     }
 }
 
 void DissolveTransitionDriver::OnUpdate(PostProcessManager* ppm, float factor) {
     if (ppm) {
-        ppm->GetDissolveParams().threshold = factor * 1.1f;
+        ppm->EditDissolveParams().threshold = factor * 1.1f;
     }
 }
 
@@ -50,7 +50,7 @@ void SlideTransitionDriver::OnStart(PostProcessManager* ppm, std::vector<PostPro
 
 void SlideTransitionDriver::OnUpdate(PostProcessManager* ppm, float factor) {
     if (ppm) {
-        ppm->GetSlideParams().threshold = factor * 1.05f;
+        ppm->EditSlideParams().threshold = factor * 1.05f;
     }
 }
 
@@ -64,9 +64,9 @@ void RadialBlurTransitionDriver::OnStart(PostProcessManager* ppm, std::vector<Po
         activeModes.push_back(PostProcessMode::RadialBlur);
         activeModes.push_back(PostProcessMode::Fade);
         if (customColor_.has_value()) {
-            ppm->GetFadeParams().color = *customColor_;
+            ppm->EditFadeParams().color = *customColor_;
         } else {
-            ppm->GetFadeParams().color =
+            ppm->EditFadeParams().color =
                 isWhite_ ? Irufemi::Vector4{1.0f, 1.0f, 1.0f, 1.0f} : Irufemi::Vector4{0.0f, 0.0f, 0.0f, 1.0f};
         }
     }
@@ -74,8 +74,8 @@ void RadialBlurTransitionDriver::OnStart(PostProcessManager* ppm, std::vector<Po
 
 void RadialBlurTransitionDriver::OnUpdate(PostProcessManager* ppm, float factor) {
     if (ppm) {
-        ppm->GetRadialBlurParams().blurWidth = factor * 0.05f;
-        ppm->GetFadeParams().intensity = factor;
+        ppm->EditRadialBlurParams().blurWidth = factor * 0.05f;
+        ppm->EditFadeParams().intensity = factor;
     }
 }
 
@@ -95,9 +95,9 @@ void GravitySingularityTransitionDriver::OnStart(PostProcessManager* ppm, std::v
 
         // 事象の地平線カラー（深遠な宇宙ブラック・重力シアン）
         if (customColor_.has_value()) {
-            ppm->GetFadeParams().color = *customColor_;
+            ppm->EditFadeParams().color = *customColor_;
         } else {
-            ppm->GetFadeParams().color = Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f};
+            ppm->EditFadeParams().color = Irufemi::Vector4{0.005f, 0.015f, 0.035f, 1.0f};
         }
     }
 }
@@ -109,16 +109,16 @@ void GravitySingularityTransitionDriver::OnUpdate(PostProcessManager* ppm, float
     if (ppm) {
         // 1. 空間の歪みと加速（RadialBlur: 上品で深遠な求心的ワープ吸い込み）
         float blurProgress = std::pow(factor, 2.0f);
-        ppm->GetRadialBlurParams().blurWidth = blurProgress * 0.045f;
-        ppm->GetRadialBlurParams().center = singularityCenter;
-        ppm->GetRadialBlurParams().numSamples = 24;
+        ppm->EditRadialBlurParams().blurWidth = blurProgress * 0.045f;
+        ppm->EditRadialBlurParams().center = singularityCenter;
+        ppm->EditRadialBlurParams().numSamples = 24;
 
         // 2. 重力色収差（ChromaticAberration: 派手な虹色ノイズを排し、繊細な重力プリズム光へ）
         float chromaProgress = std::pow(factor, 1.6f);
-        ppm->GetChromaticAberrationParams().intensity = chromaProgress * 0.015f;
+        ppm->EditChromaticAberrationParams().intensity = chromaProgress * 0.015f;
 
         // 3. 事象の地平線ブラックアウト（Fade: 滑らかに深遠な暗黒へ落ちていく）
-        ppm->GetFadeParams().intensity = std::pow(factor, 2.0f);
+        ppm->EditFadeParams().intensity = std::pow(factor, 2.0f);
     }
 }
 

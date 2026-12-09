@@ -20,7 +20,7 @@ class InputManager;
 class WinApp final {
 public:
     /// クラスバージョン定数
-    static constexpr int kClassVersion = 1;
+    static constexpr int32_t kClassVersion = 1;
 
     /**
      * @brief コンストラクタ
@@ -41,7 +41,7 @@ public:
      * @param[in] title ウィンドウタイトル
      * @return 初期化成功なら true
      */
-    bool Initialize(HINSTANCE hInstance, int width = 1280, int height = 720, const std::wstring& title = L"Window");
+    bool Initialize(HINSTANCE hInstance, int32_t width = 1280, int32_t height = 720, const std::wstring& title = L"Window");
 
     /**
      * @brief 終了処理
@@ -72,14 +72,14 @@ public:
      * @brief ClientWidth を取得する。
      * @return 取得された ClientWidth
      */
-    int GetClientWidth() const {
+    int32_t GetClientWidth() const {
         return clientWidth_;
     }
     /**
      * @brief ClientHeight を取得する。
      * @return 取得された ClientHeight
      */
-    int GetClientHeight() const {
+    int32_t GetClientHeight() const {
         return clientHeight_;
     }
     /**
@@ -161,7 +161,7 @@ public:
     /**
      * @brief 低レベルキーボードフックプロシージャ
      */
-    static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK LowLevelKeyboardProc(int32_t nCode, WPARAM wParam, LPARAM lParam);
 
     /**
      * @brief 例外発生時のダンプ出力用

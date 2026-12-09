@@ -1,4 +1,5 @@
 #include "Environment/DebrisManagerComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
@@ -39,6 +40,121 @@
 #include "Core/Math/MathFunction.h"
 #include "Audio/SoundHelper.h"
 
+namespace {
+// --- 角度・乱数 ---
+constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
+constexpr float kMaxRandomRotationRadians = 6.283185f;
+constexpr float kMaxInitialIdlePhase = 100.0f;
+
+// --- インスペクタープロパティ範囲 ---
+constexpr float kOrbitScaleMultiplierMin = 0.2f;
+constexpr float kOrbitScaleMultiplierMax = 1.0f;
+constexpr float kThrownScaleMultiplierMin = 0.5f;
+constexpr float kThrownScaleMultiplierMax = 1.5f;
+constexpr float kOrbitAuraScaleRatioMin = 0.3f;
+constexpr float kOrbitAuraScaleRatioMax = 1.5f;
+constexpr float kOrbitBackZScaleMin = 0.25f;
+constexpr float kOrbitBackZScaleMax = 1.0f;
+constexpr float kCaptureRippleRadiusMin = 0.5f;
+constexpr float kCaptureRippleRadiusMax = 6.0f;
+constexpr float kCaptureRippleDurationMin = 0.1f;
+constexpr float kCaptureRippleDurationMax = 1.0f;
+constexpr float kCaptureRippleIntensityMin = 0.01f;
+constexpr float kCaptureRippleIntensityMax = 0.3f;
+
+// --- 初期化・プール・エフェクト属性 ---
+constexpr int32_t kDebrisOutlineEffectType = 31;
+constexpr float kDebrisCategoryEffectType = 1.0f;
+constexpr int32_t kVirtualInstanceExtraCapacity = 500;
+const Irufemi::Vector3Int kVoxelResolution = {2, 2, 2};
+constexpr int32_t kVoxelPreAllocateCount = 16;
+constexpr int32_t kDefaultCommandSpawnCount = 100;
+constexpr int32_t kFallbackMaxOrbitCount = 10;
+constexpr size_t kMinPrewarmCountPerVariation = 4;
+const Irufemi::Vector3 kDefaultGetDebrisScale = {0.5f, 0.5f, 0.5f};
+
+// --- 前方スポーン・クラスター・バースト生成 ---
+constexpr int32_t kBulkSpawnThreshold = 100;
+constexpr float kBulkSpawnForwardMin = 10.0f;
+constexpr float kBulkSpawnForwardMax = 300.0f;
+constexpr float kNormalSpawnForwardMin = 30.0f;
+constexpr float kNormalSpawnForwardMax = 85.0f;
+constexpr float kBulkSpawnLateralHalfRange = 150.0f;
+constexpr float kNormalSpawnLateralHalfRange = 14.0f;
+constexpr float kBulkSpawnHeightMin = -10.0f;
+constexpr float kBulkSpawnHeightMax = 100.0f;
+constexpr float kNormalSpawnHeightMin = -2.0f;
+constexpr float kNormalSpawnHeightMax = 8.0f;
+
+constexpr float kCoreClusterRadiusFactor = 0.25f;
+constexpr float kClusterVerticalSpreadRatio = 0.45f;
+constexpr float kCoreDebrisScaleMin = 1.05f;
+constexpr float kCoreDebrisScaleMax = 1.22f;
+constexpr float kFragmentDebrisScaleMin = 0.80f;
+constexpr float kFragmentDebrisScaleMax = 1.05f;
+constexpr float kBurstMinPlayerOffsetDistance = 15.0f;
+
+// --- スプライン補給・Idle浮遊アニメーション ---
+constexpr float kMinValidSplineLength = 1.0f;
+constexpr float kSupplyClusterHeightMin = 0.6f;
+constexpr float kSupplyClusterHeightMax = 2.4f;
+constexpr uint32_t kSupplyClusterCountMin = 3;
+constexpr uint32_t kSupplyClusterCountMax = 4;
+constexpr float kSupplyClusterSpreadRadius = 2.2f;
+constexpr float kInitialNearClusterOffset = 34.0f;
+constexpr float kInitialNearClusterLateralRange = 3.5f;
+constexpr float kInitialFarClusterOffset = 82.0f;
+constexpr float kInitialFarClusterLateralRange = 5.0f;
+constexpr float kSupplyClusterForwardOffset = 95.0f;
+constexpr float kSupplyClusterLateralRange = 6.0f;
+
+constexpr float kIdleHoverSpeed = 1.8f;
+constexpr float kIdleHoverAmplitude = 0.25f;
+constexpr float kIdleTumbleSpeedX = 0.25f;
+constexpr float kIdleTumbleSpeedY = 0.35f;
+
+// --- 引き寄せ・検索評価 ---
+constexpr float kFallbackViewportWidth = 1280.0f;
+constexpr float kFallbackViewportHeight = 720.0f;
+constexpr float kPullScreenNdcMargin = 0.92f;
+constexpr float kPullScreenCenterWeight = 35.0f;
+constexpr float kPullFallbackMinForwardDot = 2.0f;
+constexpr float kSpotlightMinForwardDot = 3.0f;
+
+// --- 回収重力波紋エフェクト ---
+const Irufemi::Vector4 kCaptureRippleBaseColor = {0.0f, 0.85f, 1.0f, 0.0f};
+constexpr int32_t kGravityDistortionEffectType = 29;
+constexpr float kMinCaptureRippleDuration = 0.05f;
+constexpr float kFallbackHalfTanFov = 0.41421356f; // tan(45deg / 2)
+constexpr float kMinHalfTanFov = 0.05f;
+constexpr float kCaptureRippleNearClipDepth = 0.15f;
+constexpr float kCaptureRippleDisabledParam3 = 0.001f;
+constexpr float kCaptureRippleUvRadiusMargin = 0.88f;
+constexpr float kCaptureRippleSlotSeedStride = 0.73f;
+constexpr float kCaptureRippleLocalModeFlag = 1.0f;
+
+// --- ボスシールド・投擲ヒット演出 ---
+constexpr float kBossShieldRotationSpeed = 1.0f;
+constexpr float kThrownHitProximityRadius = 2.5f;
+constexpr float kEnemyHitStopSec = 0.035f;
+constexpr float kEnemyHitShakeIntensity = 0.35f;
+constexpr float kEnemyHitShakeDurationSec = 0.14f;
+constexpr float kBossHitStopSec = 0.055f;
+constexpr float kBossHitShakeIntensity = 0.55f;
+constexpr float kBossHitShakeDurationSec = 0.18f;
+constexpr float kDebrisShatterSeVolume = 0.85f;
+constexpr float kHitShakeFrequency = 18.0f;
+constexpr float kMinDirectionLengthEpsilon = 0.001f;
+
+#if defined(_DEBUG) || defined(DEVELOPMENT)
+// --- デバッグ入力スポーン ---
+constexpr uint8_t kDebugDikKey1 = 0x02;
+constexpr uint8_t kDebugDikKey9 = 0x0A;
+constexpr int32_t kDebugSpawnSmallCount = 10;
+constexpr int32_t kDebugSpawnBenchmarkCount = 10000;
+#endif
+} // namespace
+
 DebrisManagerComponent::~DebrisManagerComponent() {
     Irufemi::ConsoleCommandSystem::UnregisterCommand("spawn_debris");
     Irufemi::ConsoleCommandSystem::UnregisterCommand("clear_debris");
@@ -73,13 +189,19 @@ void DebrisManagerComponent::OnRegisterProperties() {
     RegisterProperty("Debris Aura Scale", &auraScale_);
     RegisterProperty("Max Throw Distance", &maxThrowDistance_);
 
-    RegisterPropertyRange("Orbit Scale Multiplier", &orbitScaleMultiplier_, 0.2f, 1.0f);
-    RegisterPropertyRange("Thrown Scale Multiplier", &thrownScaleMultiplier_, 0.5f, 1.5f);
-    RegisterPropertyRange("Orbit Aura Scale Ratio", &orbitAuraScaleRatio_, 0.3f, 1.5f);
-    RegisterPropertyRange("Orbit Back Z Scale", &orbitBackZScale_, 0.25f, 1.0f);
-    RegisterPropertyRange("Capture Ripple Radius", &captureRippleWorldRadius_, 0.5f, 6.0f);
-    RegisterPropertyRange("Capture Ripple Duration", &captureRippleDuration_, 0.1f, 1.0f);
-    RegisterPropertyRange("Capture Ripple Intensity", &captureRippleIntensity_, 0.01f, 0.3f);
+    RegisterPropertyRange("Orbit Scale Multiplier", &orbitScaleMultiplier_, kOrbitScaleMultiplierMin,
+                          kOrbitScaleMultiplierMax);
+    RegisterPropertyRange("Thrown Scale Multiplier", &thrownScaleMultiplier_, kThrownScaleMultiplierMin,
+                          kThrownScaleMultiplierMax);
+    RegisterPropertyRange("Orbit Aura Scale Ratio", &orbitAuraScaleRatio_, kOrbitAuraScaleRatioMin,
+                          kOrbitAuraScaleRatioMax);
+    RegisterPropertyRange("Orbit Back Z Scale", &orbitBackZScale_, kOrbitBackZScaleMin, kOrbitBackZScaleMax);
+    RegisterPropertyRange("Capture Ripple Radius", &captureRippleWorldRadius_, kCaptureRippleRadiusMin,
+                          kCaptureRippleRadiusMax);
+    RegisterPropertyRange("Capture Ripple Duration", &captureRippleDuration_, kCaptureRippleDurationMin,
+                          kCaptureRippleDurationMax);
+    RegisterPropertyRange("Capture Ripple Intensity", &captureRippleIntensity_, kCaptureRippleIntensityMin,
+                          kCaptureRippleIntensityMax);
 
     RegisterProperty("Auto Supply Enabled", &autoSupplyEnabled_);
     RegisterProperty("Target Field Count", &targetFieldCount_);
@@ -98,14 +220,14 @@ void DebrisManagerComponent::Initialize() {
     }
 
     const auto& variationsJson = j["variations"];
-    int varIndex = 0;
+    int32_t varIndex = 0;
     for (const auto& v : variationsJson) {
         DebrisVariation var;
         var.id = v["id"].get<std::string>();
         var.modelPath = v["modelPath"].get<std::string>();
-        var.maxVirtualCount = v["maxVirtualCount"].get<int>();
-        var.maxPoolSize = v["maxPoolSize"].get<int>();
-        var.spawnWeight = v["spawnWeight"].get<int>();
+        var.maxVirtualCount = v["maxVirtualCount"].get<int32_t>();
+        var.maxPoolSize = v["maxPoolSize"].get<int32_t>();
+        var.spawnWeight = v["spawnWeight"].get<int32_t>();
 
         var.poolObject = std::make_shared<Irufemi::GameObject>("DebrisPool_" + var.id);
 
@@ -131,7 +253,7 @@ void DebrisManagerComponent::Initialize() {
 
             // 状態連動アウトライン用（Per-Instance Override: Idle時は無効でスロット非消費・黒インク線維持）
             auto effectMask = obj->AddComponent<Irufemi::EffectMaskComponent>();
-            effectMask->SetCustomEffectType(31);
+            effectMask->SetCustomEffectType(kDebrisOutlineEffectType);
             effectMask->SetEnableEffectMask(false);
 
             // --- Aura (EnergyCore) ---
@@ -158,11 +280,11 @@ void DebrisManagerComponent::Initialize() {
             return obj;
         };
 
-        var.virtualManager->Setup(var.maxPoolSize, var.maxVirtualCount + 500, debrisFactory);
-        var.animDataList.resize(var.maxVirtualCount + 500);
+        var.virtualManager->Setup(var.maxPoolSize, var.maxVirtualCount + kVirtualInstanceExtraCapacity, debrisFactory);
+        var.animDataList.resize(var.maxVirtualCount + kVirtualInstanceExtraCapacity);
 
         // セマンティックID: effectType=1.0 (Debrisカテゴリ), effectParam=0.0 (個別スロット非消費), enableMask=true
-        var.virtualManager->SetDefaultEffectAttributes(1.0f, 0.0f, true);
+        var.virtualManager->SetDefaultEffectAttributes(kDebrisCategoryEffectType, 0.0f, true);
 
         if (gameObject_) {
             gameObject_->AddChild(var.poolObject);
@@ -178,7 +300,7 @@ void DebrisManagerComponent::Initialize() {
             if (auto voxelMgr = engine->GetVoxelParticleManager()) {
                 for (const auto& var : variations_) {
                     if (!var.modelPath.empty()) {
-                        voxelMgr->ReservePool(var.modelPath, {2, 2, 2}, 16);
+                        voxelMgr->ReservePool(var.modelPath, kVoxelResolution, kVoxelPreAllocateCount);
                     }
                 }
             }
@@ -189,7 +311,7 @@ void DebrisManagerComponent::Initialize() {
     Irufemi::ConsoleCommandSystem::RegisterCommand(
         "spawn_debris", "自機の前方に指定数のガレキを生成します。使用法: spawn_debris [count=100]",
         [this](const std::vector<std::string>& args) {
-            int count = args.empty() ? 100 : std::stoi(args[0]);
+            int32_t count = args.empty() ? kDefaultCommandSpawnCount : std::stoi(args[0]);
             SpawnDebrisInFrontOfPlayer(count);
             Irufemi::Log::OutPutLog(std::cout, "[Command] Spawned " + std::to_string(count) + " debris.\n");
         });
@@ -208,7 +330,7 @@ void DebrisManagerComponent::Start() {
             if (auto voxelMgr = engine->GetVoxelParticleManager()) {
                 for (const auto& var : variations_) {
                     if (!var.modelPath.empty()) {
-                        voxelMgr->ReservePool(var.modelPath, {2, 2, 2}, 16);
+                        voxelMgr->ReservePool(var.modelPath, kVoxelResolution, kVoxelPreAllocateCount);
                     }
                 }
             }
@@ -216,7 +338,7 @@ void DebrisManagerComponent::Start() {
     }
 
     // LoadingWait（StepPriming）中にガレキ実体プールを必要分だけ事前生成（プレイ中初回回収時のスパイクを排除）
-    int maxOrbitCount = 10;
+    int32_t maxOrbitCount = kFallbackMaxOrbitCount;
     if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
         if (auto playerObj = scene->FindGameObject("Player")) {
             if (auto gravityPlayer = playerObj->GetComponent<GravityPlayerComponent>()) {
@@ -226,7 +348,7 @@ void DebrisManagerComponent::Start() {
     }
     if (!variations_.empty()) {
         const size_t prewarmPerVar =
-            (std::max)(static_cast<size_t>(4),
+            (std::max)(kMinPrewarmCountPerVariation,
                        (static_cast<size_t>(maxOrbitCount) + variations_.size() - 1) / variations_.size() + 1);
         for (auto& var : variations_) {
             if (var.virtualManager) {
@@ -248,7 +370,7 @@ void DebrisManagerComponent::ClearAllDebris() {
             continue;
         }
         while (!var.activeIds.empty()) {
-            int id = var.activeIds.front();
+            int32_t id = var.activeIds.front();
             var.activeIds.pop();
             if (const auto* inst = var.virtualManager->GetInstance(id)) {
                 if (!inst->isPromoted) {
@@ -259,7 +381,7 @@ void DebrisManagerComponent::ClearAllDebris() {
     }
 }
 
-void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int count) {
+void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
     if (count <= 0 || variations_.empty()) {
         return;
     }
@@ -281,7 +403,7 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int count) {
         }
     }
 
-    int totalWeight = 0;
+    int32_t totalWeight = 0;
     for (const auto& var : variations_) {
         totalWeight += var.spawnWeight;
     }
@@ -289,24 +411,26 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int count) {
         return;
     }
 
-    for (int i = 0; i < count; ++i) {
-        float distFwd = (count > 100) ? Irufemi::Random::GeneratorFloat(10.0f, 300.0f)
-                                      : Irufemi::Random::GeneratorFloat(30.0f, 85.0f);
-        float distRight = (count > 100) ? Irufemi::Random::GeneratorFloat(-150.0f, 150.0f)
-                                        : Irufemi::Random::GeneratorFloat(-14.0f, 14.0f);
-        float height = (count > 100) ? Irufemi::Random::GeneratorFloat(-10.0f, 100.0f)
-                                     : Irufemi::Random::GeneratorFloat(-2.0f, 8.0f);
+    for (int32_t i = 0; i < count; ++i) {
+        const bool isBulk = (count > kBulkSpawnThreshold);
+        float distFwd = isBulk ? Irufemi::Random::GeneratorFloat(kBulkSpawnForwardMin, kBulkSpawnForwardMax)
+                               : Irufemi::Random::GeneratorFloat(kNormalSpawnForwardMin, kNormalSpawnForwardMax);
+        float distRight =
+            isBulk ? Irufemi::Random::GeneratorFloat(-kBulkSpawnLateralHalfRange, kBulkSpawnLateralHalfRange)
+                   : Irufemi::Random::GeneratorFloat(-kNormalSpawnLateralHalfRange, kNormalSpawnLateralHalfRange);
+        float height = isBulk ? Irufemi::Random::GeneratorFloat(kBulkSpawnHeightMin, kBulkSpawnHeightMax)
+                              : Irufemi::Random::GeneratorFloat(kNormalSpawnHeightMin, kNormalSpawnHeightMax);
 
         Irufemi::Vector3 pos = {spawnBase.x + forward.x * distFwd + right.x * distRight, spawnBase.y + height,
                                 spawnBase.z + forward.z * distFwd + right.z * distRight};
 
-        int randW = static_cast<int>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
-        int selectedIndex = 0;
-        int currentW = 0;
+        int32_t randW = static_cast<int32_t>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
+        int32_t selectedIndex = 0;
+        int32_t currentW = 0;
         for (size_t v = 0; v < variations_.size(); ++v) {
             currentW += variations_[v].spawnWeight;
             if (randW <= currentW) {
-                selectedIndex = static_cast<int>(v);
+                selectedIndex = static_cast<int32_t>(v);
                 break;
             }
         }
@@ -316,11 +440,11 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int count) {
             continue;
         }
 
-        int vid = var.virtualManager->AddVirtualInstance(pos, {0, 0, 0}, debrisBaseScale_);
+        int32_t vid = var.virtualManager->AddVirtualInstance(pos, {0, 0, 0}, debrisBaseScale_);
         if (vid >= 0) {
             DebrisAnimData anim;
             anim.baseIdleY = pos.y;
-            anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, 100.0f);
+            anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase);
             var.animDataList[vid] = anim;
             var.activeIds.push(vid);
         }
@@ -336,7 +460,7 @@ void DebrisManagerComponent::TrimExcessVirtualInstances(DebrisVariation& var) {
         return;
     }
     while (var.activeIds.size() > static_cast<size_t>(var.maxVirtualCount)) {
-        int oldestId = var.activeIds.front();
+        int32_t oldestId = var.activeIds.front();
         var.activeIds.pop();
         if (const auto* inst = var.virtualManager->GetInstance(oldestId)) {
             if (!inst->isPromoted) {
@@ -352,37 +476,37 @@ void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, flo
         return;
     }
 
-    int selectedIndex = -1;
+    int32_t selectedIndex = -1;
     if (!specificVariationId.empty()) {
         for (size_t v = 0; v < variations_.size(); ++v) {
             if (variations_[v].id == specificVariationId) {
-                selectedIndex = static_cast<int>(v);
+                selectedIndex = static_cast<int32_t>(v);
                 break;
             }
         }
     }
 
     if (selectedIndex < 0) {
-        int totalWeight = 0;
+        int32_t totalWeight = 0;
         for (const auto& var : variations_) {
             totalWeight += var.spawnWeight;
         }
         if (totalWeight <= 0) {
             return;
         }
-        int randW = static_cast<int>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
-        int currentW = 0;
+        int32_t randW = static_cast<int32_t>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
+        int32_t currentW = 0;
         selectedIndex = 0;
         for (size_t v = 0; v < variations_.size(); ++v) {
             currentW += variations_[v].spawnWeight;
             if (randW <= currentW) {
-                selectedIndex = static_cast<int>(v);
+                selectedIndex = static_cast<int32_t>(v);
                 break;
             }
         }
     }
 
-    if (selectedIndex < 0 || selectedIndex >= static_cast<int>(variations_.size())) {
+    if (selectedIndex < 0 || selectedIndex >= static_cast<int32_t>(variations_.size())) {
         return;
     }
 
@@ -393,9 +517,9 @@ void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, flo
 
     // 有機的な破片らしさを出すため3軸ランダム初期姿勢＋個体スケールを適用
     Irufemi::Vector3 randomRot = {
-        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
-        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
-        Irufemi::Random::GeneratorFloat(0.0f, 6.283185f),
+        Irufemi::Random::GeneratorFloat(0.0f, kMaxRandomRotationRadians),
+        Irufemi::Random::GeneratorFloat(0.0f, kMaxRandomRotationRadians),
+        Irufemi::Random::GeneratorFloat(0.0f, kMaxRandomRotationRadians),
     };
     Irufemi::Vector3 finalScale = {
         debrisBaseScale_.x * scaleMultiplier,
@@ -403,39 +527,42 @@ void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, flo
         debrisBaseScale_.z * scaleMultiplier,
     };
 
-    int vid = var.virtualManager->AddVirtualInstance(worldPos, randomRot, finalScale);
+    int32_t vid = var.virtualManager->AddVirtualInstance(worldPos, randomRot, finalScale);
     if (vid >= 0) {
         DebrisAnimData anim;
         anim.baseIdleY = worldPos.y;
-        anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, 100.0f);
+        anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase);
         var.animDataList[vid] = anim;
         var.activeIds.push(vid);
         TrimExcessVirtualInstances(var);
     }
 }
 
-void DebrisManagerComponent::SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int count, float spreadRadius,
+void DebrisManagerComponent::SpawnDebrisCluster(const Irufemi::Vector3& centerPos, int32_t count, float spreadRadius,
                                                 const std::string& specificVariationId) {
     if (count <= 0 || variations_.empty()) {
         return;
     }
 
-    for (int i = 0; i < count; ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         // 1個目は母岩として中心付近・やや大きめ、2個目以降は周囲を漂う大小の破片として非対称配置
-        float radiusFactor = (i == 0 && count > 1) ? 0.25f : 1.0f;
+        float radiusFactor = (i == 0 && count > 1) ? kCoreClusterRadiusFactor : 1.0f;
         float offsetX = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius) * radiusFactor;
-        float offsetY = Irufemi::Random::GeneratorFloat(-spreadRadius * 0.45f, spreadRadius * 0.45f) * radiusFactor;
+        float offsetY = Irufemi::Random::GeneratorFloat(-spreadRadius * kClusterVerticalSpreadRatio,
+                                                        spreadRadius * kClusterVerticalSpreadRatio) *
+                        radiusFactor;
         float offsetZ = Irufemi::Random::GeneratorFloat(-spreadRadius, spreadRadius) * radiusFactor;
 
         Irufemi::Vector3 pos = {centerPos.x + offsetX, centerPos.y + offsetY, centerPos.z + offsetZ};
-        float scaleMult = (i == 0 && count > 1) ? Irufemi::Random::GeneratorFloat(1.05f, 1.22f)
-                                                : Irufemi::Random::GeneratorFloat(0.80f, 1.05f);
+        float scaleMult = (i == 0 && count > 1)
+                              ? Irufemi::Random::GeneratorFloat(kCoreDebrisScaleMin, kCoreDebrisScaleMax)
+                              : Irufemi::Random::GeneratorFloat(kFragmentDebrisScaleMin, kFragmentDebrisScaleMax);
         SpawnDebrisAt(pos, scaleMult, specificVariationId);
     }
 }
 
 void DebrisManagerComponent::SpawnDebrisBurst(const Irufemi::Vector3& origin, const Irufemi::Vector3& targetPlayerPos,
-                                              int count, float spreadRadius, float forwardBias,
+                                              int32_t count, float spreadRadius, float forwardBias,
                                               const std::string& specificVariationId) {
     if (count <= 0 || variations_.empty()) {
         return;
@@ -446,9 +573,9 @@ void DebrisManagerComponent::SpawnDebrisBurst(const Irufemi::Vector3& origin, co
     float dist = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y + toPlayer.z * toPlayer.z);
 
     Irufemi::Vector3 burstCenter = origin;
-    if (dist > 15.0f && forwardBias > 0.0f) {
+    if (dist > kBurstMinPlayerOffsetDistance && forwardBias > 0.0f) {
         // 自機方向（手前）へ最大 forwardBias 分だけ寄せた位置を中心とする（引き寄せ有効射程内へ誘導）
-        float biasDist = (std::min)(forwardBias, dist - 15.0f);
+        float biasDist = (std::min)(forwardBias, dist - kBurstMinPlayerOffsetDistance);
         Irufemi::Vector3 dir = {toPlayer.x / dist, toPlayer.y / dist, toPlayer.z / dist};
         burstCenter.x += dir.x * biasDist;
         burstCenter.y += dir.y * biasDist;
@@ -493,7 +620,7 @@ void DebrisManagerComponent::Update() {
                             continue;
                         }
                         while (!var.activeIds.empty()) {
-                            int oldestId = var.activeIds.front();
+                            int32_t oldestId = var.activeIds.front();
                             if (const auto* inst = var.virtualManager->GetInstance(oldestId)) {
                                 if (inst->isPromoted) {
                                     var.activeIds.pop();
@@ -521,7 +648,7 @@ void DebrisManagerComponent::Update() {
                             return;
                         }
                         float totalLen = spline->GetTotalLength();
-                        if (totalLen <= 1.0f) {
+                        if (totalLen <= kMinValidSplineLength) {
                             return;
                         }
                         float clampedDist = std::clamp(targetSplineDist, 0.0f, totalLen);
@@ -531,14 +658,15 @@ void DebrisManagerComponent::Update() {
                             Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
 
                         float lateral = Irufemi::Random::GeneratorFloat(-lateralRange, lateralRange);
-                        float height = Irufemi::Random::GeneratorFloat(0.6f, 2.4f);
+                        float height = Irufemi::Random::GeneratorFloat(kSupplyClusterHeightMin, kSupplyClusterHeightMax);
                         Irufemi::Vector3 clusterCenter = {
                             railPos.x + rightVec.x * lateral,
                             railPos.y + height,
                             railPos.z + rightVec.z * lateral,
                         };
-                        int clusterCount = static_cast<int>(Irufemi::Random::GeneratorUint64(3, 4));
-                        SpawnDebrisCluster(clusterCenter, clusterCount, 2.2f);
+                        int32_t clusterCount = static_cast<int32_t>(
+                            Irufemi::Random::GeneratorUint64(kSupplyClusterCountMin, kSupplyClusterCountMax));
+                        SpawnDebrisCluster(clusterCenter, clusterCount, kSupplyClusterSpreadRadius);
                     };
 
                     if (spline && follower && !spline->GetWaypoints().empty()) {
@@ -546,18 +674,21 @@ void DebrisManagerComponent::Update() {
                         if (!hasInitialClusterSpawned_) {
                             hasInitialClusterSpawned_ = true;
                             // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
-                            spawnClusterAlongSpline(currentDist + 34.0f, 3.5f);
-                            spawnClusterAlongSpline(currentDist + 82.0f, 5.0f);
+                            spawnClusterAlongSpline(currentDist + kInitialNearClusterOffset,
+                                                    kInitialNearClusterLateralRange);
+                            spawnClusterAlongSpline(currentDist + kInitialFarClusterOffset,
+                                                    kInitialFarClusterLateralRange);
                             nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
                         } else if (currentDist >= nextClusterSpawnDist_) {
                             nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
-                            int activeCount = 0;
+                            int32_t activeCount = 0;
                             for (const auto& var : variations_) {
-                                activeCount += static_cast<int>(var.activeIds.size());
+                                activeCount += static_cast<int32_t>(var.activeIds.size());
                             }
                             if (activeCount < targetFieldCount_) {
                                 // フォグの奥（前方95m）に事前配置し、視界内ポップインなしで自然に流れてくる演出
-                                spawnClusterAlongSpline(currentDist + 95.0f, 6.0f);
+                                spawnClusterAlongSpline(currentDist + kSupplyClusterForwardOffset,
+                                                        kSupplyClusterLateralRange);
                             }
                         }
                     }
@@ -568,18 +699,17 @@ void DebrisManagerComponent::Update() {
 
 #if defined(_DEBUG) || defined(DEVELOPMENT)
     if (input) {
-        if (input->IsKeyPressed('1') || input->IsKeyPressedDIK(0x02)) {
-            SpawnDebrisInFrontOfPlayer(10);
+        if (input->IsKeyPressed('1') || input->IsKeyPressedDIK(kDebugDikKey1)) {
+            SpawnDebrisInFrontOfPlayer(kDebugSpawnSmallCount);
         }
-        if (input->IsKeyPressed('9') || input->IsKeyPressedDIK(0x0A)) {
-            SpawnDebrisInFrontOfPlayer(10000);
+        if (input->IsKeyPressed('9') || input->IsKeyPressedDIK(kDebugDikKey9)) {
+            SpawnDebrisInFrontOfPlayer(kDebugSpawnBenchmarkCount);
         }
     }
 #endif
 
     if (deltaTime > 0.0f) {
         // 共通Halo公転位相を進め、PlayerCartの今フレーム移動量（レール前進分）を算出
-        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
         sharedOrbitPhase_ = std::fmod(sharedOrbitPhase_ + GetDebrisOrbitSpeed() * deltaTime, kTwoPi);
         if (sharedOrbitPhase_ < 0.0f) {
             sharedOrbitPhase_ += kTwoPi;
@@ -610,26 +740,26 @@ void DebrisManagerComponent::Update() {
             if (!var.virtualManager) {
                 continue;
             }
-            auto& instances = var.virtualManager->GetDenseInstancesMutable();
+            auto& instances = var.virtualManager->EditDenseInstances();
             for (auto& vi : instances) {
                 if (vi.isPromoted || vi.isDestroyed || vi.id < 0) {
                     continue;
                 }
-                if (vi.id < static_cast<int>(var.animDataList.size())) {
+                if (vi.id < static_cast<int32_t>(var.animDataList.size())) {
                     auto& anim = var.animDataList[vi.id];
-                    anim.idleTimeY += deltaTime * 1.8f;
+                    anim.idleTimeY += deltaTime * kIdleHoverSpeed;
                     // サイン波による上下浮遊 (振幅 0.25m)
-                    vi.position.y = anim.baseIdleY + std::sin(anim.idleTimeY) * 0.25f;
+                    vi.position.y = anim.baseIdleY + std::sin(anim.idleTimeY) * kIdleHoverAmplitude;
                     // 緩やかなタンブリング自転 (毎秒約 15度)
-                    vi.rotation.x += deltaTime * 0.25f;
-                    vi.rotation.y += deltaTime * 0.35f;
+                    vi.rotation.x += deltaTime * kIdleTumbleSpeedX;
+                    vi.rotation.y += deltaTime * kIdleTumbleSpeedY;
                 }
             }
         }
     }
 
     std::vector<std::shared_ptr<Irufemi::GameObject>> releasesToProcess;
-    std::vector<std::pair<int, int>> destroysToProcess;
+    std::vector<std::pair<int32_t, int32_t>> destroysToProcess;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         releasesToProcess.swap(pendingReleases_);
@@ -645,17 +775,17 @@ void DebrisManagerComponent::Update() {
     }
 }
 
-std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::GetDebris(int variationIndex) {
+std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::GetDebris(int32_t variationIndex) {
     if (variations_.empty()) {
         return nullptr;
     }
 
-    if (variationIndex < 0 || variationIndex >= static_cast<int>(variations_.size())) {
+    if (variationIndex < 0 || variationIndex >= static_cast<int32_t>(variations_.size())) {
         variationIndex = 0; // 範囲外時は安全にデフォルト0番へフォールバック
     }
 
     auto& var = variations_[variationIndex];
-    int id = var.virtualManager->AddVirtualInstance({0, 0, 0}, {0, 0, 0}, {0.5f, 0.5f, 0.5f});
+    int32_t id = var.virtualManager->AddVirtualInstance({0, 0, 0}, {0, 0, 0}, kDefaultGetDebrisScale);
     auto obj = var.virtualManager->Promote(id);
     if (!obj) {
         if (DemoteFarthestIdleDebris({0.0f, 0.0f, 0.0f})) {
@@ -683,7 +813,7 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::GetDebris(const std
 
     for (size_t v = 0; v < variations_.size(); ++v) {
         if (variations_[v].id == variationId) {
-            return GetDebris(static_cast<int>(v));
+            return GetDebris(static_cast<int32_t>(v));
         }
     }
     return GetDebris(0); // 未検出時はフォールバック
@@ -697,8 +827,8 @@ void DebrisManagerComponent::ReleaseDebris(std::shared_ptr<Irufemi::GameObject> 
     if (comp) {
         comp->ResetForPool();
 
-        int vid = comp->GetVirtualId();
-        int vIndex = comp->GetVariationIndex();
+        int32_t vid = comp->GetVirtualId();
+        int32_t vIndex = comp->GetVariationIndex();
         if (vid >= 0 && vIndex >= 0 && vIndex < variations_.size()) {
             variations_[vIndex].virtualManager->Demote(vid);
         } else if (vIndex >= 0 && vIndex < variations_.size()) {
@@ -741,8 +871,8 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
     Irufemi::Matrix4x4 viewProj{};
     Irufemi::Vector3 camPos = playerPos;
     Irufemi::Vector3 camForward{0.0f, 0.0f, 1.0f};
-    float viewW = 1280.0f;
-    float viewH = 720.0f;
+    float viewW = kFallbackViewportWidth;
+    float viewH = kFallbackViewportHeight;
 
     if (camera) {
         viewProj = camera->GetViewProjectionMatrix3D();
@@ -757,7 +887,7 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
     }
 
     auto evaluatePosition = [&](const Irufemi::Vector3& p, const std::shared_ptr<Irufemi::GameObject>& activeObj,
-                                int virtualId, int varIndex) {
+                                int32_t virtualId, int32_t varIndex) {
         Irufemi::Vector3 d = p - playerPos;
         float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
         if (distSq > maxRadiusSq) {
@@ -766,11 +896,12 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
 
         if (camera) {
             Irufemi::Vector3 clipPos = Irufemi::Math::Transform(p, viewProj);
-            if (clipPos.z > 0.0f && clipPos.z < 1.0f && std::abs(clipPos.x) <= 0.92f && std::abs(clipPos.y) <= 0.92f) {
+            if (clipPos.z > 0.0f && clipPos.z < 1.0f && std::abs(clipPos.x) <= kPullScreenNdcMargin &&
+                std::abs(clipPos.y) <= kPullScreenNdcMargin) {
                 float dist3D = std::sqrt(distSq);
                 float centerDistNorm = std::hypot(clipPos.x, clipPos.y);
                 // 画面中央寄り＋手前を最優先するスコアリング
-                float score = dist3D + centerDistNorm * 35.0f;
+                float score = dist3D + centerDistNorm * kPullScreenCenterWeight;
                 if (score < bestInScreenScore) {
                     bestInScreenScore = score;
                     bestInScreen.isValid = true;
@@ -790,7 +921,7 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
         // カメラ視野外だが前方にある場合のみフォールバック候補（背後ガレキは絶対除外）
         Irufemi::Vector3 toFromCam = p - camPos;
         float forwardDot = toFromCam.x * camForward.x + toFromCam.y * camForward.y + toFromCam.z * camForward.z;
-        if (forwardDot > 2.0f && distSq < bestFallbackDistSq) {
+        if (forwardDot > kPullFallbackMinForwardDot && distSq < bestFallbackDistSq) {
             bestFallbackDistSq = distSq;
             bestForwardFallback.isValid = true;
             bestForwardFallback.activeObj = activeObj;
@@ -827,7 +958,7 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
         const auto& virtualInstances = variations_[v].virtualManager->GetDenseInstances();
         for (const auto& vi : virtualInstances) {
             if (!vi.isDestroyed && !vi.isPromoted) {
-                evaluatePosition(vi.position, nullptr, vi.id, static_cast<int>(v));
+                evaluatePosition(vi.position, nullptr, vi.id, static_cast<int32_t>(v));
             }
         }
     }
@@ -854,7 +985,7 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractCandidate(co
 
     // 2. 仮想インスタンスならピンポイントで Promote して返す
     if (candidate.virtualId >= 0 && candidate.variationIndex >= 0 &&
-        candidate.variationIndex < static_cast<int>(variations_.size())) {
+        candidate.variationIndex < static_cast<int32_t>(variations_.size())) {
         auto& var = variations_[candidate.variationIndex];
         if (!var.virtualManager) {
             return nullptr;
@@ -892,7 +1023,7 @@ bool DebrisManagerComponent::FindNearestIdleDebrisPosition(const Irufemi::Vector
         }
         Irufemi::Vector3 d = targetPos - pos;
         float dot = d.x * forwardFilter->x + d.y * forwardFilter->y + d.z * forwardFilter->z;
-        return dot > 3.0f;
+        return dot > kSpotlightMinForwardDot;
     };
 
     // 1. 実体化 Idle ガレキを検索（並列Update競合防止のためスナップショット取得）
@@ -950,7 +1081,7 @@ bool DebrisManagerComponent::FindNearestIdleDebrisPosition(const Irufemi::Vector
     return found;
 }
 
-void DebrisManagerComponent::NotifyDestroyed(int virtualId, int variationIndex) {
+void DebrisManagerComponent::NotifyDestroyed(int32_t virtualId, int32_t variationIndex) {
     if (variationIndex >= 0 && variationIndex < variations_.size()) {
         variations_[variationIndex].virtualManager->RemoveVirtualInstance(virtualId);
     }
@@ -982,8 +1113,8 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
     }
 
     if (farthestComp) {
-        int vid = farthestComp->GetVirtualId();
-        int vIndex = farthestComp->GetVariationIndex();
+        int32_t vid = farthestComp->GetVirtualId();
+        int32_t vIndex = farthestComp->GetVariationIndex();
         if (vid >= 0 && vIndex >= 0 && vIndex < variations_.size()) {
             variations_[vIndex].virtualManager->Demote(vid);
             return true;
@@ -992,7 +1123,7 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
     return false;
 }
 
-void DebrisManagerComponent::MarkForDestroy(int virtualId, int variationIndex) {
+void DebrisManagerComponent::MarkForDestroy(int32_t virtualId, int32_t variationIndex) {
     std::lock_guard<std::mutex> lock(debrisListsMutex_);
     pendingDestroys_.push_back({virtualId, variationIndex});
 }
@@ -1032,7 +1163,6 @@ void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
         return;
     }
 
-    constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
     auto normalizeAngle = [&](float a) {
         if (!std::isfinite(a)) {
             return 0.0f;
@@ -1042,8 +1172,8 @@ void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
     };
 
     std::vector<float> usedPhases;
-    int tier0Count = 0;
-    int tier1Count = 0;
+    int32_t tier0Count = 0;
+    int32_t tier1Count = 0;
 
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
@@ -1074,7 +1204,7 @@ void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
     }
 
     // 下段（胸高さ）と上段（肩〜頭上）が常に交互バランスになるよう少ない段を選択
-    int chosenTier = (tier0Count <= tier1Count) ? 0 : 1;
+    int32_t chosenTier = (tier0Count <= tier1Count) ? 0 : 1;
 
     float chosenPhase = 0.0f; // 1個目は自機の右横へスマートに着地
     if (!usedPhases.empty()) {
@@ -1109,7 +1239,7 @@ void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
 
     std::vector<DebrisComponent*> caughtDebris;
 
-    for (int i = static_cast<int>(pulledSnapshot.size()) - 1; i >= 0; --i) {
+    for (int32_t i = static_cast<int32_t>(pulledSnapshot.size()) - 1; i >= 0; --i) {
         DebrisComponent* debris = pulledSnapshot[i];
         if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Pulled) {
             continue;
@@ -1155,7 +1285,7 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
     }
 
     // プールサイズは自機のガレキ所持最大数を動的参照（Single Source of Truth）
-    int poolSize = 10;
+    int32_t poolSize = kFallbackMaxOrbitCount;
     if (auto playerObj = scene->FindGameObject("Player")) {
         if (auto gravityPlayer = playerObj->GetComponent<GravityPlayerComponent>()) {
             poolSize = (std::max)(1, gravityPlayer->GetMaxOrbitCount());
@@ -1169,7 +1299,7 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
     captureRipplePool_.reserve(static_cast<size_t>(poolSize));
     const float diameter = captureRippleWorldRadius_ * 2.0f;
 
-    for (int i = 0; i < poolSize; ++i) {
+    for (int32_t i = 0; i < poolSize; ++i) {
         auto rippleObj = std::make_shared<Irufemi::GameObject>("CaptureRipplePlane_" + std::to_string(i));
         rippleObj->SetIsSerializable(false);
         rippleObj->SetHideInHierarchy(true);
@@ -1191,10 +1321,10 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
         prim->SetShape(Irufemi::PrimitiveType::Plane);
         prim->SetTexture("");
         prim->SetEnableLighting(false);
-        prim->SetColor({0.0f, 0.85f, 1.0f, 0.0f});
+        prim->SetColor(kCaptureRippleBaseColor);
         prim->SetIsTransparent(true);
 
-        maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+        maskComp->SetCustomEffectType(kGravityDistortionEffectType); // kPostProcessMode_GravityDistortion
         maskComp->SetEnableEffectMask(false);
         rippleObj->SetIsActive(false);
 
@@ -1236,7 +1366,7 @@ void DebrisManagerComponent::SpawnCaptureRipple(const Irufemi::Vector3& worldPos
 
     selected->isActive = true;
     selected->elapsed = 0.0f;
-    selected->duration = (std::max)(0.05f, captureRippleDuration_);
+    selected->duration = (std::max)(kMinCaptureRippleDuration, captureRippleDuration_);
     selected->worldPos = worldPos;
     selected->obj->SetIsActive(true);
 
@@ -1246,7 +1376,7 @@ void DebrisManagerComponent::SpawnCaptureRipple(const Irufemi::Vector3& worldPos
         t->SetWorldScale({diameter, diameter, 1.0f});
     }
 
-    selected->maskComp->SetCustomEffectType(29);
+    selected->maskComp->SetCustomEffectType(kGravityDistortionEffectType);
     selected->maskComp->SetEnableEffectMask(true);
 
     // 発火フレームの初期パラメータを即時同期（1フレーム遅延によるデフォルト描画を防止）
@@ -1265,12 +1395,12 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
     Irufemi::Matrix4x4 viewMat{};
     Irufemi::Matrix4x4 viewProj{};
     Irufemi::Vector3 camRot{0.0f, 0.0f, 0.0f};
-    float halfTanFov = 0.41421356f; // tan(45deg / 2)
+    float halfTanFov = kFallbackHalfTanFov;
     if (camera) {
         viewMat = camera->GetViewMatrix();
         viewProj = camera->GetViewProjectionMatrix3D();
         camRot = camera->GetRotate();
-        halfTanFov = (std::max)(std::tan(camera->GetFovY() * 0.5f), 0.05f);
+        halfTanFov = (std::max)(std::tan(camera->GetFovY() * 0.5f), kMinHalfTanFov);
     }
 
     const float diameter = captureRippleWorldRadius_ * 2.0f;
@@ -1310,10 +1440,10 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
         const float depth = viewPos.z;
 
         Irufemi::PostProcessManager::CustomEffectParams cParams{};
-        if (depth <= 0.15f) {
+        if (depth <= kCaptureRippleNearClipDepth) {
             // カメラ背後・ニアクリップ直近時は安全に歪曲無効化
             cParams.param1 = 0.0f;
-            cParams.param3 = 0.001f;
+            cParams.param3 = kCaptureRippleDisabledParam3;
             inst.maskComp->SetCustomParams(cParams);
             continue;
         }
@@ -1324,14 +1454,14 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
 
         // ワールド半径 R_world に対応する等方UV空間最大半径 R_uv を厳密算出（Planeエッジ見切れゼロ）
         const float radiusUV = captureRippleWorldRadius_ / (2.0f * depth * halfTanFov);
-        const float maxRadiusUV = radiusUV * 0.88f;
+        const float maxRadiusUV = radiusUV * kCaptureRippleUvRadiusMargin;
         const float progress = std::clamp(inst.elapsed / inst.duration, 0.0f, 1.0f);
-        const float slotSeed = static_cast<float>(slotIdx + 1) * 0.73f;
+        const float slotSeed = static_cast<float>(slotIdx + 1) * kCaptureRippleSlotSeedStride;
 
         cParams.color1 = {centerU, centerV, progress, slotSeed};
         cParams.param1 = captureRippleIntensity_;
         cParams.param2 = maxRadiusUV;
-        cParams.param3 = 1.0f; // > 0 で個別3D局所重力異常モード有効
+        cParams.param3 = kCaptureRippleLocalModeFlag; // > 0 で個別3D局所重力異常モード有効
         cParams.param4 = captureRippleChromatic_;
         inst.maskComp->SetCustomParams(cParams);
     }
@@ -1362,7 +1492,6 @@ void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi
     // 2個以上の周回時は現在の並び順を保ったまま等間隔（2π / N）の目標角を算出して滑らかに再整列
     // （投擲で歯抜けになってもワープや交差なしで美しい Halo リングを維持）
     if (orbitingSnapshot.size() >= 2) {
-        constexpr float kTwoPi = Irufemi::Math::PI * 2.0f;
         auto normalizeAngle = [&](float a) {
             if (!std::isfinite(a)) {
                 return 0.0f;
@@ -1410,7 +1539,7 @@ void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi
         }
     }
 
-    for (int i = static_cast<int>(orbitingSnapshot.size()) - 1; i >= 0; --i) {
+    for (int32_t i = static_cast<int32_t>(orbitingSnapshot.size()) - 1; i >= 0; --i) {
         DebrisComponent* debris = orbitingSnapshot[i];
         if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Orbiting) {
             continue;
@@ -1425,7 +1554,7 @@ void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi
 }
 
 void DebrisManagerComponent::UpdateBossOrbitingDebris(float deltaTime) {
-    float shieldRotationSpeed = 1.0f;
+    float shieldRotationSpeed = kBossShieldRotationSpeed;
     float currentRadiusBase = GetBossShieldRadius();
 
     std::vector<DebrisComponent*> bossSnapshot;
@@ -1434,7 +1563,7 @@ void DebrisManagerComponent::UpdateBossOrbitingDebris(float deltaTime) {
         bossSnapshot = bossOrbitingDebris_;
     }
 
-    for (int i = static_cast<int>(bossSnapshot.size()) - 1; i >= 0; --i) {
+    for (int32_t i = static_cast<int32_t>(bossSnapshot.size()) - 1; i >= 0; --i) {
         DebrisComponent* debris = bossSnapshot[i];
         if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::BossOrbiting) {
             continue;
@@ -1468,7 +1597,7 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
         thrownSnapshot = thrownDebris_;
     }
 
-    for (int i = static_cast<int>(thrownSnapshot.size()) - 1; i >= 0; --i) {
+    for (int32_t i = static_cast<int32_t>(thrownSnapshot.size()) - 1; i >= 0; --i) {
         DebrisComponent* debris = thrownSnapshot[i];
         if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Thrown) {
             continue;
@@ -1488,7 +1617,7 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
                     float len = std::sqrt(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
                     float moveDist = throwSpeed * deltaTime;
                     // 到達判定（フレーム移動距離以内、または近接2.5m以内）
-                    if (len <= (std::max)(moveDist, 2.5f)) {
+                    if (len <= (std::max)(moveDist, kThrownHitProximityRadius)) {
                         // 物理コリジョンとの競合による多重ダメージを防止
                         if (!debris->ConsumeHitAuthority()) {
                             // 既に物理コライダー側でヒット・適用済みの場合は、敵前でのスタック・残留を防ぐため安全に回収
@@ -1503,26 +1632,26 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
                         transform->SetWorldPosition(pos);
 
                         // ターゲット種別に応じた直撃ヒットストップ＆カメラシェイク＆破砕SE
-                        float hitStopSec = 0.035f;
-                        float shakeIntensity = 0.35f;
-                        float shakeDurationSec = 0.14f;
+                        float hitStopSec = kEnemyHitStopSec;
+                        float shakeIntensity = kEnemyHitShakeIntensity;
+                        float shakeDurationSec = kEnemyHitShakeDurationSec;
                         if (auto damageable = target->GetComponentByInterface<IDamageable>()) {
                             if (damageable->GetDamageableType() == DamageableType::Boss) {
-                                hitStopSec = 0.055f;
-                                shakeIntensity = 0.55f;
-                                shakeDurationSec = 0.18f;
+                                hitStopSec = kBossHitStopSec;
+                                shakeIntensity = kBossHitShakeIntensity;
+                                shakeDurationSec = kBossHitShakeDurationSec;
                             }
                         }
 
                         if (engine) {
                             engine->TriggerHitStop(hitStopSec);
                         }
-                        SoundHelper::Play(GameSE::DebrisShatter, 0.85f, 1.0f);
+                        SoundHelper::Play(GameSE::DebrisShatter, kDebrisShatterSeVolume, 1.0f);
 
                         if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                             if (auto mainCam = scene->FindGameObject("MainCamera")) {
                                 if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                                    shake->PlayShakeSeconds(shakeIntensity, shakeDurationSec, 18.0f);
+                                    shake->PlayShakeSeconds(shakeIntensity, shakeDurationSec, kHitShakeFrequency);
                                 }
                             }
                         }
@@ -1549,7 +1678,7 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
                             MarkForDestroy(debris->GetVirtualId(), debris->GetVariationIndex());
                         }
                         continue;
-                    } else if (len > 0.001f) {
+                    } else if (len > kMinDirectionLengthEpsilon) {
                         debris->SetThrowDirection({diff.x / len, diff.y / len, diff.z / len});
                     }
                 }

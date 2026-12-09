@@ -1,10 +1,12 @@
 #include "Renderer/Pipeline/RenderGraph/MainOpaquePass.h"
+#include <cstdint>
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/Fluid/FluidSimulation2D.h"
 #include "RHI/DirectX12/ShadowMap.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
+#include "Renderer/Pipeline/RenderGraph/RenderPassUtils.h"
 #include "Renderer/Data/RenderContext.h"
 
 namespace Irufemi {
@@ -48,7 +50,7 @@ void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc)
         // 描画パス内で参照される流体テクスチャをピクセルシェーダー読み取り状態として自動要求
         // Ping-Pong 実行後の面切替に依らず常に SRV 状態を保証するため両面を要求する
         if (auto fluid = engine->GetFluidSimulation()) {
-            for (int i = 0; i < 2; ++i) {
+            for (int32_t i = 0; i < 2; ++i) {
                 if (auto* vel = fluid->GetVelocityResource(i)) {
                     builder.RequireState(vel, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
                 }
@@ -95,50 +97,8 @@ void MainOpaquePass::Execute(const RenderContext& rc) {
 
     // Helper lambda to apply PSO efficiently
     auto DrawWithPSO = [&](const auto& queue, auto applyPSOFunc, auto drawFunc) {
-        if (queue.empty()) {
-            return;
-        }
-
-        Irufemi::BlendMode currentBlend = Irufemi::BlendMode::kBlendModeNormal;
-        PSOManager::DepthWrite currentDepth = PSOManager::DepthWrite::Enable;
-        PSOManager::CullMode currentCull = PSOManager::CullMode::Back;
-        ID3D12PipelineState* currentCustomPSO = nullptr;
-        D3D12_GPU_VIRTUAL_ADDRESS currentCustomCBV = 0;
-        bool psoApplied = false;
-        bool first = true;
-
-        for (const auto& p : queue) {
-            bool stateChanged =
-                first || p.blendMode != currentBlend || p.depthWrite != currentDepth || p.cullMode != currentCull;
-            bool psoChanged = (p.customPSO != currentCustomPSO);
-
-            if (stateChanged || psoChanged || !psoApplied) {
-                engine->SetBlend(p.blendMode);
-                engine->SetDepthWrite(p.depthWrite);
-                engine->SetCull(p.cullMode);
-
-                if (p.customPSO) {
-                    drawManager->BindPSO(p.customPSO);
-                } else {
-                    applyPSOFunc();
-                }
-
-                currentBlend = p.blendMode;
-                currentDepth = p.depthWrite;
-                currentCull = p.cullMode;
-                currentCustomPSO = p.customPSO;
-                currentCustomCBV = 0; // Force re-bind on state/PSO change
-                psoApplied = true;
-                first = false;
-            }
-
-            if (p.customCBVAddress != 0 && p.customCBVAddress != currentCustomCBV) {
-                engine->BindCustomConstantBuffer(p.customCBVAddress);
-                currentCustomCBV = p.customCBVAddress;
-            }
-
-            drawFunc(p);
-        }
+        DrawQueueWithPSO(
+            engine, queue, applyPSOFunc, [&](ID3D12PipelineState* pso) { drawManager->BindPSO(pso); }, drawFunc);
     };
 
     // 2. Standard 3D (Opaque and Alpha blend)

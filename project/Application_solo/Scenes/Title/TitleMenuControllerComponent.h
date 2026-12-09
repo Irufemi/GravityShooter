@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Framework/UI/UINavigationController.h"
 #include "Core/Math/Vector2.h"
 #include "Scenes/Title/State/ITitleMenuState.h"
@@ -66,7 +67,7 @@ public: // メンバ関数(システム)
      * @brief 現在選択中のメニューインデックスを取得する
      * @return 0: START, 1: HOW TO PLAY, 2: OPTIONS, 3: QUIT
      */
-    int GetCurrentIndex() const {
+    int32_t GetCurrentIndex() const {
         return currentIndex_;
     }
 
@@ -149,7 +150,7 @@ private: // 内部処理
      * @param[in] cursorPos 判定するカーソル座標
      * @return 領域内にある場合は true
      */
-    bool IsCursorOverButton(int index, const Irufemi::Vector2& cursorPos);
+    bool IsCursorOverButton(int32_t index, const Irufemi::Vector2& cursorPos);
 
 private:                                                      // メンバ変数
     std::unique_ptr<ITitleMenuState> currentState_ = nullptr; //!< 現在のメニュー状態（State Pattern）
@@ -158,8 +159,8 @@ private:                                                      // メンバ変数
         0.22f;                          //!< モーダル決定演出所要時間 (Click In 0.055s + Click Pop 0.165s)
     std::string pendingModalSceneName_; //!< 遷移待機中のモーダルシーン名
 
-    int currentIndex_ = 0;        //!< 選択中インデックス (0: Start, 1: Tutorial, 2: HowToPlay, 3: Options, 4: Quit)
-    int pressedButtonIndex_ = -1; //!< マウス/カーソル押下開始したボタンのインデックス（Drag-outキャンセル用）
+    int32_t currentIndex_ = 0;        //!< 選択中インデックス (0: Start, 1: Tutorial, 2: HowToPlay, 3: Options, 4: Quit)
+    int32_t pressedButtonIndex_ = -1; //!< マウス/カーソル押下開始したボタンのインデックス（Drag-outキャンセル用）
     Irufemi::UINavigationController nav_;
 
     // 全画面インパクトフラッシュ用状態

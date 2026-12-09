@@ -1,4 +1,5 @@
 #include "Framework/Component/Audio/AudioSourceComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Core/System/IrufemiEngine.h"
@@ -137,7 +138,7 @@ void AudioSourceComponent::SetLoop(bool loop) {
 }
 
 void AudioSourceComponent::SetAudioType(Irufemi::AudioType type) {
-    audioType_ = static_cast<int>(type);
+    audioType_ = static_cast<int32_t>(type);
     if (player_) {
         player_->SetAudioType(type);
     }

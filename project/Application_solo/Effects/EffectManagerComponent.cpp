@@ -1,4 +1,5 @@
 #include "Effects/EffectManagerComponent.h"
+#include <cstdint>
 #include <Windows.h>
 #include <cstdio>
 #include <iostream>
@@ -63,7 +64,7 @@ Irufemi::ObjectPool<Irufemi::GameObject>* EffectManagerComponent::GetOrCreatePoo
     // 遅延生成プールでもプレハブおよび依存アセットをロード画面中に先行ロード
     Irufemi::SceneSerializer::PreloadPrefab(prefabPath, gameObject_ ? gameObject_->GetScene() : nullptr);
 
-    int poolCapacity = (effectKey == "Hit")              ? maxHitEffects_
+    int32_t poolCapacity = (effectKey == "Hit")              ? maxHitEffects_
                        : (effectKey == "BossExplosion")  ? maxBossExplosions_
                        : (effectKey == "EnemyExplosion") ? maxEnemyExplosions_
                                                          : maxDustEffects_;

@@ -1,4 +1,5 @@
 #include "Renderer/System/ParticleGPU/GPUParticleManager.h"
+#include <cstdint>
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
 #include <Windows.h>
@@ -195,18 +196,18 @@ void GPUParticleManager::UpdateFieldData(const FieldHandle& handle, const Partic
     }
 }
 
-int GPUParticleManager::GetTotalEmittersUsed() const {
+int32_t GPUParticleManager::GetTotalEmittersUsed() const {
     auto state = state_.Read();
-    int totalEmitters = 0;
+    int32_t totalEmitters = 0;
     for (const auto& pair : state->systems) {
         // nextIndex はこれまで割り当てた最大のインデックス（サイズ）。そこから解放済みの数を引く
-        totalEmitters += (int)(pair.second.nextIndex - pair.second.freeIndices.size());
+        totalEmitters += (int32_t)(pair.second.nextIndex - pair.second.freeIndices.size());
     }
     return totalEmitters;
 }
 
 void GPUParticleManager::ForEachSystemForDebug(
-    const std::function<void(const std::string&, int, int, GPUParticleSystem*)>& visitor) {
+    const std::function<void(const std::string&, int32_t, int32_t, GPUParticleSystem*)>& visitor) {
     if (!visitor) {
         return;
     }
@@ -214,7 +215,7 @@ void GPUParticleManager::ForEachSystemForDebug(
     for (auto& pair : state->systems) {
         const std::string& textureName = pair.first.texturePath;
         auto& context = pair.second;
-        const int activeEmitters = static_cast<int>(context.nextIndex - context.freeIndices.size());
+        const int32_t activeEmitters = static_cast<int32_t>(context.nextIndex - context.freeIndices.size());
         visitor(textureName, activeEmitters, GPUParticleSystem::kMaxEmitters, context.system.get());
     }
 }

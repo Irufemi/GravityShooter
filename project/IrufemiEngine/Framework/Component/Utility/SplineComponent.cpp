@@ -1,4 +1,5 @@
 #include "Framework/Component/Utility/SplineComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Scene/BaseScene.h"
@@ -39,11 +40,11 @@ void SplineComponent::Draw() {
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
     if (drawDebugRail_ && debugLineBatch_ && waypoints_.size() >= 2) {
         debugLineBatch_->ClearInstances();
-        const int segments = 100;
+        const int32_t segments = 100;
         Irufemi::Vector4 color = {0.0f, 1.0f, 0.0f, 1.0f}; // 緑色
         Irufemi::Vector3 prevPos = GetPointAt(0.0f);
 
-        for (int i = 1; i <= segments; ++i) {
+        for (int32_t i = 1; i <= segments; ++i) {
             float t = static_cast<float>(i) / static_cast<float>(segments);
             Irufemi::Vector3 currentPos = GetPointAt(t);
             debugLineBatch_->AddInstance(prevPos, currentPos, color);
@@ -87,10 +88,10 @@ Irufemi::Vector3 SplineComponent::GetPointAt(float t) const {
     t = std::clamp(t, 0.0f, 1.0f);
 
     // セグメント数
-    int segments = static_cast<int>(waypoints_.size()) - 1;
+    int32_t segments = static_cast<int32_t>(waypoints_.size()) - 1;
     // 現在のtが属するセグメント
     float scaledT = t * segments;
-    int index = static_cast<int>(scaledT);
+    int32_t index = static_cast<int32_t>(scaledT);
     if (index >= segments) {
         index = segments - 1;
         scaledT = static_cast<float>(segments);
@@ -128,9 +129,9 @@ Irufemi::Vector3 SplineComponent::GetTangentAt(float t) const {
 
     t = std::clamp(t, 0.0f, 1.0f);
 
-    int segments = static_cast<int>(waypoints_.size()) - 1;
+    int32_t segments = static_cast<int32_t>(waypoints_.size()) - 1;
     float scaledT = t * segments;
-    int index = static_cast<int>(scaledT);
+    int32_t index = static_cast<int32_t>(scaledT);
     if (index >= segments) {
         index = segments - 1;
         scaledT = static_cast<float>(segments);
@@ -179,7 +180,7 @@ void SplineComponent::UpdateWaypointsFromChildren() {
         bool changed = false;
         if (children.size() != lastChildCount_) {
             changed = true;
-            lastChildCount_ = static_cast<int>(children.size());
+            lastChildCount_ = static_cast<int32_t>(children.size());
         } else {
             // Check if any position changed (simple check)
             for (size_t i = 0; i < children.size() && i < waypoints_.size(); ++i) {
@@ -215,9 +216,9 @@ void SplineComponent::UpdateDistanceTable() {
         return;
     }
 
-    int numSamples = (std::max)(10, static_cast<int>(waypoints_.size()) * 20);
+    int32_t numSamples = (std::max)(10, static_cast<int32_t>(waypoints_.size()) * 20);
     Irufemi::Vector3 prevPos = GetPointAt(0.0f);
-    for (int i = 1; i <= numSamples; ++i) {
+    for (int32_t i = 1; i <= numSamples; ++i) {
         float t = static_cast<float>(i) / static_cast<float>(numSamples);
         Irufemi::Vector3 currPos = GetPointAt(t);
         Irufemi::Vector3 diff = {currPos.x - prevPos.x, currPos.y - prevPos.y, currPos.z - prevPos.z};
@@ -253,8 +254,8 @@ Irufemi::Vector3 SplineComponent::GetPointAtDistance(float distance) const {
     } else if (distance >= totalLength_) {
         t = 1.0f;
     } else {
-        int numSamples = static_cast<int>(distanceLUT_.size()) - 1;
-        for (int i = 0; i < numSamples; ++i) {
+        int32_t numSamples = static_cast<int32_t>(distanceLUT_.size()) - 1;
+        for (int32_t i = 0; i < numSamples; ++i) {
             if (distanceLUT_[i] <= distance && distance <= distanceLUT_[i + 1]) {
                 float diff = distanceLUT_[i + 1] - distanceLUT_[i];
                 float ratio = (diff > 0.0001f) ? ((distance - distanceLUT_[i]) / diff) : 0.0f;
@@ -281,8 +282,8 @@ Irufemi::Vector3 SplineComponent::GetTangentAtDistance(float distance) const {
     } else if (distance >= totalLength_) {
         t = 1.0f;
     } else {
-        int numSamples = static_cast<int>(distanceLUT_.size()) - 1;
-        for (int i = 0; i < numSamples; ++i) {
+        int32_t numSamples = static_cast<int32_t>(distanceLUT_.size()) - 1;
+        for (int32_t i = 0; i < numSamples; ++i) {
             if (distanceLUT_[i] <= distance && distance <= distanceLUT_[i + 1]) {
                 float diff = distanceLUT_[i + 1] - distanceLUT_[i];
                 float ratio = (diff > 0.0001f) ? ((distance - distanceLUT_[i]) / diff) : 0.0f;

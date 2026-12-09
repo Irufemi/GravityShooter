@@ -23,8 +23,8 @@ struct AreaLight {
     //!< 有効フラグ
     int32_t isActive;
 
-private:
-    float padding;
+    //!< 16byteアラインメント用パディング
+    float padding = 0.0f;
 };
 
 static_assert(sizeof(AreaLight) % 16 == 0, "AreaLight must be 16-byte aligned for HLSL constant buffer");

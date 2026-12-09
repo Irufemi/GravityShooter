@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "Platform/Input/GamePad.h"
+#include <cstdint>
 #include "Core/Math/MathFunction.h"
 #include <cmath>
 
@@ -39,7 +40,7 @@ void GamePad::Update() {
 }
 
 // ラジアル正規化（円形デッドゾーン処理）
-std::pair<float, float> GamePad::RadialNormalize(short x, short y, int dz) {
+std::pair<float, float> GamePad::RadialNormalize(short x, short y, int32_t dz) {
     float fx = static_cast<float>(x);
     float fy = static_cast<float>(y);
     float mag = std::sqrt(fx * fx + fy * fy);
@@ -53,7 +54,7 @@ std::pair<float, float> GamePad::RadialNormalize(short x, short y, int dz) {
 }
 
 // 8方向判定
-Stick8 GamePad::Stick8From(short x, short y, int dz, bool invertY, float threshold) {
+Stick8 GamePad::Stick8From(short x, short y, int32_t dz, bool invertY, float threshold) {
     auto [nx, ny] = RadialNormalize(x, y, dz);
     if (invertY) {
         ny = -ny;
@@ -64,7 +65,7 @@ Stick8 GamePad::Stick8From(short x, short y, int dz, bool invertY, float thresho
     }
     float ang = std::atan2(ny, nx); // -π..π
     const float pi = Irufemi::Math::PI;
-    int oct = static_cast<int>(std::floor((ang + pi / 8.0f) / (pi / 4.0f))) & 7;
+    int32_t oct = static_cast<int32_t>(std::floor((ang + pi / 8.0f) / (pi / 4.0f))) & 7;
     static const Stick8 table[8] = {Stick8::Right, Stick8::UpRight,  Stick8::Up,   Stick8::UpLeft,
                                     Stick8::Left,  Stick8::DownLeft, Stick8::Down, Stick8::DownRight};
     return table[oct];
@@ -108,19 +109,19 @@ float GamePad::GetRightTrigger() const {
 
 Stick8 GamePad::Left8(float threshold) const {
     // 既存 deadZoneLeft_ は 0..1 の想定なので 0..32767 に変換
-    int dz = static_cast<int>(deadZoneLeft_ * 32767.0f);
+    int32_t dz = static_cast<int32_t>(deadZoneLeft_ * 32767.0f);
     return Stick8From(state_.Gamepad.sThumbLX, state_.Gamepad.sThumbLY, dz, invertY_, threshold);
 }
 bool GamePad::Left8Is(Stick8 d, float th) const {
     return Left8(th) == d;
 }
 bool GamePad::Left8Pressed(Stick8 d, float th) const {
-    int dz = static_cast<int>(deadZoneLeft_ * 32767.0f);
+    int32_t dz = static_cast<int32_t>(deadZoneLeft_ * 32767.0f);
     Stick8 prev = Stick8From(prev_.Gamepad.sThumbLX, prev_.Gamepad.sThumbLY, dz, invertY_, th);
     return prev != d && Left8(th) == d;
 }
 bool GamePad::Left8Released(Stick8 d, float th) const {
-    int dz = static_cast<int>(deadZoneLeft_ * 32767.0f);
+    int32_t dz = static_cast<int32_t>(deadZoneLeft_ * 32767.0f);
     Stick8 prev = Stick8From(prev_.Gamepad.sThumbLX, prev_.Gamepad.sThumbLY, dz, invertY_, th);
     return prev == d && Left8(th) != d;
 }

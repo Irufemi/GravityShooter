@@ -1,6 +1,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <cstdint>
 #include <string>
 #include <fstream>
 #include <filesystem>
@@ -111,7 +112,7 @@ inline bool LoadFromFile(const std::string& filepath, nlohmann::json& outJson) {
  * @param indent インデント幅（-1 で最小化、デフォルトは 2）
  * @return 保存に成功した場合は true
  */
-inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, int indent = 2) {
+inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, int32_t indent = 2) {
     try {
         std::filesystem::path path(filepath);
         std::filesystem::path dir = path.parent_path();

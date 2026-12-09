@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
@@ -118,7 +119,7 @@ public: // メンバ関数
      * @param windowWidth ウィンドウの幅
      * @param windowHeight ウィンドウの高さ
      */
-    void Initialize(int windowWidth = 1280, int windowHeight = 720);
+    void Initialize(int32_t windowWidth = 1280, int32_t windowHeight = 720);
 
     /**
      * @brief 更新処理

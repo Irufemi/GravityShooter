@@ -1,4 +1,5 @@
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
+#include <cstdint>
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/Camera/CameraManager.h"
 
@@ -41,7 +42,7 @@ void Primitive3DObject::Initialize(Irufemi::PrimitiveType type, const std::strin
         auto textureNames = texM->GetTextureNamesForDebug();
         auto it = std::find(textureNames.begin(), textureNames.end(), texturePath);
         material_.selectedTextureIndex =
-            (it != textureNames.end()) ? static_cast<int>(std::distance(textureNames.begin(), it)) : 0;
+            (it != textureNames.end()) ? static_cast<int32_t>(std::distance(textureNames.begin(), it)) : 0;
     }
 
     // デフォルトのマテリアル設定反映
@@ -181,7 +182,7 @@ void Primitive3DObject::Debug(const char* label) {
     if (ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen)) {
         const char* shapeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",    "Tetra", "Circle",
                                     "Ring",     "Skybox", "Cone", "Torus",    "IcoSphere", "Grid"};
-        int currentType = static_cast<int>(mesh_.type);
+        int32_t currentType = static_cast<int32_t>(mesh_.type);
         if (ImGui::Combo("Shape", &currentType, shapeNames, IM_ARRAYSIZE(shapeNames))) {
             SetShape(static_cast<Irufemi::PrimitiveType>(currentType));
         }
@@ -221,7 +222,7 @@ void Primitive3DObject::Debug(const char* label) {
             // 選択されたインデックスから名前を更新
             auto textureNames = textureManager_->GetTextureNamesForDebug();
             if (material_.selectedTextureIndex >= 0 &&
-                material_.selectedTextureIndex < static_cast<int>(textureNames.size())) {
+                material_.selectedTextureIndex < static_cast<int32_t>(textureNames.size())) {
                 material_.texturePath = textureNames[material_.selectedTextureIndex];
             }
         }

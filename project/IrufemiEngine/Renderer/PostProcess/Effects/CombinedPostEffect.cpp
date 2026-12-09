@@ -1,4 +1,5 @@
 #include "Renderer/PostProcess/Effects/CombinedPostEffect.h"
+#include <cstdint>
 #include "Renderer/PostProcess/Effects/PostProcessEffectUtils.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
 #include "Renderer/Data/RenderContext.h"
@@ -15,7 +16,7 @@ void CombinedPostEffect::Reset(PostProcessManager::Layer targetLayer) {
                   !std::is_same_v<StructType, void>) {                                                                 \
         if (targetLayer == PostProcessManager::Layer::All || targetLayer == PostProcessManager::Layer::DefaultLayer) { \
             using ParamType = std::conditional_t<std::is_same_v<StructType, void>, DummyParam, StructType>;            \
-            Get##StructType() = ParamType{};                                                                           \
+            Edit##StructType() = ParamType{};                                                                          \
         }                                                                                                              \
     }
     IRUFEMI_POSTPROCESS_EFFECT_LIST(IRUFEMI_RESET_EFFECT_PARAM)
@@ -174,18 +175,16 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
     bool writeToScreen = context.writeToScreen;
 
     // 1. パラメータの詰め替えとGPU同期
-    SyncParamsToCombined(manager->combinedParams_);
+    auto& combinedParams = manager->EditCombinedParams();
+    SyncParamsToCombined(combinedParams);
     if (manager->IsOutlineMuted()) {
-        manager->combinedParams_.maskOutlineMaxRadius = 0;
-        manager->combinedParams_.outlineIntensity = 0.0f;
-        manager->combinedParams_.bdIntensity = 0.0f;
+        combinedParams.maskOutlineMaxRadius = 0;
+        combinedParams.outlineIntensity = 0.0f;
+        combinedParams.bdIntensity = 0.0f;
     }
-    manager->combinedParams_.effectCount = static_cast<int32_t>(batch.size());
+    combinedParams.effectCount = static_cast<int32_t>(batch.size());
     for (size_t i = 0; i < batch.size(); ++i) {
-        manager->combinedParams_.effects[i] = static_cast<int32_t>(batch[i]);
-    }
-    if (manager->mappedCombined_) {
-        manager->mappedCombined_[manager->combinedBufferOffset_] = manager->combinedParams_;
+        combinedParams.effects[i] = static_cast<int32_t>(batch[i]);
     }
 
     // 2. レンダーターゲットの設定とクリア
@@ -194,56 +193,52 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
 
     // 3. パイプライン・シグネチャ設定
-    commandList->SetPipelineState(writeToScreen ? manager->finalCombinedPSO_.Get() : manager->combinedPSO_.Get());
-    commandList->SetGraphicsRootSignature(manager->rootSig_);
+    commandList->SetPipelineState(manager->GetCombinedPSO(writeToScreen));
+    commandList->SetGraphicsRootSignature(manager->GetRootSignature());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
     // 4. Viewport と Scissor の設定
     D3D12_VIEWPORT fullViewport{};
     D3D12_RECT fullScissorRect{};
-    SetupOutputViewport(manager->engine_, manager->dxCommon_, writeToScreen && context.isBackBufferTarget,
+    SetupOutputViewport(manager->GetEngine(), manager->GetDxCommon(), writeToScreen && context.isBackBufferTarget,
                         writeToScreen ? context.targetViewport : nullptr,
                         writeToScreen ? context.targetScissor : nullptr, fullViewport, fullScissorRect);
     commandList->RSSetViewports(1, &fullViewport);
     commandList->RSSetScissorRects(1, &fullScissorRect);
 
     // 5. バインドレステクスチャインデックスの設定
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-        currentSource ? currentSource->GetSrvIndex() : 0;
+    PostProcessManager::BindlessParams bindlessParams{};
+    bindlessParams.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
 
-    uint32_t extraIdx = manager->depthSrvIndex_;
+    uint32_t extraIdx = manager->GetDepthSrvIndex();
     for (size_t i = 0; i < batch.size(); ++i) {
         if (PostProcessManager::UsesDepthBuffer(batch[i])) {
-            extraIdx = manager->depthSrvIndex_;
+            extraIdx = manager->GetDepthSrvIndex();
         } else if (batch[i] == PostProcessManager::Mode::Dissolve) {
-            int noiseIdx = (dissolveParams_.noiseType <= 0) ? 0 : 1;
-            extraIdx = manager->dissolveNoiseIndex_[noiseIdx];
+            int32_t noiseIdx = (dissolveParams_.noiseType <= 0) ? 0 : 1;
+            extraIdx = manager->GetDissolveNoiseIndex(noiseIdx);
         }
     }
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = extraIdx;
-    auto* engine = manager->dxCommon_->GetEngine();
-    manager->mappedBindless_[manager->bindlessBufferOffset_].maskTextureIndex =
+    bindlessParams.extraTextureIndex = extraIdx;
+    auto* engine = manager->GetDxCommon()->GetEngine();
+    bindlessParams.maskTextureIndex =
         engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].normalTextureIndex =
+    bindlessParams.normalTextureIndex =
         engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].materialTextureIndex =
+    bindlessParams.materialTextureIndex =
         engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].velocityTextureIndex =
+    bindlessParams.velocityTextureIndex =
         engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
 
     // 6. 定数バッファのバインド
     commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+        (UINT)RootSlot::LightCommon, manager->UploadBindlessCB(bindlessParams));
 
     commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::Material, manager->combinedCB_->GetGPUVirtualAddress() +
-                                      manager->combinedBufferOffset_ * sizeof(PostProcessManager::CombinedParams));
-    manager->TryIncrementCombinedOffset();
+        (UINT)RootSlot::Material, manager->UploadCombinedCB());
 
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::CustomEffectParams,
-                                                   manager->customEffectParamsCB_->GetGPUVirtualAddress());
+                                                   manager->GetCustomEffectParamsCBAddress());
 
     // 7. 描画
     commandList->DrawInstanced(3, 1, 0, 0);
@@ -255,52 +250,46 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
     auto* currentSource = context.sourceTexture;
     D3D12_CPU_DESCRIPTOR_HANDLE targetHandle = context.targetRtv;
 
-    manager->combinedParams_.effectCount = 0;
-    manager->combinedParams_.useMask = 0;
-    if (manager->mappedCombined_) {
-        manager->mappedCombined_[manager->combinedBufferOffset_] = manager->combinedParams_;
-    }
+    auto& combinedParams = manager->EditCombinedParams();
+    combinedParams.effectCount = 0;
+    combinedParams.useMask = 0;
 
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
     float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
 
-    commandList->SetPipelineState(manager->finalCombinedPSO_.Get());
-    commandList->SetGraphicsRootSignature(manager->rootSig_);
+    commandList->SetPipelineState(manager->GetCombinedPSO(true));
+    commandList->SetGraphicsRootSignature(manager->GetRootSignature());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
     D3D12_VIEWPORT fullViewport{};
     D3D12_RECT fullScissorRect{};
-    SetupOutputViewport(manager->engine_, manager->dxCommon_, context.isBackBufferTarget, context.targetViewport,
+    SetupOutputViewport(manager->GetEngine(), manager->GetDxCommon(), context.isBackBufferTarget, context.targetViewport,
                         context.targetScissor, fullViewport, fullScissorRect);
     commandList->RSSetViewports(1, &fullViewport);
     commandList->RSSetScissorRects(1, &fullScissorRect);
 
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-        currentSource ? currentSource->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = manager->depthSrvIndex_;
-    auto* engine = manager->dxCommon_->GetEngine();
-    manager->mappedBindless_[manager->bindlessBufferOffset_].maskTextureIndex =
+    PostProcessManager::BindlessParams bindlessParams{};
+    bindlessParams.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
+    bindlessParams.extraTextureIndex = manager->GetDepthSrvIndex();
+    auto* engine = manager->GetDxCommon()->GetEngine();
+    bindlessParams.maskTextureIndex =
         engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].normalTextureIndex =
+    bindlessParams.normalTextureIndex =
         engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].materialTextureIndex =
+    bindlessParams.materialTextureIndex =
         engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].velocityTextureIndex =
+    bindlessParams.velocityTextureIndex =
         engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
 
     commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+        (UINT)RootSlot::LightCommon, manager->UploadBindlessCB(bindlessParams));
 
     commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::Material, manager->combinedCB_->GetGPUVirtualAddress() +
-                                      manager->combinedBufferOffset_ * sizeof(PostProcessManager::CombinedParams));
-    manager->TryIncrementCombinedOffset();
+        (UINT)RootSlot::Material, manager->UploadCombinedCB());
 
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::CustomEffectParams,
-                                                   manager->customEffectParamsCB_->GetGPUVirtualAddress());
+                                                   manager->GetCustomEffectParamsCBAddress());
     commandList->DrawInstanced(3, 1, 0, 0);
 }
 
@@ -386,7 +375,7 @@ void CombinedPostEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMan
             PostProcessRenderContext ctx{manager, cmdList, inputTex, targetRtv, writeToScreen, isBackBuffer, vp, sc};
 
             // 各レイヤーのマスク設定を反映
-            manager->combinedParams_.useMask = useMask ? 1 : 0;
+            manager->EditCombinedParams().useMask = useMask ? 1 : 0;
             RenderWithBatch(ctx, batch);
         });
 }

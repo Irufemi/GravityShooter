@@ -11,6 +11,29 @@
 #include "Renderer/Camera/Camera.h"
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
+
+namespace {
+
+const Irufemi::Vector2 kReticleSize = {36.0f, 36.0f};
+constexpr float kReticleThickness = 2.0f;
+constexpr int32_t kReticleSortingOrder = 20;
+
+constexpr float kBootupInitialScale = 2.2f;
+constexpr float kHoverPulseDuration = 0.2f;
+
+const Irufemi::Vector4 kNormalColor = {0.1f, 0.85f, 1.0f, 0.65f};
+const Irufemi::Vector4 kHoverColor = {1.0f, 0.35f, 0.2f, 0.85f};
+constexpr float kHoverPulseScale = 1.18f;
+constexpr float kHoverScale = 1.06f;
+
+constexpr float kBootupSpringAmplitude = 1.2f;
+constexpr float kBootupSpringDamping = 8.0f;
+constexpr float kBootupSpringFrequency = 14.0f;
+constexpr float kBootupFlashDecay = 10.0f;
+constexpr float kScaleLerpSpeed = 16.0f;
+
+} // namespace
 
 void ReticleUIComponent::Initialize() {
     currentScale_ = 1.0f;
@@ -21,10 +44,10 @@ void ReticleUIComponent::Initialize() {
         primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
         if (primitiveRenderer_) {
             primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-            primitiveRenderer_->SetSize({36.0f, 36.0f});
-            primitiveRenderer_->SetThickness(2.0f);
+            primitiveRenderer_->SetSize(kReticleSize);
+            primitiveRenderer_->SetThickness(kReticleThickness);
             primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-            primitiveRenderer_->SetSortingOrder(20);
+            primitiveRenderer_->SetSortingOrder(kReticleSortingOrder);
         }
     }
 
@@ -39,7 +62,7 @@ void ReticleUIComponent::Initialize() {
 void ReticleUIComponent::TriggerBootupAnimation() {
     isBootingUp_ = true;
     bootupTimer_ = kBootupDuration_;
-    currentScale_ = 2.2f;
+    currentScale_ = kBootupInitialScale;
 }
 
 void ReticleUIComponent::Update() {
@@ -72,10 +95,10 @@ void ReticleUIComponent::Update() {
         primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
         if (primitiveRenderer_) {
             primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-            primitiveRenderer_->SetSize({36.0f, 36.0f});
-            primitiveRenderer_->SetThickness(2.0f);
+            primitiveRenderer_->SetSize(kReticleSize);
+            primitiveRenderer_->SetThickness(kReticleThickness);
             primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-            primitiveRenderer_->SetSortingOrder(20);
+            primitiveRenderer_->SetSortingOrder(kReticleSortingOrder);
         }
     }
 
@@ -96,7 +119,7 @@ void ReticleUIComponent::Update() {
 
     // ホバー開始時の瞬間パルス
     if (isHovering && !wasHovering_) {
-        pulseTimer_ = 0.2f; // パルス発生
+        pulseTimer_ = kHoverPulseDuration; // パルス発生
     }
     wasHovering_ = isHovering;
 
@@ -111,15 +134,15 @@ void ReticleUIComponent::Update() {
 
     // 4. Game Juice 演出（パルス拡縮と発光カラー）
     float targetScale = 1.0f;
-    Irufemi::Vector4 targetColor = {0.1f, 0.85f, 1.0f, 0.65f}; // 通常時: 控えめなネオンシアンリング
+    Irufemi::Vector4 targetColor = kNormalColor; // 通常時: 控えめなネオンシアンリング
 
     if (isHovering) {
-        targetColor = {1.0f, 0.35f, 0.2f, 0.85f}; // ホバー時: ロック警告レッド/オレンジ
+        targetColor = kHoverColor; // ホバー時: ロック警告レッド/オレンジ
         if (pulseTimer_ > 0.0f) {
             pulseTimer_ -= deltaTime;
-            targetScale = 1.18f; // パルス瞬間拡大
+            targetScale = kHoverPulseScale; // パルス瞬間拡大
         } else {
-            targetScale = 1.06f; // ホバー維持時
+            targetScale = kHoverScale; // ホバー維持時
         }
     }
 
@@ -134,16 +157,18 @@ void ReticleUIComponent::Update() {
         float progress = 1.0f - (bootupTimer_ / kBootupDuration_);
         // スプリング減衰収縮: 2.2 -> 0.92 -> 1.0
         float t = progress;
-        float springScale = 1.0f + 1.2f * std::exp(-8.0f * t) * std::cos(14.0f * t);
+        float springScale = 1.0f + kBootupSpringAmplitude * std::exp(-kBootupSpringDamping * t) * std::cos(kBootupSpringFrequency * t);
         currentScale_ = springScale;
 
         // 瞬間的なネオン閃光 (白光 -> シアン)
-        float flash = std::exp(-10.0f * t);
-        targetColor = Irufemi::Vector4{std::lerp(0.1f, 1.0f, flash), std::lerp(0.85f, 1.0f, flash), 1.0f,
-                                       std::lerp(0.65f, 1.0f, flash)};
+        float flash = std::exp(-kBootupFlashDecay * t);
+        targetColor = Irufemi::Vector4{std::lerp(kNormalColor.x, 1.0f, flash),
+                                       std::lerp(kNormalColor.y, 1.0f, flash),
+                                       kNormalColor.z,
+                                       std::lerp(kNormalColor.w, 1.0f, flash)};
     } else {
         // スケールのスムーズ補間
-        currentScale_ = std::lerp(currentScale_, targetScale, (std::min)(1.0f, deltaTime * 16.0f));
+        currentScale_ = std::lerp(currentScale_, targetScale, (std::min)(1.0f, deltaTime * kScaleLerpSpeed));
     }
 
     transform->SetScale({currentScale_, currentScale_, 1.0f});

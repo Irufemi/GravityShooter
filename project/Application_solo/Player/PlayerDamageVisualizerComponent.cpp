@@ -1,4 +1,5 @@
 #include "Player/PlayerDamageVisualizerComponent.h"
+#include <cstdint>
 #include "Player/PlayerDeathStates.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Framework/Component/Renderer/MeshRendererComponent.h"
@@ -42,6 +43,51 @@
 #include <iostream>
 
 using namespace Irufemi;
+
+namespace {
+// Voxelプール・爆散解像度設定
+constexpr Irufemi::Vector3Int kVoxelGridResolution = {8, 8, 8};
+constexpr int32_t kVoxelPoolPreAllocateCount = 2000;
+
+// 被弾リアクション（Additiveレイヤー & プロシージャル3関節スプリング）
+constexpr uint32_t kHitReactionLayerIndex = 2;
+constexpr float kHitReactionAnimFadeDuration = 0.04f;
+constexpr float kHitReactionAnimPlaybackSpeed = 1.2f;
+constexpr float kHitRecoilMinSideSignThreshold = 0.35f;
+constexpr float kHitRecoilFallbackSideSign = 0.65f;
+constexpr float kHitRecoilDuration = 0.34f;
+constexpr float kHitRecoilDamping = 9.5f;
+constexpr float kHitRecoilFrequency = 20.0f;
+constexpr float kHitRecoilSpine2PhaseDelay = 0.03f;
+constexpr float kHitRecoilNeckPhaseDelay = 0.06f;
+constexpr float kHitRecoilSpine1Pitch = -0.30f;
+constexpr float kHitRecoilSpine1Yaw = 0.08f;
+constexpr float kHitRecoilSpine1Roll = 0.12f;
+constexpr float kHitRecoilSpine2Pitch = -0.24f;
+constexpr float kHitRecoilSpine2Yaw = 0.14f;
+constexpr float kHitRecoilSpine2Roll = 0.08f;
+constexpr float kHitRecoilNeckPitch = -0.28f;
+constexpr float kHitRecoilNeckYaw = 0.20f;
+
+// スクリーンUV投影ガード設定
+constexpr float kMinProjectionW = 0.001f;
+constexpr float kScreenUVMarginMin = 0.05f;
+constexpr float kScreenUVMarginMax = 0.95f;
+
+// スーパーノヴァ爆散演出設定
+constexpr uint32_t kSupernovaParticleType = 5; // Explosive
+constexpr float kSupernovaParticleLifeTime = 2.5f;
+constexpr float kSupernovaParticleDispersion = 75.0f;
+const Irufemi::Vector3 kSupernovaParticleScale = {0.12f, 0.12f, 0.12f};
+const Irufemi::Vector4 kSupernovaStartColor = {6.0f, 7.5f, 10.0f, 1.0f};
+const Irufemi::Vector4 kSupernovaEndColor = {0.1f, 0.5f, 1.2f, 0.0f};
+const Irufemi::Vector4 kSupernovaDissolveEdgeColor = {1.5f, 2.5f, 4.0f, 1.0f};
+constexpr float kSupernovaImpactPitch = 0.75f;
+constexpr float kSupernovaDebrisPitch = 0.95f;
+constexpr float kSupernovaShakeIntensity = 2.0f;
+constexpr float kSupernovaShakeDurationSeconds = 1.4f;
+constexpr float kSupernovaShakeFrequency = 38.0f;
+} // namespace
 
 PlayerDamageVisualizerComponent::PlayerDamageVisualizerComponent() = default;
 PlayerDamageVisualizerComponent::~PlayerDamageVisualizerComponent() = default;
@@ -114,7 +160,7 @@ void PlayerDamageVisualizerComponent::Start() {
     if (auto engine = GetEngine()) {
         if (auto voxelManager = engine->GetVoxelParticleManager()) {
             if (!voxelModelPath_.empty()) {
-                voxelManager->ReservePool(voxelModelPath_, {8, 8, 8}, 2000);
+                voxelManager->ReservePool(voxelModelPath_, kVoxelGridResolution, kVoxelPoolPreAllocateCount);
             }
         }
     }
@@ -128,7 +174,7 @@ void PlayerDamageVisualizerComponent::Start() {
 
     if (healthComp_) {
         // 被弾イベントリスナーを登録
-        healthComp_->AddOnDamageTakenListener([this](int damage) {
+        healthComp_->AddOnDamageTakenListener([this](int32_t damage) {
             (void)damage;
             // TODO: 自機通常被弾専用のSEアセット（se_player_hit.mp3 等）を用意して接続する
             TriggerDamageFlash();
@@ -254,19 +300,20 @@ void PlayerDamageVisualizerComponent::TriggerHitReaction() {
     // 1. 専用ヒットリアクションアニメーションが設定されている場合は Layer 2 (Additive + 上半身マスク) で再生
     if (!hitReactionAnimPath_.empty()) {
         if (!isHitReactionLayerInitialized_) {
-            animatorComp_->SetLayerBlendMode(2, Irufemi::Animator::LayerBlendMode::Additive);
+            animatorComp_->SetLayerBlendMode(kHitReactionLayerIndex, Irufemi::Animator::LayerBlendMode::Additive);
             if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
                 if (auto rawObj = skinned->GetRawObject()) {
                     if (const auto* skeletonData = rawObj->GetSkeletonData()) {
                         auto upperBodyMask =
                             Irufemi::BoneMask::CreateBranchMask(*skeletonData, "mixamorig:Spine1", 1.0f);
-                        animatorComp_->SetLayerMask(2, upperBodyMask);
+                        animatorComp_->SetLayerMask(kHitReactionLayerIndex, upperBodyMask);
                         isHitReactionLayerInitialized_ = true;
                     }
                 }
             }
         }
-        animatorComp_->PlayLayer(2, hitReactionAnimPath_, false, 0.04f, 0.0f, 1.2f);
+        animatorComp_->PlayLayer(kHitReactionLayerIndex, hitReactionAnimPath_, false, kHitReactionAnimFadeDuration,
+                                 0.0f, kHitReactionAnimPlaybackSpeed);
         return;
     }
 
@@ -274,8 +321,8 @@ void PlayerDamageVisualizerComponent::TriggerHitReaction() {
     isHitRecoiling_ = true;
     hitRecoilTimer_ = 0.0f;
     hitRecoilSideSign_ = Irufemi::Random::GeneratorFloat(-1.0f, 1.0f);
-    if (std::abs(hitRecoilSideSign_) < 0.35f) {
-        hitRecoilSideSign_ = (hitRecoilSideSign_ >= 0.0f) ? 0.65f : -0.65f;
+    if (std::abs(hitRecoilSideSign_) < kHitRecoilMinSideSignThreshold) {
+        hitRecoilSideSign_ = (hitRecoilSideSign_ >= 0.0f) ? kHitRecoilFallbackSideSign : -kHitRecoilFallbackSideSign;
     }
 }
 
@@ -301,12 +348,8 @@ void PlayerDamageVisualizerComponent::UpdateHitReaction(float dtGame) {
         return;
     }
 
-    constexpr float kRecoilDuration = 0.34f;
-    constexpr float kDamping = 9.5f;
-    constexpr float kFrequency = 20.0f;
-
     hitRecoilTimer_ += dtGame;
-    if (hitRecoilTimer_ >= kRecoilDuration) {
+    if (hitRecoilTimer_ >= kHitRecoilDuration) {
         ClearHitReactionOffsets();
         return;
     }
@@ -316,25 +359,28 @@ void PlayerDamageVisualizerComponent::UpdateHitReaction(float dtGame) {
         if (t <= 0.0f) {
             return 0.0f;
         }
-        return std::exp(-kDamping * t) * std::sin(kFrequency * t);
+        return std::exp(-kHitRecoilDamping * t) * std::sin(kHitRecoilFrequency * t);
     };
 
     const float sSpine1 = evalSpring(hitRecoilTimer_);
-    const float sSpine2 = evalSpring(hitRecoilTimer_ - 0.03f);
-    const float sNeck = evalSpring(hitRecoilTimer_ - 0.06f);
+    const float sSpine2 = evalSpring(hitRecoilTimer_ - kHitRecoilSpine2PhaseDelay);
+    const float sNeck = evalSpring(hitRecoilTimer_ - kHitRecoilNeckPhaseDelay);
 
     // 体幹 -> 胸 -> 首へムチのように伝播する3関節のけぞりクォータニオンを加算（Hipsの飛行オフセットは非破壊）
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Spine1",
-        Irufemi::Math::ToQuaternionFromEuler(
-            {-0.30f * sSpine1, 0.08f * hitRecoilSideSign_ * sSpine1, 0.12f * hitRecoilSideSign_ * sSpine1}));
+        Irufemi::Math::ToQuaternionFromEuler({kHitRecoilSpine1Pitch * sSpine1,
+                                              kHitRecoilSpine1Yaw * hitRecoilSideSign_ * sSpine1,
+                                              kHitRecoilSpine1Roll * hitRecoilSideSign_ * sSpine1}));
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Spine2",
-        Irufemi::Math::ToQuaternionFromEuler(
-            {-0.24f * sSpine2, 0.14f * hitRecoilSideSign_ * sSpine2, 0.08f * hitRecoilSideSign_ * sSpine2}));
+        Irufemi::Math::ToQuaternionFromEuler({kHitRecoilSpine2Pitch * sSpine2,
+                                              kHitRecoilSpine2Yaw * hitRecoilSideSign_ * sSpine2,
+                                              kHitRecoilSpine2Roll * hitRecoilSideSign_ * sSpine2}));
     animatorComp_->SetBoneRotationOffset(
         "mixamorig:Neck",
-        Irufemi::Math::ToQuaternionFromEuler({-0.28f * sNeck, 0.20f * hitRecoilSideSign_ * sNeck, 0.0f}));
+        Irufemi::Math::ToQuaternionFromEuler(
+            {kHitRecoilNeckPitch * sNeck, kHitRecoilNeckYaw * hitRecoilSideSign_ * sNeck, 0.0f}));
 }
 
 void PlayerDamageVisualizerComponent::HideInGameHUD() {
@@ -429,9 +475,6 @@ Irufemi::Vector2 PlayerDamageVisualizerComponent::CalculateWorldScreenUV(const I
     }
 
     Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    constexpr float kMinProjectionW = 0.001f;
-    constexpr float kScreenUVMarginMin = 0.05f;
-    constexpr float kScreenUVMarginMax = 0.95f;
 
     // カメラ背後（w <= 0）への反転逆投影（海面へのすっ飛び）を数学的に完全ガード
     float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
@@ -539,14 +582,14 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
     // 1. 自機モデルの VoxelParticle 飛散演出（全方位へ高速拡散）
     if (auto voxelManager = engine ? engine->GetVoxelParticleManager() : nullptr) {
         VoxelEmitter p{};
-        p.particleType = 5; // Explosive
-        p.lifeTime = 2.5f;
+        p.particleType = kSupernovaParticleType; // Explosive
+        p.lifeTime = kSupernovaParticleLifeTime;
         p.gravity = 0.0f;                         // 無重力空間を放射状に直進
-        p.dispersion = 75.0f;                     // 爆円の拡大に同期した初速拡散
-        p.scale = {0.12f, 0.12f, 0.12f};          // 細かな破片スケールを設定
-        p.startColor = {6.0f, 7.5f, 10.0f, 1.0f}; // 超高輝度HDRシアンホワイト
-        p.endColor = {0.1f, 0.5f, 1.2f, 0.0f};    // 宇宙に溶ける深青プラズマ煙
-        p.dissolveEdgeColor = {1.5f, 2.5f, 4.0f, 1.0f};
+        p.dispersion = kSupernovaParticleDispersion; // 爆円の拡大に同期した初速拡散
+        p.scale = kSupernovaParticleScale;           // 細かな破片スケールを設定
+        p.startColor = kSupernovaStartColor;         // 超高輝度HDRシアンホワイト
+        p.endColor = kSupernovaEndColor;             // 宇宙に溶ける深青プラズマ煙
+        p.dissolveEdgeColor = kSupernovaDissolveEdgeColor;
 
         // 現在の描画モデル（SkinnedMeshRendererのオフセット含む）と一致する座標・回転・スケールで飛散
         ResolveVoxelModelPath();
@@ -568,16 +611,17 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
         }
 
         voxelManager->PlayExplosion(voxelModelPath_, explosionPos, explosionRot, {0.0f, 0.0f, 0.0f}, explosionScale, p,
-                                    {8, 8, 8});
+                                    kVoxelGridResolution);
     }
 
     // ② 音響レイヤリング: 空間破壊重低音 + ボクセル結晶大破砕音
-    SoundHelper::Play(GameSE::ResultImpact, 1.0f, 0.75f);
-    SoundHelper::Play(GameSE::DebrisShatter, 1.0f, 0.95f);
+    SoundHelper::Play(GameSE::ResultImpact, 1.0f, kSupernovaImpactPitch);
+    SoundHelper::Play(GameSE::DebrisShatter, 1.0f, kSupernovaDebrisPitch);
 
     // ④ 大インパルス・カメラ激震 (2.0秒)
     if (cameraShakeComp_) {
-        cameraShakeComp_->PlayShakeSeconds(2.0f, 1.4f, 38.0f);
+        cameraShakeComp_->PlayShakeSeconds(kSupernovaShakeIntensity, kSupernovaShakeDurationSeconds,
+                                           kSupernovaShakeFrequency);
     }
 
     // ⑤ 自機モデルの完全非表示化 ＆ Transformスケール物理0化 ＆ スラスター完全消火

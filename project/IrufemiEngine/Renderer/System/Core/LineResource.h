@@ -90,7 +90,7 @@ public:
     const Irufemi::Transform& GetTransform() const {
         return transform_;
     }
-    Irufemi::Transform& GetTransform() {
+    Irufemi::Transform& EditTransform() {
         return transform_;
     }
     void SetTransform(const Irufemi::Transform& transform) {
@@ -100,7 +100,7 @@ public:
     const Irufemi::TransformationMatrix& GetTransformationMatrix() const {
         return transformationMatrix_;
     }
-    Irufemi::TransformationMatrix& GetTransformationMatrix() {
+    Irufemi::TransformationMatrix& EditTransformationMatrix() {
         return transformationMatrix_;
     }
 

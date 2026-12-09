@@ -124,7 +124,7 @@ public:
      * @brief CustomParams を取得する。
      * @return 取得された CustomParams
      */
-    PostProcessManager::CustomEffectParams& GetCustomParams() {
+    PostProcessManager::CustomEffectParams& EditCustomParams() {
         return customParams_;
     }
     /**

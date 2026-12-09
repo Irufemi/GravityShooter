@@ -1,4 +1,5 @@
 #include "Physics/CollisionManager.h"
+#include <cstdint>
 #include "Core/Utility/Log.h"
 #include "Core/Utility/ContainerUtility.h"
 #include <iostream>
@@ -491,14 +492,14 @@ void CollisionManager::AddLayer(const std::string& name) {
     }
 }
 
-void CollisionManager::RemoveLayer(int index) {
+void CollisionManager::RemoveLayer(int32_t index) {
     if (index > 0 && index < layerNames_.size()) { // Default(index=0)は消せないようにする
         layerNames_.erase(layerNames_.begin() + index);
         SaveLayers(layerConfigFilePath_);
     }
 }
 
-void CollisionManager::RenameLayer(int index, const std::string& name) {
+void CollisionManager::RenameLayer(int32_t index, const std::string& name) {
     if (index > 0 && index < layerNames_.size()) {
         layerNames_[index] = name;
         SaveLayers(layerConfigFilePath_);

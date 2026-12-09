@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Renderer/Object/2D/Sprite/Sprite.h"
 #include <memory>
 #include <string>
@@ -100,13 +101,13 @@ public:
      * @brief レイヤー内の描画優先度（SortingOrder）を設定します
      * @param[in] order ソート順（大きいほど手前に描画）
      */
-    void SetSortingOrder(int order);
+    void SetSortingOrder(int32_t order);
 
     /**
      * @brief レイヤー内の描画優先度を取得します
      * @return ソート順
      */
-    int GetSortingOrder() const {
+    int32_t GetSortingOrder() const {
         return sortingOrder_;
     }
 
@@ -260,7 +261,7 @@ private:
     std::string texturePath_ = "";
     bool isTopMost_ = false;
     Irufemi::UILayer layer_ = Irufemi::UILayer::GameHUD;
-    int sortingOrder_ = 0;
+    int32_t sortingOrder_ = 0;
     bool isFlipX_ = false;
     bool isFlipY_ = false;
     Irufemi::Vector2 anchor_{0.5f, 0.5f};

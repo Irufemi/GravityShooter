@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Combat/IDamageable.h"
 #include <string>
 
@@ -28,25 +29,25 @@ public:
      * @brief 破壊時にスポーンする破片の数を設定する
      * @param[in] count 破片の個数
      */
-    void SetDebrisSpawnCount(int count) {
+    void SetDebrisSpawnCount(int32_t count) {
         debrisSpawnCount_ = count;
     }
     /**
      * @brief 破壊時にスポーンする破片の数を取得する
      * @return 破片の個数
      */
-    int GetDebrisSpawnCount() const {
+    int32_t GetDebrisSpawnCount() const {
         return debrisSpawnCount_;
     }
 
     // ダメージ処理
     void TakeDamage(float damage) override {
-        int intDamage = CalculateIntegerDamage(damage);
+        int32_t intDamage = CalculateIntegerDamage(damage);
         if (intDamage > 0) {
             TakeDamage(intDamage);
         }
     }
-    void TakeDamage(int damage);
+    void TakeDamage(int32_t damage);
 
     DamageableType GetDamageableType() const override {
         return DamageableType::Environment;
@@ -63,8 +64,8 @@ private:
      */
     EffectManagerComponent* GetEffectManager();
 
-    int hp_ = 1;
-    int debrisSpawnCount_ = 3;
+    int32_t hp_ = 1;
+    int32_t debrisSpawnCount_ = 3;
 
     DebrisManagerComponent* debrisManager_ = nullptr; ///< 破片生成マネージャーへの参照
     /**

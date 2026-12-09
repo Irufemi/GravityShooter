@@ -1,4 +1,5 @@
 #include "Renderer/PostProcess/PostProcessRunner.h"
+#include <cstdint>
 #include "Renderer/PostProcess/Effects/BloomEffect.h"
 #include "Renderer/PostProcess/Effects/LightShaftsEffect.h"
 #include "Renderer/PostProcess/Effects/SeparableBlurEffect.h"
@@ -181,13 +182,36 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
 
     size_t layerIdx = static_cast<size_t>(layer);
     size_t modeIdx = 0;
-    int pingPongIdx = 0;
+    int32_t pingPongIdx = 0;
     RenderTexture* finalWrittenTexture = nullptr;
 
     while (modeIdx < modes.size()) {
         Mode mode = modes[modeIdx];
         bool isLastBatch = (modeIdx == modes.size() - 1);
         bool writeToScreen = isFinalOutput && isLastBatch;
+
+        auto executePingPongPass = [&](auto&& renderFunc) {
+            RenderTexture* nextTarget = writeToScreen ? nullptr : workTextures_[layerIdx][pingPongIdx % 2];
+            D3D12_CPU_DESCRIPTOR_HANDLE targetHandle =
+                writeToScreen ? rtvHandle : (nextTarget ? nextTarget->GetRtvHandle() : rtvHandle);
+
+            if (!writeToScreen && nextTarget) {
+                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
+            }
+
+            Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
+                                                  writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
+            renderFunc(ctx);
+
+            if (!writeToScreen && nextTarget) {
+                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                pingPongIdx++;
+                finalWrittenTexture = nextTarget;
+            } else {
+                finalWrittenTexture = nullptr;
+            }
+            currentSource = nextTarget;
+        };
 
         // 1. Bloom
         if (mode == Mode::Bloom) {
@@ -212,79 +236,23 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
         }
         // 2. Light Shafts (ゴッドレイ)
         else if (mode == Mode::LightShafts) {
-            RenderTexture* nextTarget = writeToScreen ? nullptr : workTextures_[layerIdx][pingPongIdx % 2];
-            D3D12_CPU_DESCRIPTOR_HANDLE targetHandle =
-                writeToScreen ? rtvHandle : (nextTarget ? nextTarget->GetRtvHandle() : rtvHandle);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
-            }
-
-            Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
-                                                  writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
-            lightShaftsEffect_->Render(ctx);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                pingPongIdx++;
-                finalWrittenTexture = nextTarget;
-            } else {
-                finalWrittenTexture = nullptr;
-            }
-            currentSource = nextTarget;
+            executePingPongPass([&](const Irufemi::PostProcessRenderContext& ctx) { lightShaftsEffect_->Render(ctx); });
             modeIdx++;
         }
         // 3. Smoothing / GaussianFilter
         else if (mode == Mode::Smoothing || mode == Mode::GaussianFilter) {
-            RenderTexture* nextTarget = writeToScreen ? nullptr : workTextures_[layerIdx][pingPongIdx % 2];
-            D3D12_CPU_DESCRIPTOR_HANDLE targetHandle =
-                writeToScreen ? rtvHandle : (nextTarget ? nextTarget->GetRtvHandle() : rtvHandle);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
-            }
-
-            Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
-                                                  writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
-
-            if (mode == Mode::Smoothing) {
-                smoothingEffect_->Render(ctx);
-            } else {
-                gaussianEffect_->Render(ctx);
-            }
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                pingPongIdx++;
-                finalWrittenTexture = nextTarget;
-            } else {
-                finalWrittenTexture = nullptr;
-            }
-            currentSource = nextTarget;
+            executePingPongPass([&](const Irufemi::PostProcessRenderContext& ctx) {
+                if (mode == Mode::Smoothing) {
+                    smoothingEffect_->Render(ctx);
+                } else {
+                    gaussianEffect_->Render(ctx);
+                }
+            });
             modeIdx++;
         }
         // 4. DualKawaseBlur
         else if (mode == Mode::DualKawaseBlur) {
-            RenderTexture* nextTarget = writeToScreen ? nullptr : workTextures_[layerIdx][pingPongIdx % 2];
-            D3D12_CPU_DESCRIPTOR_HANDLE targetHandle =
-                writeToScreen ? rtvHandle : (nextTarget ? nextTarget->GetRtvHandle() : rtvHandle);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
-            }
-
-            Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
-                                                  writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
-            kawaseBlurEffect_->Render(ctx);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                pingPongIdx++;
-                finalWrittenTexture = nextTarget;
-            } else {
-                finalWrittenTexture = nullptr;
-            }
-            currentSource = nextTarget;
+            executePingPongPass([&](const Irufemi::PostProcessRenderContext& ctx) { kawaseBlurEffect_->Render(ctx); });
             modeIdx++;
         }
         // 5. 統合バッチ / 単一パス
@@ -314,27 +282,8 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
             if (writeToScreen) {
                 needsFinalPass = false;
             }
-            RenderTexture* nextTarget = writeToScreen ? nullptr : workTextures_[layerIdx][pingPongIdx % 2];
-            D3D12_CPU_DESCRIPTOR_HANDLE targetHandle =
-                writeToScreen ? rtvHandle : (nextTarget ? nextTarget->GetRtvHandle() : rtvHandle);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
-            }
-
             combinedEffect_->SetBatch(batch);
-            Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
-                                                  writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
-            combinedEffect_->Render(ctx);
-
-            if (!writeToScreen && nextTarget) {
-                TransitionResource(commandList, nextTarget->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                pingPongIdx++;
-                finalWrittenTexture = nextTarget;
-            } else {
-                finalWrittenTexture = nullptr;
-            }
-            currentSource = nextTarget;
+            executePingPongPass([&](const Irufemi::PostProcessRenderContext& ctx) { combinedEffect_->Render(ctx); });
             modeIdx = lookAhead;
         }
     }
@@ -385,7 +334,7 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
 
     TransientResourceHandle currentIn = srcHandle;
     size_t modeIdx = 0;
-    int pingPongIdx = 0;
+    int32_t pingPongIdx = 0;
 
     while (modeIdx < modes.size()) {
         Mode mode = modes[modeIdx];

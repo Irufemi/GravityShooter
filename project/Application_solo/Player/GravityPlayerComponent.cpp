@@ -1,4 +1,5 @@
 #include "Player/GravityPlayerComponent.h"
+#include <cstdint>
 #include "Player/PlayerHealthComponent.h"
 #include "RailMechanics/RailShooterPlayerComponent.h"
 #include "Input/GameAction.h"
@@ -42,6 +43,47 @@
 #include "Resource/Model/AnimationManager.h"
 #include <functional>
 
+namespace {
+// エディタ・インスペクタ用パラメータ範囲
+constexpr float kPullRadiusRangeMin = 10.0f;
+constexpr float kPullRadiusRangeMax = 500.0f;
+constexpr float kThrowIntervalRangeMin = 0.05f;
+constexpr float kThrowIntervalRangeMax = 1.0f;
+constexpr float kOrbitRadiusMinRangeMin = 0.5f;
+constexpr float kOrbitRadiusMinRangeMax = 10.0f;
+constexpr float kOrbitRadiusMaxRangeMin = 1.0f;
+constexpr float kOrbitRadiusMaxRangeMax = 20.0f;
+
+// アニメーション制御定数
+constexpr uint32_t kBaseAnimLayer = 0;
+constexpr uint32_t kUpperBodyAnimLayer = 1;
+constexpr float kThrowAnimFadeDuration = 0.05f;
+constexpr float kThrowAnimStartTime = 0.60f;
+constexpr float kDryFireAnimSpeed = 1.4f;
+constexpr float kThrowAnimSpeed = 1.2f;
+constexpr float kRapidThrowAnimFadeDuration = 0.04f;
+constexpr float kRapidThrowAnimStartTime = 0.65f;
+constexpr float kRapidThrowAnimSpeed = 1.35f;
+
+// ロックオン・引き寄せ・投擲定数
+constexpr size_t kMinLockOnCount = 1;
+constexpr float kEmergencyForwardDistance = 18.0f;
+constexpr float kEmergencySearchRadiusBonus = 20.0f;
+constexpr float kMinThrowDirectionLength = 0.001f;
+
+// ポップアップ・VFX・カメラシェイク定数
+constexpr float kMaxStockPopupDuration = 0.65f;
+constexpr float kNoDebrisPopupDuration = 0.55f;
+const Irufemi::Vector2 kFallbackScreenUV{0.5f, 0.55f};
+constexpr float kMinProjectionW = 0.001f;
+constexpr float kScreenUVMin = 0.05f;
+constexpr float kScreenUVMax = 0.95f;
+constexpr float kFallbackPulseLifetime = 0.35f;
+constexpr float kRecoilShakeIntensity = 0.08f;
+constexpr int32_t kRecoilShakeFrames = 4;
+constexpr float kRecoilShakeFrequency = 24.0f;
+} // namespace
+
 void GravityPlayerComponent::LoadStatusFromJson() {
     if (statusDataPath_.empty()) {
         return;
@@ -54,7 +96,7 @@ void GravityPlayerComponent::LoadStatusFromJson() {
     }
 
     if (j.contains("maxOrbitCount")) {
-        maxOrbitCount_ = j["maxOrbitCount"].get<int>();
+        maxOrbitCount_ = j["maxOrbitCount"].get<int32_t>();
     }
     if (j.contains("pullRadius")) {
         pullRadius_ = j["pullRadius"].get<float>();
@@ -84,10 +126,10 @@ void GravityPlayerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
     RegisterProperty("Status Data Path", &statusDataPath_);
     RegisterProperty("Max Orbit Count", &maxOrbitCount_);
-    RegisterPropertyRange("Pull Radius", &pullRadius_, 10.0f, 500.0f);
-    RegisterPropertyRange("Throw Interval", &throwInterval_, 0.05f, 1.0f);
-    RegisterPropertyRange("Orbit Radius Min", &orbitRadiusMin_, 0.5f, 10.0f);
-    RegisterPropertyRange("Orbit Radius Max", &orbitRadiusMax_, 1.0f, 20.0f);
+    RegisterPropertyRange("Pull Radius", &pullRadius_, kPullRadiusRangeMin, kPullRadiusRangeMax);
+    RegisterPropertyRange("Throw Interval", &throwInterval_, kThrowIntervalRangeMin, kThrowIntervalRangeMax);
+    RegisterPropertyRange("Orbit Radius Min", &orbitRadiusMin_, kOrbitRadiusMinRangeMin, kOrbitRadiusMinRangeMax);
+    RegisterPropertyRange("Orbit Radius Max", &orbitRadiusMax_, kOrbitRadiusMaxRangeMin, kOrbitRadiusMaxRangeMax);
     RegisterProperty("No Lock Throw Dist", &noLockThrowDistance_);
     RegisterProperty("Orbit Angle Max", &orbitAngleRandomMax_);
 }
@@ -118,7 +160,7 @@ void GravityPlayerComponent::Start() {
     animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
     if (animatorComp_) {
         // 1. レイヤー0（ベース飛行姿勢）を再生
-        animatorComp_->PlayLayer(0, "resources/model/PlayerCharacter/Flying.gltf", true, 0.0f);
+        animatorComp_->PlayLayer(kBaseAnimLayer, "resources/model/PlayerCharacter/Flying.gltf", true, 0.0f);
         isHumanoidInitialized_ = true;
 
         // 2. 投擲モーション（Standing 1H Magic Attack 01.gltf）を事前にプリロードして初回入力スパイクを解消
@@ -149,7 +191,7 @@ void GravityPlayerComponent::Update() {
                             upperBodyMask.SetWeight(i, 0.0f); // 左腕はLayer 0（飛行滑空姿勢）を100%維持
                         }
                     }
-                    animatorComp_->SetLayerMask(1, upperBodyMask);
+                    animatorComp_->SetLayerMask(kUpperBodyAnimLayer, upperBodyMask);
                     isHumanoidMaskInitialized_ = true;
                     Irufemi::Log::OutPutLog(
                         std::cout, "[GravityPlayer] Layer 1 upperBodyMask (Spine1) initialized successfully.\n");
@@ -183,7 +225,7 @@ void GravityPlayerComponent::Update() {
         if (targetingComp_) {
             size_t maxLockOn = orbitingDebris_.size();
             if (maxLockOn == 0) {
-                maxLockOn = 1;
+                maxLockOn = kMinLockOnCount;
             }
             targetingComp_->SetMaxLockonCount(maxLockOn);
         }
@@ -226,7 +268,7 @@ void GravityPlayerComponent::HandlePullInput() {
 }
 
 void GravityPlayerComponent::ExecutePullAction() {
-    if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
+    if (static_cast<int32_t>(orbitingDebris_.size()) >= maxOrbitCount_) {
         return;
     }
 
@@ -296,11 +338,10 @@ void GravityPlayerComponent::ExecutePullAction() {
         // 【Juice】シールド強奪の重力波ディストーション・満タン通知
         // TODO: シールド強奪専用のSEアセット（se_shield_steal.mp3 等）を用意して接続する
         if (onPullSucceededCallback_) {
-            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), true);
+            onPullSucceededCallback_(static_cast<int32_t>(orbitingDebris_.size()), true);
         }
-        if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
+        if (static_cast<int32_t>(orbitingDebris_.size()) >= maxOrbitCount_) {
             if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-                constexpr float kMaxStockPopupDuration = 0.65f;
                 scoreMgr->TriggerPopup(CombatPopupType::MaxStock, 0, kMaxStockPopupDuration);
             }
         }
@@ -320,9 +361,6 @@ void GravityPlayerComponent::ExecutePullAction() {
             // 【ゼロ弾薬フェイルセーフ (Failsafe Fallback)】
             // 周囲に浮遊ガレキが無く、自機の所持弾数もゼロの場合、自機前方に緊急ガレキを生成して即座に引き寄せる
             if (!debrisObj && orbitingDebris_.empty()) {
-                constexpr float kEmergencyForwardDistance = 18.0f;
-                constexpr float kEmergencySearchRadiusBonus = 20.0f;
-
                 Irufemi::Vector3 forward = transform->GetWorldForward();
                 Irufemi::Vector3 emergencyPos = transform->GetWorldPosition() + forward * kEmergencyForwardDistance;
                 debrisManager->SpawnDebrisAt(emergencyPos, 1.0f);
@@ -343,9 +381,8 @@ void GravityPlayerComponent::ExecutePullAction() {
                     pulledDebris = true;
 
                     // 【Juice】最大保持数に達した瞬間に MAX STOCK! 通知
-                    if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
+                    if (static_cast<int32_t>(orbitingDebris_.size()) >= maxOrbitCount_) {
                         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-                            constexpr float kMaxStockPopupDuration = 0.65f;
                             scoreMgr->TriggerPopup(CombatPopupType::MaxStock, 0, kMaxStockPopupDuration);
                         }
                     }
@@ -358,7 +395,7 @@ void GravityPlayerComponent::ExecutePullAction() {
     if (pulledDebris) {
         // TODO: ガレキ引き寄せ専用の短尺SEアセット（se_gravity_pull.mp3 等、0.25s前後）を用意して接続する
         if (onPullSucceededCallback_) {
-            onPullSucceededCallback_(static_cast<int>(orbitingDebris_.size()), false);
+            onPullSucceededCallback_(static_cast<int32_t>(orbitingDebris_.size()), false);
         }
         PlayRightHandGravityPulse();
     }
@@ -392,7 +429,7 @@ void GravityPlayerComponent::ExecuteMarkAction() {
     }
     size_t maxLockOn = orbitingDebris_.size();
     if (maxLockOn == 0) {
-        maxLockOn = 1; // シールド奪取用に最低1つはロック許可
+        maxLockOn = kMinLockOnCount; // シールド奪取用に最低1つはロック許可
     }
     targetingComp_->MarkTarget(maxLockOn);
 }
@@ -418,14 +455,15 @@ void GravityPlayerComponent::ExecuteThrowAction() {
     if (orbitingDebris_.empty()) {
         // 【Juice】弾切れ空撃ち警告ポップ＆SE
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-            scoreMgr->TriggerPopup(CombatPopupType::NoDebris, 0, 0.55f);
+            scoreMgr->TriggerPopup(CombatPopupType::NoDebris, 0, kNoDebrisPopupDuration);
         }
         SoundHelper::Play(GameSE::HudSnap);
 
         // ガレキ未保持の空撃ち時でも、入力リアクションとして右腕を素早く払うジェスチャーを再生
-        if (animatorComp_ && !animatorComp_->IsLayerPlaying(1)) {
-            animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
-                                     0.05f, 0.60f, 1.4f);
+        if (animatorComp_ && !animatorComp_->IsLayerPlaying(kUpperBodyAnimLayer)) {
+            animatorComp_->PlayLayer(kUpperBodyAnimLayer,
+                                     "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                                     kThrowAnimFadeDuration, kThrowAnimStartTime, kDryFireAnimSpeed);
         }
         return;
     }
@@ -434,7 +472,7 @@ void GravityPlayerComponent::ExecuteThrowAction() {
 
     if (lockonCount > 0) {
         // ロックオンしている場合は、ターゲットの数だけ発射する
-        throwRemainingCount_ = static_cast<int>((std::min)(orbitingDebris_.size(), lockonCount));
+        throwRemainingCount_ = static_cast<int32_t>((std::min)(orbitingDebris_.size(), lockonCount));
     } else {
         // ノーロック時は1発だけ撃つ
         throwRemainingCount_ = 1;
@@ -444,14 +482,15 @@ void GravityPlayerComponent::ExecuteThrowAction() {
     isFirstThrowShot_ = true;
     throwTimer_ = throwInterval_; // 即座に1発目を撃つため
     if (onThrowStartedCallback_) {
-        onThrowStartedCallback_(static_cast<int>(lockonCount), throwRemainingCount_);
+        onThrowStartedCallback_(static_cast<int32_t>(lockonCount), throwRemainingCount_);
     }
 
     // 人型アニメーション連動: 胸と右腕を前方に力強く突き出す投擲キメポーズをレイヤー1でオーバーレイ再生
     // 振り出し（0.60秒）から適正速度（1.2倍速）で再生し、突き出しインパクトポーズをプレイヤーに確実に視認させる
     if (animatorComp_) {
-        animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false, 0.05f,
-                                 0.60f, 1.2f);
+        animatorComp_->PlayLayer(kUpperBodyAnimLayer,
+                                 "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                                 kThrowAnimFadeDuration, kThrowAnimStartTime, kThrowAnimSpeed);
     }
 }
 
@@ -492,8 +531,10 @@ void GravityPlayerComponent::UpdateThrowing() {
                 PlayRightHandGravityPulse();
                 TriggerThrowRecoilShake();
                 if (!isFirstThrowShot_ && animatorComp_) {
-                    animatorComp_->PlayLayer(1, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf",
-                                             false, 0.04f, 0.65f, 1.35f);
+                    animatorComp_->PlayLayer(kUpperBodyAnimLayer,
+                                             "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                                             kRapidThrowAnimFadeDuration, kRapidThrowAnimStartTime,
+                                             kRapidThrowAnimSpeed);
                 }
                 isFirstThrowShot_ = false;
 
@@ -505,7 +546,7 @@ void GravityPlayerComponent::UpdateThrowing() {
                     if (auto tt = throwTarget->GetComponent<Irufemi::TransformComponent>()) {
                         Irufemi::Vector3 diff = Irufemi::Math::Subtract(tt->GetWorldPosition(), debrisPos);
                         float len = Irufemi::Math::Length(diff);
-                        if (len > 0.001f) {
+                        if (len > kMinThrowDirectionLength) {
                             comp->SetThrowDirection({diff.x / len, diff.y / len, diff.z / len});
                         }
                     }
@@ -535,16 +576,15 @@ void GravityPlayerComponent::UpdateThrowing() {
 }
 
 Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
-    constexpr Irufemi::Vector2 kFallbackUV{0.5f, 0.55f};
     auto engine = GetEngine();
     if (!engine || !gameObject_) {
-        return kFallbackUV;
+        return kFallbackScreenUV;
     }
 
     auto* cameraManager = engine->GetCameraManager();
     auto* camera = cameraManager ? cameraManager->GetActiveCamera() : nullptr;
     if (!camera) {
-        return kFallbackUV;
+        return kFallbackScreenUV;
     }
 
     // 右手ボーンソケットが取得できれば右手座標、未取得時は自機ワールド座標を歪み中心にする
@@ -563,20 +603,19 @@ Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
         }
     }
     if (!hasPos) {
-        return kFallbackUV;
+        return kFallbackScreenUV;
     }
 
     const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    constexpr float kMinProjectionW = 0.001f;
     const float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
                     viewProj.m[3][3];
     if (w <= kMinProjectionW) {
-        return kFallbackUV;
+        return kFallbackScreenUV;
     }
 
     const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
-    const float u = std::clamp((clipPos.x + 1.0f) * 0.5f, 0.05f, 0.95f);
-    const float v = std::clamp((1.0f - clipPos.y) * 0.5f, 0.05f, 0.95f);
+    const float u = std::clamp((clipPos.x + 1.0f) * 0.5f, kScreenUVMin, kScreenUVMax);
+    const float v = std::clamp((1.0f - clipPos.y) * 0.5f, kScreenUVMin, kScreenUVMax);
     return {u, v};
 }
 
@@ -652,7 +691,7 @@ void GravityPlayerComponent::PlayRightHandGravityPulse() const {
         if (!spawned->GetComponent<Irufemi::LifetimeComponent>()) {
             auto lifetime = spawned->AddComponent<Irufemi::LifetimeComponent>();
             if (lifetime) {
-                lifetime->SetLifeTime(0.35f);
+                lifetime->SetLifeTime(kFallbackPulseLifetime);
             }
         }
         for (auto* pe : spawned->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>()) {
@@ -673,9 +712,6 @@ void GravityPlayerComponent::TriggerThrowRecoilShake() {
     }
     if (camObj) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            constexpr float kRecoilShakeIntensity = 0.08f;
-            constexpr int kRecoilShakeFrames = 4;
-            constexpr float kRecoilShakeFrequency = 24.0f;
             shake->PlayShake(kRecoilShakeIntensity, kRecoilShakeFrames, kRecoilShakeFrequency);
         }
     }

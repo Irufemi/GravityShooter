@@ -1,4 +1,5 @@
 #include "Scenes/Title/TitleMenuControllerComponent.h"
+#include <cstdint>
 #include "Scenes/Title/State/TitleMenuStateIdle.h"
 #include "Scenes/Title/State/TitleMenuStateOpeningModal.h"
 #include "Scenes/Title/State/TitleMenuStateSuspended.h"
@@ -28,9 +29,75 @@
 
 #include <cmath>
 #include <algorithm>
+#include <array>
 #include <unordered_map>
 
 using namespace Irufemi;
+
+namespace {
+
+constexpr size_t kMenuItemCount = 5;
+
+constexpr float kSelectedButtonScale = 1.15f;
+constexpr float kUnselectedButtonScale = 0.95f;
+constexpr float kUiScaleLerpSpeed = 14.0f;
+
+constexpr float kLaunchFadeDuration = 0.9f;
+
+constexpr float kModalPressPhaseRatio = 0.25f;
+constexpr float kModalPopPhaseRatio = 0.75f;
+constexpr float kModalPressScale = 0.88f;
+
+constexpr float kUnselectedTextAlpha = 0.65f;
+const Irufemi::Vector4 kSelectedTextColor = {0.1f, 0.95f, 1.0f, 1.0f};
+const Irufemi::Vector4 kUnselectedTextColor = {0.7f, 0.75f, 0.8f, kUnselectedTextAlpha};
+const Irufemi::Vector4 kSelectedSpriteColor = {0.2f, 0.95f, 1.0f, 1.0f};
+const Irufemi::Vector4 kUnselectedSpriteColor = {0.6f, 0.65f, 0.7f, 0.7f};
+const Irufemi::Vector4 kTransparentColor = {0.0f, 0.0f, 0.0f, 0.0f};
+
+constexpr float kInitialBestDistY = 1e9f;
+
+const Irufemi::Vector2 kFallbackScreenCenter = {640.0f, 360.0f};
+constexpr float kTitleTextPosY = 150.0f;
+
+constexpr float kDismissPressPhaseRatio = 0.20f;
+constexpr float kDismissExpandPhaseRatio = 0.80f;
+constexpr float kDismissPressScale = 0.90f;
+constexpr float kDismissExpandScale = 1.35f;
+constexpr float kDismissSpreadDistanceY = 40.0f;
+constexpr float kDismissTitleRiseY = 35.0f;
+
+const Irufemi::Vector4 kFlashColor = {1.0f, 1.0f, 1.0f, 1.0f};
+constexpr float kFlashMaxIntensity = 0.75f;
+
+const Irufemi::Vector4 kTitleTextBaseColor = {0.2f, 0.92f, 1.0f, 1.0f};
+constexpr float kTitleBreatheSpeed = 2.4f;
+constexpr float kTitleBreatheAmplitude = 0.015f;
+constexpr float kTitlePulseInterval = 3.5f;
+constexpr float kTitlePulseDuration = 0.25f;
+constexpr float kTitlePulseGlowMax = 0.35f;
+constexpr float kTitleGlowBoostR = 0.40f;
+constexpr float kTitleGlowBoostG = 0.08f;
+
+constexpr float kCursorHoverScale = 1.30f;
+constexpr float kCursorDemoPulseSpeed = 6.0f;
+constexpr float kCursorDemoPulseAmplitude = 0.08f;
+const Irufemi::Vector4 kCursorHoverColor = {0.30f, 1.0f, 0.98f, 1.0f};
+const Irufemi::Vector4 kCursorIdleColor = {0.10f, 0.92f, 1.0f, 0.85f};
+
+constexpr float kButtonHitPaddingX = 24.0f;
+constexpr float kButtonHitPaddingY = 4.0f;
+constexpr std::array<float, kMenuItemCount> kFallbackBaseHalfWidths = {
+    120.0f, // 0: START
+    120.0f, // 1: TUTORIAL
+    210.0f, // 2: HOW TO PLAY
+    160.0f, // 3: OPTIONS
+    100.0f  // 4: QUIT
+};
+constexpr float kFallbackDefaultHalfWidth = 160.0f;
+constexpr float kFallbackHalfHeight = 28.0f;
+
+} // namespace
 
 void TitleMenuControllerComponent::Initialize() {
     currentIndex_ = 0;
@@ -43,11 +110,12 @@ void TitleMenuControllerComponent::Initialize() {
 
     virtualCursorObj_.reset();
 
-    currentScales_ = {1.15f, 1.0f, 1.0f, 1.0f, 1.0f};
-    targetScales_ = {1.15f, 0.95f, 0.95f, 0.95f, 0.95f};
+    currentScales_ = {kSelectedButtonScale, 1.0f, 1.0f, 1.0f, 1.0f};
+    targetScales_ = {kSelectedButtonScale, kUnselectedButtonScale, kUnselectedButtonScale, kUnselectedButtonScale,
+                     kUnselectedButtonScale};
     pendingLaunchSceneName_ = std::string(GameScenes::InGame);
 
-    nav_.SetItemCount(static_cast<int>(buttonNames_.size()));
+    nav_.SetItemCount(static_cast<int32_t>(buttonNames_.size()));
     nav_.SetSelectedIndex(0, false);
 
     flashTimer_ = 0.0f;
@@ -182,7 +250,8 @@ bool TitleMenuControllerComponent::IsDismissing() const {
 void TitleMenuControllerComponent::ResetTargetScalesForCurrentIndex() {
     SetMenuVisible(true);
     for (size_t i = 0; i < targetScales_.size(); ++i) {
-        targetScales_[i] = (static_cast<int>(i) == currentIndex_) ? 1.15f : 0.95f;
+        targetScales_[i] =
+            (static_cast<int32_t>(i) == currentIndex_) ? kSelectedButtonScale : kUnselectedButtonScale;
     }
 }
 
@@ -203,7 +272,7 @@ void TitleMenuControllerComponent::PushPendingModalScene() {
 void TitleMenuControllerComponent::HideVirtualCursor() {
     if (auto obj = virtualCursorObj_.lock()) {
         if (auto renderer = obj->GetComponent<Irufemi::Primitive2DRendererComponent>()) {
-            renderer->SetColor({0.0f, 0.0f, 0.0f, 0.0f});
+            renderer->SetColor(kTransparentColor);
         }
     }
 }
@@ -223,7 +292,7 @@ void TitleMenuControllerComponent::TriggerLaunchSequence() {
     }
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
-            sm->TransitionTo(targetScene, Irufemi::SceneTransition::Type::Fade, 0.9f);
+            sm->TransitionTo(targetScene, Irufemi::SceneTransition::Type::Fade, kLaunchFadeDuration);
         }
     }
 }
@@ -248,15 +317,15 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
         auto text = obj->GetComponent<Irufemi::TextRendererComponent>();
         auto sprite = obj->GetComponent<Irufemi::SpriteRendererComponent>();
 
-        if (static_cast<int>(i) == currentIndex_) {
+        if (static_cast<int32_t>(i) == currentIndex_) {
             // 決定ボタン: 0.00〜0.055sで沈み込み(1.15->0.88)、0.055〜0.22sで弾性ポップ(0.88->1.15)
             float s;
-            if (progress < 0.25f) {
-                s = std::lerp(1.15f, 0.88f, progress / 0.25f);
+            if (progress < kModalPressPhaseRatio) {
+                s = std::lerp(kSelectedButtonScale, kModalPressScale, progress / kModalPressPhaseRatio);
             } else {
-                float popT = (progress - 0.25f) / 0.75f;
+                float popT = (progress - kModalPressPhaseRatio) / kModalPopPhaseRatio;
                 float ease = std::sin(popT * Irufemi::Math::PIDiv2);
-                s = std::lerp(0.88f, 1.15f, ease);
+                s = std::lerp(kModalPressScale, kSelectedButtonScale, ease);
             }
 
             if (transform && i < initialScales_.size()) {
@@ -266,19 +335,20 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
 
             // ネオンシアン強発光を維持
             if (text) {
-                text->SetColor({0.1f, 0.95f, 1.0f, 1.0f});
+                text->SetColor(kSelectedTextColor);
             }
             if (sprite) {
-                sprite->SetColor({0.2f, 0.95f, 1.0f, 1.0f});
+                sprite->SetColor(kSelectedSpriteColor);
             }
         } else {
             // 非選択ボタン: アルファをスッと滑らかにフェードアウト (0.65 -> 0.0)
-            float fadeAlpha = 0.65f * (1.0f - progress);
+            float fadeAlpha = kUnselectedTextAlpha * (1.0f - progress);
             if (text) {
-                text->SetColor({0.7f, 0.75f, 0.8f, fadeAlpha});
+                text->SetColor({kUnselectedTextColor.x, kUnselectedTextColor.y, kUnselectedTextColor.z, fadeAlpha});
             }
             if (sprite) {
-                sprite->SetColor({0.6f, 0.65f, 0.7f, fadeAlpha});
+                sprite->SetColor(
+                    {kUnselectedSpriteColor.x, kUnselectedSpriteColor.y, kUnselectedSpriteColor.z, fadeAlpha});
             }
         }
     }
@@ -323,7 +393,8 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
 
             // 目標スケールの更新
             for (size_t i = 0; i < targetScales_.size(); ++i) {
-                targetScales_[i] = (static_cast<int>(i) == currentIndex_) ? 1.15f : 0.95f;
+                targetScales_[i] =
+                    (static_cast<int32_t>(i) == currentIndex_) ? kSelectedButtonScale : kUnselectedButtonScale;
             }
             return;
         }
@@ -332,10 +403,10 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
     // --- 統合仮想カーソル（マウス / ゲームパッド左スティック）によるホバー検出 ---
     // 隣接ボタンとの境界付近で先頭ボタンへ誤吸い付きしないよう、ヒットした中でY距離が最小のボタンを採用
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
-    int bestHoveredIndex = -1;
-    float bestDistY = 1e9f;
+    int32_t bestHoveredIndex = -1;
+    float bestDistY = kInitialBestDistY;
     for (size_t i = 0; i < buttonNames_.size(); ++i) {
-        if (IsCursorOverButton(static_cast<int>(i), cursorPos)) {
+        if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
             float distY = 0.0f;
             if (auto btnObj = GetButtonObject(i)) {
                 if (auto t = btnObj->GetTransform()) {
@@ -344,7 +415,7 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
             }
             if (distY < bestDistY) {
                 bestDistY = distY;
-                bestHoveredIndex = static_cast<int>(i);
+                bestHoveredIndex = static_cast<int32_t>(i);
             }
         }
     }
@@ -354,7 +425,8 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
             currentIndex_ = nav_.GetSelectedIndex();
             UISound::PlayCursor();
             for (size_t k = 0; k < targetScales_.size(); ++k) {
-                targetScales_[k] = (static_cast<int>(k) == currentIndex_) ? 1.15f : 0.95f;
+                targetScales_[k] =
+                    (static_cast<int32_t>(k) == currentIndex_) ? kSelectedButtonScale : kUnselectedButtonScale;
             }
         }
     }
@@ -398,10 +470,10 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
     // 押下瞬間の検知（ボタン上で押下されたか追跡・Y距離最小を優先）
     if (inputManager->IsCursorActionPressed()) {
         pressedButtonIndex_ = -1;
-        int bestIdx = -1;
-        float bestDistY = 1e9f;
+        int32_t bestIdx = -1;
+        float bestDistY = kInitialBestDistY;
         for (size_t i = 0; i < buttonNames_.size(); ++i) {
-            if (IsCursorOverButton(static_cast<int>(i), cursorPos)) {
+            if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
                 float distY = 0.0f;
                 if (auto btnObj = GetButtonObject(i)) {
                     if (auto t = btnObj->GetTransform()) {
@@ -410,7 +482,7 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
                 }
                 if (distY < bestDistY) {
                     bestDistY = distY;
-                    bestIdx = static_cast<int>(i);
+                    bestIdx = static_cast<int32_t>(i);
                 }
             }
         }
@@ -441,7 +513,7 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
 
 void TitleMenuControllerComponent::ExecuteSelection() {
     using MenuAction = void (*)(TitleMenuControllerComponent*);
-    static const std::array<MenuAction, 5> kMenuActions = {[](TitleMenuControllerComponent* self) {
+    static const std::array<MenuAction, kMenuItemCount> kMenuActions = {[](TitleMenuControllerComponent* self) {
                                                                self->pendingLaunchSceneName_ =
                                                                    std::string(GameScenes::InGame);
                                                                self->ChangeState(MenuState::Launching);
@@ -493,12 +565,10 @@ void TitleMenuControllerComponent::UpdateButtonVisuals(float deltaTime) {
         }
     }
 
-    const float kLerpSpeed = 14.0f;
-
     for (size_t i = 0; i < buttonNames_.size(); ++i) {
         // スケール補間 (Spring/Lerp)
         currentScales_[i] =
-            std::lerp(currentScales_[i], targetScales_[i], std::clamp(deltaTime * kLerpSpeed, 0.0f, 1.0f));
+            std::lerp(currentScales_[i], targetScales_[i], std::clamp(deltaTime * kUiScaleLerpSpeed, 0.0f, 1.0f));
 
         auto btnObj = GetButtonObject(i);
         if (!btnObj) {
@@ -516,22 +586,22 @@ void TitleMenuControllerComponent::UpdateButtonVisuals(float deltaTime) {
         // テキストコンポーネントがある場合の色補正
         auto text = btnObj->GetComponent<Irufemi::TextRendererComponent>();
         if (text) {
-            if (static_cast<int>(i) == currentIndex_) {
+            if (static_cast<int32_t>(i) == currentIndex_) {
                 // 選択中: ネオンシアン強発光
-                text->SetColor({0.1f, 0.95f, 1.0f, 1.0f});
+                text->SetColor(kSelectedTextColor);
             } else {
                 // 非選択: 控えめな半透明ホワイト
-                text->SetColor({0.7f, 0.75f, 0.8f, 0.65f});
+                text->SetColor(kUnselectedTextColor);
             }
         }
 
         // スプライトコンポーネントがある場合の色補正
         auto sprite = btnObj->GetComponent<Irufemi::SpriteRendererComponent>();
         if (sprite) {
-            if (static_cast<int>(i) == currentIndex_) {
-                sprite->SetColor({0.2f, 0.95f, 1.0f, 1.0f});
+            if (static_cast<int32_t>(i) == currentIndex_) {
+                sprite->SetColor(kSelectedSpriteColor);
             } else {
-                sprite->SetColor({0.6f, 0.65f, 0.7f, 0.7f});
+                sprite->SetColor(kUnselectedSpriteColor);
             }
         }
     }
@@ -555,7 +625,7 @@ void TitleMenuControllerComponent::StartDismissAnimation() {
             }
         }
         Irufemi::Vector2 center =
-            GetEngine() ? (GetEngine()->GetGameResolution() * 0.5f) : Irufemi::Vector2{640.0f, 360.0f};
+            GetEngine() ? (GetEngine()->GetGameResolution() * 0.5f) : kFallbackScreenCenter;
         dismissStartPositions_.push_back({center.x, center.y, 0.0f});
     }
 
@@ -590,19 +660,20 @@ void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
         auto transform = obj->GetTransform();
         auto text = obj->GetComponent<Irufemi::TextRendererComponent>();
 
-        if (static_cast<int>(i) == currentIndex_) {
+        if (static_cast<int32_t>(i) == currentIndex_) {
             // 決定された GAME START: 白く純光フラッシュしながらスケール拡大
             if (text) {
-                text->SetColor({std::lerp(0.1f, 1.0f, t), 1.0f, 1.0f, alpha});
+                text->SetColor({std::lerp(kSelectedTextColor.x, 1.0f, t), 1.0f, 1.0f, alpha});
             }
             if (transform && i < initialScales_.size()) {
                 float popScale;
-                if (t < 0.20f) {
+                if (t < kDismissPressPhaseRatio) {
                     // [0.00s 〜 0.06s]: 物理的な押し込み（クリック沈み込み）
-                    popScale = std::lerp(1.15f, 0.90f, t / 0.20f);
+                    popScale = std::lerp(kSelectedButtonScale, kDismissPressScale, t / kDismissPressPhaseRatio);
                 } else {
                     // [0.06s 〜 0.30s]: 弾けるような拡大拡散
-                    popScale = std::lerp(0.90f, 1.35f, (t - 0.20f) / 0.80f);
+                    popScale = std::lerp(kDismissPressScale, kDismissExpandScale,
+                                         (t - kDismissPressPhaseRatio) / kDismissExpandPhaseRatio);
                 }
                 auto base = initialScales_[i];
                 transform->SetScale({base.x * popScale, base.y * popScale, base.z});
@@ -610,10 +681,12 @@ void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
         } else {
             // 非選択項目: 上下へ拡散しながら急速に透明化
             if (text) {
-                text->SetColor({0.7f, 0.75f, 0.8f, 0.65f * alpha});
+                text->SetColor({kUnselectedTextColor.x, kUnselectedTextColor.y, kUnselectedTextColor.z,
+                                kUnselectedTextAlpha * alpha});
             }
             if (transform && i < dismissStartPositions_.size()) {
-                float spreadY = (static_cast<int>(i) < currentIndex_) ? -40.0f * t : 40.0f * t;
+                float spreadY = (static_cast<int32_t>(i) < currentIndex_) ? -kDismissSpreadDistanceY * t
+                                                                          : kDismissSpreadDistanceY * t;
                 const auto& startPos = dismissStartPositions_[i];
                 transform->SetPosition({startPos.x, startPos.y + spreadY, startPos.z});
             }
@@ -623,10 +696,11 @@ void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
     // 2. タイトルロゴのディゾルブ（上方へフワッと透過消退）
     if (auto titleObj = GetTitleTextObject()) {
         if (auto text = titleObj->GetComponent<Irufemi::TextRendererComponent>()) {
-            text->SetColor({0.2f, 0.92f, 1.0f, alpha});
+            text->SetColor({kTitleTextBaseColor.x, kTitleTextBaseColor.y, kTitleTextBaseColor.z, alpha});
         }
         if (auto transform = titleObj->GetTransform()) {
-            transform->SetPosition({titleTextStartPos_.x, titleTextStartPos_.y - 35.0f * t, titleTextStartPos_.z});
+            transform->SetPosition(
+                {titleTextStartPos_.x, titleTextStartPos_.y - kDismissTitleRiseY * t, titleTextStartPos_.z});
         }
     }
 
@@ -647,11 +721,11 @@ void TitleMenuControllerComponent::SetMenuVisible(bool visible) {
         titleObj->SetActive(visible);
         if (visible) {
             if (auto text = titleObj->GetComponent<Irufemi::TextRendererComponent>()) {
-                text->SetColor({0.2f, 0.92f, 1.0f, 1.0f});
+                text->SetColor(kTitleTextBaseColor);
             }
             if (auto t = titleObj->GetTransform()) {
-                float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : 640.0f;
-                t->SetPosition({centerX, 150.0f, 0.0f});
+                float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : kFallbackScreenCenter.x;
+                t->SetPosition({centerX, kTitleTextPosY, 0.0f});
             }
         }
     }
@@ -694,7 +768,7 @@ void TitleMenuControllerComponent::RestoreFocusOnResume() {
     }
 
     // 選択中ボタンの座標へ仮想カーソルをピタッと同期復帰
-    if (currentIndex_ >= 0 && currentIndex_ < static_cast<int>(buttonNames_.size())) {
+    if (currentIndex_ >= 0 && currentIndex_ < static_cast<int32_t>(buttonNames_.size())) {
         if (auto btn = GetButtonObject(currentIndex_)) {
             if (auto t = btn->GetTransform()) {
                 const auto& btnPos = t->GetPosition();
@@ -709,9 +783,9 @@ void TitleMenuControllerComponent::TriggerScreenFlash() {
     if (auto engine = GetEngine()) {
         if (auto pp = engine->GetPostProcessManager()) {
             pp->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PostUI);
-            auto& fade = pp->GetFadeParams();
-            fade.color = {1.0f, 1.0f, 1.0f, 1.0f};
-            fade.intensity = 0.75f;
+            auto& fade = pp->EditFadeParams();
+            fade.color = kFlashColor;
+            fade.intensity = kFlashMaxIntensity;
         }
     }
 }
@@ -733,12 +807,12 @@ void TitleMenuControllerComponent::UpdateScreenFlash(float deltaTime) {
 
     if (flashTimer_ <= 0.0f) {
         // フラッシュ終了: モードを解除し強度を完全ゼロ化
-        pp->GetFadeParams().intensity = 0.0f;
+        pp->EditFadeParams().intensity = 0.0f;
         pp->RemoveActiveMode(PostProcessMode::Fade);
     } else {
         float t = std::clamp(flashTimer_ / kFlashDuration_, 0.0f, 1.0f);
-        float alpha = t * t * 0.75f; // 2次減衰で鋭い光のキレ味を表現
-        pp->GetFadeParams().intensity = alpha;
+        float alpha = t * t * kFlashMaxIntensity; // 2次減衰で鋭い光のキレ味を表現
+        pp->EditFadeParams().intensity = alpha;
     }
 }
 
@@ -751,21 +825,21 @@ void TitleMenuControllerComponent::UpdateTitleTextVisual(float deltaTime) {
 
     if (auto titleObj = GetTitleTextObject()) {
         // 1. 呼吸スケール (周期約2.4秒、1.00〜1.025倍の穏やかな浮遊呼吸)
-        float breathe = 1.0f + std::sin(titleBreatheTimer_ * 2.4f) * 0.015f;
+        float breathe = 1.0f + std::sin(titleBreatheTimer_ * kTitleBreatheSpeed) * kTitleBreatheAmplitude;
         if (auto t = titleObj->GetTransform()) {
             t->SetScale({breathe, breathe, 1.0f});
         }
 
         // 2. 定期的なシアン発光パルス (周期3.5秒、約0.25秒間の輝度ブースト)
-        float pulsePhase = std::fmod(titleBreatheTimer_, 3.5f);
+        float pulsePhase = std::fmod(titleBreatheTimer_, kTitlePulseInterval);
         float glow = 0.0f;
-        if (pulsePhase < 0.25f) {
-            glow = std::sin((pulsePhase / 0.25f) * Irufemi::Math::PI) * 0.35f;
+        if (pulsePhase < kTitlePulseDuration) {
+            glow = std::sin((pulsePhase / kTitlePulseDuration) * Irufemi::Math::PI) * kTitlePulseGlowMax;
         }
 
         if (auto text = titleObj->GetComponent<Irufemi::TextRendererComponent>()) {
-            text->SetColor({std::clamp(0.20f + glow * 0.40f, 0.0f, 1.0f), std::clamp(0.92f + glow * 0.08f, 0.0f, 1.0f),
-                            1.0f, 1.0f});
+            text->SetColor({std::clamp(kTitleTextBaseColor.x + glow * kTitleGlowBoostR, 0.0f, 1.0f),
+                            std::clamp(kTitleTextBaseColor.y + glow * kTitleGlowBoostG, 0.0f, 1.0f), 1.0f, 1.0f});
         }
     }
 }
@@ -796,7 +870,7 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
     if (GetState() != MenuState::Idle) {
         if (cursorObj) {
             if (auto r = cursorObj->GetComponent<Irufemi::Primitive2DRendererComponent>()) {
-                r->SetColor({0.0f, 0.0f, 0.0f, 0.0f});
+                r->SetColor(kTransparentColor);
             }
         }
         return;
@@ -806,7 +880,7 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
     bool isHoveringAnyButton = false;
     for (size_t i = 0; i < buttonNames_.size(); ++i) {
-        if (IsCursorOverButton(static_cast<int>(i), cursorPos)) {
+        if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
             isHoveringAnyButton = true;
             break;
         }
@@ -827,14 +901,15 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
         if (auto trans = cursorObj->GetTransform()) {
             trans->SetPosition({newPos.x, newPos.y, 0.0f});
 
-            float baseTargetScale = isHoveringAnyButton ? 1.30f : 1.0f;
+            float baseTargetScale = isHoveringAnyButton ? kCursorHoverScale : 1.0f;
             if (isAttractDemo && isHoveringAnyButton) {
                 // デモ中のホバー時は微細な呼吸パルスで「フォーカス中」を強調
-                baseTargetScale += std::sin(titleBreatheTimer_ * 6.0f) * 0.08f;
+                baseTargetScale += std::sin(titleBreatheTimer_ * kCursorDemoPulseSpeed) * kCursorDemoPulseAmplitude;
             }
 
             const auto& curScale = trans->GetScale();
-            float smoothScale = std::lerp(curScale.x, baseTargetScale, std::clamp(deltaTime * 14.0f, 0.0f, 1.0f));
+            float smoothScale =
+                std::lerp(curScale.x, baseTargetScale, std::clamp(deltaTime * kUiScaleLerpSpeed, 0.0f, 1.0f));
             trans->SetScale({smoothScale, smoothScale, 1.0f});
         }
 
@@ -842,20 +917,20 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
             if (showCursor) {
                 // ゲームパッド操作中またはデモ実演中はリングカーソルを明瞭に表示
                 if (isHoveringAnyButton) {
-                    renderer->SetColor({0.30f, 1.0f, 0.98f, 1.0f});
+                    renderer->SetColor(kCursorHoverColor);
                 } else {
-                    renderer->SetColor({0.10f, 0.92f, 1.0f, 0.85f});
+                    renderer->SetColor(kCursorIdleColor);
                 }
             } else {
                 // 通常のマウス操作時はOSカーソルに委ねるため非表示
-                renderer->SetColor({0.0f, 0.0f, 0.0f, 0.0f});
+                renderer->SetColor(kTransparentColor);
             }
         }
     }
 }
 
-bool TitleMenuControllerComponent::IsCursorOverButton(int index, const Irufemi::Vector2& cursorPos) {
-    if (index < 0 || index >= static_cast<int>(buttonNames_.size())) {
+bool TitleMenuControllerComponent::IsCursorOverButton(int32_t index, const Irufemi::Vector2& cursorPos) {
+    if (index < 0 || index >= static_cast<int32_t>(buttonNames_.size())) {
         return false;
     }
 
@@ -881,13 +956,10 @@ bool TitleMenuControllerComponent::IsCursorOverButton(int index, const Irufemi::
         // テキストバウンディングボックスが正常に算出されている場合
         if (minB.x != maxB.x && minB.y != maxB.y) {
             // 操作感を快適にするためのパディング（隣接ボタンと縦方向に干渉しないようYパディングを適正化）
-            const float kPaddingX = 24.0f;
-            const float kPaddingY = 4.0f;
-
-            float left = pos.x + (minB.x - kPaddingX) * scale.x;
-            float right = pos.x + (maxB.x + kPaddingX) * scale.x;
-            float top = pos.y + (minB.y - kPaddingY) * scale.y;
-            float bottom = pos.y + (maxB.y + kPaddingY) * scale.y;
+            float left = pos.x + (minB.x - kButtonHitPaddingX) * scale.x;
+            float right = pos.x + (maxB.x + kButtonHitPaddingX) * scale.x;
+            float top = pos.y + (minB.y - kButtonHitPaddingY) * scale.y;
+            float bottom = pos.y + (maxB.y + kButtonHitPaddingY) * scale.y;
 
             return (cursorPos.x >= left && cursorPos.x <= right && cursorPos.y >= top && cursorPos.y <= bottom);
         }
@@ -895,20 +967,13 @@ bool TitleMenuControllerComponent::IsCursorOverButton(int index, const Irufemi::
 
     // 2. フォールバック（文字サイズ未計算またはスプライトのみの場合）
     // ボタンの文字長に応じた基準半幅 × 現在のスケール
-    constexpr std::array<float, 5> kBaseHalfWidths = {
-        120.0f, // 0: START
-        120.0f, // 1: TUTORIAL
-        210.0f, // 2: HOW TO PLAY
-        160.0f, // 3: OPTIONS
-        100.0f  // 4: QUIT
-    };
-    float baseHalfW = 160.0f;
-    if (index >= 0 && static_cast<size_t>(index) < kBaseHalfWidths.size()) {
-        baseHalfW = kBaseHalfWidths[static_cast<size_t>(index)];
+    float baseHalfW = kFallbackDefaultHalfWidth;
+    if (index >= 0 && static_cast<size_t>(index) < kFallbackBaseHalfWidths.size()) {
+        baseHalfW = kFallbackBaseHalfWidths[static_cast<size_t>(index)];
     }
 
     float halfW = baseHalfW * scale.x;
-    float halfH = 28.0f * scale.y;
+    float halfH = kFallbackHalfHeight * scale.y;
 
     return (std::abs(cursorPos.x - pos.x) <= halfW && std::abs(cursorPos.y - pos.y) <= halfH);
 }

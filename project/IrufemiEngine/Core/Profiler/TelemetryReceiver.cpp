@@ -1,4 +1,5 @@
 #include "Core/Profiler/TelemetryReceiver.h"
+#include <cstdint>
 #include "Framework/Utility/ConsoleCommandSystem.h"
 #include "Core/Utility/Log.h"
 
@@ -41,7 +42,7 @@ void TelemetryReceiver::Initialize(uint16_t listenPort) {
         networkData_->listenSocket_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         if (networkData_->listenSocket_ != INVALID_SOCKET) {
             // アドレス再利用可能設定
-            int reuse = 1;
+            int32_t reuse = 1;
             setsockopt(networkData_->listenSocket_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse),
                        sizeof(reuse));
 
@@ -122,7 +123,7 @@ void TelemetryReceiver::ThreadLoop() {
         for (const auto& resp : responsesToSend) {
             auto it = networkData_->clients_.find(resp.clientId);
             if (it != networkData_->clients_.end() && it->second != INVALID_SOCKET) {
-                send(it->second, resp.message.c_str(), static_cast<int>(resp.message.length()), 0);
+                send(it->second, resp.message.c_str(), static_cast<int32_t>(resp.message.length()), 0);
             }
         }
 
@@ -143,7 +144,7 @@ void TelemetryReceiver::ThreadLoop() {
         tv.tv_sec = 0;
         tv.tv_usec = 50000; // 50ms タイムアウト
 
-        int selectRet = select(0, &readSet, nullptr, nullptr, &tv);
+        int32_t selectRet = select(0, &readSet, nullptr, nullptr, &tv);
         if (selectRet <= 0) {
             continue;
         }
@@ -151,7 +152,7 @@ void TelemetryReceiver::ThreadLoop() {
         // 新規接続の受付
         if (FD_ISSET(networkData_->listenSocket_, &readSet)) {
             sockaddr_in clientAddr{};
-            int clientAddrLen = sizeof(clientAddr);
+            int32_t clientAddrLen = sizeof(clientAddr);
             SOCKET newClient =
                 accept(networkData_->listenSocket_, reinterpret_cast<sockaddr*>(&clientAddr), &clientAddrLen);
             if (newClient != INVALID_SOCKET) {
@@ -167,7 +168,7 @@ void TelemetryReceiver::ThreadLoop() {
         std::vector<uint64_t> disconnectedClients;
         for (auto& [id, sock] : networkData_->clients_) {
             if (FD_ISSET(sock, &readSet)) {
-                int bytesReceived = recv(sock, recvBuffer.data(), static_cast<int>(kBufferSize - 1), 0);
+                int32_t bytesReceived = recv(sock, recvBuffer.data(), static_cast<int32_t>(kBufferSize - 1), 0);
                 if (bytesReceived > 0) {
                     recvBuffer[bytesReceived] = '\0';
                     std::string& clientBuf = networkData_->clientBuffers_[id];

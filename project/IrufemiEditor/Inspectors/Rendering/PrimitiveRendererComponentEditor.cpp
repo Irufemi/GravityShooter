@@ -1,4 +1,5 @@
 #include "Inspectors/Rendering/PrimitiveRendererComponentEditor.h"
+#include <cstdint>
 
 #ifdef EditorMode
 #include <imgui/imgui.h>
@@ -27,21 +28,21 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
             const char* typeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",    "Tetra", "Circle",
                                        "Ring",     "Skybox", "Cone", "Torus",    "IcoSphere", "Grid"};
 
-            int typeIndex = comp->GetCurrentTypeIndex();
-            int oldTypeIndex = typeIndex;
+            int32_t typeIndex = comp->GetCurrentTypeIndex();
+            int32_t oldTypeIndex = typeIndex;
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Shape Type");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##Shape Type", &typeIndex, typeNames, IM_ARRAYSIZE(typeNames))) {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int v) {
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, typeIndex, [comp](int32_t v) {
                     comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
                     comp->RebuildMesh();
                 });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", typeIndex != 0, [&]() {
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int v) {
+                ComponentUIHelpers::PushInstantUndo(actionManager, oldTypeIndex, 0, [comp](int32_t v) {
                     comp->SetShape(static_cast<Irufemi::PrimitiveType>(v));
                     comp->RebuildMesh();
                 });
@@ -81,19 +82,19 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 {
-                    int subdivisions = comp->GetSubdivisions();
+                    int32_t subdivisions = comp->GetSubdivisions();
                     if (ImGui::SliderInt("##Subdivisions", &subdivisions, 3, 64)) {
                         comp->SetSubdivisions(subdivisions);
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int32_t v) {
                         comp->SetSubdivisions(v);
                         comp->RebuildMesh();
                     });
                     ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", comp->GetSubdivisions() != 16, [&]() {
-                        int oldSub = comp->GetSubdivisions();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                        int32_t oldSub = comp->GetSubdivisions();
+                        ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int32_t v) {
                             comp->SetSubdivisions(v);
                             comp->RebuildMesh();
                         });
@@ -180,20 +181,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 {
-                    int subdivisions = comp->GetSubdivisions();
+                    int32_t subdivisions = comp->GetSubdivisions();
                     if (ImGui::SliderInt("##Segments", &subdivisions, 3, 64)) {
                         comp->SetSubdivisions(subdivisions);
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int32_t v) {
                         comp->SetSubdivisions(v);
                         comp->RebuildMesh();
                     });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##SegmentsReset", comp->GetSubdivisions() != 16, [&]() {
-                            int oldSub = comp->GetSubdivisions();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                            int32_t oldSub = comp->GetSubdivisions();
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int32_t v) {
                                 comp->SetSubdivisions(v);
                                 comp->RebuildMesh();
                             });
@@ -293,20 +294,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 {
-                    int subdivisions = comp->GetSubdivisions();
+                    int32_t subdivisions = comp->GetSubdivisions();
                     if (ImGui::SliderInt("##Segments", &subdivisions, 3, 64)) {
                         comp->SetSubdivisions(subdivisions);
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int v) {
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &subdivisions, [comp](int32_t v) {
                         comp->SetSubdivisions(v);
                         comp->RebuildMesh();
                     });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##SegmentsReset", comp->GetSubdivisions() != 16, [&]() {
-                            int oldSub = comp->GetSubdivisions();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int v) {
+                            int32_t oldSub = comp->GetSubdivisions();
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 16, [comp](int32_t v) {
                                 comp->SetSubdivisions(v);
                                 comp->RebuildMesh();
                             });
@@ -369,20 +370,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 {
-                    int majorSegments = comp->GetTorusMajorSegments();
+                    int32_t majorSegments = comp->GetTorusMajorSegments();
                     if (ImGui::SliderInt("##Major Segments", &majorSegments, 3, 64)) {
                         comp->SetTorusMajorSegments(majorSegments);
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorSegments, [comp](int v) {
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &majorSegments, [comp](int32_t v) {
                         comp->SetTorusMajorSegments(v);
                         comp->RebuildMesh();
                     });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MajorSegReset", comp->GetTorusMajorSegments() != 32, [&]() {
-                            int oldS = comp->GetTorusMajorSegments();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 32, [comp](int v) {
+                            int32_t oldS = comp->GetTorusMajorSegments();
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 32, [comp](int32_t v) {
                                 comp->SetTorusMajorSegments(v);
                                 comp->RebuildMesh();
                             });
@@ -394,20 +395,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 {
-                    int minorSegments = comp->GetTorusMinorSegments();
+                    int32_t minorSegments = comp->GetTorusMinorSegments();
                     if (ImGui::SliderInt("##Minor Segments", &minorSegments, 3, 64)) {
                         comp->SetTorusMinorSegments(minorSegments);
                         comp->RebuildMesh();
                     }
                     ImGui::PopItemWidth();
-                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorSegments, [comp](int v) {
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &minorSegments, [comp](int32_t v) {
                         comp->SetTorusMinorSegments(v);
                         comp->RebuildMesh();
                     });
                     ComponentUIHelpers::DrawPropertyResetButton(
                         "##MinorSegReset", comp->GetTorusMinorSegments() != 16, [&]() {
-                            int oldS = comp->GetTorusMinorSegments();
-                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 16, [comp](int v) {
+                            int32_t oldS = comp->GetTorusMinorSegments();
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 16, [comp](int32_t v) {
                                 comp->SetTorusMinorSegments(v);
                                 comp->RebuildMesh();
                             });
@@ -426,7 +427,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
             ImGui::Separator();
 
             if (comp->GetPrimitive()) {
-                auto& mat = comp->GetPrimitive()->GetMaterial();
+                auto& mat = comp->GetPrimitive()->EditMaterial();
 
                 // Texture
                 ImGui::TableNextRow();
@@ -436,8 +437,8 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 TextureManager* tm = Primitive3DObject::GetTextureManager();
                 if (tm) {
                     auto names = tm->GetTextureNamesForDebug();
-                    int currentIndex = 0;
-                    for (int i = 0; i < (int)names.size(); ++i) {
+                    int32_t currentIndex = 0;
+                    for (int32_t i = 0; i < (int32_t)names.size(); ++i) {
                         if (names[i] == mat.texturePath) {
                             currentIndex = i;
                             break;
@@ -446,7 +447,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     const char* currentPreview = names.empty() ? "" : names[currentIndex].c_str();
                     ImGui::PushItemWidth(-1);
                     if (ImGui::BeginCombo("##Texture", currentPreview)) {
-                        for (int i = 0; i < names.size(); ++i) {
+                        for (int32_t i = 0; i < names.size(); ++i) {
                             bool isSelected = (currentIndex == i);
                             if (ImGui::Selectable(names[i].c_str(), isSelected)) {
                                 std::string oldTex = mat.texturePath;
@@ -518,20 +519,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
 
                 // Lighting Mode
                 const char* lightingModes[] = {"None", "Lambert", "Half-Lambert", "PBR"};
-                int lightingMode = mat.lightingMode;
+                int32_t lightingMode = mat.lightingMode;
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Lighting Mode");
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::Combo("##Lighting Mode", &lightingMode, lightingModes, IM_ARRAYSIZE(lightingModes))) {
                     ComponentUIHelpers::PushInstantUndo(actionManager, mat.lightingMode, lightingMode,
-                                                        [comp](int v) { comp->SetLightingMode(v); });
+                                                        [comp](int32_t v) { comp->SetLightingMode(v); });
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::DrawPropertyResetButton("##LightModeReset", mat.lightingMode != 1, [&]() {
-                    int oldLM = mat.lightingMode;
+                    int32_t oldLM = mat.lightingMode;
                     ComponentUIHelpers::PushInstantUndo(actionManager, oldLM, 1,
-                                                        [comp](int v) { comp->SetLightingMode(v); });
+                                                        [comp](int32_t v) { comp->SetLightingMode(v); });
                 });
 
                 // Enable Lighting
@@ -596,20 +597,20 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
 
                 // Sampler
                 const char* samplerModes[] = {"Wrap", "Clamp"};
-                int samplerMode = mat.useClampSampler;
+                int32_t samplerMode = mat.useClampSampler;
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Sampler");
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::Combo("##Sampler", &samplerMode, samplerModes, IM_ARRAYSIZE(samplerModes))) {
                     ComponentUIHelpers::PushInstantUndo(actionManager, mat.useClampSampler, samplerMode,
-                                                        [comp](int v) { comp->SetUseClampSampler(v); });
+                                                        [comp](int32_t v) { comp->SetUseClampSampler(v); });
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::DrawPropertyResetButton("##SamplerReset", mat.useClampSampler != 0, [&]() {
-                    int oldS = mat.useClampSampler;
+                    int32_t oldS = mat.useClampSampler;
                     ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 0,
-                                                        [comp](int v) { comp->SetUseClampSampler(v); });
+                                                        [comp](int32_t v) { comp->SetUseClampSampler(v); });
                 });
             }
             ComponentUIHelpers::EndPropertyTable();

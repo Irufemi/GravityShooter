@@ -12,6 +12,58 @@
 #include "Core/Math/Math.h"
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
+
+namespace {
+
+// 背景色・描画順
+const Irufemi::Vector4 kBgColor = {0.002f, 0.005f, 0.012f, 1.0f};
+constexpr int32_t kBgSortingOrder = 0;
+
+// 重力水面膜（Gravitational Veil Surface）
+constexpr int32_t kVeilCustomEffectType = 10;
+constexpr int32_t kVeilSortingOrder = 10;
+constexpr size_t kQuadVertexCount = 4;
+
+// UIレイヤーソート順
+constexpr int32_t kLoadingUiSortingOrder = 100;
+constexpr int32_t kDemoTextSortingOrder = 200;
+
+// NOW LOADING テキスト
+constexpr float kLoadingTextBaseScale = 20.0f;
+const Irufemi::Vector3 kLoadingAccentColor = {0.30f, 0.92f, 1.0f};
+constexpr float kLoadingTextInitAlpha = 0.95f;
+constexpr float kLoadingTextMaxAlpha = 0.92f;
+constexpr float kLoadingTextPulseSpeed = 3.0f;
+constexpr float kLoadingTextPulseAmplitude = 0.12f;
+constexpr float kLoadingTextPulseBase = 0.88f;
+constexpr float kLoadingTextOffsetXFromDots = 15.0f;
+constexpr float kLoadingTextOffsetYFromDots = 10.0f;
+
+// ローディングドット
+const Irufemi::Vector4 kDotInitColor = {0.30f, 0.90f, 1.0f, 1.0f};
+constexpr float kDotInitOffsetX = 65.0f;
+constexpr float kDotOffsetY = 45.0f;
+constexpr float kDotInitSpacing = 20.0f;
+constexpr float kDotInitSize = 8.0f;
+constexpr float kDotDrawOffsetX = 75.0f;
+constexpr float kDotDrawSpacing = 18.0f;
+constexpr float kDotDrawSize = 7.0f;
+constexpr float kDotWaveSpeed = 4.2f;
+constexpr float kDotWavePhaseStep = 0.85f;
+constexpr float kDotAlphaMin = 0.20f;
+constexpr float kDotAlphaRange = 0.80f;
+
+// アトラクトデモHUD
+constexpr float kDemoTextBaseScale = 22.0f;
+constexpr float kDemoTextPosY = 36.0f;
+constexpr float kDemoBlinkSpeed = 2.8f;
+constexpr float kDemoBlinkAlphaMin = 0.30f;
+constexpr float kDemoBlinkAlphaRange = 0.55f;
+const Irufemi::Vector3 kKioskDemoTextColor = {1.0f, 0.85f, 0.25f};
+const Irufemi::Vector3 kAutoDemoTextColor = {0.30f, 0.90f, 1.0f};
+
+} // namespace
 
 LoadingScreen::LoadingScreen() = default;
 LoadingScreen::~LoadingScreen() = default;
@@ -47,12 +99,12 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     bgSprite_->SetCameraManagerInstance(engine->GetCameraManager());
     bgSprite_->SetTextureManagerInstance(engine->GetTextureManager());
     bgSprite_->Initialize("resources/whiteTexture.png");
-    bgSprite_->SetColor({0.002f, 0.005f, 0.012f, 1.0f}); // 移動中の深宇宙
+    bgSprite_->SetColor(kBgColor); // 移動中の深宇宙
     bgSprite_->SetSize(screenW, screenH);
     bgSprite_->SetAnchor(0.0f, 0.0f);
     bgSprite_->SetPosition(0.0f, 0.0f);
     bgSprite_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    bgSprite_->SetSortingOrder(0); // 最背面に設定して水面膜の上書きを防止
+    bgSprite_->SetSortingOrder(kBgSortingOrder); // 最背面に設定して水面膜の上書きを防止
 
     // 2. 重力水面膜（Gravitational Veil Surface）プロシージャルリソースの初期化
     // GPUピクセルシェーダー（customEffectType = 10）により全画面で直接描画
@@ -65,14 +117,14 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
         mat->enableLighting = false;
         mat->hasTexture = false;
         mat->lightingMode = 0; // None
-        mat->customEffectType = 10;
+        mat->customEffectType = kVeilCustomEffectType;
         mat->customEffectParam = 0.0f;
         mat->uvTransform = Irufemi::Math::MakeIdentity4x4();
     }
 
-    auto& vList = veilResource_->GetVertexDataList();
-    auto& iList = veilResource_->GetIndexDataList();
-    vList.resize(4);
+    auto& vList = veilResource_->EditVertexDataList();
+    auto& iList = veilResource_->EditIndexDataList();
+    vList.resize(kQuadVertexCount);
     // 左上
     vList[0].position = {0.0f, 0.0f, 0.0f, 1.0f};
     vList[0].texcoord = {0.0f, 0.0f};
@@ -102,9 +154,9 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     demoText_->SetCameraManagerInstance(engine->GetCameraManager());
     demoText_->Initialize("toro_glitch");
     demoText_->SetAlignment(Irufemi::TextAlignment::Center);
-    demoText_->SetBaseScale(22.0f);
+    demoText_->SetBaseScale(kDemoTextBaseScale);
     demoText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    demoText_->SetSortingOrder(200);
+    demoText_->SetSortingOrder(kDemoTextSortingOrder);
 
     nowLoadingText_ = std::make_unique<Irufemi::Text>();
     nowLoadingText_->SetFontManagerInstance(engine->GetFontManager());
@@ -112,23 +164,23 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     nowLoadingText_->SetCameraManagerInstance(engine->GetCameraManager());
     nowLoadingText_->Initialize("toro_glitch");
     nowLoadingText_->SetAlignment(Irufemi::TextAlignment::Right);
-    nowLoadingText_->SetBaseScale(20.0f);
+    nowLoadingText_->SetBaseScale(kLoadingTextBaseScale);
     nowLoadingText_->SetText(L"NOW LOADING");
-    nowLoadingText_->SetColor({0.30f, 0.92f, 1.0f, 0.95f});
+    nowLoadingText_->SetColor({kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, kLoadingTextInitAlpha});
     nowLoadingText_->SetLayer(Irufemi::UILayer::SystemOverlay);
-    nowLoadingText_->SetSortingOrder(100);
+    nowLoadingText_->SetSortingOrder(kLoadingUiSortingOrder);
 
     for (size_t i = 0; i < dots_.size(); ++i) {
         dots_[i] = std::make_unique<Irufemi::Primitive2DObject>();
         dots_[i]->Initialize(Irufemi::Primitive2DType::Circle, "resources/whiteTexture.png");
-        dots_[i]->SetColor({0.30f, 0.90f, 1.0f, 1.0f});
+        dots_[i]->SetColor(kDotInitColor);
         dots_[i]->SetPivot({0.5f, 0.5f});
-        float baseX = screenW - 65.0f;
-        float baseY = screenH - 45.0f;
-        dots_[i]->SetPosition(Irufemi::Vector3{baseX + static_cast<float>(i) * 20.0f, baseY, 0.0f});
-        dots_[i]->SetSize({8.0f, 8.0f});
+        float baseX = screenW - kDotInitOffsetX;
+        float baseY = screenH - kDotOffsetY;
+        dots_[i]->SetPosition(Irufemi::Vector3{baseX + static_cast<float>(i) * kDotInitSpacing, baseY, 0.0f});
+        dots_[i]->SetSize({kDotInitSize, kDotInitSize});
         dots_[i]->SetLayer(Irufemi::UILayer::SystemOverlay);
-        dots_[i]->SetSortingOrder(100);
+        dots_[i]->SetSortingOrder(kLoadingUiSortingOrder);
     }
 }
 
@@ -141,37 +193,42 @@ void LoadingScreen::Update(float deltaTime) {
     }
 
     if (nowLoadingText_) {
-        float pulse = std::sin(animationTimer_ * 3.0f) * 0.12f + 0.88f;
-        nowLoadingText_->SetColor({0.30f * pulse, 0.92f * pulse, 1.0f, 0.92f * masterAlpha_});
+        float pulse = std::sin(animationTimer_ * kLoadingTextPulseSpeed) * kLoadingTextPulseAmplitude + kLoadingTextPulseBase;
+        nowLoadingText_->SetColor({
+            kLoadingAccentColor.x * pulse,
+            kLoadingAccentColor.y * pulse,
+            kLoadingAccentColor.z,
+            kLoadingTextMaxAlpha * masterAlpha_
+        });
         nowLoadingText_->Update();
     }
 
     // ドットの波打つアルファウェーブ
     for (size_t i = 0; i < dots_.size(); ++i) {
         if (dots_[i]) {
-            float wave = std::sin(animationTimer_ * 4.2f - static_cast<float>(i) * 0.85f) * 0.5f + 0.5f;
-            float dAlpha = (0.20f + wave * 0.80f) * masterAlpha_;
-            dots_[i]->SetColor({0.30f, 0.92f, 1.0f, dAlpha});
+            float wave = std::sin(animationTimer_ * kDotWaveSpeed - static_cast<float>(i) * kDotWavePhaseStep) * 0.5f + 0.5f;
+            float dAlpha = (kDotAlphaMin + wave * kDotAlphaRange) * masterAlpha_;
+            dots_[i]->SetColor({kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, dAlpha});
             dots_[i]->Update();
         }
     }
 
     // アトラクトデモHUD
     if (AttractDemoManager::IsAttractModeActive() && demoText_) {
-        demoBlinkTimer_ += deltaTime * 2.8f;
+        demoBlinkTimer_ += deltaTime * kDemoBlinkSpeed;
         float pulse = std::sin(demoBlinkTimer_) * 0.5f + 0.5f;
-        float blinkAlpha = (0.30f + pulse * 0.55f) * masterAlpha_;
+        float blinkAlpha = (kDemoBlinkAlphaMin + pulse * kDemoBlinkAlphaRange) * masterAlpha_;
 
         if (AttractDemoManager::IsKioskModeActive()) {
             if (demoText_->GetText() != L"DEMO LOOP   |   PRESS F8 TO EXIT") {
                 demoText_->SetText(L"DEMO LOOP   |   PRESS F8 TO EXIT");
             }
-            demoText_->SetColor({1.0f, 0.85f, 0.25f, blinkAlpha});
+            demoText_->SetColor({kKioskDemoTextColor.x, kKioskDemoTextColor.y, kKioskDemoTextColor.z, blinkAlpha});
         } else {
             if (demoText_->GetText() != L"AUTO DEMO   |   PRESS ANY KEY") {
                 demoText_->SetText(L"AUTO DEMO   |   PRESS ANY KEY");
             }
-            demoText_->SetColor({0.30f, 0.90f, 1.0f, blinkAlpha});
+            demoText_->SetColor({kAutoDemoTextColor.x, kAutoDemoTextColor.y, kAutoDemoTextColor.z, blinkAlpha});
         }
         demoText_->Update();
     }
@@ -198,7 +255,7 @@ void LoadingScreen::Draw(Irufemi::IrufemiEngine* engine) {
     // 1. 深遠な宇宙空間背景（漆黒ダークスペース）
     engine->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
     if (bgSprite_) {
-        bgSprite_->SetColor({0.002f, 0.005f, 0.012f, 1.0f * masterAlpha_});
+        bgSprite_->SetColor({kBgColor.x, kBgColor.y, kBgColor.z, kBgColor.w * masterAlpha_});
         bgSprite_->SetSize(screenW, screenH);
         bgSprite_->Draw();
     }
@@ -208,14 +265,14 @@ void LoadingScreen::Draw(Irufemi::IrufemiEngine* engine) {
     if (veilResource_) {
         auto* mat = veilResource_->GetMaterialData();
         if (mat) {
-            mat->customEffectType = 10;
+            mat->customEffectType = kVeilCustomEffectType;
             mat->customEffectParam = animationTimer_;
             mat->color = {1.0f, 1.0f, 1.0f, masterAlpha_};
         }
 
         // 画面解像度追従
-        auto& vList = veilResource_->GetVertexDataList();
-        if (vList.size() == 4) {
+        auto& vList = veilResource_->EditVertexDataList();
+        if (vList.size() == kQuadVertexCount) {
             vList[1].position.x = screenW;
             vList[2].position.y = screenH;
             vList[3].position.x = screenW;
@@ -225,30 +282,30 @@ void LoadingScreen::Draw(Irufemi::IrufemiEngine* engine) {
         engine->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
         veilResource_->UpdateTransform(*camera_);
         veilResource_->SyncBeforeDraw();
-        engine->GetDrawManager()->SubmitTopMostSprite(veilResource_.get(), 10, Irufemi::UILayer::SystemOverlay);
+        engine->GetDrawManager()->SubmitTopMostSprite(veilResource_.get(), kVeilSortingOrder, Irufemi::UILayer::SystemOverlay);
     }
 
     // 3. 右下 NOW LOADING テキスト ＆ ウェーブドット
     engine->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
-    const float dotBaseX = screenW - 75.0f;
-    const float dotBaseY = screenH - 45.0f;
+    const float dotBaseX = screenW - kDotDrawOffsetX;
+    const float dotBaseY = screenH - kDotOffsetY;
 
     if (nowLoadingText_) {
-        nowLoadingText_->SetPosition(dotBaseX - 15.0f, dotBaseY - 10.0f);
+        nowLoadingText_->SetPosition(dotBaseX - kLoadingTextOffsetXFromDots, dotBaseY - kLoadingTextOffsetYFromDots);
         nowLoadingText_->Draw();
     }
 
     for (size_t i = 0; i < dots_.size(); ++i) {
         if (dots_[i]) {
-            dots_[i]->SetSize({7.0f, 7.0f});
-            dots_[i]->SetPosition(Irufemi::Vector3{dotBaseX + static_cast<float>(i) * 18.0f, dotBaseY, 0.0f});
+            dots_[i]->SetSize({kDotDrawSize, kDotDrawSize});
+            dots_[i]->SetPosition(Irufemi::Vector3{dotBaseX + static_cast<float>(i) * kDotDrawSpacing, dotBaseY, 0.0f});
             dots_[i]->Draw();
         }
     }
 
     // 4. アトラクトデモHUD（画面上部中央へ配置）
     if (AttractDemoManager::IsAttractModeActive() && demoText_) {
-        demoText_->SetPosition(screenW * 0.5f, 36.0f);
+        demoText_->SetPosition(screenW * 0.5f, kDemoTextPosY);
         demoText_->Draw();
     }
 }

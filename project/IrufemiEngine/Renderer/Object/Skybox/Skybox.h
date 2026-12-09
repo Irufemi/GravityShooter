@@ -161,7 +161,7 @@ private: // メンバ変数(resource)
 
     // texture
     Irufemi::ResourceHandle textureHandle_;
-    int selectedTextureIndex_ = 0;
+    int32_t selectedTextureIndex_ = 0;
 
     // カメラ(ポインタ参照)
 

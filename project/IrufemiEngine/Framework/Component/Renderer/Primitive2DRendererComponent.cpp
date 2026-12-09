@@ -1,4 +1,5 @@
 #include "Framework/Component/Renderer/Primitive2DRendererComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Resource/Texture/TextureManager.h"
@@ -67,7 +68,7 @@ void Primitive2DRendererComponent::Draw() {
 }
 
 void Primitive2DRendererComponent::SetShape(Irufemi::Primitive2DType type) {
-    currentTypeIndex_ = static_cast<int>(type);
+    currentTypeIndex_ = static_cast<int32_t>(type);
     if (primitive_) {
         primitive_->SetShape(type);
     }
@@ -113,7 +114,7 @@ void Primitive2DRendererComponent::SetThickness(float thickness) {
     }
 }
 
-void Primitive2DRendererComponent::SetSubdivision(int subdivision) {
+void Primitive2DRendererComponent::SetSubdivision(int32_t subdivision) {
     subdivision_ = subdivision;
     if (primitive_) {
         primitive_->SetSubdivision(subdivision_);
@@ -128,7 +129,7 @@ void Primitive2DRendererComponent::SetLayer(Irufemi::UILayer layer) {
     }
 }
 
-void Primitive2DRendererComponent::SetSortingOrder(int order) {
+void Primitive2DRendererComponent::SetSortingOrder(int32_t order) {
     sortingOrder_ = order;
     if (primitive_) {
         primitive_->SetSortingOrder(sortingOrder_);

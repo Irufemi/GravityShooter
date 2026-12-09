@@ -1,4 +1,5 @@
 #include "Scenes/Title/TitleCosmicNebulaComponent.h"
+#include <cstdint>
 
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
@@ -14,18 +15,67 @@
 
 using namespace Irufemi;
 
+namespace {
+constexpr int32_t kInitialSnapFrames = 5;
+constexpr float kDensityDissipation = 0.92f;
+constexpr float kVelocityDissipation = 0.925f;
+
+const Irufemi::Vector2 kVortexCenterUV{0.5f, 0.42f};
+constexpr float kBaseSwirlStrength = 0.65f;
+
+constexpr float kPulseTimerSpeed = 0.9f;
+constexpr float kPulseInitialTimer = 0.001f;
+
+constexpr float kMouseFollowSpeed = 14.0f;
+constexpr float kWarpThresholdDist = 0.10f;
+constexpr float kMinDeltaTime = 0.0001f;
+constexpr float kMaxRawSpeed = 3.5f;
+constexpr float kVelocityFollowSpeed = 10.0f;
+
+constexpr float kMinForceTriggerSpeed = 0.010f;
+constexpr float kMouseForceScale = 6.0f;
+constexpr float kMouseForceRadius = 0.028f;
+
+constexpr float kPulseVortexPullStrength = 22.0f;
+constexpr float kPulseVortexSwirlStrength = 26.0f;
+constexpr float kPulseVortexRadius = 0.42f;
+
+constexpr float kTrailFadeRate = 1.6f;
+constexpr float kTrailSpawnMinDist = 0.012f;
+constexpr float kTrailSpawnMinSpeed = 0.05f;
+constexpr float kTrailInitialLifeScale = 0.9f;
+constexpr float kTrailInitialLifeMin = 0.4f;
+constexpr float kTrailIdleSpeedThreshold = 0.02f;
+constexpr float kTrailIdleFadeRate = 3.0f;
+
+constexpr float kImpactPulsePowerMultiplier = 1.5f;
+constexpr float kImpactVortexPullStrength = 55.0f;
+constexpr float kImpactVortexSwirlStrength = 75.0f;
+constexpr float kImpactVortexRadius = 0.55f;
+constexpr int32_t kNumRadialDirections = 8;
+constexpr float kRadialForceBaseMagnitude = 18.0f;
+constexpr float kRadialForceRadius = 0.16f;
+constexpr float kTwoPi = 6.2831853f;
+constexpr float kRadialSpawnOffset = 0.045f;
+const Irufemi::Vector4 kImpactDyeColor{0.20f, 0.95f, 1.0f, 1.0f};
+constexpr float kImpactDyeMaxPower = 1.8f;
+constexpr float kImpactDyeRadius = 0.28f;
+
+constexpr uint32_t kFullscreenTriangleVertexCount = 3;
+} // namespace
+
 TitleCosmicNebulaComponent::~TitleCosmicNebulaComponent() = default;
 
 void TitleCosmicNebulaComponent::Initialize() {
     CreateConstantBuffer();
-    initialSnapFrames_ = 5;
+    initialSnapFrames_ = kInitialSnapFrames;
 
     // タイトル星雲用に流体減衰率を最適化＆前シーンの残存運動量を完全ゼロリセット
     if (auto engine = GetEngine()) {
         if (auto fluid = engine->GetFluidSimulation()) {
             fluid->Reset();
-            fluid->SetDensityDissipation(0.92f);   // 濃度減衰率
-            fluid->SetVelocityDissipation(0.925f); // 速度減衰率（約0.5秒でスッと自然に消える減衰）
+            fluid->SetDensityDissipation(kDensityDissipation);   // 濃度減衰率
+            fluid->SetVelocityDissipation(kVelocityDissipation); // 速度減衰率（約0.5秒でスッと自然に消える減衰）
         }
     }
 }
@@ -46,9 +96,9 @@ void TitleCosmicNebulaComponent::CreateConstantBuffer() {
     }
 
     // 初期状態の正常パラメータを設定（未初期化 {0,0} 描画による画面左上への歪み・破綻を根絶）
-    params_.centerUV = {0.5f, 0.42f, 0.0f, 0.0f};
+    params_.centerUV = {kVortexCenterUV.x, kVortexCenterUV.y, 0.0f, 0.0f};
     params_.mouseUV = {0.5f, 0.5f, 0.0f, 0.0f};
-    params_.swirlStrength = 0.65f * swirlMultiplier_;
+    params_.swirlStrength = kBaseSwirlStrength * swirlMultiplier_;
     params_.density = 1.0f;
     params_.time = 0.0f;
     params_.pulseIntensity = 0.0f;
@@ -75,7 +125,7 @@ void TitleCosmicNebulaComponent::Update() {
 
     // 出撃パルスタイマー進行（約1.1秒間持続し、自機加速と同期して美しく広がる）
     if (isPulseActive_) {
-        pulseTimer_ += deltaTime * 0.9f;
+        pulseTimer_ += deltaTime * kPulseTimerSpeed;
         if (pulseTimer_ >= 1.0f) {
             pulseTimer_ = 0.0f;
             isPulseActive_ = false;
@@ -114,16 +164,16 @@ void TitleCosmicNebulaComponent::Update() {
         smoothedVelocity_ = {0.0f, 0.0f};
 
         // 初期スナップフレームでも正常パラメータを確定（GPU反映は描画パス内で現フレームスロットへ安全書込）
-        params_.centerUV = {0.5f, 0.42f, collapseProgress_, 0.0f};
+        params_.centerUV = {kVortexCenterUV.x, kVortexCenterUV.y, collapseProgress_, 0.0f};
         params_.mouseUV = {smoothedMouseUV_.x, smoothedMouseUV_.y, 0.0f, 0.0f};
-        params_.swirlStrength = 0.65f * swirlMultiplier_;
+        params_.swirlStrength = kBaseSwirlStrength * swirlMultiplier_;
         params_.density = 1.0f;
         params_.time = totalTime_;
         return; // 初期スナップフレームは物理外力の注入を行わずにリターン
     }
 
     // 滑らかな追従補間 (Smooth Damp)
-    float lerpFactor = std::clamp(deltaTime * 14.0f, 0.0f, 1.0f);
+    float lerpFactor = std::clamp(deltaTime * kMouseFollowSpeed, 0.0f, 1.0f);
     smoothedMousePos_.x += (targetMousePos.x - smoothedMousePos_.x) * lerpFactor;
     smoothedMousePos_.y += (targetMousePos.y - smoothedMousePos_.y) * lerpFactor;
 
@@ -135,8 +185,7 @@ void TitleCosmicNebulaComponent::Update() {
     // 瞬間ワープ検知フェイルセーフ（1フレームで画面の10%以上移動した急激なジャンプ時は外力積をゼロ化）
     float frameDist = std::hypot(smoothedMouseUV_.x - prevRawMouseUV_.x, smoothedMouseUV_.y - prevRawMouseUV_.y);
     Irufemi::Vector2 rawVelocity{0.0f, 0.0f};
-    if (frameDist <= 0.10f) {
-        constexpr float kMinDeltaTime = 0.0001f;
+    if (frameDist <= kWarpThresholdDist) {
         float safeDeltaTime = (std::max)(deltaTime, kMinDeltaTime);
         rawVelocity.x = (smoothedMouseUV_.x - prevRawMouseUV_.x) / safeDeltaTime;
         rawVelocity.y = (smoothedMouseUV_.y - prevRawMouseUV_.y) / safeDeltaTime;
@@ -148,64 +197,59 @@ void TitleCosmicNebulaComponent::Update() {
 
     // 速度ベクトルの異常急加速・画面外ワープを安全にクランプ
     float rawSpeed = std::hypot(rawVelocity.x, rawVelocity.y);
-    constexpr float kMaxRawSpeed = 3.5f;
     if (rawSpeed > kMaxRawSpeed) {
         rawVelocity.x = (rawVelocity.x / rawSpeed) * kMaxRawSpeed;
         rawVelocity.y = (rawVelocity.y / rawSpeed) * kMaxRawSpeed;
     }
 
     // 速度ベクトルの平滑化追従（過度な急激変化を緩和し、滑らかな流体の引き波を実現）
-    float velLerp = std::clamp(deltaTime * 10.0f, 0.0f, 1.0f);
+    float velLerp = std::clamp(deltaTime * kVelocityFollowSpeed, 0.0f, 1.0f);
     smoothedVelocity_.x += (rawVelocity.x - smoothedVelocity_.x) * velLerp;
     smoothedVelocity_.y += (rawVelocity.y - smoothedVelocity_.y) * velLerp;
 
     // --- GPGPU 流体シミュレーションへの物理注入 ---
     if (auto fluid = engine->GetFluidSimulation()) {
         // 水面的な弾性復元（手で切った乱れが約0.4〜0.5秒でスッと元に戻る減衰率）
-        fluid->SetVelocityDissipation(0.925f);
+        fluid->SetVelocityDissipation(kVelocityDissipation);
 
         float speed = std::hypot(smoothedVelocity_.x, smoothedVelocity_.y);
-        if (speed > 0.010f) {
+        if (speed > kMinForceTriggerSpeed) {
             // 指先・手先サイズに絞った外力ベクトル（速度場）の注入
-            fluid->AddForce(smoothedMouseUV_, smoothedVelocity_ * 6.0f, 0.028f);
+            fluid->AddForce(smoothedMouseUV_, smoothedVelocity_ * kMouseForceScale, kMouseForceRadius);
         }
 
         // 出撃シーケンス突入時の重力特異点渦の注入（※通常クリックでは発火しない）
         // ベルカーブ (sin) で滑らかに立ち上がり、パルス終了時に自然にゼロへ収束
         if (isPulseActive_) {
             float pulseWave = std::sin(std::clamp(pulseTimer_, 0.0f, 1.0f) * Irufemi::Math::PI);
-            fluid->AddGravityVortex(Irufemi::Vector2{0.5f, 0.42f}, 22.0f * pulseWave * pulsePower_,
-                                    26.0f * pulseWave * pulsePower_, 0.42f);
+            fluid->AddGravityVortex(kVortexCenterUV, kPulseVortexPullStrength * pulseWave * pulsePower_,
+                                    kPulseVortexSwirlStrength * pulseWave * pulsePower_, kPulseVortexRadius);
         }
     }
-
-    // 背景全体は中央にドシッと固定
-    float vortexCenterX = 0.5f;
-    float vortexCenterY = 0.42f;
 
     // --- 曲線トレイル履歴の更新（手で水面を切ったような曲線の引き波） ---
     // 既存ノードの生存時間を減衰（約0.6秒で滑らかにフェードアウト）
     for (auto& node : trailHistory_) {
-        node.life = (std::max)(0.0f, node.life - deltaTime * 1.6f);
+        node.life = (std::max)(0.0f, node.life - deltaTime * kTrailFadeRate);
     }
 
     // 移動距離と速度の判定（マウスが動いたら新しい軌跡ノードを登録）
     float distFromLast = std::hypot(smoothedMouseUV_.x - lastSpawnUV_.x, smoothedMouseUV_.y - lastSpawnUV_.y);
     float currentSpeed = std::hypot(smoothedVelocity_.x, smoothedVelocity_.y);
 
-    if (distFromLast > 0.012f && currentSpeed > 0.05f) {
+    if (distFromLast > kTrailSpawnMinDist && currentSpeed > kTrailSpawnMinSpeed) {
         // 後ろへシフトして新規点を先頭に挿入
         for (size_t i = kMaxTrailPoints - 1; i > 0; --i) {
             trailHistory_[i] = trailHistory_[i - 1];
         }
         trailHistory_[0].uv = smoothedMouseUV_;
-        trailHistory_[0].life = std::clamp(currentSpeed * 0.9f, 0.4f, 1.0f);
+        trailHistory_[0].life = std::clamp(currentSpeed * kTrailInitialLifeScale, kTrailInitialLifeMin, 1.0f);
         lastSpawnUV_ = smoothedMouseUV_;
     } else {
         // 微小移動・静止時は先頭ノードの座標を現在位置に同期
         trailHistory_[0].uv = smoothedMouseUV_;
-        if (currentSpeed < 0.02f) {
-            trailHistory_[0].life = (std::max)(0.0f, trailHistory_[0].life - deltaTime * 3.0f);
+        if (currentSpeed < kTrailIdleSpeedThreshold) {
+            trailHistory_[0].life = (std::max)(0.0f, trailHistory_[0].life - deltaTime * kTrailIdleFadeRate);
         }
     }
 
@@ -217,10 +261,10 @@ void TitleCosmicNebulaComponent::Update() {
     // パラメータ更新
     params_.pulseIntensity = isPulseActive_ ? (pulseTimer_ * pulsePower_) : 0.0f;
     params_.time = totalTime_;
-    params_.swirlStrength = 0.65f * swirlMultiplier_;
+    params_.swirlStrength = kBaseSwirlStrength * swirlMultiplier_;
     params_.density = 1.0f;
     // centerUV: xy = 特異点中心, z = インプロージョン崩壊進行度 [0.0 - 1.0], w = 予備
-    params_.centerUV = {vortexCenterX, vortexCenterY, collapseProgress_, 0.0f};
+    params_.centerUV = {kVortexCenterUV.x, kVortexCenterUV.y, collapseProgress_, 0.0f};
     // mouseUV: xy = カーソル正規化UV, zw = 平滑化移動速度ベクトル (Velocity)
     params_.mouseUV = {smoothedMouseUV_.x, smoothedMouseUV_.y, smoothedVelocity_.x, smoothedVelocity_.y};
 }
@@ -228,11 +272,11 @@ void TitleCosmicNebulaComponent::Update() {
 void TitleCosmicNebulaComponent::TriggerPulse(float power) {
     pulsePower_ = power;
     isPulseActive_ = true;
-    pulseTimer_ = 0.001f;
+    pulseTimer_ = kPulseInitialTimer;
 }
 
 void TitleCosmicNebulaComponent::TriggerWallImpactShockwave(const Irufemi::Vector2& centerUV, float power) {
-    TriggerPulse(power * 1.5f);
+    TriggerPulse(power * kImpactPulsePowerMultiplier);
 
     auto engine = GetEngine();
     if (!engine) {
@@ -241,22 +285,21 @@ void TitleCosmicNebulaComponent::TriggerWallImpactShockwave(const Irufemi::Vecto
 
     if (auto fluid = engine->GetFluidSimulation()) {
         // 1. 超強度重力渦巻き ＆ 吸引力（中心特異点への急激なスワール運動量注入）
-        fluid->AddGravityVortex(centerUV, 55.0f * power, 75.0f * power, 0.55f);
+        fluid->AddGravityVortex(centerUV, kImpactVortexPullStrength * power, kImpactVortexSwirlStrength * power,
+                                kImpactVortexRadius);
 
         // 2. 円周8方向への放射状外力インパルス（星雲全体を揺るがす同心円の大波紋・津波の励起）
-        constexpr int kNumRadialDirections = 8;
-        const float kRadialForceMagnitude = 18.0f * power;
-        const float kRadialRadius = 0.16f;
+        const float radialForceMagnitude = kRadialForceBaseMagnitude * power;
 
-        for (int i = 0; i < kNumRadialDirections; ++i) {
-            float angle = static_cast<float>(i) * (6.2831853f / static_cast<float>(kNumRadialDirections));
+        for (int32_t i = 0; i < kNumRadialDirections; ++i) {
+            float angle = static_cast<float>(i) * (kTwoPi / static_cast<float>(kNumRadialDirections));
             Irufemi::Vector2 dir{std::cos(angle), std::sin(angle)};
-            Irufemi::Vector2 injectPos = centerUV + dir * 0.045f;
-            fluid->AddForce(injectPos, dir * kRadialForceMagnitude, kRadialRadius);
+            Irufemi::Vector2 injectPos = centerUV + dir * kRadialSpawnOffset;
+            fluid->AddForce(injectPos, dir * radialForceMagnitude, kRadialForceRadius);
         }
 
         // 3. 高輝度エレクトリックシアン染料の瞬間注入（激突点から広がる眩い重力光彩）
-        fluid->AddDensity(centerUV, Irufemi::Vector4{0.20f, 0.95f, 1.0f, 1.0f} * (std::min)(power, 1.8f), 0.28f);
+        fluid->AddDensity(centerUV, kImpactDyeColor * (std::min)(power, kImpactDyeMaxPower), kImpactDyeRadius);
     }
 }
 
@@ -310,7 +353,7 @@ void TitleCosmicNebulaComponent::Draw() {
             }
 
             // SV_VertexID による全画面最奥三角形描画 (3頂点)
-            cmdList->DrawInstanced(3, 1, 0, 0);
+            cmdList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
 
             // 後続の 3D 描画パスのため、上書きした ShadowMap ルートテーブルを復帰
             if (auto* shadowMap = drawManager->GetShadowMap()) {

@@ -1,4 +1,5 @@
 #include "RailMechanics/RailShooterEnemyComponent.h"
+#include <cstdint>
 #include "RailMechanics/State/RailShooterEnemyStateApproach.h"
 #include "RailMechanics/Strategy/EnemyAttackStrategyNormal.h"
 #include "RailMechanics/Strategy/EnemyAttackStrategyPredictiveSniper.h"
@@ -28,6 +29,24 @@
 #include <cmath>
 #include <algorithm>
 #include <unordered_map>
+
+namespace {
+constexpr int32_t kDefaultHp = 100;
+constexpr float kSpawnDistanceOffset = 20.0f;
+constexpr float kEpsilon = 0.0001f;
+constexpr float kShieldEncounterNotifyMargin = 8.0f;
+constexpr int32_t kAoeShapeCylinder = 2;
+constexpr float kTwoPi = 6.28318530718f;
+constexpr float kShootWarningPulseFreq = 55.0f;
+const Irufemi::Vector4 kTelegraphFlashRedColor = {1.0f, 0.15f, 0.15f, 0.95f};
+const Irufemi::Vector4 kTelegraphFlashWhiteColor = {1.0f, 0.95f, 0.95f, 1.0f};
+constexpr float kMaxLeadPredictionTime = 1.2f;
+constexpr int32_t kSniperBulletDamage = 15;
+constexpr int32_t kNormalBulletDamage = 10;
+const Irufemi::Vector4 kShieldDeflectFlashColor = {0.35f, 1.8f, 2.5f, 1.0f};
+const Irufemi::Vector4 kDamageHitFlashColor = {2.5f, 2.5f, 2.5f, 1.0f};
+constexpr float kHitFlashDuration = 0.08f;
+} // namespace
 
 RailShooterEnemyComponent::RailShooterEnemyComponent() = default;
 RailShooterEnemyComponent::~RailShooterEnemyComponent() = default;
@@ -59,7 +78,7 @@ void RailShooterEnemyComponent::Initialize() {
     if (!gameObject_) {
         return;
     }
-    hp_ = 100;
+    hp_ = kDefaultHp;
     isActive_ = true;
     SetBehaviorType(static_cast<EnemyBehaviorType>(behaviorType_));
     ChangeState(std::make_unique<RailShooterEnemyStateApproach>());
@@ -69,7 +88,6 @@ void RailShooterEnemyComponent::Initialize() {
     cachedSpline_ = nullptr;
     baseFormationOffset_ = {0.0f, 0.0f};
     currentLocalOffset_ = {0.0f, 0.0f};
-    constexpr float kSpawnDistanceOffset = 20.0f;
     currentDistanceOffset_ = targetDistance_ + kSpawnDistanceOffset;
     isAimLocked_ = false;
     lockedAimDir_ = {0.0f, 0.0f, -1.0f};
@@ -101,7 +119,7 @@ void RailShooterEnemyComponent::Initialize() {
     }
 
     // スナイパー型エネミーの場合、照準レーザー描画用のGPUバッファをロード画面中に先行ウォームアップ（描画ヒッチ根絶）
-    if (behaviorType_ == static_cast<int>(EnemyBehaviorType::PredictiveSniper)) {
+    if (behaviorType_ == static_cast<int32_t>(EnemyBehaviorType::PredictiveSniper)) {
         EnsureTelegraphResources();
     }
 }
@@ -192,7 +210,7 @@ void RailShooterEnemyComponent::Update() {
     auto playerObj = GetPlayerObject();
     if (playerObj && playerObj->GetTransform()) {
         currentPlayerPos = playerObj->GetTransform()->GetWorldPosition();
-        if (hasLastPlayerPos_ && dt > 0.0001f) {
+        if (hasLastPlayerPos_ && dt > kEpsilon) {
             playerVelocity_ = {(currentPlayerPos.x - lastPlayerPos_.x) / dt,
                                (currentPlayerPos.y - lastPlayerPos_.y) / dt,
                                (currentPlayerPos.z - lastPlayerPos_.z) / dt};
@@ -226,7 +244,7 @@ void RailShooterEnemyComponent::Update() {
     Irufemi::Vector3 upWorld = {0.0f, 1.0f, 0.0f};
     Irufemi::Vector3 right = Irufemi::Math::Cross(upWorld, tangent);
     float lenR = std::sqrt(right.x * right.x + right.y * right.y + right.z * right.z);
-    if (lenR > 0.0001f) {
+    if (lenR > kEpsilon) {
         right.x /= lenR;
         right.y /= lenR;
         right.z /= lenR;
@@ -251,7 +269,8 @@ void RailShooterEnemyComponent::Update() {
 
     // 初回シールド持ち敵が交戦距離付近へ入った瞬間（最新座標反映後）に戦術スポットライト演出を即時通知
     if (!hasNotifiedShieldEncounter_ && HasActiveShield() &&
-        (GetStateType() == EnemyAIState::Combat || currentDistanceOffset_ <= targetDistance_ + 8.0f)) {
+        (GetStateType() == EnemyAIState::Combat ||
+         currentDistanceOffset_ <= targetDistance_ + kShieldEncounterNotifyMargin)) {
         hasNotifiedShieldEncounter_ = true;
         if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
             for (const auto& obj : scene->GetGameObjects()) {
@@ -287,7 +306,7 @@ void RailShooterEnemyComponent::EnsureTelegraphResources() {
     if (dxCommon) {
         aoeParamsBuffer_.Initialize(dxCommon);
         aoeParamsData_ = Irufemi::AOEParams();
-        aoeParamsData_.shapeType = 2; // Cylinder用
+        aoeParamsData_.shapeType = kAoeShapeCylinder; // Cylinder用
         aoeParamsData_.warningRatio = 0.0f;
         aoeParamsBuffer_.UpdateAll(aoeParamsData_);
     }
@@ -305,7 +324,7 @@ void RailShooterEnemyComponent::OnDisable() {
     hasNotifiedShieldEncounter_ = false;
 }
 
-void RailShooterEnemyComponent::DeployShields(int count, float radius) {
+void RailShooterEnemyComponent::DeployShields(int32_t count, float radius) {
     ReleaseAllShields();
     hasNotifiedShieldEncounter_ = false;
     shieldCount_ = count;
@@ -327,8 +346,7 @@ void RailShooterEnemyComponent::DeployShields(int count, float radius) {
         return;
     }
 
-    constexpr float kTwoPi = 6.28318530718f;
-    for (int i = 0; i < count; ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         auto debrisObj = debrisMgr->GetDebris();
         if (!debrisObj) {
             continue;
@@ -415,7 +433,7 @@ std::vector<std::shared_ptr<Irufemi::GameObject>> RailShooterEnemyComponent::Get
 }
 
 void RailShooterEnemyComponent::Draw() {
-    if (behaviorType_ != static_cast<int>(EnemyBehaviorType::PredictiveSniper)) {
+    if (behaviorType_ != static_cast<int32_t>(EnemyBehaviorType::PredictiveSniper)) {
         return;
     }
     if (!isActive_ || !IsAlive() || GetStateType() != EnemyAIState::Combat) {
@@ -445,10 +463,9 @@ void RailShooterEnemyComponent::Draw() {
 
     // ロック固定中は赤と白の超高速パルス点滅で強烈に発射警告
     if (isAimLocked_) {
-        constexpr float kShootWarningPulseFreq = 55.0f;
         float pulse = std::sin(shootTimer_ * kShootWarningPulseFreq);
         Irufemi::Vector4 flashColor =
-            (pulse > 0.0f) ? Irufemi::Vector4{1.0f, 0.15f, 0.15f, 0.95f} : Irufemi::Vector4{1.0f, 0.95f, 0.95f, 1.0f};
+            (pulse > 0.0f) ? kTelegraphFlashRedColor : kTelegraphFlashWhiteColor;
         telegraphCylinder_->SetColor(flashColor);
         aoeParamsData_.warningRatio = 1.0f;
     } else {
@@ -456,7 +473,7 @@ void RailShooterEnemyComponent::Draw() {
         aoeParamsData_.warningRatio = warningRatio;
     }
 
-    aoeParamsData_.shapeType = 2; // Cylinder
+    aoeParamsData_.shapeType = kAoeShapeCylinder; // Cylinder
     uint32_t frameIndex = engine->GetDirectXCommon()->GetCurrentBackBufferIndex();
     aoeParamsBuffer_.Update(aoeParamsData_, frameIndex);
 
@@ -500,7 +517,6 @@ void RailShooterEnemyComponent::ShootPredictiveAtPlayer(const Irufemi::Vector3& 
         float dz = playerPos.z - myPos.z;
         float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
         float travelTime = dist / (std::max)(bulletSpeed_, 1.0f);
-        constexpr float kMaxLeadPredictionTime = 1.2f;
         travelTime = std::clamp(travelTime, 0.0f, kMaxLeadPredictionTime); // 過剰な未来予測の暴走を防止
 
         // 自機の未来予測座標
@@ -510,7 +526,7 @@ void RailShooterEnemyComponent::ShootPredictiveAtPlayer(const Irufemi::Vector3& 
 
         Irufemi::Vector3 diff = {predictedTarget.x - myPos.x, predictedTarget.y - myPos.y, predictedTarget.z - myPos.z};
         float len = std::sqrt(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
-        if (len > 0.0001f) {
+        if (len > kEpsilon) {
             dir = {diff.x / len, diff.y / len, diff.z / len};
         } else {
             dir = {0.0f, 0.0f, -1.0f};
@@ -522,7 +538,7 @@ void RailShooterEnemyComponent::ShootPredictiveAtPlayer(const Irufemi::Vector3& 
     }
     if (bulletManager_) {
         // スナイパーは高威力(15)の高速弾
-        bulletManager_->FireBullet(myPos, dir, bulletSpeed_, 15, bulletScale_);
+        bulletManager_->FireBullet(myPos, dir, bulletSpeed_, kSniperBulletDamage, bulletScale_);
     }
 }
 
@@ -542,7 +558,7 @@ void RailShooterEnemyComponent::ShootAtPlayer(const Irufemi::Vector3& playerPos)
     Irufemi::Vector3 myPos = transform->GetWorldPosition();
     Irufemi::Vector3 dir = {playerPos.x - myPos.x, playerPos.y - myPos.y, playerPos.z - myPos.z};
     float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    if (len > 0.0001f) {
+    if (len > kEpsilon) {
         dir.x /= len;
         dir.y /= len;
         dir.z /= len;
@@ -554,7 +570,7 @@ void RailShooterEnemyComponent::ShootAtPlayer(const Irufemi::Vector3& playerPos)
         bulletManager_ = EnemyBulletManagerComponent::GetOrCreate(scene);
     }
     if (bulletManager_) {
-        bulletManager_->FireBullet(myPos, dir, bulletSpeed_, 10, bulletScale_);
+        bulletManager_->FireBullet(myPos, dir, bulletSpeed_, kNormalBulletDamage, bulletScale_);
     }
 }
 
@@ -579,13 +595,13 @@ void RailShooterEnemyComponent::OnCollisionEnter(Irufemi::GameObject* other) {
 }
 
 void RailShooterEnemyComponent::TakeDamage(float damage) {
-    int intDamage = CalculateIntegerDamage(damage);
+    int32_t intDamage = CalculateIntegerDamage(damage);
     if (intDamage > 0) {
         TakeDamage(intDamage);
     }
 }
 
-void RailShooterEnemyComponent::TakeDamage(int damage) {
+void RailShooterEnemyComponent::TakeDamage(int32_t damage) {
     if (!IsAlive()) {
         return;
     }
@@ -602,9 +618,9 @@ void RailShooterEnemyComponent::TakeDamage(int damage) {
                 hasCachedOriginalOutline_ = true;
             }
             auto params = maskComp->GetCustomParams();
-            params.color1 = Irufemi::Vector4{0.35f, 1.8f, 2.5f, 1.0f}; // シアン防御フラッシュ
+            params.color1 = kShieldDeflectFlashColor; // シアン防御フラッシュ
             maskComp->SetCustomParams(params);
-            hitFlashTimer_ = 0.08f;
+            hitFlashTimer_ = kHitFlashDuration;
         }
         return;
     }
@@ -618,10 +634,9 @@ void RailShooterEnemyComponent::TakeDamage(int damage) {
             hasCachedOriginalOutline_ = true;
         }
         auto params = maskComp->GetCustomParams();
-        params.color1 = Irufemi::Vector4{2.5f, 2.5f, 2.5f, 1.0f}; // 白熱閃光
+        params.color1 = kDamageHitFlashColor; // 白熱閃光
         maskComp->SetCustomParams(params);
-        constexpr float kHitFlashDuration = 0.08f; // 約5フレーム閃光
-        hitFlashTimer_ = kHitFlashDuration;
+        hitFlashTimer_ = kHitFlashDuration; // 約5フレーム閃光
     }
 
     if (hp_ <= 0) {
@@ -664,7 +679,7 @@ EnemyAIState RailShooterEnemyComponent::GetStateType() const {
 }
 
 void RailShooterEnemyComponent::SetBehaviorType(EnemyBehaviorType type) {
-    behaviorType_ = static_cast<int>(type);
+    behaviorType_ = static_cast<int32_t>(type);
 
     using StrategyFactory = std::unique_ptr<IEnemyAttackStrategy> (*)();
     static const std::unordered_map<EnemyBehaviorType, StrategyFactory> kStrategyFactories = {

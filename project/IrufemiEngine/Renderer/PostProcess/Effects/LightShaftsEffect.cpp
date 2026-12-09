@@ -135,16 +135,14 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     commandList->ClearRenderTargetView(lsExtractRtv, clearColor, 0, nullptr);
     commandList->SetPipelineState(extractPSO_.Get());
-    commandList->SetGraphicsRootSignature(manager->rootSig_);
+    commandList->SetGraphicsRootSignature(manager->GetRootSignature());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-        currentSource ? currentSource->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = manager->depthSrvIndex_;
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+    PostProcessManager::BindlessParams extractBindless{};
+    extractBindless.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
+    extractBindless.extraTextureIndex = manager->GetDepthSrvIndex();
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   manager->UploadBindlessCB(extractBindless));
     if (cbvAddress != 0) {
         commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
     }
@@ -160,12 +158,11 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     commandList->ClearRenderTargetView(lsBlurRtv, clearColor, 0, nullptr);
     commandList->SetPipelineState(radialBlurPSO_.Get());
 
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex = lsExtract->GetSrvIndex();
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = 0;
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+    PostProcessManager::BindlessParams blurBindless{};
+    blurBindless.mainTextureIndex = lsExtract->GetSrvIndex();
+    blurBindless.extraTextureIndex = 0;
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   manager->UploadBindlessCB(blurBindless));
     if (cbvAddress != 0) {
         commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
     }
@@ -178,13 +175,11 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
     commandList->SetPipelineState(writeToScreen ? finalCombinePSO_.Get() : combinePSO_.Get());
 
-    manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-        currentSource ? currentSource->GetSrvIndex() : 0;
-    manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = lsBlur->GetSrvIndex();
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->bindlessCB_->GetGPUVirtualAddress() +
-                                         manager->bindlessBufferOffset_ * sizeof(PostProcessManager::BindlessParams));
-    manager->TryIncrementBindlessOffset();
+    PostProcessManager::BindlessParams combineBindless{};
+    combineBindless.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
+    combineBindless.extraTextureIndex = lsBlur->GetSrvIndex();
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   manager->UploadBindlessCB(combineBindless));
     if (cbvAddress != 0) {
         commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
     }
@@ -228,17 +223,14 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(lsExtractRtv, clearColor, 0, nullptr);
             cmdList->SetPipelineState(extractPSO_.Get());
-            cmdList->SetGraphicsRootSignature(manager->rootSig_);
+            cmdList->SetGraphicsRootSignature(manager->GetRootSignature());
             cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-                inputTex ? inputTex->GetSrvIndex() : 0;
-            manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = manager->depthSrvIndex_;
+            PostProcessManager::BindlessParams bindlessParams{};
+            bindlessParams.mainTextureIndex = inputTex ? inputTex->GetSrvIndex() : 0;
+            bindlessParams.extraTextureIndex = manager->GetDepthSrvIndex();
             cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
-                                                       manager->bindlessCB_->GetGPUVirtualAddress() +
-                                                           manager->bindlessBufferOffset_ *
-                                                               sizeof(PostProcessManager::BindlessParams));
-            manager->TryIncrementBindlessOffset();
+                                                       manager->UploadBindlessCB(bindlessParams));
             if (cbvAddress != 0) {
                 cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
             }
@@ -265,16 +257,14 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(lsBlurRtv, clearColor, 0, nullptr);
             cmdList->SetPipelineState(radialBlurPSO_.Get());
-            cmdList->SetGraphicsRootSignature(manager->rootSig_);
+            cmdList->SetGraphicsRootSignature(manager->GetRootSignature());
             cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex = lsExtract->GetSrvIndex();
-            manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = 0;
+            PostProcessManager::BindlessParams bindlessParams{};
+            bindlessParams.mainTextureIndex = lsExtract->GetSrvIndex();
+            bindlessParams.extraTextureIndex = 0;
             cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
-                                                       manager->bindlessCB_->GetGPUVirtualAddress() +
-                                                           manager->bindlessBufferOffset_ *
-                                                               sizeof(PostProcessManager::BindlessParams));
-            manager->TryIncrementBindlessOffset();
+                                                       manager->UploadBindlessCB(bindlessParams));
             if (cbvAddress != 0) {
                 cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
             }
@@ -317,17 +307,14 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(targetRtv, clearColor, 0, nullptr);
             cmdList->SetPipelineState(writeToScreen ? finalCombinePSO_.Get() : combinePSO_.Get());
-            cmdList->SetGraphicsRootSignature(manager->rootSig_);
+            cmdList->SetGraphicsRootSignature(manager->GetRootSignature());
             cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-            manager->mappedBindless_[manager->bindlessBufferOffset_].mainTextureIndex =
-                inputTex ? inputTex->GetSrvIndex() : 0;
-            manager->mappedBindless_[manager->bindlessBufferOffset_].extraTextureIndex = lsBlur->GetSrvIndex();
+            PostProcessManager::BindlessParams bindlessParams{};
+            bindlessParams.mainTextureIndex = inputTex ? inputTex->GetSrvIndex() : 0;
+            bindlessParams.extraTextureIndex = lsBlur->GetSrvIndex();
             cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
-                                                       manager->bindlessCB_->GetGPUVirtualAddress() +
-                                                           manager->bindlessBufferOffset_ *
-                                                               sizeof(PostProcessManager::BindlessParams));
-            manager->TryIncrementBindlessOffset();
+                                                       manager->UploadBindlessCB(bindlessParams));
             if (cbvAddress != 0) {
                 cmdList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, cbvAddress);
             }

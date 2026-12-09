@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include "Core/Shape/Sphere.h"
@@ -83,7 +84,7 @@ private:
 
     Irufemi::VirtualEntityManagerComponent* virtualManager_ = nullptr;
     std::vector<BossBulletData> bulletDataList_;
-    std::vector<int> activeVirtualIds_;
+    std::vector<int32_t> activeVirtualIds_;
     std::vector<Irufemi::ColliderComponent*> prefetchedColliders_;
     class EffectManagerComponent* effectManager_ = nullptr;
 

@@ -1,4 +1,5 @@
 #include "CVar.h"
+#include <cstdint>
 #include "Core/Utility/JsonUtility.h"
 #include <iostream>
 
@@ -18,7 +19,7 @@ std::unordered_map<std::string, std::unique_ptr<CVar>>& CVarSystem::GetRegistry(
 // ---------------------------------------------------------
 // Registration
 // ---------------------------------------------------------
-void CVarSystem::RegisterInt(const std::string& name, int defaultValue, const std::string& description) {
+void CVarSystem::RegisterInt(const std::string& name, int32_t defaultValue, const std::string& description) {
     GetSynchronizedRegistry().WithWrite([&](RegistryType& reg) {
         if (reg.find(name) == reg.end()) {
             auto cvar = std::make_unique<CVar>();
@@ -78,11 +79,11 @@ void CVarSystem::RegisterString(const std::string& name, const std::string& defa
 // ---------------------------------------------------------
 // Getters
 // ---------------------------------------------------------
-int CVarSystem::GetInt(const std::string& name) {
-    return GetSynchronizedRegistry().WithRead([&](const RegistryType& reg) -> int {
+int32_t CVarSystem::GetInt(const std::string& name) {
+    return GetSynchronizedRegistry().WithRead([&](const RegistryType& reg) -> int32_t {
         auto it = reg.find(name);
         if (it != reg.end() && it->second->type == CVar::Type::Int) {
-            return std::get<int>(it->second->value);
+            return std::get<int32_t>(it->second->value);
         }
         return 0;
     });
@@ -121,7 +122,7 @@ std::string CVarSystem::GetString(const std::string& name) {
 // ---------------------------------------------------------
 // Setters
 // ---------------------------------------------------------
-void CVarSystem::SetInt(const std::string& name, int value) {
+void CVarSystem::SetInt(const std::string& name, int32_t value) {
     std::function<void()> callbackToInvoke;
     GetSynchronizedRegistry().WithWrite([&](RegistryType& reg) {
         auto it = reg.find(name);
@@ -211,7 +212,7 @@ void CVarSystem::Load(const std::string& filepath) {
             if (it != reg.end()) {
                 auto& cvar = it->second;
                 if (cvar->type == CVar::Type::Int && val.is_number_integer()) {
-                    cvar->value = val.get<int>();
+                    cvar->value = val.get<int32_t>();
                 } else if (cvar->type == CVar::Type::Float && val.is_number_float()) {
                     cvar->value = val.get<float>();
                 } else if (cvar->type == CVar::Type::Bool && val.is_boolean()) {
@@ -241,7 +242,7 @@ void CVarSystem::Save(const std::string& filepath) {
         for (const auto& pair : reg) {
             const auto& cvar = pair.second;
             if (cvar->type == CVar::Type::Int) {
-                j[cvar->name] = std::get<int>(cvar->value);
+                j[cvar->name] = std::get<int32_t>(cvar->value);
             } else if (cvar->type == CVar::Type::Float) {
                 j[cvar->name] = std::get<float>(cvar->value);
             } else if (cvar->type == CVar::Type::Bool) {

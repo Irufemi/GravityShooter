@@ -1,4 +1,5 @@
 #include "Core/System/ResourceCachePool.h"
+#include <cstdint>
 
 namespace Irufemi {
 
@@ -7,7 +8,7 @@ ResourceCachePool::ResourceCachePool(size_t maxMemoryBytes, size_t initialCapaci
     slots_.resize(initialCapacity);
     // 初期状態のフリーリスト構築（逆順に入れて pop_back で 0 から取り出せるようにする）
     freeIndices_.reserve(initialCapacity);
-    for (int i = static_cast<int>(initialCapacity) - 1; i >= 0; --i) {
+    for (int32_t i = static_cast<int32_t>(initialCapacity) - 1; i >= 0; --i) {
         freeIndices_.push_back(i);
     }
 }

@@ -4,6 +4,37 @@
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/SpriteRendererComponent.h"
 #include "Framework/Component/Renderer/TextRendererComponent.h"
+#include <cstdint>
+
+namespace {
+// コンテナ配置座標・パネルサイズ
+const Irufemi::Vector3 kContainerPosition = {315.0f, 665.0f, 0.0f};
+constexpr float kPanelWidth = 600.0f;
+constexpr float kPanelHeight = 76.0f;
+
+// 深度 (Z)・ボーダー/バー寸法
+constexpr float kPlateDepthZ = 2.0f;
+constexpr float kAccentDepthZ = 1.5f;
+constexpr float kTopBorderThickness = 1.5f;
+constexpr float kLeftBarWidth = 3.0f;
+
+// テキスト配置・スケール・描画順
+constexpr float kTextLeftPadding = 18.0f;
+constexpr float kHeaderTextPosY = -24.0f;
+constexpr float kRow1TextPosY = -4.0f;
+constexpr float kRow2TextPosY = 18.0f;
+constexpr float kHeaderTextScale = 10.0f;
+constexpr float kRowTextScale = 11.0f;
+constexpr int32_t kTextSortingOrder = 5;
+
+// カラー (RGBA)
+const Irufemi::Vector4 kPlateColor = {0.02f, 0.04f, 0.07f, 0.65f};
+const Irufemi::Vector4 kTopBorderColor = {0.30f, 0.85f, 1.00f, 0.60f};
+const Irufemi::Vector4 kLeftBarColor = {0.30f, 0.85f, 1.00f, 0.80f};
+const Irufemi::Vector4 kHeaderTextColor = {0.40f, 0.85f, 1.00f, 0.75f};
+const Irufemi::Vector4 kRow1TextColor = {0.90f, 0.95f, 1.00f, 0.95f};
+const Irufemi::Vector4 kRow2TextColor = {0.75f, 0.82f, 0.92f, 0.85f};
+} // namespace
 
 ControlGuideHUDComponent::ControlGuideHUDComponent() = default;
 ControlGuideHUDComponent::~ControlGuideHUDComponent() = default;
@@ -28,7 +59,7 @@ ControlGuideHUDComponent* ControlGuideHUDComponent::GetOrCreate(Irufemi::BaseSce
     auto hudObj = std::make_shared<Irufemi::GameObject>("HUD_ControlGuideContainer");
     scene->AddGameObject(hudObj);
     if (auto t = hudObj->GetTransform()) {
-        t->SetPosition({315.0f, 665.0f, 0.0f});
+        t->SetPosition(kContainerPosition);
     }
     auto comp = hudObj->AddComponent<ControlGuideHUDComponent>();
     hudObj->Initialize();
@@ -46,22 +77,20 @@ void ControlGuideHUDComponent::EnsureUIElements() {
 
     containerObj_ = gameObject_->shared_from_this();
 
-    const float panelW = 600.0f;
-    const float panelH = 76.0f;
-    const float halfW = panelW * 0.5f;
-    const float halfH = panelH * 0.5f;
+    const float halfW = kPanelWidth * 0.5f;
+    const float halfH = kPanelHeight * 0.5f;
 
     // 1. 半透明ダークネイビー・バックプレート (Z: 2.0f)
     plateObj_ = std::make_shared<Irufemi::GameObject>("Guide_Backplate");
     scene->AddGameObject(plateObj_);
     containerObj_->AddChild(plateObj_);
     if (auto t = plateObj_->GetTransform()) {
-        t->SetPosition({0.0f, 0.0f, 2.0f});
+        t->SetPosition({0.0f, 0.0f, kPlateDepthZ});
     }
     plateSprite_ = plateObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    plateSprite_->SetBaseSize({panelW, panelH});
+    plateSprite_->SetBaseSize({kPanelWidth, kPanelHeight});
     plateSprite_->SetAnchor({0.5f, 0.5f});
-    plateSprite_->SetColor({0.02f, 0.04f, 0.07f, 0.65f});
+    plateSprite_->SetColor(kPlateColor);
     plateObj_->Initialize();
 
     // 2. 上部ボーダーライン (厚さ 1.5px, Z: 1.5f)
@@ -69,12 +98,12 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     scene->AddGameObject(topBorderObj_);
     containerObj_->AddChild(topBorderObj_);
     if (auto t = topBorderObj_->GetTransform()) {
-        t->SetPosition({0.0f, -halfH, 1.5f});
+        t->SetPosition({0.0f, -halfH, kAccentDepthZ});
     }
     topBorderSprite_ = topBorderObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    topBorderSprite_->SetBaseSize({panelW, 1.5f});
+    topBorderSprite_->SetBaseSize({kPanelWidth, kTopBorderThickness});
     topBorderSprite_->SetAnchor({0.5f, 0.5f});
-    topBorderSprite_->SetColor({0.30f, 0.85f, 1.00f, 0.60f});
+    topBorderSprite_->SetColor(kTopBorderColor);
     topBorderObj_->Initialize();
 
     // 3. 左端アクセントバー (厚さ 3.0px, Z: 1.5f)
@@ -82,12 +111,12 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     scene->AddGameObject(leftBarObj_);
     containerObj_->AddChild(leftBarObj_);
     if (auto t = leftBarObj_->GetTransform()) {
-        t->SetPosition({-halfW, 0.0f, 1.5f});
+        t->SetPosition({-halfW, 0.0f, kAccentDepthZ});
     }
     leftBarSprite_ = leftBarObj_->AddComponent<Irufemi::SpriteRendererComponent>().get();
-    leftBarSprite_->SetBaseSize({3.0f, panelH});
+    leftBarSprite_->SetBaseSize({kLeftBarWidth, kPanelHeight});
     leftBarSprite_->SetAnchor({0.5f, 0.5f});
-    leftBarSprite_->SetColor({0.30f, 0.85f, 1.00f, 0.80f});
+    leftBarSprite_->SetColor(kLeftBarColor);
     leftBarObj_->Initialize();
 
     // 4. ヘッダーテキスト (日本語＋英語)
@@ -95,16 +124,16 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     scene->AddGameObject(headerTextObj_);
     containerObj_->AddChild(headerTextObj_);
     if (auto t = headerTextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 18.0f, -24.0f, 0.0f});
+        t->SetPosition({-halfW + kTextLeftPadding, kHeaderTextPosY, 0.0f});
     }
     headerText_ = headerTextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     headerText_->SetFontId(fontId_);
     headerText_->SetText(L"// FCS CONTROLS: 操作システム");
-    headerText_->SetBaseScale(10.0f);
+    headerText_->SetBaseScale(kHeaderTextScale);
     headerText_->SetLayer(Irufemi::UILayer::GameHUD);
-    headerText_->SetSortingOrder(5);
+    headerText_->SetSortingOrder(kTextSortingOrder);
     headerText_->SetAlignment(Irufemi::TextAlignment::Left);
-    headerText_->SetColor({0.40f, 0.85f, 1.00f, 0.75f});
+    headerText_->SetColor(kHeaderTextColor);
     headerTextObj_->Initialize();
 
     // 5. 操作行 1: ガレキ引き寄せ ＆ ロックオン ＆ 一斉射撃
@@ -112,16 +141,16 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     scene->AddGameObject(row1TextObj_);
     containerObj_->AddChild(row1TextObj_);
     if (auto t = row1TextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 18.0f, -4.0f, 0.0f});
+        t->SetPosition({-halfW + kTextLeftPadding, kRow1TextPosY, 0.0f});
     }
     row1Text_ = row1TextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     row1Text_->SetFontId(fontId_);
     row1Text_->SetText(L"[E / LT] ガレキ引寄    [右クリック / RB] ロックオン    [左クリック / RT] 一斉射撃");
-    row1Text_->SetBaseScale(11.0f);
+    row1Text_->SetBaseScale(kRowTextScale);
     row1Text_->SetLayer(Irufemi::UILayer::GameHUD);
-    row1Text_->SetSortingOrder(5);
+    row1Text_->SetSortingOrder(kTextSortingOrder);
     row1Text_->SetAlignment(Irufemi::TextAlignment::Left);
-    row1Text_->SetColor({0.90f, 0.95f, 1.00f, 0.95f});
+    row1Text_->SetColor(kRow1TextColor);
     row1TextObj_->Initialize();
 
     // 6. 操作行 2: ロック解除 ＆ 飛行移動 ＆ ポーズ
@@ -129,16 +158,16 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     scene->AddGameObject(row2TextObj_);
     containerObj_->AddChild(row2TextObj_);
     if (auto t = row2TextObj_->GetTransform()) {
-        t->SetPosition({-halfW + 18.0f, 18.0f, 0.0f});
+        t->SetPosition({-halfW + kTextLeftPadding, kRow2TextPosY, 0.0f});
     }
     row2Text_ = row2TextObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     row2Text_->SetFontId(fontId_);
     row2Text_->SetText(L"[Shift / Space / X] 重力シフト   [R / B] ロック解除   [WASD / L] 移動   [ESC] ポーズ");
-    row2Text_->SetBaseScale(11.0f);
+    row2Text_->SetBaseScale(kRowTextScale);
     row2Text_->SetLayer(Irufemi::UILayer::GameHUD);
-    row2Text_->SetSortingOrder(5);
+    row2Text_->SetSortingOrder(kTextSortingOrder);
     row2Text_->SetAlignment(Irufemi::TextAlignment::Left);
-    row2Text_->SetColor({0.75f, 0.82f, 0.92f, 0.85f});
+    row2Text_->SetColor(kRow2TextColor);
     row2TextObj_->Initialize();
 
     isElementsCreated_ = true;

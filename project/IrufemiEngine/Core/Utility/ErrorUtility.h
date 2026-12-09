@@ -3,6 +3,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <cstdint>
 #include <string>
 #include <stdexcept>
 #include <comdef.h>
@@ -18,7 +19,7 @@ public:
      * @param file ファイル名 (__FILE__)
      * @param line 行番号 (__LINE__)
      */
-    static void ThrowIfFailed(HRESULT hr, const std::string& msg = "", const char* file = nullptr, int line = 0);
+    static void ThrowIfFailed(HRESULT hr, const std::string& msg = "", const char* file = nullptr, int32_t line = 0);
 
     /**
      * @brief DirectX HRESULTエラーの詳細ログを出力し、ビルド構成に応じたデバッグ・リカバリ処理を行う（例外は投げない）
@@ -30,7 +31,7 @@ public:
      * @return 常に false (SUCCEEDED(hr)が偽だったことを表す)
      */
     [[nodiscard]] static bool ReportDxError(HRESULT hr, const std::string& msg = "", const char* func = nullptr,
-                                            const char* file = nullptr, int line = 0);
+                                            const char* file = nullptr, int32_t line = 0);
 
     /**
      * @brief HRESULTのエラーコードから詳細なエラーメッセージ文字列を生成する
@@ -45,12 +46,12 @@ public:
     /**
      * @brief 致命的なエラーアサーション
      */
-    static void Assert(bool condition, const std::string& msg, const char* file, int line);
+    static void Assert(bool condition, const std::string& msg, const char* file, int32_t line);
 
     /**
      * @brief 非致命的な警告アサーション
      */
-    static void Warning(bool condition, const std::string& msg, const char* file, int line);
+    static void Warning(bool condition, const std::string& msg, const char* file, int32_t line);
 };
 
 } // namespace Irufemi

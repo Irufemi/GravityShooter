@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include <cstdint>
 #include <string>
 
 namespace Irufemi {
@@ -8,7 +9,7 @@ namespace Irufemi {
  * @enum TimeoutAction
  * @brief 寿命を迎えた際のオブジェクトの振る舞い
  */
-enum class TimeoutAction : int {
+enum class TimeoutAction : int32_t {
     Destroy = 0, ///< 完全にオブジェクトを破棄する
     Disable = 1  ///< オブジェクトを非アクティブ（isActive_ = false）にする（プール用）
 };
@@ -81,7 +82,7 @@ public:
      */
     void SetTimeoutAction(TimeoutAction action) {
         timeoutAction_ = action;
-        timeoutActionInt_ = static_cast<int>(action);
+        timeoutActionInt_ = static_cast<int32_t>(action);
     }
     /**
      * @brief TimeoutAction を取得する。
@@ -95,7 +96,7 @@ private:
     float lifeTime_ = 1.0f;        // 寿命（秒）
     float currentLifeTime_ = 0.0f; // 経過時間
     TimeoutAction timeoutAction_ = TimeoutAction::Destroy;
-    int timeoutActionInt_ = 0; // プロパティ登録用の安全な整数メンバ
+    int32_t timeoutActionInt_ = 0; // プロパティ登録用の安全な整数メンバ
 };
 
 } // namespace Irufemi

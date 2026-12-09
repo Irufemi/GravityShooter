@@ -1,4 +1,5 @@
 #include "StageIntroDirectorComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Scene/SceneManager.h"
@@ -27,6 +28,77 @@
 #include <unordered_map>
 
 using namespace Irufemi;
+
+namespace {
+
+// レール・位置・時間制御
+constexpr float kIntroRailStartDistance = -55.0f;
+constexpr float kMinStartOffsetZ = -5.5f;
+constexpr float kMaxStartOffsetZ = -3.0f;
+constexpr float kWarpPositionEaseExponent = 3.0f;
+constexpr float kSkipInputGuardTime = 0.60f;
+constexpr float kSkipPauseGraceDuration = 0.15f;
+constexpr float kMaxSafeDeltaTime = 1.0f / 30.0f;
+constexpr float kMinWarpInDuration = 1.40f;
+constexpr float kMinSafeDivisor = 0.001f;
+
+// スラスター・到着整流
+constexpr float kWarpThrusterScale = 3.8f;
+constexpr float kNormalThrusterScale = 0.8f;
+constexpr float kArrivalPitchAmplitude = -0.07f;
+constexpr float kArrivalDampingRate = 7.0f;
+constexpr float kArrivalAngularFrequency = 22.0f;
+
+// 重力水面膜 (Gravity Membrane & EffectMask)
+const Irufemi::Vector4 kMembraneColor{0.15f, 0.85f, 1.0f, 0.0f};
+constexpr int32_t kDisplacementMapEffectType = 24;
+constexpr float kMembranePulseScaleAmplitude = 0.02f;
+constexpr float kMembranePulseFrequency = 18.0f;
+constexpr float kMembranePreBreachBaseRatio = 0.60f;
+constexpr float kMembranePreBreachApproachRatio = 0.40f;
+constexpr float kMembranePulseIntensityAmplitude = 0.03f;
+constexpr float kMembraneBreachExpandScale = 1.8f;
+constexpr float kMembraneDeactivateDecayThreshold = 0.0001f;
+
+// 突破インパルス・音響・流体・重力波
+const Irufemi::Vector2 kScreenCenterUV{0.50f, 0.50f};
+const Irufemi::Vector2 kDownwashVelocity{0.0f, 0.8f};
+constexpr float kDownwashRadius = 0.15f;
+constexpr float kBreachTimerInitial = 0.001f;
+constexpr float kBreachShakeDuration = 0.45f;
+constexpr float kBreachShakeFrequency = 28.0f;
+constexpr float kBreachWarpSeVolume = 0.80f;
+constexpr float kBreachWarpSePitch = 1.15f;
+constexpr float kBreachSeVolume = 0.85f;
+constexpr float kFcsBootSeVolume = 0.85f;
+constexpr float kBreachVortexPullStrength = 45.0f;
+constexpr float kBreachVortexSwirlStrength = 65.0f;
+constexpr float kBreachVortexRadius = 0.55f;
+constexpr int32_t kBreachRadialDirections = 8;
+constexpr float kBreachRadialForceMagnitude = 18.0f;
+constexpr float kBreachRadialRadius = 0.22f;
+constexpr float kBreachRadialInjectOffset = 0.05f;
+const Irufemi::Vector4 kBreachPlasmaDyeColor{0.15f, 0.90f, 1.0f, 1.0f};
+constexpr float kBreachPlasmaDyeIntensity = 2.0f;
+constexpr float kBreachPlasmaDyeRadius = 0.35f;
+constexpr float kBreachDistortionIntensity = 0.28f;
+constexpr float kBreachDistortionDuration = 0.65f;
+constexpr float kBreachDistortionMaxRadius = 1.6f;
+constexpr float kBreachDistortionChromaticRatio = 0.045f;
+constexpr float kBreachDistortionWaveWidth = 0.22f;
+
+// ポストプロセス・閃光フェード
+constexpr float kMinActiveBlurWidth = 0.0005f;
+constexpr int32_t kRadialBlurSampleCount = 16;
+constexpr float kMaxChromaticAberrationIntensity = 0.045f;
+const Irufemi::Vector4 kSingularityFadeColor{0.0f, 0.0f, 0.0f, 1.0f};
+constexpr float kBreachFlashDecayRate = 5.5f;
+constexpr float kMinActiveFlashIntensity = 0.005f;
+const Irufemi::Vector4 kBreachFlashColor{0.65f, 0.95f, 1.0f, 1.0f};
+constexpr float kInitialDarknessFadeIntensity = 0.45f;
+constexpr float kMinActiveFadeIntensity = 0.01f;
+
+} // namespace
 
 StageIntroDirectorComponent::~StageIntroDirectorComponent() {
     CleanupWarpVisuals();
@@ -220,14 +292,14 @@ bool StageIntroDirectorComponent::EnsureShipInitialized() {
     }
     if (auto cart = playerCartObj_.lock()) {
         if (auto follower = cart->GetComponent<SplineFollowerComponent>()) {
-            follower->SnapToDistance(-55.0f);
+            follower->SnapToDistance(kIntroRailStartDistance);
             follower->SetSpeedMultiplier(warpInRailSpeedBoost_);
         }
     }
 
     SetHUDActive(false);
-    SetShipThrusterScale(3.8f, true); // 超光速突入用の超高出力オーバードライブブースト炎（3.8倍）を展開
-    SetShipThrusterActive(true);      // 突入開始位置（後方）でスラスター点火
+    SetShipThrusterScale(kWarpThrusterScale, true); // 超光速突入用の超高出力オーバードライブブースト炎（3.8倍）を展開
+    SetShipThrusterActive(true);                    // 突入開始位置（後方）でスラスター点火
 
     // シーン突入開始時（第1フレーム）から最大広角とラジアルブラーを適用
     UpdateWarpVisuals(0.0f);
@@ -275,13 +347,13 @@ bool StageIntroDirectorComponent::EnsureMembraneInitialized() {
     prim->SetShape(Irufemi::PrimitiveType::Plane);
     prim->SetTexture("");                       // UVチェッカーのロードを完全遮断
     prim->SetEnableLighting(false);             // Unlit（重力エネルギー自己発光）
-    prim->SetColor({0.15f, 0.85f, 1.0f, 0.0f}); // 背景を完全透過し、EffectMaskの空間歪曲のみを投影
+    prim->SetColor(kMembraneColor);             // 背景を完全透過し、EffectMaskの空間歪曲のみを投影
     prim->SetIsTransparent(true); // 深度書き込み（DepthWrite）を無効化し、背後の環境物や敵の描画遮断を完全根絶
 
     // 4. EffectMaskComponent 設定（膜の領域だけに局所的にSimplex Noise空間屈折・DisplacementMapを適用）
     auto maskComp = membrane->AddComponent<Irufemi::EffectMaskComponent>();
     maskComp->SetEnableEffectMask(true);
-    maskComp->SetCustomEffectType(24); // kPostProcessMode_DisplacementMap
+    maskComp->SetCustomEffectType(kDisplacementMapEffectType); // kPostProcessMode_DisplacementMap
     PostProcessManager::CustomEffectParams cParams{};
     cParams.param1 = membraneDisplacementIntensity_; // 重力レンズ屈折歪み強度
     cParams.param2 = membraneRgbShiftRatio_;         // 色収差比率
@@ -309,14 +381,16 @@ void StageIntroDirectorComponent::UpdateMembraneVisuals(float progress) {
 
     if (progress < breachProgressThreshold_) {
         // 境界界面の微細な重力脈動
-        float pulse = 1.0f + 0.02f * std::sin(progress * 18.0f);
+        float pulse = 1.0f + kMembranePulseScaleAmplitude * std::sin(progress * kMembranePulseFrequency);
         transform->SetScale({membraneScaleX_ * pulse, membraneScaleY_ * pulse, 1.0f});
 
         // 突破前: 自機の接近に伴い滑らかに重力界面の歪みがピークへ盛り上がる（クレッシェンド）
         if (maskComp) {
-            float approach = std::clamp(progress / (std::max)(0.001f, breachProgressThreshold_), 0.0f, 1.0f);
-            float intensity = membraneDisplacementIntensity_ * (0.60f + 0.40f * approach) *
-                              (1.0f + 0.03f * std::sin(progress * 18.0f));
+            float approach = std::clamp(progress / (std::max)(kMinSafeDivisor, breachProgressThreshold_), 0.0f, 1.0f);
+            float intensity =
+                membraneDisplacementIntensity_ *
+                (kMembranePreBreachBaseRatio + kMembranePreBreachApproachRatio * approach) *
+                (1.0f + kMembranePulseIntensityAmplitude * std::sin(progress * kMembranePulseFrequency));
             PostProcessManager::CustomEffectParams cParams{};
             cParams.param1 = intensity;
             cParams.param2 = membraneRgbShiftRatio_;
@@ -324,18 +398,19 @@ void StageIntroDirectorComponent::UpdateMembraneVisuals(float progress) {
         }
         membraneObj_->SetActive(true);
         if (prim) {
-            prim->SetColor({0.15f, 0.85f, 1.0f, 0.0f});
+            prim->SetColor(kMembraneColor);
         }
     } else {
         // 突破後（Breach Moment!）:
         // 自機が重力界面を突き破り、界面が外側へ弾け飛びながら滑らかに空間へ消散（S字SmoothStep減衰）
         float t = std::clamp(
-            (progress - breachProgressThreshold_) / (std::max)(0.001f, 1.0f - breachProgressThreshold_), 0.0f, 1.0f);
+            (progress - breachProgressThreshold_) / (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
+            0.0f, 1.0f);
         float easeOut = 1.0f - t;
         float decay = easeOut * easeOut * (3.0f - 2.0f * easeOut); // C2連続 SmoothStep 減衰（末尾で傾きゼロに着地）
 
         // 自機の貫通穴が急拡大して外側へ引き裂かれるダイナミック拡散
-        float expand = 1.0f + 1.8f * (1.0f - easeOut * easeOut);
+        float expand = 1.0f + kMembraneBreachExpandScale * (1.0f - easeOut * easeOut);
         transform->SetScale({membraneScaleX_ * expand, membraneScaleY_ * expand, 1.0f});
 
         if (maskComp) {
@@ -344,7 +419,7 @@ void StageIntroDirectorComponent::UpdateMembraneVisuals(float progress) {
             cParams.param2 = membraneRgbShiftRatio_ * decay;
             maskComp->SetCustomParams(cParams);
         }
-        if (t >= 1.0f || decay <= 0.0001f) {
+        if (t >= 1.0f || decay <= kMembraneDeactivateDecayThreshold) {
             membraneObj_->SetActive(false);
         }
     }
@@ -382,14 +457,16 @@ struct StageIntroDirectorComponent::PhaseConfig {
 const StageIntroDirectorComponent::PhaseConfig& StageIntroDirectorComponent::GetPhaseConfig(StageIntroState state) {
     static const std::unordered_map<StageIntroState, PhaseConfig> sPhaseConfigs = {
         {StageIntroState::WarpIn,
-         {&StageIntroDirectorComponent::warpInDuration_, 3.8f, 3.8f, true, false, false, false, nullptr, nullptr}},
+         {&StageIntroDirectorComponent::warpInDuration_, kWarpThrusterScale, kWarpThrusterScale, true, false, false,
+          false, nullptr, nullptr}},
         {StageIntroState::Arrival,
-         {&StageIntroDirectorComponent::arrivalDuration_, 3.8f, 0.8f, false, true, false, false, nullptr,
-          [](StageIntroDirectorComponent* self, float progress) { self->ApplyArrivalInertia(progress); }}},
+         {&StageIntroDirectorComponent::arrivalDuration_, kWarpThrusterScale, kNormalThrusterScale, false, true, false,
+          false, nullptr, [](StageIntroDirectorComponent* self, float progress) { self->ApplyArrivalInertia(progress); }}},
         {StageIntroState::Bootup,
-         {&StageIntroDirectorComponent::bootupDuration_, 0.8f, 0.8f, false, true, true, false,
-          [](StageIntroDirectorComponent* self) { self->TriggerFCSBootupSequence(); }, nullptr}},
-        {StageIntroState::Active, {nullptr, 0.8f, 0.8f, false, false, true, true, nullptr, nullptr}},
+         {&StageIntroDirectorComponent::bootupDuration_, kNormalThrusterScale, kNormalThrusterScale, false, true, true,
+          false, [](StageIntroDirectorComponent* self) { self->TriggerFCSBootupSequence(); }, nullptr}},
+        {StageIntroState::Active,
+         {nullptr, kNormalThrusterScale, kNormalThrusterScale, false, false, true, true, nullptr, nullptr}},
     };
     static const PhaseConfig kDefaultConfig{};
     auto it = sPhaseConfigs.find(state);
@@ -499,7 +576,7 @@ void StageIntroDirectorComponent::Update() {
             }
             if (auto prim = membraneObj_->GetComponent<Irufemi::PrimitiveRendererComponent>()) {
                 prim->SetTexture("");
-                prim->SetColor({0.15f, 0.85f, 1.0f, 0.0f});
+                prim->SetColor(kMembraneColor);
                 prim->SetIsTransparent(true);
             }
         }
@@ -518,7 +595,7 @@ void StageIntroDirectorComponent::Update() {
     // プレイヤーによるクイックスキップ判定 (出撃クリックやチャタリングの即死誤爆防止)
     // 1. 演出開始から最低0.60秒間（水面膜への突進・突破完了前）はスキップ入力を一切受け付けない
     // 2. ゲームプレイ中のマウスクリックでの暴発を防ぐため、明示的なSPACEキー/ESCAPEキー/STARTボタンのみに限定
-    if (engine && stateTimer_ > 0.60f) {
+    if (engine && stateTimer_ > kSkipInputGuardTime) {
         if (auto input = engine->GetInputManager()) {
             bool isExplicitSkip = input->IsKeyPressed(VK_SPACE) || input->IsKeyPressed(VK_ESCAPE);
             if (auto pad = input->GetGamePad()) {
@@ -527,7 +604,7 @@ void StageIntroDirectorComponent::Update() {
                 }
             }
             if (isExplicitSkip) {
-                skipPauseGraceTimer_ = 0.15f;
+                skipPauseGraceTimer_ = kSkipPauseGraceDuration;
                 SkipIntroSequence();
                 return;
             }
@@ -535,7 +612,7 @@ void StageIntroDirectorComponent::Update() {
     }
 
     // 初回フレームの巨大なdeltaTimeスパイク（ロード直後のヒッチ）を安全に防ぐ
-    float safeDeltaTime = (std::min)(deltaTime, 1.0f / 30.0f);
+    float safeDeltaTime = (std::min)(deltaTime, kMaxSafeDeltaTime);
     stateTimer_ += safeDeltaTime;
 
     const auto& config = GetPhaseConfig(introState_);
@@ -545,9 +622,9 @@ void StageIntroDirectorComponent::Update() {
     if (config.durationMember) {
         float rawDuration = this->*(config.durationMember);
         if (config.durationMember == &StageIntroDirectorComponent::warpInDuration_) {
-            rawDuration = (std::max)(1.40f, rawDuration);
+            rawDuration = (std::max)(kMinWarpInDuration, rawDuration);
         }
-        duration = (std::max)(0.001f, rawDuration);
+        duration = (std::max)(kMinSafeDivisor, rawDuration);
     }
 
     float progress = std::clamp(stateTimer_ / duration, 0.0f, 1.0f);
@@ -559,8 +636,8 @@ void StageIntroDirectorComponent::Update() {
     // 位置補間（WarpInフェーズの3次急減速）および視覚ワーピング連動
     if (config.isPositionInterpolated) {
         // カメラ（Z=-6.5m）の視錐台手前ドアップから前方の重力水面膜（Z=0.0m）へ向けて確実に突進させる安全クランプ
-        float effectiveOffsetZ = std::clamp(startOffsetZ_, -5.5f, -3.0f);
-        float t = 1.0f - std::pow(1.0f - progress, 3.0f);
+        float effectiveOffsetZ = std::clamp(startOffsetZ_, kMinStartOffsetZ, kMaxStartOffsetZ);
+        float t = 1.0f - std::pow(1.0f - progress, kWarpPositionEaseExponent);
         Irufemi::Vector3 curPos = initialShipLocalPos_;
         curPos.z = initialShipLocalPos_.z + effectiveOffsetZ * (1.0f - t);
         if (auto ship = shipObj_.lock()) {
@@ -587,7 +664,7 @@ void StageIntroDirectorComponent::Update() {
         if (progress < breachProgressThreshold_) {
             if (engine) {
                 if (auto fluid = engine->GetFluidSimulation()) {
-                    fluid->AddForce({0.50f, 0.50f}, {0.0f, 0.8f}, 0.15f);
+                    fluid->AddForce(kScreenCenterUV, kDownwashVelocity, kDownwashRadius);
                 }
             }
         }
@@ -634,10 +711,8 @@ void StageIntroDirectorComponent::ApplyArrivalInertia(float progress) {
             // ω = 22.0 rad/s (固有角振動数)
             // t = progress * arrivalDuration_ (秒)
             float t = progress * arrivalDuration_;
-            const float thetaMax = -0.07f;
-            const float lambda = 7.0f;
-            const float omega = 22.0f;
-            float pitchOffset = thetaMax * std::exp(-lambda * t) * std::cos(omega * t);
+            float pitchOffset = kArrivalPitchAmplitude * std::exp(-kArrivalDampingRate * t) *
+                                std::cos(kArrivalAngularFrequency * t);
 
             auto rot = initialShipLocalRot_;
             rot.x += pitchOffset;
@@ -651,7 +726,7 @@ void StageIntroDirectorComponent::TriggerBreachImpulse() {
         return;
     }
     hasTriggeredBreach_ = true;
-    breachTimer_ = 0.001f; // プラズマ閃光パルス発火
+    breachTimer_ = kBreachTimerInitial; // プラズマ閃光パルス発火
 
     // 1. 重力膜を突き破る空間インパルス（正面大激震）
     if (auto camObj = cameraObj_.lock()) {
@@ -661,16 +736,16 @@ void StageIntroDirectorComponent::TriggerBreachImpulse() {
             shake = newShake.get();
         }
         if (shake) {
-            shake->PlayShakeSeconds(breachShakeAmplitude_, 0.45f, 28.0f);
+            shake->PlayShakeSeconds(breachShakeAmplitude_, kBreachShakeDuration, kBreachShakeFrequency);
         }
     }
 
     // 2. 音響多重化（重低音空間音 ＋ 重力界面破断音の完全同期）
-    SoundHelper::Play(GameSE::GravityWarp, 0.80f, 1.15f);
+    SoundHelper::Play(GameSE::GravityWarp, kBreachWarpSeVolume, kBreachWarpSePitch);
     if (auto engine = GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             if (!breachSePath_.empty()) {
-                am->PlayByFile(breachSePath_, 0.85f, 1.0f, AudioCategory::SE);
+                am->PlayByFile(breachSePath_, kBreachSeVolume, 1.0f, AudioCategory::SE);
             }
         }
     }
@@ -678,30 +753,30 @@ void StageIntroDirectorComponent::TriggerBreachImpulse() {
     // 3. GPGPU流体場（FluidSimulation2D）へ渦・8方向放射状外力・シアン染料を注入
     if (auto engine = GetEngine()) {
         if (auto fluid = engine->GetFluidSimulation()) {
-            const Irufemi::Vector2 centerUV{0.50f, 0.50f};
             // A: 重力特異点スワール（事象の地平線突破の激しい渦動）
-            fluid->AddGravityVortex(centerUV, 45.0f, 65.0f, 0.55f);
+            fluid->AddGravityVortex(kScreenCenterUV, kBreachVortexPullStrength, kBreachVortexSwirlStrength,
+                                    kBreachVortexRadius);
 
             // B: 8方向放射状インパルス（空間破断による全方位重力衝撃波）
-            constexpr int kRadialDirections = 8;
-            constexpr float kRadialForceMagnitude = 18.0f;
-            constexpr float kRadialRadius = 0.22f;
-            for (int i = 0; i < kRadialDirections; ++i) {
-                float angle = static_cast<float>(i) * (Irufemi::Math::TwoPI / kRadialDirections);
+            for (int32_t i = 0; i < kBreachRadialDirections; ++i) {
+                float angle = static_cast<float>(i) * (Irufemi::Math::TwoPI / kBreachRadialDirections);
                 Irufemi::Vector2 dir{std::cos(angle), std::sin(angle)};
-                Irufemi::Vector2 injectPos = centerUV + dir * 0.05f;
-                fluid->AddForce(injectPos, dir * kRadialForceMagnitude, kRadialRadius);
+                Irufemi::Vector2 injectPos = kScreenCenterUV + dir * kBreachRadialInjectOffset;
+                fluid->AddForce(injectPos, dir * kBreachRadialForceMagnitude, kBreachRadialRadius);
             }
 
             // C: 高密度シアン重力プラズマ染料注入（星雲・特異点エネルギーの爆発的飛散）
-            fluid->AddDensity(centerUV, Irufemi::Vector4{0.15f, 0.90f, 1.0f, 1.0f} * 2.0f, 0.35f);
+            fluid->AddDensity(kScreenCenterUV, kBreachPlasmaDyeColor * kBreachPlasmaDyeIntensity,
+                              kBreachPlasmaDyeRadius);
         }
     }
 
     // 4. 重力波ディストーション（空間波紋・色収差）を発火
     if (auto engine = GetEngine()) {
         if (auto ppm = engine->GetPostProcessManager()) {
-            ppm->TriggerGravityDistortion(Irufemi::Vector2(0.5f, 0.5f), 0.28f, 0.65f, 1.6f, 0.045f, 0.22f);
+            ppm->TriggerGravityDistortion(kScreenCenterUV, kBreachDistortionIntensity, kBreachDistortionDuration,
+                                          kBreachDistortionMaxRadius, kBreachDistortionChromaticRatio,
+                                          kBreachDistortionWaveWidth);
         }
     }
 }
@@ -711,7 +786,7 @@ void StageIntroDirectorComponent::TriggerFCSBootupSequence() {
     if (auto engine = GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             if (!fcsBootSePath_.empty()) {
-                am->PlayByFile(fcsBootSePath_, 0.85f, 1.0f, AudioCategory::SE);
+                am->PlayByFile(fcsBootSePath_, kFcsBootSeVolume, 1.0f, AudioCategory::SE);
             }
         }
     }
@@ -759,7 +834,7 @@ void StageIntroDirectorComponent::SkipIntroSequence() {
     }
 
     // スラスター炎を通常戦闘スケールへスナップ
-    SetShipThrusterScale(0.8f, true);
+    SetShipThrusterScale(kNormalThrusterScale, true);
 
     // 通常戦闘ステートへ即時移行 (HUD点灯・操作権委譲)
     SetIntroState(StageIntroState::Active);
@@ -815,7 +890,8 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
     float blurCurve = 1.0f;
     if (progress >= breachProgressThreshold_) {
         float t = std::clamp(
-            (progress - breachProgressThreshold_) / (std::max)(0.001f, 1.0f - breachProgressThreshold_), 0.0f, 1.0f);
+            (progress - breachProgressThreshold_) / (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
+            0.0f, 1.0f);
         float easeOut = 1.0f - t;
         curve = easeOut * easeOut * (3.0f - 2.0f * easeOut); // C2連続 SmoothStep
         // ラジアルブラーは突破の瞬間に急減衰させ、重力波紋のシャープな色収差を際立たせる
@@ -838,67 +914,67 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
         if (auto ppm = engine->GetPostProcessManager()) {
             // ラジアルブラー ＆ 色収差（超高速突入の速度線）
             float blurWidth = maxWarpBlurWidth_ * blurCurve;
-            if (blurWidth > 0.0005f) {
+            if (blurWidth > kMinActiveBlurWidth) {
                 if (!isRadialBlurActive_) {
                     ppm->AddActiveMode(PostProcessMode::RadialBlur, PostProcessManager::Layer::PreUI);
                     isRadialBlurActive_ = true;
                 }
-                auto& rb = ppm->GetRadialBlurParams();
-                rb.center = {0.5f, 0.5f};
+                auto& rb = ppm->EditRadialBlurParams();
+                rb.center = kScreenCenterUV;
                 rb.blurWidth = blurWidth;
-                rb.numSamples = 16;
+                rb.numSamples = kRadialBlurSampleCount;
 
                 if (!isChromaticActive_) {
                     ppm->AddActiveMode(PostProcessMode::ChromaticAberration, PostProcessManager::Layer::PreUI);
                     isChromaticActive_ = true;
                 }
-                auto& ca = ppm->GetChromaticAberrationParams();
-                ca.intensity = 0.045f * curve;
+                auto& ca = ppm->EditChromaticAberrationParams();
+                ca.intensity = kMaxChromaticAberrationIntensity * curve;
             } else {
                 if (isRadialBlurActive_) {
                     ppm->RemoveActiveMode(PostProcessMode::RadialBlur);
-                    ppm->GetRadialBlurParams().blurWidth = 0.0f;
+                    ppm->EditRadialBlurParams().blurWidth = 0.0f;
                     isRadialBlurActive_ = false;
                 }
                 if (isChromaticActive_) {
                     ppm->RemoveActiveMode(PostProcessMode::ChromaticAberration);
-                    ppm->GetChromaticAberrationParams().intensity = 0.0f;
+                    ppm->EditChromaticAberrationParams().intensity = 0.0f;
                     isChromaticActive_ = false;
                 }
             }
 
             // 3. 特異点暗黒空間からの接続 ＆ 突破破断閃光（Fade / Flash）
-            Irufemi::Vector4 fadeColor{0.0f, 0.0f, 0.0f, 1.0f};
+            Irufemi::Vector4 fadeColor = kSingularityFadeColor;
             float fadeIntensity = 0.0f;
 
             if (breachTimer_ > 0.0f) {
                 // 突破瞬間: シアンホワイト閃光をピークから滑らかに減衰させる
                 breachTimer_ += deltaTime;
-                float flash = breachFlashIntensity_ * std::exp(-breachTimer_ * 5.5f);
-                if (flash > 0.005f) {
-                    fadeColor = {0.65f, 0.95f, 1.0f, 1.0f}; // シアン・ホワイト閃光
+                float flash = breachFlashIntensity_ * std::exp(-breachTimer_ * kBreachFlashDecayRate);
+                if (flash > kMinActiveFlashIntensity) {
+                    fadeColor = kBreachFlashColor; // シアン・ホワイト閃光
                     fadeIntensity = flash;
                 } else {
                     breachTimer_ = -1.0f; // 閃光終了
                 }
             } else if (progress < breachProgressThreshold_) {
                 // 突入初動: 特異点（ブラックホール）の闇の余韻から前方の重力界面へ突進
-                float approach = progress / (std::max)(0.001f, breachProgressThreshold_);
-                fadeColor = {0.0f, 0.0f, 0.0f, 1.0f};      // 特異点暗黒
-                fadeIntensity = 0.45f * (1.0f - approach); // 0.45 -> 0.0 へ滑らかに透けていく
+                float approach = progress / (std::max)(kMinSafeDivisor, breachProgressThreshold_);
+                fadeColor = kSingularityFadeColor;                               // 特異点暗黒
+                fadeIntensity = kInitialDarknessFadeIntensity * (1.0f - approach); // 0.45 -> 0.0 へ滑らかに透けていく
             }
 
-            if (fadeIntensity > 0.01f) {
+            if (fadeIntensity > kMinActiveFadeIntensity) {
                 if (!isFadeActive_) {
                     ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
                     isFadeActive_ = true;
                 }
-                auto& fp = ppm->GetFadeParams();
+                auto& fp = ppm->EditFadeParams();
                 fp.color = fadeColor;
                 fp.intensity = fadeIntensity;
             } else if (isFadeActive_) {
                 ppm->RemoveActiveMode(PostProcessMode::Fade);
-                ppm->GetFadeParams().intensity = 0.0f;
+                ppm->EditFadeParams().intensity = 0.0f;
                 isFadeActive_ = false;
             }
         }
@@ -916,17 +992,17 @@ void StageIntroDirectorComponent::CleanupWarpVisuals() {
         if (auto ppm = engine->GetPostProcessManager()) {
             if (isRadialBlurActive_) {
                 ppm->RemoveActiveMode(PostProcessMode::RadialBlur, PostProcessManager::Layer::PreUI);
-                ppm->GetRadialBlurParams().blurWidth = 0.0f;
+                ppm->EditRadialBlurParams().blurWidth = 0.0f;
                 isRadialBlurActive_ = false;
             }
             if (isChromaticActive_) {
                 ppm->RemoveActiveMode(PostProcessMode::ChromaticAberration, PostProcessManager::Layer::PreUI);
-                ppm->GetChromaticAberrationParams().intensity = 0.0f;
+                ppm->EditChromaticAberrationParams().intensity = 0.0f;
                 isChromaticActive_ = false;
             }
             if (isFadeActive_) {
                 ppm->RemoveActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
-                ppm->GetFadeParams().intensity = 0.0f;
+                ppm->EditFadeParams().intensity = 0.0f;
                 isFadeActive_ = false;
             }
         }

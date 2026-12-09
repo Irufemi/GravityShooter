@@ -17,9 +17,9 @@ void BloomSettings::ApplyToManager(PostProcessManager* manager) {
             manager->AddActiveMode(PostProcessMode::Bloom);
         }
         if (auto* bloom = manager->GetEffect<Irufemi::BloomEffect>()) {
-            bloom->GetParams().intensity = intensity;
-            bloom->GetParams().threshold = threshold;
-            bloom->GetParams().sigma = sigma;
+            bloom->EditParams().intensity = intensity;
+            bloom->EditParams().threshold = threshold;
+            bloom->EditParams().sigma = sigma;
             bloom->SetParams(bloom->GetParams());
         }
     } else {
@@ -70,10 +70,10 @@ void ColorGradingSettings::ApplyToManager(PostProcessManager* manager) {
         }
 
         if (auto* combined = manager->GetEffect<Irufemi::CombinedPostEffect>()) {
-            combined->GetToneMappingParams().exposure = exposure;
-            combined->GetHSVParams().hue = hue;
-            combined->GetHSVParams().saturation = saturation;
-            combined->GetHSVParams().value = value;
+            combined->EditToneMappingParams().exposure = exposure;
+            combined->EditHSVParams().hue = hue;
+            combined->EditHSVParams().saturation = saturation;
+            combined->EditHSVParams().value = value;
         }
     } else {
         manager->RemoveActiveMode(PostProcessMode::ToneMapping);
@@ -124,8 +124,8 @@ void VignetteSettings::ApplyToManager(PostProcessManager* manager) {
             manager->AddActiveMode(PostProcessMode::Vignette);
         }
         if (auto* combined = manager->GetEffect<Irufemi::CombinedPostEffect>()) {
-            combined->GetVignetteParams().radius = radius;
-            combined->GetVignetteParams().softness = softness;
+            combined->EditVignetteParams().radius = radius;
+            combined->EditVignetteParams().softness = softness;
         }
     } else {
         manager->RemoveActiveMode(PostProcessMode::Vignette);
@@ -167,8 +167,8 @@ void OutlineSettings::ApplyToManager(PostProcessManager* manager) {
             manager->AddActiveMode(PostProcessMode::DepthBasedOutline);
         }
         if (auto* combined = manager->GetEffect<Irufemi::CombinedPostEffect>()) {
-            combined->GetOutlineParams().intensity = intensity;
-            combined->GetOutlineParams().maskMaxRadius = maskMaxRadius;
+            combined->EditOutlineParams().intensity = intensity;
+            combined->EditOutlineParams().maskMaxRadius = maskMaxRadius;
         }
     } else {
         manager->RemoveActiveMode(PostProcessMode::DepthBasedOutline);
@@ -210,7 +210,7 @@ void BandeDessineeOutlineSettings::ApplyToManager(PostProcessManager* manager) {
             manager->AddActiveMode(PostProcessMode::BandeDessineeOutline);
         }
         if (auto* combined = manager->GetEffect<Irufemi::CombinedPostEffect>()) {
-            auto& p = combined->GetBandeDessineeOutlineParams();
+            auto& p = combined->EditBandeDessineeOutlineParams();
             p.inkColor = inkColor;
             p.intensity = intensity;
             p.depthWeight = depthWeight;

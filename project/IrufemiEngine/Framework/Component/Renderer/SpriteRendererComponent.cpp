@@ -1,4 +1,5 @@
 #include "Framework/Component/Renderer/SpriteRendererComponent.h"
+#include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Resource/Texture/TextureManager.h"
@@ -96,7 +97,7 @@ void SpriteRendererComponent::SetLayer(Irufemi::UILayer layer) {
     }
 }
 
-void SpriteRendererComponent::SetSortingOrder(int order) {
+void SpriteRendererComponent::SetSortingOrder(int32_t order) {
     sortingOrder_ = order;
     if (sprite_) {
         sprite_->SetSortingOrder(sortingOrder_);

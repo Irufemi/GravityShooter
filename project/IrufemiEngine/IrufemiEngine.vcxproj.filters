@@ -1097,6 +1097,9 @@
     <ClInclude Include="Renderer\Pipeline\RenderGraph\MainOpaquePass.h">
       <Filter>Renderer\Pipeline\RenderGraph</Filter>
     </ClInclude>
+    <ClInclude Include="Renderer\Pipeline\RenderGraph\RenderPassUtils.h">
+      <Filter>Renderer\Pipeline\RenderGraph</Filter>
+    </ClInclude>
     <ClInclude Include="Renderer\Pipeline\RenderGraph\FogPass.h">
       <Filter>Renderer\Pipeline\RenderGraph</Filter>
     </ClInclude>
