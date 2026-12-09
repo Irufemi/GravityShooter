@@ -346,7 +346,6 @@ exit 0</Command>
     <ClInclude Include="Scenes\Benchmark\BenchmarkScene.h" />
     <ClInclude Include="Scenes\TL1\TL1LevelLoader.h" />
     <ClInclude Include="Scenes\TL1\MagicBrushClient.h" />
-    <ClInclude Include="scene\GameOver\GameOverScene.h" />
     <ClInclude Include="Scenes\inGame\GameScene.h" />
     <ClInclude Include="Scenes\inGame\ParticleShowcaseDirectorComponent.h" />
     <ClInclude Include="Scenes\Result\ResultScene.h" />
@@ -442,6 +441,8 @@ exit 0</Command>
     <ClInclude Include="Editor\WaveManagerComponentEditor.h" />
     <ClInclude Include="Editor\GravityPlayerComponentEditor.h" />
     <ClInclude Include="Editor\BossComponentEditor.h" />
+    <ClInclude Include="Combat\IDamageable.h" />
+    <ClInclude Include="Scenes\Common\ModalTransitionHelper.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\IrufemiEngine\IrufemiEngine.vcxproj">

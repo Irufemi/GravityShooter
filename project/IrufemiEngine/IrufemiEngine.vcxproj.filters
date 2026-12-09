@@ -1,9 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="..">
-      <UniqueIdentifier>{58b9e70b-65a7-7700-ba66-e9c64d6b9f89}</UniqueIdentifier>
-    </Filter>
     <Filter Include="externals">
       <UniqueIdentifier>{9131901e-dcc0-7d05-bf89-70aa3cdf998b}</UniqueIdentifier>
     </Filter>
@@ -30,9 +27,6 @@
     </Filter>
     <Filter Include="Core\Math\Random">
       <UniqueIdentifier>{c284eec0-b554-8228-4df8-ad7e4ed381e3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Core\Pattern">
-      <UniqueIdentifier>{7a571ab9-13a5-a4cd-a9c4-c58d021ce335}</UniqueIdentifier>
     </Filter>
     <Filter Include="Core\Profiler">
       <UniqueIdentifier>{db7ccf44-09e0-55df-b51f-74f283e91574}</UniqueIdentifier>
@@ -202,6 +196,9 @@
     <Filter Include="Renderer\PostProcess">
       <UniqueIdentifier>{0d1c1fb1-ae67-e295-a014-eeda86927243}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Renderer\PostProcess\Effects">
+      <UniqueIdentifier>{c3d4e5f6-a7b8-4901-9234-56789abcdef2}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Renderer\System">
       <UniqueIdentifier>{616c23bc-e11d-bfa0-ecb3-b96b8a3e491a}</UniqueIdentifier>
     </Filter>
@@ -219,12 +216,6 @@
     </Filter>
     <Filter Include="Resource">
       <UniqueIdentifier>{be8545ae-7ab0-276e-1589-8aae7acfbd7a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Resource\Audio">
-      <UniqueIdentifier>{54c88ee7-5616-ed11-940d-37ecbc8cd042}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Resource\Audio\Data">
-      <UniqueIdentifier>{3727a059-2eab-e226-2d6e-4a5fdd34ac86}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resource\Model">
       <UniqueIdentifier>{4764a803-ecb8-149d-b2de-4573668101bc}</UniqueIdentifier>
@@ -544,10 +535,10 @@
       <Filter>Framework\Component\Collider</Filter>
     </ClCompile>
     <ClCompile Include="Framework\Component\Collider\OBBColliderComponent.cpp">
-      <Filter>ソース ファイル\Framework\Component\Collider</Filter>
+      <Filter>Framework\Component\Collider</Filter>
     </ClCompile>
     <ClCompile Include="Framework\Component\Collider\SphereColliderComponent.cpp">
-      <Filter>ソース ファイル\Framework\Component\Collider</Filter>
+      <Filter>Framework\Component\Collider</Filter>
     </ClCompile>
     <ClCompile Include="Framework\Component\ComponentFactory.cpp">
       <Filter>Framework\Component</Filter>
@@ -800,6 +791,24 @@
     </ClCompile>
     <ClCompile Include="Framework\UI\DebugConsole.cpp">
       <Filter>Framework\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\Pipeline\RenderGraph\PostProcessCopyPass.cpp">
+      <Filter>Renderer\Pipeline\RenderGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\PostProcess\Effects\BloomEffect.cpp">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\PostProcess\Effects\CombinedPostEffect.cpp">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\PostProcess\Effects\KawaseBlurEffect.cpp">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\PostProcess\Effects\LightShaftsEffect.cpp">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer\PostProcess\Effects\SeparableBlurEffect.cpp">
+      <Filter>Renderer\PostProcess\Effects</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1269,10 +1278,10 @@
       <Filter>Framework\Component\Collider</Filter>
     </ClInclude>
     <ClInclude Include="Framework\Component\Collider\OBBColliderComponent.h">
-      <Filter>ヘッダー ファイル\Framework\Component\Collider</Filter>
+      <Filter>Framework\Component\Collider</Filter>
     </ClInclude>
     <ClInclude Include="Framework\Component\Collider\SphereColliderComponent.h">
-      <Filter>ヘッダー ファイル\Framework\Component\Collider</Filter>
+      <Filter>Framework\Component\Collider</Filter>
     </ClInclude>
     <ClInclude Include="Framework\Component\Renderer\MeshRendererComponent.h">
       <Filter>Framework\Component\Renderer</Filter>
@@ -1451,18 +1460,6 @@
     <ClInclude Include="Audio\VoiceInstance.h">
       <Filter>Audio</Filter>
     </ClInclude>
-    <ClInclude Include="Resource\Audio\Data\ChunkHeader.h">
-      <Filter>Resource\Audio\Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Resource\Audio\Data\FormatChunk.h">
-      <Filter>Resource\Audio\Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Resource\Audio\Data\RiffHeader.h">
-      <Filter>Resource\Audio\Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Resource\Audio\Data\SoundData.h">
-      <Filter>Resource\Audio\Data</Filter>
-    </ClInclude>
     <ClInclude Include="Resource\Model\AnimationManager.h">
       <Filter>Resource\Model</Filter>
     </ClInclude>
@@ -1485,9 +1482,6 @@
       <Filter>Resource\Model\Data</Filter>
     </ClInclude>
     <ClInclude Include="Resource\Model\Data\AnimationTransform.h">
-      <Filter>Resource\Model\Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Resource\Model\Data\Joint.h">
       <Filter>Resource\Model\Data</Filter>
     </ClInclude>
     <ClInclude Include="Resource\Model\Data\JointWeightData.h">
@@ -1663,6 +1657,72 @@
     </ClInclude>
     <ClInclude Include="Framework\Utility\ConsoleCommandSystem.h">
       <Filter>Framework\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Utility\ContainerUtility.h">
+      <Filter>Core\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Pipeline\RenderGraph\LambdaRenderPass.h">
+      <Filter>Renderer\Pipeline\RenderGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Pipeline\RenderGraph\PostProcessCopyPass.h">
+      <Filter>Renderer\Pipeline\RenderGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\BloomEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\CombinedPostEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\IPostProcessEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\KawaseBlurEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\LightShaftsEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\PostProcessEffectUtils.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\Effects\SeparableBlurEffect.h">
+      <Filter>Renderer\PostProcess\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\System\ComponentPool.h">
+      <Filter>Core\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Utility\JsonUtility.h">
+      <Filter>Core\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Utility\Synchronized.h">
+      <Filter>Core\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="RHI\DirectX12\DeferredResource.h">
+      <Filter>RHI\DirectX12</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Data\ElectricArcParams.h">
+      <Filter>Renderer\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Data\LightningConfig.h">
+      <Filter>Renderer\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Data\RefractionDistortionParams.h">
+      <Filter>Renderer\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\Data\UILayer.h">
+      <Filter>Renderer\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\PostProcessParams.h">
+      <Filter>Renderer\PostProcess</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer\PostProcess\PropertyVisitor.h">
+      <Filter>Renderer\PostProcess</Filter>
+    </ClInclude>
+    <ClInclude Include="Resource\Model\AssimpIOSystem.h">
+      <Filter>Resource\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Resource\Model\AssimpMutex.h">
+      <Filter>Resource\Model</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Audio">
+      <UniqueIdentifier>{d4e5f6a7-b8c9-4012-a345-6789abcdef03}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Combat">
       <UniqueIdentifier>{30ad1054-cf7a-d763-6a26-844a6f782e1f}</UniqueIdentifier>
     </Filter>
@@ -40,6 +43,9 @@
     <Filter Include="Scenes">
       <UniqueIdentifier>{bb34f602-e45a-9fbc-b2cd-fee7a48673fc}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scenes\Common">
+      <UniqueIdentifier>{e5f6a7b8-c9d0-4123-b456-789abcdef014}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scenes\Pause">
       <UniqueIdentifier>{5bf28cbd-a79b-681a-d83c-963ce39875bc}</UniqueIdentifier>
     </Filter>
@@ -72,15 +78,6 @@
     </Filter>
     <Filter Include="UI">
       <UniqueIdentifier>{71ff7152-6d15-db86-eb50-fcac245d183b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="scene">
-      <UniqueIdentifier>{1e7f604b-8641-5ade-94e1-5fef8627609b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="scene\Clear">
-      <UniqueIdentifier>{a34a0a36-5ab8-6d07-5797-82e411d1f4b5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="scene\GameOver">
-      <UniqueIdentifier>{15410a32-151c-37b6-bfa1-fb8e200bebc4}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -357,9 +354,12 @@
     <ClCompile Include="Editor\BossComponentEditor.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
-    <ClInclude Include="scene\GameOver\GameOverScene.h">
-      <Filter>scene\GameOver</Filter>
-    </ClInclude>
+    <ClCompile Include="Audio\SoundHelper.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenes\inGame\ParticleShowcaseDirectorComponent.cpp">
+      <Filter>Scenes\inGame</Filter>
+    </ClCompile>
     <ClInclude Include="Scenes\inGame\GameScene.h">
       <Filter>Scenes\inGame</Filter>
     </ClInclude>
@@ -659,6 +659,21 @@
     </ClInclude>
     <ClInclude Include="Editor\BossComponentEditor.h">
       <Filter>Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Audio\GameSoundAction.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Audio\SoundHelper.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\inGame\ParticleShowcaseDirectorComponent.h">
+      <Filter>Scenes\inGame</Filter>
+    </ClInclude>
+    <ClInclude Include="Combat\IDamageable.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Scenes\Common\ModalTransitionHelper.h">
+      <Filter>Scenes\Common</Filter>
     </ClInclude>
     <None Include="packages.config" />
   </ItemGroup>
