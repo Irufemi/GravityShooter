@@ -104,6 +104,69 @@ function Move-DirectorySafe {
 }
 
 # -----------------------------------------------------------------------------
+# 共通ヘルパー（EXEパス解決・robocopy安全実行・シェーダー事前コンパイル検証）
+# -----------------------------------------------------------------------------
+function Resolve-BuiltExePath {
+    param(
+        [string]$Configuration # "Release" or "Editor"
+    )
+    $primary = Join-Path $RootDir "generated\outputs\$Configuration\GravityShooter.exe"
+    if (Test-Path $primary) {
+        return $primary
+    }
+    return Join-Path $RootDir "generated\outputs\$Configuration\Application_solo.exe"
+}
+
+function Invoke-RobocopySafe {
+    param(
+        [string[]]$Arguments,
+        [string]$ContextName = "robocopy"
+    )
+    $output = & robocopy @Arguments 2>&1
+    $code = $LASTEXITCODE
+    # robocopy は 0〜7 が正常（コピー成功・差分なし等）、8以上がエラー
+    if ($code -ge 8) {
+        Write-Warn "$ContextName の robocopy が失敗しました (ExitCode: $code)"
+        $output | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        throw "robocopy 失敗 ($ContextName, ExitCode=$code)"
+    }
+}
+
+function Invoke-ShaderCompileStep {
+    param(
+        [string]$CompileBat,
+        [string]$ShaderDir,
+        [string]$OutputDir,
+        [string]$DxcPath,
+        [string]$Label
+    )
+    $output = & cmd.exe /c "`"$CompileBat`" `"$ShaderDir`" `"$OutputDir`" `"$DxcPath`"" 2>&1
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Write-Warn "シェーダーコンパイル失敗 ($Label, ExitCode: $code):"
+        $output | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        throw "オフラインシェーダーコンパイルに失敗しました ($Label)"
+    }
+}
+
+function Get-ExpectedShaderBinaryCount {
+    $shaderDirs = @(
+        (Join-Path $RootDir "project\IrufemiEngine\EngineResources\shaders"),
+        (Join-Path $RootDir "project\Application_solo\resources\shaders")
+    )
+    $uniqueNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($dir in $shaderDirs) {
+        if (-not (Test-Path $dir)) { continue }
+        Get-ChildItem -Path $dir -Recurse -Filter "*.hlsl" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.Name -match '\.(VS|PS|CS|GS|HS|DS)\.hlsl$') {
+                [void]$uniqueNames.Add([System.IO.Path]::GetFileNameWithoutExtension($_.Name))
+            }
+        }
+    }
+    return $uniqueNames.Count
+}
+
+# -----------------------------------------------------------------------------
 # 構成別スマート・スモークテスト（出荷前自己検証）
 # -----------------------------------------------------------------------------
 function Test-PackageIntegrity {
@@ -120,9 +183,16 @@ function Test-PackageIntegrity {
             throw "整合性チェック失敗: 実行可能バイナリが存在しないか不正です: $exeName"
         }
 
-        # 起動必須コアアセットの存在確認
+        # 起動・プレイ必須コアアセットの存在確認
         $coreAssets = @(
+            "resources\scenes\Title.json",
             "resources\scenes\InGame.json",
+            "resources\scenes\Tutorial.json",
+            "resources\scenes\HowToPlayScene.json",
+            "resources\scenes\OptionsScene.json",
+            "resources\config\input_actions.json",
+            "resources\config\sound_actions.json",
+            "resources\GameData\PlayerStatus.json",
             "resources\fonts\toro_glitch.otf"
         )
         foreach ($asset in $coreAssets) {
@@ -131,16 +201,52 @@ function Test-PackageIntegrity {
                 throw "整合性チェック失敗: 起動必須アセットが欠落しています: $asset"
             }
         }
+
+        # glTF 二次参照アセット（buffers[].uri / images[].uri）の欠落チェック
+        $gltfFiles = Get-ChildItem -Path (Join-Path $PackageDir "resources") -Recurse -Filter "*.gltf" -File -ErrorAction SilentlyContinue
+        foreach ($gf in $gltfFiles) {
+            try {
+                $gltfJson = [System.IO.File]::ReadAllText($gf.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+                if ($gltfJson.PSObject.Properties['buffers'] -and $gltfJson.buffers) {
+                    foreach ($buf in $gltfJson.buffers) {
+                        if ($buf.PSObject.Properties['uri'] -and $buf.uri -and ($buf.uri -notmatch '^data:')) {
+                            $decoded = [System.Uri]::UnescapeDataString([string]$buf.uri).Replace('/', '\')
+                            $binPath = Join-Path $gf.DirectoryName $decoded
+                            if (-not (Test-Path $binPath)) {
+                                throw "整合性チェック失敗: glTF 参照バイナリが欠落しています: $($gf.Name) -> $decoded"
+                            }
+                        }
+                    }
+                }
+                if ($gltfJson.PSObject.Properties['images'] -and $gltfJson.images) {
+                    foreach ($img in $gltfJson.images) {
+                        if ($img.PSObject.Properties['uri'] -and $img.uri -and ($img.uri -notmatch '^data:')) {
+                            $decoded = [System.Uri]::UnescapeDataString([string]$img.uri).Replace('/', '\')
+                            $imgPath = Join-Path $gf.DirectoryName $decoded
+                            if (-not (Test-Path $imgPath)) {
+                                throw "整合性チェック失敗: glTF 参照テクスチャが欠落しています: $($gf.Name) -> $decoded"
+                            }
+                        }
+                    }
+                }
+            } catch {
+                if ($_.Exception.Message -like "整合性チェック失敗:*") { throw }
+            }
+        }
     }
 
     if ($Configuration -eq "Release") {
         # Release構成: オフラインコンパイル済みシェーダーバイナリ (.cso) の完備チェック
         $csoDir = Join-Path $PackageDir "resources\shaders\compiled"
         $csoFiles = Get-ChildItem -Path $csoDir -Filter "*.cso" -ErrorAction SilentlyContinue
+        $expectedCso = Get-ExpectedShaderBinaryCount
         if (-not $csoFiles -or $csoFiles.Count -eq 0) {
             throw "整合性チェック失敗: オフラインシェーダー (.cso) が生成されていません。"
         }
-        Write-Success ("シェーダーバイナリ整合性OK: {0} 個の .cso を確認しました。" -f $csoFiles.Count)
+        if ($expectedCso -gt 0 -and $csoFiles.Count -lt $expectedCso) {
+            throw ("整合性チェック失敗: オフラインシェーダー (.cso) の数が不足しています (生成: {0} / 期待: {1})" -f $csoFiles.Count, $expectedCso)
+        }
+        Write-Success ("シェーダーバイナリ整合性OK: {0} / {1} 個の .cso を確認しました。" -f $csoFiles.Count, $expectedCso)
     }
 
     if ($Configuration -eq "Editor") {
@@ -302,6 +408,9 @@ function Get-CookedAssetMap {
         '\\model\\sample\\',
         '\\model\\CG4\\',
         '\\shaders\\generated\\',
+        '\\scenes\\(Debug|TL1|ParticleShowcase)\.json$',
+        '\.hlsl$',
+        '\.hlsli$',
         '\.blend$',
         '\.blend1$',
         '\.xcf$',
@@ -311,6 +420,7 @@ function Get-CookedAssetMap {
 
     $validRelPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $referencedObjFiles = @()
+    $referencedGltfFiles = @()
 
     foreach ($asset in $allAssets) {
         $relPath = $asset.FullName.Substring($AppResDir.Length + 1).Replace('\', '/')
@@ -346,8 +456,11 @@ function Get-CookedAssetMap {
 
         if ($isReferenced) {
             [void]$validRelPaths.Add($relPath)
-            if ($asset.Extension.ToLower() -eq ".obj") {
+            $extLower = $asset.Extension.ToLower()
+            if ($extLower -eq ".obj") {
                 $referencedObjFiles += $asset
+            } elseif ($extLower -eq ".gltf") {
+                $referencedGltfFiles += $asset
             }
         }
     }
@@ -366,7 +479,7 @@ function Get-CookedAssetMap {
                 [void]$validRelPaths.Add($relMtl)
 
                 $mtlContent = [System.IO.File]::ReadAllText($mtlPath, [System.Text.Encoding]::UTF8)
-                $texMatches = [regex]::Matches($mtlContent, '(?im)^\s*map_[a-z0-9_]+\s+(?:-[^\s]+\s+)*(?:.*\\)?([^\s\r\n]+\.(?:png|jpg|jpeg|dds|tga|bmp))')
+                $texMatches = [regex]::Matches($mtlContent, '(?im)^\s*map_[a-z0-9_]+\s+(?:-[a-z]+\s+(?:[-+]?\d*\.?\d+\s+)*)*(?:.*[/\\])?([^\r\n]+?\.(?:png|jpg|jpeg|dds|tga|bmp))\s*$')
                 foreach ($tMatch in $texMatches) {
                     $texName = $tMatch.Groups[1].Value.Trim()
                     $texPath = Join-Path $objDir $texName
@@ -376,6 +489,40 @@ function Get-CookedAssetMap {
                     }
                 }
             }
+        }
+    }
+
+    # 二次参照の解決 (.gltf -> buffers[].uri (.bin) / images[].uri (テクスチャ))
+    foreach ($gltfFile in $referencedGltfFiles) {
+        $gltfDir = $gltfFile.DirectoryName
+        try {
+            $gltfJson = [System.IO.File]::ReadAllText($gltfFile.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            $uris = @()
+            if ($gltfJson.PSObject.Properties['buffers'] -and $gltfJson.buffers) {
+                foreach ($buf in $gltfJson.buffers) {
+                    if ($buf.PSObject.Properties['uri'] -and $buf.uri) {
+                        $uris += [string]$buf.uri
+                    }
+                }
+            }
+            if ($gltfJson.PSObject.Properties['images'] -and $gltfJson.images) {
+                foreach ($img in $gltfJson.images) {
+                    if ($img.PSObject.Properties['uri'] -and $img.uri) {
+                        $uris += [string]$img.uri
+                    }
+                }
+            }
+            foreach ($uri in $uris) {
+                if ($uri -match '^data:') { continue }
+                $decodedUri = [System.Uri]::UnescapeDataString($uri).Replace('/', '\')
+                $depPath = [System.IO.Path]::GetFullPath((Join-Path $gltfDir $decodedUri))
+                if ((Test-Path $depPath) -and $depPath.StartsWith($AppResDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $relDep = $depPath.Substring($AppResDir.Length + 1).Replace('\', '/')
+                    [void]$validRelPaths.Add($relDep)
+                }
+            }
+        } catch {
+            Write-Warn "glTF 二次参照の解析をスキップしました ($($gltfFile.Name)): $($_.Exception.Message)"
         }
     }
 
@@ -516,21 +663,19 @@ function Create-PlayablePackage {
     )
     Write-Header "実行ファイル（プレイ用）パッケージの作成を開始します (スマートクック適用)"
 
-    $ExeReleasePath = Join-Path $RootDir "generated\outputs\Release\Application_solo.exe"
-
     if (-not $SkipBuild) {
         $buildOk = Invoke-ProjectBuild
         if (-not $buildOk) {
-            Write-Warn "ビルドに失敗したため、プレイ用パッケージの作成を中断しました。"
-            return
+            throw "Release構成のビルドに失敗したため、プレイ用パッケージの作成を中断しました。"
         }
-    } else {
-        if (-not (Test-Path $ExeReleasePath)) {
-            Write-Warn "Release構成のビルド成果物が見つかりません:"
-            Write-Warn $ExeReleasePath
-            Write-Host "ビルドを実行してからパッケージ化するか、Visual Studio でビルドを行ってください。`n" -ForegroundColor Yellow
-            return
-        }
+    }
+
+    # ビルド完了後に実行ファイルパスを解決（クリーンビルド時の誤フォールバック防止）
+    $ExeReleasePath = Resolve-BuiltExePath -Configuration "Release"
+    if (-not (Test-Path $ExeReleasePath)) {
+        throw "Release構成のビルド成果物が見つかりません: $ExeReleasePath"
+    }
+    if ($SkipBuild) {
         Write-Info "既存のビルド成果物を使用します: $ExeReleasePath"
     }
 
@@ -567,7 +712,7 @@ function Create-PlayablePackage {
         }
     }
 
-    # 3. EngineResources/（グラフィックス基盤のため完全保護転送）
+    # 3. EngineResources/（グラフィックス基盤のため保護転送・Release不要の開発/生シェーダーは除外）
     $engineResSrc = Join-Path $RootDir "project\IrufemiEngine\EngineResources"
     if (Test-Path $engineResSrc) {
         $engineResDest = Join-Path $stagingDir "EngineResources"
@@ -577,10 +722,10 @@ function Create-PlayablePackage {
             $engineResDest,
             "/E",
             "/NJH", "/NJS", "/NDL", "/NC", "/NS", "/NP",
-            "/XF", "*.pso",
-            "/XD", ".cache", "cache"
+            "/XF", "*.pso", "*.h", "default_imgui.ini", "*.hlsl", "*.hlsli",
+            "/XD", ".cache", "cache", "shaders"
         )
-        & robocopy @rcArgs | Out-Null
+        Invoke-RobocopySafe -Arguments $rcArgs -ContextName "PlayableBuild/EngineResources"
     }
 
     # 4. オフラインシェーダーコンパイル（CompileShaders.bat による .cso 直接配置）
@@ -594,8 +739,8 @@ function Create-PlayablePackage {
     $dxcPath = Get-DxcPath
 
     Write-Info "HLSLシェーダーを事前コンパイル中 (.cso を直接生成・配置)..."
-    & cmd.exe /c "`"$compileBat`" `"$engineShaderSrc`" `"$compiledShaderDest`" `"$dxcPath`"" | Out-Null
-    & cmd.exe /c "`"$compileBat`" `"$appShaderSrc`" `"$compiledShaderDest`" `"$dxcPath`"" | Out-Null
+    Invoke-ShaderCompileStep -CompileBat $compileBat -ShaderDir $engineShaderSrc -OutputDir $compiledShaderDest -DxcPath $dxcPath -Label "EngineShaders"
+    Invoke-ShaderCompileStep -CompileBat $compileBat -ShaderDir $appShaderSrc -OutputDir $compiledShaderDest -DxcPath $dxcPath -Label "AppShaders"
 
     $csoCount = (Get-ChildItem -Path $compiledShaderDest -Filter "*.cso" -ErrorAction SilentlyContinue).Count
     Write-Success ("シェーダーバイナリ直接配置完了: {0} 個の .cso を生成しました。" -f $csoCount)
@@ -639,19 +784,19 @@ function Create-EditorPackage {
     )
     Write-Header "自作エディタモード（EditorBuild）パッケージの作成を開始します"
 
-    $ExeEditorPath = Join-Path $RootDir "generated\outputs\Editor\Application_solo.exe"
-
     if (-not $SkipBuild) {
         $buildOk = Invoke-ProjectBuild -Configuration "Editor"
         if (-not $buildOk) {
-            Write-Warn "Editor構成のビルドに失敗したため、エディタパッケージの作成を中断しました。"
-            return
+            throw "Editor構成のビルドに失敗したため、エディタパッケージの作成を中断しました。"
         }
-    } else {
-        if (-not (Test-Path $ExeEditorPath)) {
-            Write-Warn "Editor構成のビルド成果物が見つかりません: $ExeEditorPath"
-            return
-        }
+    }
+
+    # ビルド完了後に実行ファイルパスを解決（クリーンビルド時の誤フォールバック防止）
+    $ExeEditorPath = Resolve-BuiltExePath -Configuration "Editor"
+    if (-not (Test-Path $ExeEditorPath)) {
+        throw "Editor構成のビルド成果物が見つかりません: $ExeEditorPath"
+    }
+    if ($SkipBuild) {
         Write-Info "既存のビルド成果物を使用します: $ExeEditorPath"
     }
 
@@ -693,7 +838,7 @@ function Create-EditorPackage {
             "/XF", "*.blend", "*.blend1", "*.xcf", "*.aseprite", "*.pso",
             "/XD", ".cache", "cache", "screenshots", "temp"
         )
-        & robocopy @rcArgs | Out-Null
+        Invoke-RobocopySafe -Arguments $rcArgs -ContextName "EditorBuild/resources"
     }
 
     # 4. EngineResources/
@@ -709,7 +854,7 @@ function Create-EditorPackage {
             "/XF", "*.pso",
             "/XD", ".cache", "cache"
         )
-        & robocopy @rcArgs | Out-Null
+        Invoke-RobocopySafe -Arguments $rcArgs -ContextName "EditorBuild/EngineResources"
     }
 
     # 5. オフラインシェーダーコンパイル
@@ -723,8 +868,8 @@ function Create-EditorPackage {
     $dxcPath = Get-DxcPath
 
     Write-Info "HLSLシェーダーを事前コンパイル中 (.cso を直接生成・配置)..."
-    & cmd.exe /c "`"$compileBat`" `"$engineShaderSrc`" `"$compiledShaderDest`" `"$dxcPath`"" | Out-Null
-    & cmd.exe /c "`"$compileBat`" `"$appShaderSrc`" `"$compiledShaderDest`" `"$dxcPath`"" | Out-Null
+    Invoke-ShaderCompileStep -CompileBat $compileBat -ShaderDir $engineShaderSrc -OutputDir $compiledShaderDest -DxcPath $dxcPath -Label "Editor/EngineShaders"
+    Invoke-ShaderCompileStep -CompileBat $compileBat -ShaderDir $appShaderSrc -OutputDir $compiledShaderDest -DxcPath $dxcPath -Label "Editor/AppShaders"
 
     # 6. エディタ操作ガイド
     $editorReadme = Join-Path $stagingDir "README_Editor.txt"
