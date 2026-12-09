@@ -103,9 +103,9 @@ float EvaluateDualFlowGravityNoise(float2 localP, float flowT, float seed, out f
  */
 float2 CalculateGravitySwirlCoords(float2 p, float strength, float time = 0.0f, float ellipticalFactor = 1.0f) {
     float dist = length(float2(p.x, p.y * ellipticalFactor));
-    // 内周ほど急峻に吸い込まれる回転速度
-    float swirlSpeed = 0.38f + 0.18f / (dist + 0.20f);
-    float swirlAmount = strength * 3.6f * log(dist + 0.15f) - time * swirlSpeed;
+    // 密度波パターン回転（角速度を半径から独立させ 2PI でラップすることで時間経過による無限巻き込みを防止）
+    float patternPhase = fmod(time * 0.58f, GRAVITY_TAU);
+    float swirlAmount = strength * 3.6f * log(dist + 0.15f) - patternPhase;
     
     float s, c;
     sincos(swirlAmount, s, c);
@@ -129,9 +129,9 @@ float2 CalculateGravitySwirlUV(float2 uv, float2 center, float strength, float r
     float2 delta = uv - center;
     float dist = length(delta);
     
-    // 中心に近いほど急峻に強くなる減衰カーブ
+    // 中心に近いほど急峻に強くなる減衰カーブ（時間項は有界な周期揺らぎにし、無限巻き込みを防止）
     float factor = 1.0f - smoothstep(0.0f, radius, dist);
-    float angle = strength * factor * factor * 2.5f + time * 0.5f * factor;
+    float angle = strength * factor * factor * 2.5f + sin(fmod(time * 0.8f, GRAVITY_TAU)) * 0.25f * factor;
     
     float s, c;
     sincos(angle, s, c);

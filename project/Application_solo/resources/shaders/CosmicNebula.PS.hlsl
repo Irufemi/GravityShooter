@@ -155,10 +155,13 @@ PixelShaderOutput main(VertexShaderOutput input) {
         impactCurl = float2(n2 - 0.5, -(n1 - 0.5)) * (turbMask * 0.18);
     }
 
-    float swirlSpeed = (0.38 + 0.18 / (dist + 0.20)) * (gNebula.swirlStrength / 0.65);
-    float swirlAmount = 3.6 * log(dist + 0.15) - time * swirlSpeed + swirlTorque + impactSwirl;
-    float s = sin(swirlAmount);
-    float c = cos(swirlAmount);
+    // 密度波理論（Density Wave）準拠の定速パターン回転:
+    // 角速度を半径 dist から独立させ、2PI で周期ラップすることで長時間放置しても渦が無限に巻き上がらず精度も劣化しない
+    float swirlSpeed = 0.58 * (gNebula.swirlStrength / 0.65);
+    float patternPhase = fmod(time * swirlSpeed, GRAVITY_TAU);
+    float swirlAmount = 3.6 * log(dist + 0.15) - patternPhase + swirlTorque + impactSwirl;
+    float s, c;
+    sincos(swirlAmount, s, c);
     float2 swirlP = float2(
         rotP.x * c - rotP.y * s,
         rotP.x * s + rotP.y * c
