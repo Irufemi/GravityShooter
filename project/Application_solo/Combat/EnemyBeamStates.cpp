@@ -21,6 +21,10 @@ void BeamChargingState::OnEnter(EnemyBeamComponent& /*owner*/) {
     isAimLocked_ = false;
 }
 
+float BeamChargingState::GetChargeTimeRemaining(const EnemyBeamComponent& owner) const {
+    return (std::max)(0.0f, owner.GetConfig().chargeDuration - stateTimer_);
+}
+
 void BeamChargingState::OnUpdate(EnemyBeamComponent& owner, float deltaTime) {
     const auto& config = owner.GetConfig();
     auto engine = owner.GetEngine();

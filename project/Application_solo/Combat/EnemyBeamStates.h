@@ -56,6 +56,12 @@ public:
     virtual void OnUpdate(EnemyBeamComponent& owner, float deltaTime) = 0;
     virtual void OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) = 0;
     virtual void OnExit(EnemyBeamComponent& owner) {}
+    virtual bool IsAimLocked() const {
+        return false;
+    }
+    virtual float GetChargeTimeRemaining(const EnemyBeamComponent& /*owner*/) const {
+        return -1.0f;
+    }
 };
 
 /**
@@ -68,6 +74,10 @@ public:
     void OnUpdate(EnemyBeamComponent& owner, float deltaTime) override;
     void OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) override;
     void OnExit(EnemyBeamComponent& owner) override;
+    bool IsAimLocked() const override {
+        return isAimLocked_;
+    }
+    float GetChargeTimeRemaining(const EnemyBeamComponent& owner) const override;
 
 private:
     float stateTimer_ = 0.0f;

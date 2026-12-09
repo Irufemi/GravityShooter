@@ -144,6 +144,14 @@ public:
         return shiftDir_;
     }
 
+    /**
+     * @brief 外部（チュートリアル等）から指定方向へグラビティ・シフトを即時発動する
+     * @param[in] shiftDir 正規化済みのシフト方向ベクトル
+     */
+    void ExecuteGravityShift(const Irufemi::Vector3& shiftDir) {
+        TriggerGravityShift(shiftDir);
+    }
+
 private:
     void UpdateStateTransitions(float inputLen, float currentSpeed);
     void TriggerGravityShift(const Irufemi::Vector3& shiftDir);

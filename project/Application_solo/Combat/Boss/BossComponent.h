@@ -32,6 +32,20 @@ public:
     void Start() override;
     void Update() override;
 
+    /**
+     * @brief ボス自律AI（ステート更新・弾幕・ドローン等）の有効/無効を設定する（チュートリアル演出制御用）
+     */
+    void SetAIEnabled(bool enabled) {
+        isAIEnabled_ = enabled;
+    }
+
+    /**
+     * @brief ボス自律AIが有効かどうか
+     */
+    bool IsAIEnabled() const {
+        return isAIEnabled_;
+    }
+
     using ListenerId = uint32_t;
 
     /**
@@ -312,6 +326,7 @@ private:
     int initialDroneCount_ = 10;
     bool autoActivateOnStart_ = true;
     bool isCombatActive_ = false;
+    bool isAIEnabled_ = true; ///< 自律AI更新の有効/無効（チュートリアルでのビーム単体演出時はfalse）
 
     // --- ビーム攻撃用 ---
     EnemyBeamComponent* beamComponent_ = nullptr;

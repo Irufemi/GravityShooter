@@ -215,7 +215,7 @@ void BossComponent::ActivateBossCombat() {
 }
 
 void BossComponent::Update() {
-    if (!gameObject_) {
+    if (!gameObject_ || !isAIEnabled_) {
         return;
     }
 

@@ -12,6 +12,7 @@
 #include "Input/GameAction.h"
 #include "Audio/SoundHelper.h"
 #include "Combat/Boss/BossComponent.h"
+#include "Combat/EnemyBeamComponent.h"
 #include "Combat/EnemySpawnerComponent.h"
 #include "Combat/ScoreManagerComponent.h"
 #include "Environment/DebrisManagerComponent.h"
@@ -21,6 +22,7 @@
 #include "Player/PlayerHealthComponent.h"
 #include "Player/PlayerTargetingComponent.h"
 #include "RailMechanics/RailShooterEnemyComponent.h"
+#include "RailMechanics/RailShooterPlayerComponent.h"
 #include "RailMechanics/SplineFollowerComponent.h"
 #include "UI/SpotlightFocusUIComponent.h"
 #include "UI/TutorialHUDComponent.h"
@@ -44,6 +46,10 @@ void TutorialDirectorComponent::Initialize() {
     isSpotlightFocusedOnDebris_ = false;
     achievedMultiLockThrow_ = false;
     maxLockObservedInStep3_ = 0;
+    hasFiredTutorialBeam_ = false;
+    hasPausedForBeamEvade_ = false;
+    hasEvadedTutorialBeam_ = false;
+    postEvadeTimer_ = 0.0f;
     stepEnemies_.clear();
 }
 
@@ -58,6 +64,7 @@ void TutorialDirectorComponent::CacheReferences() {
         gravityPlayer_ = player->GetComponent<GravityPlayerComponent>();
         targetingComp_ = player->GetComponent<PlayerTargetingComponent>();
         healthComp_ = player->GetComponent<PlayerHealthComponent>();
+        railPlayerComp_ = player->GetComponent<RailShooterPlayerComponent>();
     }
     if (auto pathMgr = scene->FindGameObject("PathManager")) {
         splineComp_ = pathMgr->GetComponent<Irufemi::SplineComponent>();
@@ -74,6 +81,7 @@ void TutorialDirectorComponent::CacheReferences() {
     if (auto boss = scene->FindGameObject("Boss")) {
         bossObj_ = boss;
         bossComp_ = boss->GetComponent<BossComponent>();
+        bossBeam_ = boss->GetComponent<EnemyBeamComponent>();
     }
 
     // シーン上の StageIntroDirectorComponent を探索
@@ -172,6 +180,15 @@ void TutorialDirectorComponent::OnDestroy() {
         gravityPlayer_->SetOnPullSucceededCallback(nullptr);
         gravityPlayer_->SetOnThrowStartedCallback(nullptr);
     }
+    if (railPlayerComp_) {
+        railPlayerComp_->SetInputEnabled(true);
+    }
+    if (bossBeam_) {
+        bossBeam_->ChangeState(nullptr);
+    }
+    if (bossComp_) {
+        bossComp_->SetAIEnabled(true);
+    }
     if (targetingComp_) {
         targetingComp_->SetOnTargetMarkedCallback(nullptr);
     }
@@ -199,6 +216,60 @@ bool TutorialDirectorComponent::IsPullInputPressed() const {
     }
     return InputHelper::IsActionPressed(input, GameAction::Pull) || input->IsKeyPressed('E') ||
            input->IsLeftTriggerPressed() || input->IsButtonPressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
+}
+
+bool TutorialDirectorComponent::IsShiftInputPressed() const {
+    auto engine = GetEngine();
+    auto input = engine ? engine->GetInputManager() : nullptr;
+    if (!input) {
+        return false;
+    }
+    return InputHelper::IsActionPressed(input, GameAction::GravityShift) || input->IsKeyPressed(VK_SHIFT) ||
+           input->IsKeyPressed(VK_LSHIFT) || input->IsKeyPressed(VK_RSHIFT) || input->IsKeyPressed(VK_SPACE) ||
+           input->IsButtonPressed(XINPUT_GAMEPAD_X);
+}
+
+Irufemi::Vector3 TutorialDirectorComponent::ResolveEvadeShiftDirection() const {
+    auto engine = GetEngine();
+    auto input = engine ? engine->GetInputManager() : nullptr;
+    Irufemi::Vector3 moveDir = {0.0f, 0.0f, 0.0f};
+    if (input) {
+        if (input->IsKeyDown('W') || input->IsKeyDown(VK_UP)) {
+            moveDir.y += 1.0f;
+        }
+        if (input->IsKeyDown('S') || input->IsKeyDown(VK_DOWN)) {
+            moveDir.y -= 1.0f;
+        }
+        if (input->IsKeyDown('A') || input->IsKeyDown(VK_LEFT)) {
+            moveDir.x -= 1.0f;
+        }
+        if (input->IsKeyDown('D') || input->IsKeyDown(VK_RIGHT)) {
+            moveDir.x += 1.0f;
+        }
+        constexpr float kDeadZone = 0.15f;
+        float padX = input->GetLeftStickX();
+        float padY = input->GetLeftStickY();
+        if (std::abs(padX) > kDeadZone) {
+            moveDir.x += padX;
+        }
+        if (std::abs(padY) > kDeadZone) {
+            moveDir.y += padY;
+        }
+    }
+
+    float len = std::sqrt(moveDir.x * moveDir.x + moveDir.y * moveDir.y);
+    if (len > 0.1f) {
+        return {moveDir.x / len, moveDir.y / len, 0.0f};
+    }
+
+    // 無入力時は画面中央側へ安全に逃げる横方向を選択
+    if (auto player = playerObj_.lock()) {
+        if (auto t = player->GetTransform()) {
+            return (t->GetPosition().x >= 0.0f) ? Irufemi::Vector3{-1.0f, 0.0f, 0.0f}
+                                                : Irufemi::Vector3{1.0f, 0.0f, 0.0f};
+        }
+    }
+    return {1.0f, 0.0f, 0.0f};
 }
 
 bool TutorialDirectorComponent::IsContinueInputPressed() const {
@@ -247,7 +318,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         SetTutorialTimePaused(true);
         if (tutorialHud_) {
             tutorialHud_->SetVisible(true);
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                       L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了",
                                       L"CALIBRATION COMPLETE");
             tutorialHud_->TriggerStepClearFlash(L"CALIBRATION COMPLETE");
@@ -289,7 +360,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         SpawnTutorialEnemy({0.0f, 0.5f}, 55.0f);
 
         if (tutorialHud_) {
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 04 : 質量投擲",
                                       L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ",
                                       L"TARGET STATUS : 標的を撃破（0 / 1）");
         }
@@ -301,7 +372,7 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         SetTutorialTimePaused(true);
         if (tutorialHud_) {
             tutorialHud_->SetVisible(true);
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 04 : 質量投擲",
                                       L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能", L"TARGET DESTROYED");
             tutorialHud_->TriggerStepClearFlash(L"TARGET DESTROYED");
         }
@@ -330,9 +401,100 @@ void TutorialDirectorComponent::EnterStep(TutorialStep nextStep) {
         SpawnTutorialEnemy({6.5f, -0.5f}, 62.0f);
 
         if (tutorialHud_) {
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射",
                                       L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲",
                                       L"TARGET STATUS : V字編隊を撃破（残り 3 機）");
+        }
+        break;
+    }
+
+    case TutorialStep::Step4_BeamEvade: {
+        SetTutorialTimePaused(false);
+        hasFiredTutorialBeam_ = false;
+        hasPausedForBeamEvade_ = false;
+        hasEvadedTutorialBeam_ = false;
+        postEvadeTimer_ = 0.0f;
+
+        if (playerFollower_) {
+            playerFollower_->SetSpeedMultiplier(kStep4SpeedMultiplier_);
+        }
+        if (spotlight_) {
+            spotlight_->ClearFocus(0.20f);
+        }
+
+        // ビーム射線ロックまで自機の移動・攻撃入力を一時ロックし、発射直前の回避体験を確実に演出
+        if (railPlayerComp_) {
+            railPlayerComp_->SetInputEnabled(false);
+        }
+        if (gravityPlayer_) {
+            gravityPlayer_->SetPullEnabled(false);
+            gravityPlayer_->SetMarkEnabled(false);
+            gravityPlayer_->SetThrowEnabled(false);
+        }
+
+        // ボスをビーム演出専用モードで前方へ出現させる（自律弾幕・ドローン等は抑止）
+        if (auto boss = bossObj_.lock()) {
+            if (bossComp_) {
+                bossComp_->SetAIEnabled(false);
+                bossComp_->CleanupSubEntities();
+            }
+            if (bossBeam_) {
+                bossBeam_->ChangeState(nullptr);
+            }
+            boss->SetActive(true);
+        }
+
+        if (tutorialHud_) {
+            tutorialHud_->SetVisible(true);
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
+                                      L"WARNING // ボス高出力ビーム照射を検知 — 発射直前を待て",
+                                      L"EVASION STANDBY : 回避シークエンス待機中");
+        }
+        SoundHelper::Play(GameSE::FcsOnline, 0.80f, 0.90f);
+        break;
+    }
+
+    case TutorialStep::Step4_ShiftTip: {
+        // ビーム演出終了：ボスを退場させ、操作権限を完全復帰したうえで左上 SHIFT ゲージをハイライト解説
+        if (bossBeam_) {
+            bossBeam_->ChangeState(nullptr);
+        }
+        if (auto boss = bossObj_.lock()) {
+            boss->SetActive(false);
+        }
+        if (railPlayerComp_) {
+            railPlayerComp_->SetInputEnabled(true);
+        }
+        if (gravityPlayer_) {
+            gravityPlayer_->SetPullEnabled(true);
+            gravityPlayer_->SetMarkEnabled(true);
+            gravityPlayer_->SetThrowEnabled(true);
+        }
+
+        SetTutorialTimePaused(true);
+        if (tutorialHud_) {
+            tutorialHud_->SetVisible(true);
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
+                                      L"SHIFT CALIBRATION OK // 短時間無敵＆左上ゲージ回復で再発動可能",
+                                      L"EVASION COMPLETE");
+            tutorialHud_->TriggerStepClearFlash(L"EVASION COMPLETE");
+        }
+        SoundHelper::Play(GameSE::FcsOnline, 0.85f, 1.15f);
+
+        // 左上 SHIFT クールダウンゲージ領域（kShiftRowY = 55.0f）を角丸ハイライト
+        if (spotlight_) {
+            Irufemi::Vector2 rootPos = {45.0f, 32.0f};
+            if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                if (auto statusRoot = scene->FindGameObject("HUD_PlayerStatusRoot")) {
+                    if (auto t = statusRoot->GetTransform()) {
+                        const auto& p = t->GetPosition();
+                        rootPos = {p.x, p.y};
+                    }
+                }
+            }
+            spotlight_->SetOverlayColor({0.02f, 0.04f, 0.08f, 0.52f});
+            spotlight_->SetRingColor({0.25f, 0.95f, 1.00f, 1.00f});
+            spotlight_->FocusRoundedRectScreen({rootPos.x + 115.0f, rootPos.y + 55.0f}, {124.0f, 14.0f}, 7.0f, 0.18f);
         }
         break;
     }
@@ -570,7 +732,7 @@ void TutorialDirectorComponent::Update() {
         if (isTimePausedByTutorial_ && !hasClearedFirstDebrisFocus_) {
             if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
                 if (!hasShownContinuePrompt_ && tutorialHud_) {
-                    tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                    tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                               L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
                                               L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
                     tutorialHud_->SetPromptBlink(true);
@@ -631,7 +793,7 @@ void TutorialDirectorComponent::Update() {
                         isSpotlightFocusedOnDebris_ = true;
                         if (tutorialHud_) {
                             tutorialHud_->SetVisible(true);
-                            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                                       L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
                                                       L"浮遊質量を捕捉して回収せよ");
                         }
@@ -650,7 +812,7 @@ void TutorialDirectorComponent::Update() {
             for (int i = 0; i < kStep1TargetDebrisCount_; ++i) {
                 bars += (i < clamped) ? L"■ " : L"□ ";
             }
-            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+            tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                       L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ",
                                       L"PROGRESS  [ " + bars + L"]  " + std::to_wstring(clamped) + L" / " +
                                           std::to_wstring(kStep1TargetDebrisCount_));
@@ -666,7 +828,7 @@ void TutorialDirectorComponent::Update() {
         // 最小表示時間経過後、決定キーまたは [E / LT] が押されるまで表示を維持
         if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
             if (!hasShownContinuePrompt_ && tutorialHud_) {
-                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 03 : 重力捕捉",
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 01 / 04 : 重力捕捉",
                                           L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了",
                                           L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
                 tutorialHud_->SetPromptBlink(true);
@@ -698,7 +860,7 @@ void TutorialDirectorComponent::Update() {
         // 最小表示時間経過後、決定キーが押されるまで残骸ドロップ解説を維持
         if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
             if (!hasShownContinuePrompt_ && tutorialHud_) {
-                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 03 : 質量投擲",
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 02 / 04 : 質量投擲",
                                           L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能",
                                           L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
                 tutorialHud_->SetPromptBlink(true);
@@ -724,19 +886,112 @@ void TutorialDirectorComponent::Update() {
 
         if (tutorialHud_) {
             if (lockCount >= 2) {
-                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射",
                                           L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲",
                                           L"LOCKED: " + std::to_wstring(lockCount) + L"  /  残り " +
                                               std::to_wstring(alive) + L" 機");
             } else {
-                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射",
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射",
                                           L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲",
                                           L"TARGET STATUS : V字編隊を撃破（残り " + std::to_wstring(alive) + L" 機）");
             }
         }
 
         if (AreAllTutorialEnemiesDefeated()) {
-            EnterStep(TutorialStep::Completed);
+            EnterStep(TutorialStep::Step4_BeamEvade);
+        }
+        break;
+    }
+
+    case TutorialStep::Step4_BeamEvade: {
+        // ボス・ビームが存在しない例外シーン用フォールバック：操作解放し、シフト1回でクリア
+        if (bossObj_.expired() || !bossBeam_) {
+            if (railPlayerComp_) {
+                railPlayerComp_->SetInputEnabled(true);
+                if (railPlayerComp_->IsGravityShifting()) {
+                    EnterStep(TutorialStep::Step4_ShiftTip);
+                }
+            }
+            break;
+        }
+
+        // 1. ボス出現直後にビームチャージ＆AOE予兆を開始
+        if (!hasFiredTutorialBeam_) {
+            if (stepTimer_ >= kStep4BeamDelaySec_) {
+                Irufemi::Vector3 startPos = bossBeam_->GetCurrentMuzzlePosition();
+                Irufemi::Vector3 targetPos = startPos + Irufemi::Vector3{0.0f, 0.0f, -50.0f};
+                if (auto player = playerObj_.lock()) {
+                    if (auto pt = player->GetTransform()) {
+                        targetPos = pt->GetWorldPosition();
+                    }
+                }
+                bossBeam_->Fire(startPos, targetPos);
+                hasFiredTutorialBeam_ = true;
+            }
+            break;
+        }
+
+        // 2. ダメージ判定（発射）の直前（残り 0.10秒）のギリギリ瞬間に時間停止し、グラビティ・シフト回避を案内
+        const float chargeRemaining = bossBeam_->GetChargeTimeRemaining();
+        if (!hasPausedForBeamEvade_ && bossBeam_->IsAimLocked() && chargeRemaining >= 0.0f &&
+            chargeRemaining <= kStep4BeamPauseLeadSec_) {
+            hasPausedForBeamEvade_ = true;
+            SetTutorialTimePaused(true);
+            if (tutorialHud_) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
+                                          L"[移動 + Shift / Space / X] 重力スライドでビームを回避せよ！",
+                                          L">> PRESS [Shift / Space / X] ビームを回避して再開 <<");
+                tutorialHud_->SetPromptBlink(true);
+            }
+            SoundHelper::Play(GameSE::FcsOnline, 0.90f, 1.25f);
+            break;
+        }
+
+        // 3. 時間停止中：Shift / Space / X の1押しで即座に再開＋操作解放＋グラビティ・シフト発動
+        if (isTimePausedByTutorial_ && hasPausedForBeamEvade_ && !hasEvadedTutorialBeam_) {
+            if (pauseElapsedTimer_ >= kStep4EvadeMinPauseSec_ && IsShiftInputPressed()) {
+                const Irufemi::Vector3 evadeDir = ResolveEvadeShiftDirection();
+                SetTutorialTimePaused(false);
+                hasEvadedTutorialBeam_ = true;
+                postEvadeTimer_ = 0.0f;
+
+                if (tutorialHud_) {
+                    tutorialHud_->SetPromptBlink(false);
+                    tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
+                                              L"EVASION ACTIVE // 重力スライド回避発動！",
+                                              L"BEAM EVADED");
+                }
+                if (railPlayerComp_) {
+                    railPlayerComp_->SetInputEnabled(true);
+                    railPlayerComp_->ExecuteGravityShift(evadeDir);
+                }
+            }
+            break;
+        }
+
+        // 4. 回避後、極太ビーム照射が完了したら SHIFT ゲージ解説ステップへ
+        if (hasEvadedTutorialBeam_) {
+            postEvadeTimer_ += realDt;
+            if (!bossBeam_->IsActive() && postEvadeTimer_ >= kStep4PostEvadeWaitSec_) {
+                EnterStep(TutorialStep::Step4_ShiftTip);
+            }
+        }
+        break;
+    }
+
+    case TutorialStep::Step4_ShiftTip: {
+        if (pauseElapsedTimer_ >= kMinPromptDisplaySec_) {
+            if (!hasShownContinuePrompt_ && tutorialHud_) {
+                tutorialHud_->SetStepInfo(L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト",
+                                          L"SHIFT CALIBRATION OK // 短時間無敵＆左上ゲージ回復で再発動可能",
+                                          L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
+                tutorialHud_->SetPromptBlink(true);
+                hasShownContinuePrompt_ = true;
+            }
+            if (IsContinueInputPressed() || IsShiftInputPressed()) {
+                SoundHelper::Play(GameSE::MenuDecide, 0.75f, 1.1f);
+                EnterStep(TutorialStep::Completed);
+            }
         }
         break;
     }

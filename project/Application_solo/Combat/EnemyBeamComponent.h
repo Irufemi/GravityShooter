@@ -51,6 +51,20 @@ public:
     }
 
     /**
+     * @brief ビームが発射直前の射線ロックフェーズ中か
+     */
+    bool IsAimLocked() const {
+        return currentState_ && currentState_->IsAimLocked();
+    }
+
+    /**
+     * @brief チャージ完了（ビーム発射）までの残り時間（秒）を取得する（チャージ中以外は負値）
+     */
+    float GetChargeTimeRemaining() const {
+        return currentState_ ? currentState_->GetChargeTimeRemaining(*this) : -1.0f;
+    }
+
+    /**
      * @brief ビームステートを遷移させる
      * @param newState 新しいステートインスタンス（nullptrの場合はIDLE化）
      */
