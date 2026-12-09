@@ -5,7 +5,7 @@
 
 namespace Irufemi {
 
-void VoxelParticleManager::Initialize(::IrufemiEngine* engine) {
+void VoxelParticleManager::Initialize(IrufemiEngine* engine) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     engine_ = engine;
 }

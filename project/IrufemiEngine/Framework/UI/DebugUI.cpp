@@ -863,7 +863,6 @@ namespace {
 
 template <typename CombinedType>
 void DrawCombinedPropertyHelper(CombinedType* combined, PostProcessMode mode, Irufemi::ImGuiPropertyVisitor& visitor) {
-    using namespace Irufemi;
     switch (mode) {
 #define DRAW_COMBINED_PROPERTIES(ModeName, StructType, PassType, DefaultLayer, DisplayName)                            \
     case PostProcessMode::ModeName:                                                                                    \
@@ -885,7 +884,6 @@ void DrawCombinedPropertyHelper(CombinedType* combined, PostProcessMode mode, Ir
 }
 
 void DrawEffectProperties(PostProcessManager* ppm, PostProcessMode mode) {
-    using namespace Irufemi;
     Irufemi::ImGuiPropertyVisitor visitor;
     auto* combined = ppm->GetEffect<Irufemi::CombinedPostEffect>();
     auto* bloom = ppm->GetEffect<Irufemi::BloomEffect>();

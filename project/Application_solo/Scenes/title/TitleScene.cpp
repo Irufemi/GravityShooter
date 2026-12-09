@@ -13,7 +13,7 @@
 TitleScene::~TitleScene() {}
 
 // 初期化
-void TitleScene::Initialize(IrufemiEngine* engine) {
+void TitleScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // モーダル画面（HowToPlayScene, OptionsScene）およびタイトルメニューで使用される全英数字・記号を先行ウォームアップ

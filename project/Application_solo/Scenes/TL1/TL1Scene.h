@@ -8,7 +8,9 @@
 #include <wrl.h>
 #include "Scenes/TL1/MagicBrushClient.h"
 
+namespace Irufemi {
 class IrufemiEngine;
+}
 
 /**
  * @brief ツール開発・検証用の専用シーン
@@ -18,7 +20,7 @@ public: // メンバ関数
     TL1Scene() = default;
     ~TL1Scene() override;
 
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
     void Update() override;
     void Draw() override;
     void DrawStandaloneDebugWindows() override;

@@ -16,7 +16,7 @@
 #include "Core/Math/MathFunction.h"
 #include "Core/System/ThreadPool.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void CollisionManager::Initialize(Irufemi::DebugPrimitiveRenderer* debugRenderer) {
     debugPrimitiveRenderer_ = debugRenderer;
@@ -620,3 +620,5 @@ std::future<std::pair<bool, RaycastHit>> CollisionManager::RaycastAsync(ThreadPo
         return {result, hit};
     });
 }
+
+} // namespace Irufemi

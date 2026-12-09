@@ -10,7 +10,7 @@ std::string LegacyOopObjectsBenchmarkCase::GetName() const {
     return "Legacy_OOP_" + std::to_string(objectCount_);
 }
 
-void LegacyOopObjectsBenchmarkCase::Setup(::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
+void LegacyOopObjectsBenchmarkCase::Setup(Irufemi::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
     Teardown();
 
     const auto variations = BenchmarkDebrisLayout::LoadVariations();

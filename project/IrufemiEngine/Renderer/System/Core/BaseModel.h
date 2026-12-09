@@ -17,11 +17,9 @@
 #include <vector>
 #include <unordered_map>
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class Camera;
 struct ManagedModel;
 class Object3DResource;

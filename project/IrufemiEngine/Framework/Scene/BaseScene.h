@@ -11,12 +11,9 @@
 #include "Core/Math/Vector3.h"
 #include "Renderer/Camera/OrbitCameraController.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 class DebugCamera;
 class Camera;
 class CameraManager;

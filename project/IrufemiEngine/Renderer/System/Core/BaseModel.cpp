@@ -6,7 +6,7 @@
 
 namespace Irufemi {
 
-::IrufemiEngine* BaseModel::engine_ = nullptr;
+IrufemiEngine* BaseModel::engine_ = nullptr;
 
 BaseModel::~BaseModel() {
     if (transformCbIndex_ != static_cast<uint32_t>(-1)) {

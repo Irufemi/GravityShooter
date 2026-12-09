@@ -17,7 +17,7 @@
 #include <string>
 #include <wrl/client.h>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 PostProcessManager::PostProcessManager() : runner_(std::make_unique<PostProcessRunner>()) {}
 PostProcessManager::~PostProcessManager() = default;
@@ -675,3 +675,5 @@ const PostProcessManager::DualKawaseBlurParams& PostProcessManager::GetDualKawas
     static DualKawaseBlurParams dummy{};
     return dummy;
 }
+
+} // namespace Irufemi

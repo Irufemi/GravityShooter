@@ -4,14 +4,12 @@
 #include <string>
 #include <cstdint>
 
-// 前方宣言 (グローバル)
-class IrufemiEngine;
-
 namespace Irufemi {
 
 enum class DisplayMode { Windowed, Borderless };
 
 // 前方宣言
+class IrufemiEngine;
 class InputManager;
 
 /**

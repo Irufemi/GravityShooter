@@ -3,10 +3,9 @@
 #include <cstdint>
 #include <string>
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class BaseScene;
 
 /**
@@ -42,7 +41,7 @@ public:
      * @param[in] engine エンジン本体
      * @param[in] scene 所属する隔離ベンチマークシーン
      */
-    virtual void Setup(::IrufemiEngine* engine, BaseScene* scene) = 0;
+    virtual void Setup(IrufemiEngine* engine, BaseScene* scene) = 0;
 
     /**
      * @brief 毎フレームの更新処理を実行する

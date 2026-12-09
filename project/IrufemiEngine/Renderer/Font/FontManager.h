@@ -9,9 +9,9 @@
 #include "Core/System/TaskGroup.h"
 #include "Core/System/ResourceHandle.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
+
+class IrufemiEngine;
 
 /**
  * @struct GlyphInfo

@@ -62,7 +62,7 @@ GameApplication::~GameApplication() = default;
 
 void GameApplication::Run() {
     // エンジンのインスタンスを生成
-    auto engine = std::make_unique<IrufemiEngine>();
+    auto engine = std::make_unique<Irufemi::IrufemiEngine>();
 
 #ifdef EditorMode
     // エディタマネージャを拡張として事前登録（Initialize時に初期化される）

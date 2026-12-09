@@ -6,7 +6,7 @@
 PauseScene::~PauseScene() = default;
 
 // 初期化
-void PauseScene::Initialize(IrufemiEngine* engine) {
+void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 }
 

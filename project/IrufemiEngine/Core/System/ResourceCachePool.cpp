@@ -1,6 +1,6 @@
 #include "Core/System/ResourceCachePool.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 ResourceCachePool::ResourceCachePool(size_t maxMemoryBytes, size_t initialCapacity)
     : maxMemoryBytes_(maxMemoryBytes), currentMemoryUsage_(0), currentTimeCounter_(0) {
@@ -195,3 +195,5 @@ void ResourceCachePool::ClearAll(const ResourcePurgeCallback& purgeCallback) {
         }
     }
 }
+
+} // namespace Irufemi

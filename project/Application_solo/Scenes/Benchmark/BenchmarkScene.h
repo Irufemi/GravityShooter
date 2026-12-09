@@ -27,7 +27,7 @@ public:
      */
     static const Irufemi::BenchmarkConfig& GetConfiguredRun();
 
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
     void Update() override;
     void Draw() override;
     void Finalize() override;

@@ -7,7 +7,9 @@
 #include <memory>
 #include <vector>
 
+namespace Irufemi {
 class IrufemiEngine;
+}
 
 /**
  * @class HowToPlayScene
@@ -24,7 +26,7 @@ public: // メンバ関数(システム)
      * @brief 初期化処理
      * @param engine IrufemiEngineのポインタ
      */
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
 
     /**
      * @brief 毎フレーム更新処理

@@ -16,11 +16,9 @@
 #include "Renderer/System/Core/LineResource.h"
 #include "Renderer/Pipeline/PSOManager.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class Camera;
 class DrawManager;
 class DescriptorPool;
@@ -144,7 +142,7 @@ public:
      * @brief IrufemiEngine インスタンスを設定する
      * @param[in] engine エンジンポインタ
      */
-    static void SetEngine(::IrufemiEngine* engine) {
+    static void SetEngine(IrufemiEngine* engine) {
         engine_ = engine;
     }
 
@@ -180,7 +178,7 @@ private:
     static DirectXCommon* dx_;
     static DrawManager* drawManager_;
     static DescriptorPool* srvAllocator_;
-    static ::IrufemiEngine* engine_;
+    static IrufemiEngine* engine_;
 
     std::unique_ptr<LineResource> baseLineResource_ = nullptr;
 

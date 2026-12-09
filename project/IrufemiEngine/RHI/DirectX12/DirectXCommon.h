@@ -21,11 +21,9 @@
 #include "Core/Math/Vector4.h"
 #include "RHI/DirectX12/DXRootSignatureManager.h"
 
-// 前方宣言 (グローバル)
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class Log;
 class GpuProfiler;
 class DXCommandManager;

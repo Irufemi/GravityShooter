@@ -4,10 +4,9 @@
 #include <vector>
 #include <functional>
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class TelemetrySender;
 
 /**
@@ -22,7 +21,7 @@ public:
      * @brief エンジンの各システムから送るプロファイル項目をバインド（登録）する
      * @param engine IrufemiEngine本体のポインタ
      */
-    void Initialize(::IrufemiEngine* engine);
+    void Initialize(IrufemiEngine* engine);
 
     /**
      * @brief 登録されたすべてのラムダ式を評価し、TelemetrySenderに一括送信する

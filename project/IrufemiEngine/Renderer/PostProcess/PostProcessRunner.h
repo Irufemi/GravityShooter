@@ -18,7 +18,6 @@ class LightShaftsEffect;
 class SeparableBlurEffect;
 class KawaseBlurEffect;
 class CombinedPostEffect;
-} // namespace Irufemi
 
 /**
  * @class PostProcessRunner
@@ -108,3 +107,5 @@ private:
     std::unique_ptr<Irufemi::KawaseBlurEffect> kawaseBlurEffect_;
     std::unique_ptr<Irufemi::CombinedPostEffect> combinedEffect_;
 };
+
+} // namespace Irufemi

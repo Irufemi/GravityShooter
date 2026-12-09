@@ -13,7 +13,6 @@
 
 namespace Irufemi {
 class DirectXCommon;
-}
 
 /**
  * @class FluidSimulation2D
@@ -238,3 +237,5 @@ private: // メンバ変数
     std::vector<InjectionRequest> injectionQueue_;
     bool needsReset_ = true; //!< 起動直後にGPU上の未初期化VRAMゴミデータを確実にゼロクリアするフラグ
 };
+
+} // namespace Irufemi

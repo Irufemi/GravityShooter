@@ -11,7 +11,7 @@ std::string LegacyCpuCullingBatchBenchmarkCase::GetName() const {
     return "Legacy_CPU_Culling_" + std::to_string(objectCount_);
 }
 
-void LegacyCpuCullingBatchBenchmarkCase::Setup(::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
+void LegacyCpuCullingBatchBenchmarkCase::Setup(Irufemi::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
     Teardown();
 
     const auto variations = BenchmarkDebrisLayout::LoadVariations();

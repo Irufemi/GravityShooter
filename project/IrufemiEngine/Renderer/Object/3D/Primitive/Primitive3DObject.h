@@ -9,10 +9,9 @@
 #include "Core/Type/PrimitiveType.h"
 #include "Renderer/System/Data/RenderData.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class DebugUI;
 class TextureManager;
 class DrawManager;
@@ -340,7 +339,7 @@ public:
      * @brief インスタンス固有の IrufemiEngine を設定する。
      * @param[in] engine 設定する IrufemiEngine のポインタ
      */
-    void SetEngineInstance(::IrufemiEngine* engine) {
+    void SetEngineInstance(IrufemiEngine* engine) {
         instEngine_ = engine;
     }
 
@@ -364,7 +363,7 @@ public:
      * @brief 使用する IrufemiEngine を取得する（インスタンスメンバ優先）。
      * @return IrufemiEngine のポインタ
      */
-    ::IrufemiEngine* GetEngineInstance() const {
+    IrufemiEngine* GetEngineInstance() const {
         return instEngine_ ? instEngine_ : engine_;
     }
 
@@ -401,7 +400,7 @@ public:
      * @brief Engine を設定する。
      * @param[in] engine 設定する Engine の値
      */
-    static void SetEngine(::IrufemiEngine* engine) {
+    static void SetEngine(IrufemiEngine* engine) {
         engine_ = engine;
     }
 
@@ -418,13 +417,13 @@ private:
     // インスタンスポインタ（優先）
     Irufemi::TextureManager* instTextureManager_ = nullptr;
     Irufemi::DrawManager* instDrawManager_ = nullptr;
-    ::IrufemiEngine* instEngine_ = nullptr;
+    IrufemiEngine* instEngine_ = nullptr;
 
     // 静的ポインタ（既存の設計パターンを継承）
     static Irufemi::TextureManager* textureManager_;
     static Irufemi::DrawManager* drawManager_;
     static DebugUI* ui_;
-    static ::IrufemiEngine* engine_;
+    static IrufemiEngine* engine_;
 };
 
 } // namespace Irufemi

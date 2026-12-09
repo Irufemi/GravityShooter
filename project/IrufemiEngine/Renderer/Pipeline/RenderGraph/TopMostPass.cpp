@@ -7,7 +7,7 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void TopMostPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     if (rc.outputResource) {
@@ -90,3 +90,5 @@ void TopMostPass::Execute(const Irufemi::RenderContext& rc) {
     DrawWithPSO(
         drawManager->GetTopMostTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, "TextForBackBuffer");
 }
+
+} // namespace Irufemi

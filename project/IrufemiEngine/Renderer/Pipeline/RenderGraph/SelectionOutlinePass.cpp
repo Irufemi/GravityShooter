@@ -9,7 +9,7 @@
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void SelectionOutlinePass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     if (!rc.isEditorMode) {
@@ -119,3 +119,5 @@ void SelectionOutlinePass::Execute(const Irufemi::RenderContext& rc) {
         cmdList->DrawInstanced(3, 1, 0, 0);
     }
 }
+
+} // namespace Irufemi

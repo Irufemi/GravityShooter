@@ -32,7 +32,7 @@ public:
         return objectCount_;
     }
 
-    void Setup(::IrufemiEngine* engine, Irufemi::BaseScene* scene) override;
+    void Setup(Irufemi::IrufemiEngine* engine, Irufemi::BaseScene* scene) override;
     void Update(float deltaTime) override;
     void Draw() override;
     void Teardown() override;
@@ -41,7 +41,7 @@ public:
 private:
     bool enableHeavyPostProcess_ = true;
     uint32_t objectCount_ = 1000;
-    ::IrufemiEngine* engine_ = nullptr;
+    Irufemi::IrufemiEngine* engine_ = nullptr;
     std::unique_ptr<GpuDrivenVirtualEntityBenchmarkCase> sceneContent_;
     std::vector<Irufemi::ScopedEffectHandle> effectHandles_;
 };

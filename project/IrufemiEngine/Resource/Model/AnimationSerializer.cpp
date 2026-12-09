@@ -4,7 +4,7 @@
 #include "Core/Utility/Log.h"
 #include <vector>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 namespace {
 template <typename T> void WritePOD(std::ofstream& ofs, const T& value) {
@@ -157,3 +157,5 @@ bool AnimationSerializer::ReadHeader(const std::string& filepath, Header& outHea
 
     return true;
 }
+
+} // namespace Irufemi

@@ -18,13 +18,11 @@
 #include "Core/System/ResourceHandle.h"
 #include "Renderer/Data/Material.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 #include "RHI/DirectX12/DirectXCommon.h"
 
 namespace Irufemi {
 
+class IrufemiEngine;
 class DrawManager;
 class TextureManager;
 class RenderGraphBuilder;
@@ -646,14 +644,14 @@ public:
      * @brief Engine を設定する。
      * @param[in] engine 設定する Engine の値
      */
-    static void SetEngine(::IrufemiEngine* engine) {
+    static void SetEngine(IrufemiEngine* engine) {
         engine_ = engine;
     }
     /**
      * @brief Engine を取得する。
      * @return 取得された Engine
      */
-    static ::IrufemiEngine* GetEngine() {
+    static IrufemiEngine* GetEngine() {
         return engine_;
     }
 
@@ -709,7 +707,7 @@ private:
     static DirectXCommon* dxCommon_;
     static DrawManager* drawManager_;
     static TextureManager* textureManager_;
-    static ::IrufemiEngine* engine_;
+    static IrufemiEngine* engine_;
 
     static const uint32_t kMaxParticles = 32768;
 

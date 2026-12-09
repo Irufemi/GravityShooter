@@ -9,7 +9,7 @@
 #include <string>
 #include "Core/Utility/StringUtility.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void RenderGraph::AddPass(std::unique_ptr<IRenderPass> pass) {
     if (pass) {
@@ -391,3 +391,5 @@ void RenderGraph::DebugUI() {
     }
 }
 #endif
+
+} // namespace Irufemi

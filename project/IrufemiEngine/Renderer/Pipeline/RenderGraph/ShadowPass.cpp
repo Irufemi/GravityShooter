@@ -5,7 +5,7 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void ShadowPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     if (rc.drawManager) {
@@ -60,3 +60,5 @@ void ShadowPass::Execute(const Irufemi::RenderContext& rc) {
 
     drawManager->EndShadowPass();
 }
+
+} // namespace Irufemi

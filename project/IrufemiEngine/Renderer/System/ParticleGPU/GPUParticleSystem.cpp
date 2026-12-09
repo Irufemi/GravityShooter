@@ -33,7 +33,7 @@ namespace Irufemi {
 DirectXCommon* GPUParticleSystem::dxCommon_ = nullptr;
 DrawManager* GPUParticleSystem::drawManager_ = nullptr;
 TextureManager* GPUParticleSystem::textureManager_ = nullptr;
-::IrufemiEngine* GPUParticleSystem::engine_ = nullptr;
+IrufemiEngine* GPUParticleSystem::engine_ = nullptr;
 
 GPUParticleSystem::GPUParticleSystem() {
     emittersData_.emplace_back();

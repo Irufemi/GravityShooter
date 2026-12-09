@@ -6,12 +6,9 @@
 #include <vector>
 #include "Core/Utility/JsonUtility.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 class GameObject;
 
 /// <summary>

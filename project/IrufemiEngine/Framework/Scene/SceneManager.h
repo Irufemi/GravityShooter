@@ -12,11 +12,9 @@
 #include "Core/Math/Vector4.h"
 #include "Framework/Scene/SceneTransition.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 class IScene;
 
 /**

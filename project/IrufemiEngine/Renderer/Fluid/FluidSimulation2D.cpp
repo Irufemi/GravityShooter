@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <functional>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 namespace {
 // ユーティリティ: UAVテクスチャの作成
@@ -671,3 +671,5 @@ void FluidSimulation2D::DispatchCompute() {
         velocityPingPong_ = writeVel;
     }
 }
+
+} // namespace Irufemi

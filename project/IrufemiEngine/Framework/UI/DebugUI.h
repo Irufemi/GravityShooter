@@ -9,12 +9,9 @@
 #include "Core/Type/BlendMode.h"
 #include "Renderer/Pipeline/PSOManager.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 class SceneManager;
 class Object3DResource;
 class Object2DResource;

@@ -6,7 +6,6 @@
 
 namespace Irufemi {
 class DirectXCommon;
-}
 
 /**
  * @struct TransientMemoryStats
@@ -121,3 +120,5 @@ private:
     };
     std::vector<CachedResource> resourcePool_;
 };
+
+} // namespace Irufemi

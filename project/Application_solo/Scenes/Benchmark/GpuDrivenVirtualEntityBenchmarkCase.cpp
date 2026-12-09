@@ -12,7 +12,7 @@ std::string GpuDrivenVirtualEntityBenchmarkCase::GetName() const {
     return "Optimized_GPU_Driven_" + std::to_string(objectCount_);
 }
 
-void GpuDrivenVirtualEntityBenchmarkCase::Setup(::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
+void GpuDrivenVirtualEntityBenchmarkCase::Setup(Irufemi::IrufemiEngine* /*engine*/, Irufemi::BaseScene* scene) {
     Teardown();
 
     const auto variations = BenchmarkDebrisLayout::LoadVariations();

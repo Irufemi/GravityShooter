@@ -5,7 +5,7 @@
 #include "Core/Utility/Log.h"
 #include <vector>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 namespace {
 template <typename T> void WritePOD(std::ofstream& ofs, const T& value) {
@@ -354,3 +354,5 @@ bool ModelSerializer::ReadHeader(const std::string& filepath, Header& outHeader)
 
     return true;
 }
+
+} // namespace Irufemi

@@ -1,9 +1,9 @@
 #pragma once
 #include <memory>
 
-class IrufemiEngine;
-
 namespace Irufemi {
+
+class IrufemiEngine;
 
 /**
  * @class ILoadingScreen

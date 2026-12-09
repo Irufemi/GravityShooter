@@ -6,7 +6,7 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void PostUIPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     if (rc.isEditorMode) {
@@ -78,3 +78,5 @@ void PostUIPass::Execute(const Irufemi::RenderContext& rc) {
         }
     }
 }
+
+} // namespace Irufemi

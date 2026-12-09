@@ -9,10 +9,9 @@
 
 #include "Renderer/Pipeline/RenderGraph/LambdaRenderPass.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class DrawManager;
 class DirectXCommon;
 class RenderTexture;

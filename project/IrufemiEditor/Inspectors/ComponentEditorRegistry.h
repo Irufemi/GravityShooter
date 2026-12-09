@@ -6,9 +6,9 @@
 #include <memory>
 
 namespace Irufemi {
+class IrufemiEngine;
 class Component;
 }
-class IrufemiEngine;
 class IComponentEditor;
 class EditorActionManager;
 struct SceneViewGUIContext;
@@ -39,13 +39,13 @@ public:
      * @param[in] component 描画対象のコンポーネント
      * @param[in] engine エンジンインスタンス
      */
-    void DrawComponentGizmos(Irufemi::Component* component, IrufemiEngine* engine);
+    void DrawComponentGizmos(Irufemi::Component* component, Irufemi::IrufemiEngine* engine);
 
     /**
      * @brief 適切なエディタを探してコンポーネント固有のSceneView上オーバーレイ・ハンドル操作を実行する
      * @return 入力を消費した場合 true
      */
-    bool DrawComponentSceneViewGUI(Irufemi::Component* component, IrufemiEngine* engine,
+    bool DrawComponentSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine,
                                    EditorActionManager* actionManager, const SceneViewGUIContext& ctx);
 
     template <typename TComponent, typename TEditor> void RegisterEditor() {

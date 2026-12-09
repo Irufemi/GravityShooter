@@ -7,8 +7,8 @@
 #include "Core/Math/Vector2.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
-class IrufemiEngine;
 namespace Irufemi {
+class IrufemiEngine;
 class Sprite;
 class Primitive2DObject;
 class Camera;
@@ -26,13 +26,13 @@ public:
     LoadingScreen();
     ~LoadingScreen();
 
-    void Initialize(IrufemiEngine* engine);
+    void Initialize(Irufemi::IrufemiEngine* engine);
     void Finalize();
     void Update(float deltaTime);
-    void Draw(IrufemiEngine* engine);
+    void Draw(Irufemi::IrufemiEngine* engine);
 
     // ILoadingScreen の実装
-    void OnDrawLoadingScreen(IrufemiEngine* engine, float deltaTime) override;
+    void OnDrawLoadingScreen(Irufemi::IrufemiEngine* engine, float deltaTime) override;
 
     void SetFadeAlpha(float alpha) override {
         masterAlpha_ = alpha;

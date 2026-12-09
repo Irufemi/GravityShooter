@@ -7,7 +7,7 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void MainOpaquePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc) {
     auto* drawManager = rc.drawManager;
@@ -156,3 +156,5 @@ void MainOpaquePass::Execute(const RenderContext& rc) {
         drawManager->GetModelBatchQueue(), [&]() { engine->ApplyPSO("Batch"); },
         [&](const auto& p) { drawManager->DrawModelBatch(p); });
 }
+
+} // namespace Irufemi

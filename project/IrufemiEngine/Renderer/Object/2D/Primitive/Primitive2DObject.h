@@ -12,11 +12,9 @@
 #include "Core/Math/Vector3.h"
 #include "Renderer/Data/UILayer.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class DebugUI;
 class TextureManager;
 class DrawManager;
@@ -272,7 +270,7 @@ public:
      * @brief Engine を設定する。
      * @param[in] engine 設定する Engine の値
      */
-    static void SetEngine(::IrufemiEngine* engine) {
+    static void SetEngine(IrufemiEngine* engine) {
         engine_ = engine;
     }
 
@@ -325,7 +323,7 @@ private:
     static TextureManager* textureManager_;
     static DrawManager* drawManager_;
     static DebugUI* ui_;
-    static ::IrufemiEngine* engine_;
+    static IrufemiEngine* engine_;
 };
 
 } // namespace Irufemi

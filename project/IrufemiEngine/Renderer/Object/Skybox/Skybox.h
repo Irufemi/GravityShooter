@@ -18,13 +18,11 @@
 #include "RHI/DirectX12/DeferredResource.h"
 #include "Core/System/ResourceHandle.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 #include "Renderer/System/Core/IRenderable.h"
 
 namespace Irufemi {
 
+class IrufemiEngine;
 class Camera;
 
 /**

@@ -18,10 +18,9 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/ConstantBuffer.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class Camera;
 
 // HLSL側のVoxelParticle構造体と一致させる

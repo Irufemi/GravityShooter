@@ -3,7 +3,6 @@
 #include "Core/Math/MathFunction.h"
 #include <iostream>
 #include "Renderer/DrawManager.h"
-using namespace Irufemi::RenderPackets;
 
 #include <Windows.h>
 #include <cassert>
@@ -53,7 +52,8 @@ using namespace Irufemi::RenderPackets;
 #include "RHI/DirectX12/ShadowMap.h"
 #include "Resource/Texture/TextureManager.h"
 
-using namespace Irufemi;
+namespace Irufemi {
+using namespace RenderPackets;
 
 namespace {
 // cpp内限定のヌルCBV
@@ -1800,3 +1800,5 @@ D3D12_GPU_VIRTUAL_ADDRESS DrawManager::UpdateAndGetFadeConstantBuffer(const Iruf
     }
     return fr.fadeConstantResource ? fr.fadeConstantResource->GetGPUVirtualAddress() : 0;
 }
+
+} // namespace Irufemi

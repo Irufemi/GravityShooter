@@ -8,7 +8,7 @@
 TitleScene::~TitleScene() {}
 
 // 初期化
-void TitleScene::Initialize(IrufemiEngine* engine) {
+void TitleScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // JSONからのロードは SceneManager が自動で行うため、ここでは手動で呼ばない

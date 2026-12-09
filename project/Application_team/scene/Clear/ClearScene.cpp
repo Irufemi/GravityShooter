@@ -6,7 +6,7 @@
 ClearScene::~ClearScene() = default;
 
 // 初期化
-void ClearScene::Initialize(IrufemiEngine* engine) {
+void ClearScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 }
 

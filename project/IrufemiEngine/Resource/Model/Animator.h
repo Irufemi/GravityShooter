@@ -8,10 +8,9 @@
 #include "Resource/Model/Data/SkeletonPose.h"
 #include "Resource/Model/Data/BoneMask.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 struct SkeletonData;
 
 /**
@@ -27,7 +26,7 @@ public:
     /**
      * @brief Initialize を実行する。
      */
-    void Initialize(::IrufemiEngine* engine);
+    void Initialize(IrufemiEngine* engine);
 
     /// @brief アニメーションをロードして再生する
     void Play(const std::string& filename, bool loop = true, float fadeDuration = 0.0f);
@@ -157,7 +156,7 @@ public:
     }
 
 private:
-    ::IrufemiEngine* engine_ = nullptr;
+    IrufemiEngine* engine_ = nullptr;
 
     // 現在のアニメーション
     std::shared_ptr<Animation> currentAnimation_;

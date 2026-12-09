@@ -1,8 +1,8 @@
 #pragma once
 
-class IrufemiEngine;
-
 namespace Irufemi {
+
+class IrufemiEngine;
 
 /**
  * @class IEngineExtension

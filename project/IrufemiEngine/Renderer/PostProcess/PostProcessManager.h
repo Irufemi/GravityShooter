@@ -16,10 +16,9 @@
 #include <vector>
 #include <wrl/client.h>
 
+namespace Irufemi {
 class IrufemiEngine;
 class PostProcessRunner;
-
-namespace Irufemi {
 class RenderGraph;
 class DirectXCommon;
 class RenderTexture;
@@ -29,7 +28,6 @@ class SeparableBlurEffect;
 class KawaseBlurEffect;
 class CombinedPostEffect;
 class ScopedEffectHandle;
-} // namespace Irufemi
 
 /**
  * @enum PostProcessMode
@@ -591,3 +589,5 @@ private:
 
     std::unique_ptr<PostProcessRunner> runner_;
 };
+
+} // namespace Irufemi

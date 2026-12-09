@@ -8,7 +8,7 @@
 #include <iostream>
 #include <cassert>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 DirectXCommon* Texture::dxCommon_ = nullptr;
 uint32_t Texture::index_ = 0;
@@ -207,3 +207,5 @@ void Texture::InitializeFromExternalResource(const std::string& name, Microsoft:
 
     status_.store(LoadingStatus::Loaded);
 }
+
+} // namespace Irufemi

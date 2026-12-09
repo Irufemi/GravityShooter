@@ -256,8 +256,10 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
                             baseVignetteRadius_ = vp.radius;
                             baseVignetteSoftness_ = vp.softness;
                             hasCachedBaseVignette_ = true;
-                            if (!ppm->HasActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI)) {
-                                ppm->AddActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+                            if (!ppm->HasActiveMode(Irufemi::PostProcessMode::Vignette,
+                                                    Irufemi::PostProcessManager::Layer::PreUI)) {
+                                ppm->AddActiveMode(Irufemi::PostProcessMode::Vignette,
+                                                   Irufemi::PostProcessManager::Layer::PreUI);
                                 didEnableVignetteMode_ = true;
                             }
                         }
@@ -397,7 +399,7 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
     const Irufemi::Vector3 viewPos = Irufemi::Math::Transform(shiftRiftWorldPos_, viewMat);
     const float depth = viewPos.z;
 
-    PostProcessManager::CustomEffectParams cParams{};
+    Irufemi::PostProcessManager::CustomEffectParams cParams{};
     if (depth <= 0.15f) {
         cParams.param1 = 0.0f;
         cParams.param3 = 0.001f;
@@ -459,7 +461,7 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
                 vp.radius = baseVignetteRadius_;
                 vp.softness = baseVignetteSoftness_;
                 if (didEnableVignetteMode_) {
-                    ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                    ppm->RemoveActiveMode(Irufemi::PostProcessMode::Vignette);
                 }
             }
         }
@@ -512,7 +514,7 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
             if (didEnableVignetteMode_) {
                 if (auto engine = GetEngine()) {
                     if (auto ppm = engine->GetPostProcessManager()) {
-                        ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                        ppm->RemoveActiveMode(Irufemi::PostProcessMode::Vignette);
                     }
                 }
                 didEnableVignetteMode_ = false;
@@ -542,7 +544,7 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
                     vp.radius = baseVignetteRadius_;
                     vp.softness = baseVignetteSoftness_;
                     if (didEnableVignetteMode_) {
-                        ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                        ppm->RemoveActiveMode(Irufemi::PostProcessMode::Vignette);
                         didEnableVignetteMode_ = false;
                     }
                     hasCachedBaseVignette_ = false;

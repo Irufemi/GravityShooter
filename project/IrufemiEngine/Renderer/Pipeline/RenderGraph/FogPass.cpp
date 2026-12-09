@@ -8,7 +8,7 @@
 #include "Renderer/Data/RenderContext.h"
 #include "Renderer/Data/FogParams.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void FogPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     auto* drawManager = rc.drawManager;
@@ -108,3 +108,5 @@ void FogPass::Execute(const Irufemi::RenderContext& rc) {
                                         D3D12_RESOURCE_STATE_DEPTH_WRITE);
     }
 }
+
+} // namespace Irufemi

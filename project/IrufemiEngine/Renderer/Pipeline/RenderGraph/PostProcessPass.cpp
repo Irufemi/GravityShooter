@@ -9,7 +9,7 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void PostProcessPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     auto* drawManager = rc.drawManager;
@@ -106,3 +106,5 @@ void PostProcessPass::Execute(const Irufemi::RenderContext& rc) {
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = engine->GetMainRenderTexture()->GetRtvHandle();
     ppMgr->Draw(cmdList, ppSrcTex, rtvHandle, PostProcessManager::Layer::PreUI, false);
 }
+
+} // namespace Irufemi

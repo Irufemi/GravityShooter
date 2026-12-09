@@ -26,6 +26,8 @@ namespace Irufemi::Collision {
 struct CollisionResult;
 }
 
+namespace Irufemi {
+
 struct RaycastHit {
     bool isHit = false;
     Irufemi::GameObject* hitObject = nullptr;
@@ -34,12 +36,10 @@ struct RaycastHit {
     float distance = 0.0f;
 };
 
-namespace Irufemi {
 class ThreadPool;
 class DebugPrimitiveRenderer;
 class Line3DBatch;
 enum class DebugCategory : uint32_t;
-} // namespace Irufemi
 
 /**
  * @class CollisionManager
@@ -226,3 +226,5 @@ private:
     void ResolveKinematicCollision(Irufemi::ColliderComponent* colA, Irufemi::ColliderComponent* colB,
                                    const Irufemi::Collision::CollisionResult& result);
 };
+
+} // namespace Irufemi

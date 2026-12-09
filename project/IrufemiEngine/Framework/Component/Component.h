@@ -10,12 +10,9 @@
 #include "Core/Math/Vector4.h"
 #include "Core/Utility/JsonUtility.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 class GameObject;
 class BaseScene;
 struct Ray;

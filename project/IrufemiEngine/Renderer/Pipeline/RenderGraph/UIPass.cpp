@@ -5,7 +5,7 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void UIPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     if (rc.isEditorMode) {
@@ -112,3 +112,5 @@ void UIPass::Execute(const Irufemi::RenderContext& rc) {
         func();
     }
 }
+
+} // namespace Irufemi

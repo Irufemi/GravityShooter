@@ -21,12 +21,9 @@
 #include "Renderer/Object/Particle/ParticleObject.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
-using ::IrufemiEngine;
+class IrufemiEngine;
 
 /**
  * @class DebugScene

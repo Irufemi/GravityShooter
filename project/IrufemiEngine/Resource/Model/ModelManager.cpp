@@ -26,7 +26,7 @@
 #include <limits>
 #include <unordered_set>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 //======================
 // キャッシュ系(インスタンス)
@@ -1092,3 +1092,5 @@ std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::strin
 
     return vModel;
 }
+
+} // namespace Irufemi

@@ -39,7 +39,7 @@ PauseScene::~PauseScene() {
     Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_);
 }
 
-void PauseScene::Initialize(IrufemiEngine* engine) {
+void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // テキストキャッシュを事前生成
@@ -481,14 +481,14 @@ void PauseScene::ApplyPausePostProcess() {
     }
 
     // 1. カワセブラー (PreUIレイヤー: UIの背後の3Dワールドのみを美しくボカす)
-    ppm->AddActiveMode(PostProcessMode::DualKawaseBlur, PostProcessManager::Layer::PreUI);
+    ppm->AddActiveMode(Irufemi::PostProcessMode::DualKawaseBlur, Irufemi::PostProcessManager::Layer::PreUI);
     auto& kawase = ppm->GetDualKawaseBlurParams();
     kawase.blurRadius = 1.35f;
     kawase.intensity = 1.0f;
     kawase.iterationCount = 3;
 
     // 2. ビネット (PreUIレイヤー: 下位シーンの既存ビネット状態を退避し、非破壊にオーバーライド)
-    prevVignetteActive_ = ppm->HasActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+    prevVignetteActive_ = ppm->HasActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
     {
         const auto& currentVig = ppm->GetVignetteParams();
         prevVignetteColor_ = currentVig.color;
@@ -496,7 +496,7 @@ void PauseScene::ApplyPausePostProcess() {
         prevVignetteSoftness_ = currentVig.softness;
     }
     if (!prevVignetteActive_) {
-        ppm->AddActiveMode(PostProcessMode::Vignette, PostProcessManager::Layer::PreUI);
+        ppm->AddActiveMode(Irufemi::PostProcessMode::Vignette, Irufemi::PostProcessManager::Layer::PreUI);
     }
     auto& vig = ppm->GetVignetteParams();
     vig.radius = 0.85f;
@@ -512,13 +512,13 @@ void PauseScene::RemovePausePostProcess() {
     }
     if (engine_) {
         if (auto ppm = engine_->GetPostProcessManager()) {
-            ppm->RemoveActiveMode(PostProcessMode::DualKawaseBlur);
+            ppm->RemoveActiveMode(Irufemi::PostProcessMode::DualKawaseBlur);
             auto& vig = ppm->GetVignetteParams();
             vig.color = prevVignetteColor_;
             vig.radius = prevVignetteRadius_;
             vig.softness = prevVignetteSoftness_;
             if (!prevVignetteActive_) {
-                ppm->RemoveActiveMode(PostProcessMode::Vignette);
+                ppm->RemoveActiveMode(Irufemi::PostProcessMode::Vignette);
             }
         }
     }

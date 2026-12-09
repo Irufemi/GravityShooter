@@ -22,7 +22,7 @@ const Irufemi::BenchmarkConfig& BenchmarkScene::GetConfiguredRun() {
     return nextConfig_;
 }
 
-void BenchmarkScene::Initialize(IrufemiEngine* engine) {
+void BenchmarkScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     SetupFixedCameraAndLighting();

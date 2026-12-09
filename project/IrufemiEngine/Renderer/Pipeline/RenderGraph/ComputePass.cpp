@@ -2,7 +2,7 @@
 #include "Renderer/DrawManager.h"
 #include "Renderer/Data/RenderContext.h"
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void ComputePass::Setup(RenderGraphBuilder& builder, const RenderContext& rc) {
     if (rc.drawManager) {
@@ -18,3 +18,5 @@ void ComputePass::Execute(const RenderContext& rc) {
         rc.drawManager->ExecuteComputePasses();
     }
 }
+
+} // namespace Irufemi

@@ -26,7 +26,7 @@
 
 namespace Irufemi {
 
-::IrufemiEngine* VoxelParticleSystem::engine_ = nullptr;
+IrufemiEngine* VoxelParticleSystem::engine_ = nullptr;
 
 VoxelParticleSystem::~VoxelParticleSystem() {
     // 実行中の非同期ボクセル化タスクが ModelManager 等へアクセスし続けるのを防ぐため確実に完了待機

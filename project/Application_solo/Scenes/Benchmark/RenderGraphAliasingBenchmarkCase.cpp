@@ -14,7 +14,7 @@ std::string RenderGraphAliasingBenchmarkCase::GetNotes() const {
                                    : "Pre-UI PostProcess OFF (Dynamic Pass Culling Verification)";
 }
 
-void RenderGraphAliasingBenchmarkCase::Setup(::IrufemiEngine* engine, Irufemi::BaseScene* scene) {
+void RenderGraphAliasingBenchmarkCase::Setup(Irufemi::IrufemiEngine* engine, Irufemi::BaseScene* scene) {
     Teardown();
     engine_ = engine;
 
@@ -23,17 +23,17 @@ void RenderGraphAliasingBenchmarkCase::Setup(::IrufemiEngine* engine, Irufemi::B
 
     if (engine_) {
         if (auto* ppMgr = engine_->GetPostProcessManager()) {
-            ppMgr->ClearActiveModes(PostProcessManager::Layer::PreUI);
+            ppMgr->ClearActiveModes(Irufemi::PostProcessManager::Layer::PreUI);
             if (enableHeavyPostProcess_) {
                 // 本編の重力演出構成を RAII ハンドルで安全に有効化
-                effectHandles_.push_back(ppMgr->ActivateScoped(PostProcessManager::Mode::GravityDistortion,
-                                                               PostProcessManager::Layer::PreUI, 10));
+                effectHandles_.push_back(ppMgr->ActivateScoped(Irufemi::PostProcessManager::Mode::GravityDistortion,
+                                                               Irufemi::PostProcessManager::Layer::PreUI, 10));
                 effectHandles_.push_back(
-                    ppMgr->ActivateScoped(PostProcessManager::Mode::Bloom, PostProcessManager::Layer::PreUI, 20));
-                effectHandles_.push_back(ppMgr->ActivateScoped(PostProcessManager::Mode::DepthOfField,
-                                                               PostProcessManager::Layer::PreUI, 30));
+                    ppMgr->ActivateScoped(Irufemi::PostProcessManager::Mode::Bloom, Irufemi::PostProcessManager::Layer::PreUI, 20));
+                effectHandles_.push_back(ppMgr->ActivateScoped(Irufemi::PostProcessManager::Mode::DepthOfField,
+                                                               Irufemi::PostProcessManager::Layer::PreUI, 30));
                 effectHandles_.push_back(
-                    ppMgr->ActivateScoped(PostProcessManager::Mode::ToneMapping, PostProcessManager::Layer::PreUI, 40));
+                    ppMgr->ActivateScoped(Irufemi::PostProcessManager::Mode::ToneMapping, Irufemi::PostProcessManager::Layer::PreUI, 40));
             }
             ppMgr->CommitPendingModes();
         }

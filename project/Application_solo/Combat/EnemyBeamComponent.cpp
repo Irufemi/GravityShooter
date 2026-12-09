@@ -222,7 +222,7 @@ void EnemyBeamComponent::CheckBeamCollision() {
                 ray.diff = playerPos - a;
                 float distToPlayer = ray.diff.Length();
                 if (distToPlayer > 0.001f) {
-                    RaycastHit hitInfo;
+                    Irufemi::RaycastHit hitInfo;
                     if (cm->Raycast(ray, hitInfo, distToPlayer, envMask, gameObject_)) {
                         return; // 遮蔽
                     }

@@ -7,8 +7,8 @@
 #include "Core/Math/Vector3.h"
 #include "Core/System/IEngineExtension.h"
 
-class IrufemiEngine;
 namespace Irufemi {
+class IrufemiEngine;
 class GameObject;
 class Camera;
 class SkinnedMeshRendererComponent;
@@ -46,14 +46,14 @@ public:
 
     static EditorManager* GetInstance();
 
-    void OnInitialize(IrufemiEngine* engine) override;
+    void OnInitialize(Irufemi::IrufemiEngine* engine) override;
     void OnUpdate(float deltaTime) override;
     void OnDrawUI() override;
     void OnDraw() override;
 
     /** @name 各パネルからアクセスするための状態管理 Getter/Setter */
     ///@{
-    IrufemiEngine* GetEngine() const {
+    Irufemi::IrufemiEngine* GetEngine() const {
         return engine_;
     }
 
@@ -193,7 +193,7 @@ public:
     }
 
 private:
-    IrufemiEngine* engine_ = nullptr;
+    Irufemi::IrufemiEngine* engine_ = nullptr;
 
     PlayState playState_ = PlayState::Stopped;
     EditContext editContext_ = EditContext::Scene;

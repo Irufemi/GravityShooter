@@ -9,7 +9,7 @@
 #include "RHI/DirectX12/DirectXUtils.h"
 #include <algorithm>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 using Mode = PostProcessManager::Mode;
 
@@ -452,3 +452,5 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
         }
     }
 }
+
+} // namespace Irufemi

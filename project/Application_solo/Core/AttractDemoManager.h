@@ -7,10 +7,10 @@
 #include <array>
 #include <Windows.h>
 
-class IrufemiEngine;
 class TitleSceneDirectorComponent;
 
 namespace Irufemi {
+class IrufemiEngine;
 class GameObject;
 class TextRendererComponent;
 class BaseScene;
@@ -55,7 +55,7 @@ public:
     explicit AttractDemoManager(const Config& config = Config{});
     ~AttractDemoManager() override = default;
 
-    void OnInitialize(IrufemiEngine* engine) override;
+    void OnInitialize(Irufemi::IrufemiEngine* engine) override;
     void OnUpdate(float deltaTime) override;
     void OnFinalize() override;
 
@@ -165,7 +165,7 @@ private:
     void CleanupDemoHud();
 
 private:
-    IrufemiEngine* engine_ = nullptr;
+    Irufemi::IrufemiEngine* engine_ = nullptr;
 
     // --- 状態管理 ---
     std::string previousScene_ = "";                   ///< 前フレームのシーン名（遷移検知用）

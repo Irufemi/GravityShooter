@@ -4,7 +4,7 @@
 
 #pragma comment(lib, "d3d12.lib")
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void GpuProfiler::Initialize(DirectXCommon* dxCommon) {
     dxCommon_ = dxCommon;
@@ -114,3 +114,5 @@ void GpuProfiler::EndFrame(ID3D12GraphicsCommandList* commandList) {
     commandList->ResolveQueryData(queryHeap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP, startIndex, 2, queryResultBuffer_.Get(),
                                   startIndex * sizeof(uint64_t));
 }
+
+} // namespace Irufemi

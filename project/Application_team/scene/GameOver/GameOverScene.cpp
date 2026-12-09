@@ -6,7 +6,7 @@
 GameOverScene::~GameOverScene() = default;
 
 // 初期化
-void GameOverScene::Initialize(IrufemiEngine* engine) {
+void GameOverScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 }
 

@@ -2,12 +2,11 @@
 #include <d3d12.h>
 #include <cstdint>
 
+namespace Irufemi {
+
 class IrufemiEngine;
 class FontManager;
 class PSOManager;
-
-namespace Irufemi {
-
 class DrawManager;
 class DirectXCommon;
 class TextureManager;

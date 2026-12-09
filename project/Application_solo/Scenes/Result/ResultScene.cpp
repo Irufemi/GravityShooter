@@ -17,7 +17,7 @@ void ResultScene::OnExit() {
     s_currentSessionClear_ = false;
 }
 
-void ResultScene::Initialize(IrufemiEngine* engine) {
+void ResultScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // 静的保留フラグからインスタンス状態へ引き渡し、静的フラグはワンタイム消費して初期化（状態残留防止）

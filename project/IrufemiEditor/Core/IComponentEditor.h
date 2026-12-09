@@ -5,9 +5,9 @@
 #include "imgui/imgui.h"
 
 namespace Irufemi {
+class IrufemiEngine;
 class Component;
 }
-class IrufemiEngine;
 class EditorActionManager;
 
 /**
@@ -44,7 +44,7 @@ public:
      * @param[in] component 描画対象の基底コンポーネントポインタ
      * @param[in] engine エンジンインスタンス（DebugPrimitiveRenderer 等へのアクセス用）
      */
-    virtual void OnDrawGizmos(Irufemi::Component* component, IrufemiEngine* engine) {
+    virtual void OnDrawGizmos(Irufemi::Component* component, Irufemi::IrufemiEngine* engine) {
         (void)component;
         (void)engine;
     }
@@ -54,7 +54,7 @@ public:
      * @details Unity の CustomEditor::OnSceneGUI / UE5 の FComponentVisualizer::HandleClick に相当します。
      * @return クリックやハンドルドラッグ入力を消費した場合 true（SceneViewの通常オブジェクト選択を抑制）
      */
-    virtual bool OnSceneViewGUI(Irufemi::Component* component, IrufemiEngine* engine,
+    virtual bool OnSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine,
                                 EditorActionManager* actionManager, const SceneViewGUIContext& ctx) {
         (void)component;
         (void)engine;

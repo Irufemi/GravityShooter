@@ -10,7 +10,7 @@
 #include "Renderer/Data/RenderContext.h"
 #include <algorithm>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void MainTransparentPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     auto* drawManager = rc.drawManager;
@@ -232,3 +232,5 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
     D3D12_CPU_DESCRIPTOR_HANDLE writableDsvHandle = dxCommon->GetDSVCPUDescriptorHandle(0);
     cmdList->OMSetRenderTargets(2, rtvHandles, false, &writableDsvHandle);
 }
+
+} // namespace Irufemi

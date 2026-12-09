@@ -44,7 +44,7 @@ public:
     OptionsScene() = default;
     ~OptionsScene() override = default;
 
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
     void Update() override;
     void Finalize() override;
     void OnEnter() override;

@@ -19,7 +19,7 @@
 GameScene::~GameScene() = default;
 
 // 初期化
-void GameScene::Initialize(IrufemiEngine* engine) {
+void GameScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 
     // スコア管理、敵弾プール管理、およびHUDコンポーネントを確実にプロビジョニング

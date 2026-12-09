@@ -13,7 +13,7 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-using namespace Irufemi;
+namespace Irufemi {
 
 struct TelemetryReceiver::NetworkData {
     SOCKET listenSocket_ = INVALID_SOCKET;
@@ -240,3 +240,5 @@ void TelemetryReceiver::ProcessPendingCommands() {
         pendingResponses_.insert(pendingResponses_.end(), responses.begin(), responses.end());
     }
 }
+
+} // namespace Irufemi

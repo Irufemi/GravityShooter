@@ -33,7 +33,7 @@ public:
     PauseScene();
     ~PauseScene() override;
 
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
     void Update() override;
     void Draw() override;
     void OnEnter() override;

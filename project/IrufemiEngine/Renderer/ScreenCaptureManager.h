@@ -10,11 +10,9 @@
 #include "Core/System/ThreadPool.h"
 #include "Core/Utility/Synchronized.h"
 
-// 前方宣言
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class DirectXCommon;
 class RenderTexture;
 class ThreadPool;

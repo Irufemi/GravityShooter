@@ -7,10 +7,9 @@
 #include <string>
 #include <vector>
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class BaseScene;
 
 /**
@@ -51,7 +50,7 @@ public:
      * @param[in] scene 所属する隔離ベンチマークシーン
      * @param[in] config 計測パラメータ設定
      */
-    void Start(::IrufemiEngine* engine, BaseScene* scene, const BenchmarkConfig& config);
+    void Start(IrufemiEngine* engine, BaseScene* scene, const BenchmarkConfig& config);
 
     /**
      * @brief 毎フレーム呼び出し、現在のケース更新およびフレームサンプル収集を進める
@@ -119,7 +118,7 @@ private:
     bool WriteCsvReport(const std::string& filepath) const;
     bool WriteMarkdownReport(const std::string& filepath) const;
 
-    ::IrufemiEngine* engine_ = nullptr;
+    IrufemiEngine* engine_ = nullptr;
     BaseScene* scene_ = nullptr;
     BenchmarkConfig config_{};
     BenchmarkEnvironmentInfo envInfo_{};

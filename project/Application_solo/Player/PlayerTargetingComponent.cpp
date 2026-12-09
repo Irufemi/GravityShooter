@@ -167,7 +167,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
             if (cache.pendingTask->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
                 auto result = cache.pendingTask->get();
                 bool hit = result.first;
-                RaycastHit hitInfo = result.second;
+                Irufemi::RaycastHit hitInfo = result.second;
 
                 bool canSee = true;
                 auto transform = targetObj->GetComponent<Irufemi::TransformComponent>();
@@ -244,7 +244,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             Irufemi::Ray ray;
                             ray.origin = cameraPos;
                             ray.diff = dir;
-                            RaycastHit hitInfo{};
+                            Irufemi::RaycastHit hitInfo{};
                             bool hit = collisionManager
                                            ? collisionManager->Raycast(ray, hitInfo, dist3D + 10.0f, envMask, playerObj)
                                            : false;
@@ -267,7 +267,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                                 ray.origin = cameraPos;
                                 ray.diff = dir;
 
-                                cache.pendingTask = std::make_unique<std::future<std::pair<bool, RaycastHit>>>(
+                                cache.pendingTask = std::make_unique<std::future<std::pair<bool, Irufemi::RaycastHit>>>(
                                     collisionManager->RaycastAsync(engine->GetThreadPool(), ray, dist3D + 10.0f,
                                                                    envMask, playerObj));
                             }
@@ -356,7 +356,7 @@ Irufemi::Vector3 PlayerTargetingComponent::CalculateAimPoint(float maxDistance) 
     Irufemi::Matrix4x4 viewProjInv = Irufemi::Math::Inverse(camera->GetViewProjectionMatrix3D());
     Irufemi::Ray ray = Irufemi::Math::ScreenPointToRay(cursorPos, width, height, viewProjInv);
 
-    RaycastHit hitInfo;
+    Irufemi::RaycastHit hitInfo;
     if (auto collisionManager = engine->GetCollisionManager()) {
         // 自機や周回ガレキへの誤爆を防ぎ、敵・敵シールド・環境建造物のみを照準レイ対象とする
         uint32_t aimMask = collisionManager->GetLayerMask("Enemy") | collisionManager->GetLayerMask("Debris_Enemy") |

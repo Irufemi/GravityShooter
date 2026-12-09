@@ -10,7 +10,7 @@
 #include <iostream>
 #include <memory>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 Animation AnimationImporter::Import(const std::string& fullPath) {
     Animation animation;
@@ -65,3 +65,5 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
     }
     return animation;
 }
+
+} // namespace Irufemi

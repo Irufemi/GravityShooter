@@ -14,7 +14,7 @@
 #include <iostream>
 #include <memory>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 namespace {
 // ノードとメッシュの関連を解析するヘルパー関数
@@ -315,3 +315,5 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     return objModel;
 }
+
+} // namespace Irufemi

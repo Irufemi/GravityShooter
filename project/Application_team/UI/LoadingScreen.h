@@ -3,7 +3,9 @@
 #include <vector>
 
 #include "Core/System/ILoadingScreen.h"
+namespace Irufemi {
 class IrufemiEngine;
+}
 namespace Irufemi {
 class Sprite;
 class Primitive2DObject;
@@ -20,13 +22,13 @@ public:
     LoadingScreen();
     ~LoadingScreen();
 
-    void Initialize(IrufemiEngine* engine);
+    void Initialize(Irufemi::IrufemiEngine* engine);
     void Finalize();
     void Update(float deltaTime);
-    void Draw(IrufemiEngine* engine);
+    void Draw(Irufemi::IrufemiEngine* engine);
 
     // ILoadingScreen の実装
-    void OnDrawLoadingScreen(IrufemiEngine* engine, float deltaTime) override {
+    void OnDrawLoadingScreen(Irufemi::IrufemiEngine* engine, float deltaTime) override {
         Update(deltaTime);
         Draw(engine);
     }

@@ -34,7 +34,7 @@ public:
         return objectCount_;
     }
 
-    void Setup(::IrufemiEngine* engine, Irufemi::BaseScene* scene) override;
+    void Setup(Irufemi::IrufemiEngine* engine, Irufemi::BaseScene* scene) override;
     void Update(float deltaTime) override;
     void Draw() override;
     void Teardown() override;

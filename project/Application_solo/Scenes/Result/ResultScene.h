@@ -16,7 +16,7 @@ public:
         return isClearResult_;
     }
 
-    void Initialize(IrufemiEngine* engine) override;
+    void Initialize(Irufemi::IrufemiEngine* engine) override;
 
     // --- シーンスタック・オーバーレイの設定 ---
     // 下のシーン（GameScene）を等倍速で動かし続けるため、UpdateBlockingはfalse

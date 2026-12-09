@@ -1309,7 +1309,7 @@ void DebrisManagerComponent::UpdateCaptureRipples(float deltaTime, const Irufemi
         const Irufemi::Vector3 viewPos = Irufemi::Math::Transform(worldPos, viewMat);
         const float depth = viewPos.z;
 
-        PostProcessManager::CustomEffectParams cParams{};
+        Irufemi::PostProcessManager::CustomEffectParams cParams{};
         if (depth <= 0.15f) {
             // カメラ背後・ニアクリップ直近時は安全に歪曲無効化
             cParams.param1 = 0.0f;

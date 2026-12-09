@@ -12,7 +12,7 @@
 
 namespace Irufemi {
 
-::IrufemiEngine* Effect::engine_ = nullptr;
+IrufemiEngine* Effect::engine_ = nullptr;
 
 Effect::Effect() = default;
 Effect::~Effect() = default;

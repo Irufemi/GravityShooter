@@ -33,7 +33,7 @@ void BenchmarkRunner::AddCase(std::unique_ptr<IBenchmarkCase> benchCase) {
     }
 }
 
-void BenchmarkRunner::Start(::IrufemiEngine* engine, BaseScene* scene, const BenchmarkConfig& config) {
+void BenchmarkRunner::Start(IrufemiEngine* engine, BaseScene* scene, const BenchmarkConfig& config) {
     Stop();
 
     engine_ = engine;

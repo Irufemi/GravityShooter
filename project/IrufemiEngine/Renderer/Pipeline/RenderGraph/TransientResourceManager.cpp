@@ -8,7 +8,7 @@
 #include <string>
 #endif
 
-using namespace Irufemi;
+namespace Irufemi {
 
 void TransientResourceManager::Initialize(DirectXCommon* dxCommon, uint64_t heapSizeInBytes) {
     dxCommon_ = dxCommon;
@@ -193,3 +193,5 @@ void TransientResourceManager::DebugUI() {
     }
 }
 #endif
+
+} // namespace Irufemi

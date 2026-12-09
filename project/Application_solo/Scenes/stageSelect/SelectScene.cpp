@@ -5,7 +5,7 @@
 SelectScene::~SelectScene() = default;
 
 // 初期化
-void SelectScene::Initialize(IrufemiEngine* engine) {
+void SelectScene::Initialize(Irufemi::IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
 }
 

@@ -11,7 +11,7 @@
 #include <imgui.h>
 #endif
 
-using namespace Irufemi;
+namespace Irufemi {
 
 Animator::Animator() {}
 Animator::~Animator() {}
@@ -361,3 +361,5 @@ void Animator::ClearBoneRotationOffset(const std::string& boneName) {
 void Animator::ClearAllBoneRotationOffsets() {
     boneRotationOffsets_.clear();
 }
+
+} // namespace Irufemi

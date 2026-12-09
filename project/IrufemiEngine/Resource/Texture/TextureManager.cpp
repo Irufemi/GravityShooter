@@ -16,7 +16,7 @@
 #include "Core/Utility/Log.h"
 #include <iostream>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 static bool IsImageExtImpl(const std::string& ext) {
     static const char* exts[] = {".png", ".jpg", ".jpeg", ".bmp", ".tga", ".dds"};
@@ -409,3 +409,5 @@ bool TextureManager::IsCubeMap(const std::string& name) const {
     }
     return false;
 }
+
+} // namespace Irufemi

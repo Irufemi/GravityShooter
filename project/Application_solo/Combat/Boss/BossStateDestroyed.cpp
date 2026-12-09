@@ -353,7 +353,7 @@ public:
 
         // ポストプロセス LightningCataclysm を起動
         if (auto ppm = engine->GetPostProcessManager()) {
-            ppm->AddActiveMode(PostProcessMode::LightningCataclysm, PostProcessManager::Layer::PreUI);
+            ppm->AddActiveMode(Irufemi::PostProcessMode::LightningCataclysm, Irufemi::PostProcessManager::Layer::PreUI);
             auto& lc = ppm->GetLightningCataclysmParams();
             lc.center = CalculateBossScreenUV(boss);
             lc.arcIntensity = 0.0f;
@@ -856,7 +856,7 @@ public:
         // 1. ポストプロセス LightningCataclysm を解除 & アウトラインミュート解除
         if (boss && boss->GetEngine()) {
             if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
-                ppm->RemoveActiveMode(PostProcessMode::LightningCataclysm);
+                ppm->RemoveActiveMode(Irufemi::PostProcessMode::LightningCataclysm);
                 ppm->SetOutlineMuted(false);
             }
         }

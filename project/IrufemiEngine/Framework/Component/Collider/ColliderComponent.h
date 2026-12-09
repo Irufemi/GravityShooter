@@ -5,12 +5,9 @@
 #include <functional>
 #include <optional>
 
-// 前方宣言
-class CollisionManager;
-
 namespace Irufemi {
 
-using ::CollisionManager;
+class CollisionManager;
 struct AABB;
 namespace Collision {
 struct CollisionResult;

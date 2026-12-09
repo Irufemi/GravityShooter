@@ -13,10 +13,9 @@
 #include "Renderer/Pipeline/PSOManager.h"
 #include "Renderer/Object/PrimitiveManager.h"
 
-class IrufemiEngine;
-
 namespace Irufemi {
 
+class IrufemiEngine;
 class ParticleObject;
 class Primitive3DObject;
 
@@ -73,7 +72,7 @@ public:
      * @brief Engine を設定する。
      * @param[in] engine 設定する Engine の値
      */
-    static void SetEngine(::IrufemiEngine* engine) {
+    static void SetEngine(IrufemiEngine* engine) {
         engine_ = engine;
     }
 
@@ -199,7 +198,7 @@ public:
     };
 
 private:
-    static ::IrufemiEngine* engine_;
+    static IrufemiEngine* engine_;
     std::unique_ptr<ParticleObject> hitParticle_;
     std::unique_ptr<ParticleObject> impactPlaneParticle_;
     std::unique_ptr<Primitive3DObject> impactRingObject_;

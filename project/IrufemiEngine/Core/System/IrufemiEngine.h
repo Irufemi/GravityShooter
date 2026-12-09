@@ -66,7 +66,6 @@ class SceneManager;
 class SceneTransition;
 class PrefabManager;
 class GameObject;
-} // namespace Irufemi
 class CollisionManager;
 class FluidSimulation2D;
 
@@ -77,8 +76,8 @@ class FluidSimulation2D;
  */
 class IrufemiEngine {
 public: // 内部型などは PostProcessManager.h へ移動しました。
-    using PostProcessMode = ::PostProcessMode;
-    using Mode = ::PostProcessMode; // 互換性のため
+    using PostProcessMode = Irufemi::PostProcessMode;
+    using Mode = Irufemi::PostProcessMode; // 互換性のため
 
 public: // メンバ関数
     /**
@@ -1097,3 +1096,5 @@ private: // メンバ変数
     std::atomic<bool> shouldReloadShaders_{false};
 #endif
 };
+
+} // namespace Irufemi

@@ -18,7 +18,7 @@
 #include "Core/Utility/Log.h"
 #include <iostream>
 
-using namespace Irufemi;
+namespace Irufemi {
 
 namespace {
 bool IsRootMotionJoint(const JointData& joint) {
@@ -870,3 +870,5 @@ std::vector<std::string> AnimationManager::GetAvailableAnimations() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return availableAnimations_;
 }
+
+} // namespace Irufemi

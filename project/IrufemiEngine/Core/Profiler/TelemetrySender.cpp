@@ -8,7 +8,7 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-using namespace Irufemi;
+namespace Irufemi {
 
 struct TelemetrySender::NetworkData {
     SOCKET udpSocket_ = INVALID_SOCKET;
@@ -141,3 +141,5 @@ void TelemetrySender::ThreadLoop() {
                (SOCKADDR*)&networkData_->targetAddr_, sizeof(networkData_->targetAddr_));
     }
 }
+
+} // namespace Irufemi

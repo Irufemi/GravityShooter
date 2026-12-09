@@ -14,7 +14,7 @@
 
 namespace Irufemi {
 
-::IrufemiEngine* Skybox::engine_ = nullptr;
+IrufemiEngine* Skybox::engine_ = nullptr;
 
 Skybox::Skybox() {}
 
