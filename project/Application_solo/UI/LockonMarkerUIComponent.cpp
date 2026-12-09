@@ -139,7 +139,8 @@ void LockonMarkerUIComponent::Update() {
                     Irufemi::Vector2 uiPos = camera->ScreenToUIPosition({screenX, screenY});
 
                     float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
-                    float distanceScale = std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
+                    float distanceScale =
+                        std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
                     float size = kBaseMarkerSize * distanceScale * kHoverSizeScale;
                     markerBatch_->AddInstance(uiPos, Irufemi::Vector2{size, size}, 0.0f, kHoverColor);
                 }
@@ -179,7 +180,8 @@ void LockonMarkerUIComponent::Update() {
 
         // 距離に応じた基本スケールの計算（遠近法: 基準距離50.0fとして反比例）
         float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
-        float distanceScale = std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
+        float distanceScale =
+            std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
         marker.targetScale = distanceScale;
 
         // アニメーション（イージング）の進行
@@ -206,7 +208,8 @@ void LockonMarkerUIComponent::Update() {
         // 1ロック目は高輝度レモンイエロー、重複スタックするごとにオレンジ→クリムゾンへ変化
         Irufemi::Vector4 color = kPrimaryLockColor;
         if (idx > 0) {
-            float green = std::clamp(kStackColorGreenMax - (idx * kStackColorGreenStep), kStackColorGreenMin, kStackColorGreenMax);
+            float green = std::clamp(kStackColorGreenMax - (idx * kStackColorGreenStep), kStackColorGreenMin,
+                                     kStackColorGreenMax);
             color = {1.0f, green, kStackColorBlue, 1.0f};
 
             // 同心円（スタック）方式：重なるごとに少しずつ小さくする

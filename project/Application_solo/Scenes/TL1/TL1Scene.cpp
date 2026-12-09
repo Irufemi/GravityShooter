@@ -249,7 +249,8 @@ void TL1Scene::DrawStandaloneDebugWindows() {
                         PWSTR pszFilePath = nullptr;
                         if (SUCCEEDED(psi->GetDisplayName(SIGDN_FILESYSPATH, &pszFilePath))) {
                             // WideChar -> UTF-8 マルチバイト変換
-                            int32_t size = WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, nullptr, 0, nullptr, nullptr);
+                            int32_t size =
+                                WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, nullptr, 0, nullptr, nullptr);
                             if (size > 0 && size <= MAX_PATH) {
                                 WideCharToMultiByte(CP_UTF8, 0, pszFilePath, -1, outDirBuffer, size, nullptr, nullptr);
 

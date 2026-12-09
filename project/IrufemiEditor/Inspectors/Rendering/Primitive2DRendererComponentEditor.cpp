@@ -99,7 +99,8 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                     comp->SetSubdivision(sub);
                 }
                 ImGui::PopItemWidth();
-                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sub, [comp](int32_t v) { comp->SetSubdivision(v); });
+                ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sub,
+                                                      [comp](int32_t v) { comp->SetSubdivision(v); });
                 ComponentUIHelpers::DrawPropertyResetButton("##SubDivReset", sub != 32, [&]() {
                     int32_t oldSub = comp->GetSubdivision();
                     ComponentUIHelpers::PushInstantUndo(actionManager, oldSub, 32,

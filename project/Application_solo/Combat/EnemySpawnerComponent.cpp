@@ -42,8 +42,8 @@ constexpr float kVoxelParticleDispersion = 24.0f;
 constexpr uint32_t kVoxelParticleTypeDebrisExplosive =
     static_cast<uint32_t>(Irufemi::VoxelParticleSystem::ParticleType::DebrisExplosive);
 const Irufemi::Vector3 kVoxelParticleScale = {0.65f, 0.65f, 0.65f};
-const Irufemi::Vector4 kVoxelParticleStartColor = {14.0f, 3.0f, 12.0f, 1.0f};      // 超高輝度マゼンタ過電圧放電色
-const Irufemi::Vector4 kVoxelParticleEndColor = {0.2f, 0.02f, 0.25f, 0.0f};       // 電磁紫煙フェード
+const Irufemi::Vector4 kVoxelParticleStartColor = {14.0f, 3.0f, 12.0f, 1.0f};        // 超高輝度マゼンタ過電圧放電色
+const Irufemi::Vector4 kVoxelParticleEndColor = {0.2f, 0.02f, 0.25f, 0.0f};          // 電磁紫煙フェード
 const Irufemi::Vector4 kVoxelParticleDissolveEdgeColor = {30.0f, 6.0f, 26.0f, 1.0f}; // 超高圧放電エッジ発光
 
 // 撃破時ドロップ・スコア設定
@@ -240,108 +240,107 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
 
             if (auto enemyComp = enemy->GetComponent<RailShooterEnemyComponent>()) {
                 enemyComp->Initialize(); // ロード画面中にGPUリソースや事前コンポーネントを先行確立
-                enemyComp->SetOnDespawnListener(
-                    [weakObj, capturedModelPath](Irufemi::GameObject* deadObj, DespawnReason reason) {
-                        if (!deadObj) {
-                            return;
-                        }
+                enemyComp->SetOnDespawnListener([weakObj, capturedModelPath](Irufemi::GameObject* deadObj,
+                                                                             DespawnReason reason) {
+                    if (!deadObj) {
+                        return;
+                    }
 
-                        // プレイヤー撃破（または自爆体当たり）時のみ、残骸ガレキドロップ＆Voxel破砕演出を実行
-                        if (reason == DespawnReason::KilledByPlayer || reason == DespawnReason::CollisionSuicide) {
-                            auto deadTrans = deadObj->GetTransform();
-                            Irufemi::Vector3 deadPos =
-                                deadTrans ? deadTrans->GetWorldPosition() : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
-                            Irufemi::Vector3 currentScale =
-                                deadTrans ? deadTrans->GetScale() : Irufemi::Vector3{1.0f, 1.0f, 1.0f};
+                    // プレイヤー撃破（または自爆体当たり）時のみ、残骸ガレキドロップ＆Voxel破砕演出を実行
+                    if (reason == DespawnReason::KilledByPlayer || reason == DespawnReason::CollisionSuicide) {
+                        auto deadTrans = deadObj->GetTransform();
+                        Irufemi::Vector3 deadPos =
+                            deadTrans ? deadTrans->GetWorldPosition() : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
+                        Irufemi::Vector3 currentScale =
+                            deadTrans ? deadTrans->GetScale() : Irufemi::Vector3{1.0f, 1.0f, 1.0f};
 
-                            auto scene = deadObj->GetScene();
-                            if (scene) {
-                                // 1. プレイヤー位置の取得（キャッシュ優先）
-                                Irufemi::Vector3 playerPos = deadPos;
-                                std::shared_ptr<Irufemi::GameObject> playerObj = nullptr;
-                                std::shared_ptr<Irufemi::GameObject> debrisMgrObj = nullptr;
-                                if (auto spawnerObj = weakObj.lock()) {
-                                    if (auto spawner = spawnerObj->GetComponent<EnemySpawnerComponent>()) {
-                                        playerObj = spawner->GetPlayerCartObject();
-                                        debrisMgrObj = spawner->GetDebrisManagerObject();
-                                    }
+                        auto scene = deadObj->GetScene();
+                        if (scene) {
+                            // 1. プレイヤー位置の取得（キャッシュ優先）
+                            Irufemi::Vector3 playerPos = deadPos;
+                            std::shared_ptr<Irufemi::GameObject> playerObj = nullptr;
+                            std::shared_ptr<Irufemi::GameObject> debrisMgrObj = nullptr;
+                            if (auto spawnerObj = weakObj.lock()) {
+                                if (auto spawner = spawnerObj->GetComponent<EnemySpawnerComponent>()) {
+                                    playerObj = spawner->GetPlayerCartObject();
+                                    debrisMgrObj = spawner->GetDebrisManagerObject();
                                 }
+                            }
+                            if (!playerObj) {
+                                playerObj = scene->FindGameObject("PlayerCart");
                                 if (!playerObj) {
-                                    playerObj = scene->FindGameObject("PlayerCart");
-                                    if (!playerObj) {
-                                        playerObj = scene->FindGameObject("Player");
-                                    }
-                                }
-                                if (playerObj && playerObj->GetTransform()) {
-                                    playerPos = playerObj->GetTransform()->GetWorldPosition();
-                                }
-
-                                // 2. スケール連動のドロップ個数決定（中型機は大量ドロップボーナス）
-                                float scaleMult = 1.0f;
-                                if (auto ec = deadObj->GetComponent<RailShooterEnemyComponent>()) {
-                                    scaleMult = ec->GetScaleMultiplier();
-                                }
-                                int32_t dropCount = (scaleMult >= kLargeEnemyScaleThreshold) ? kLargeEnemyDropCount
-                                                                                         : kNormalEnemyDropCount;
-
-                                // 3. 自機手前方向への物理バーストドロップ（キャッシュ優先）
-                                if (!debrisMgrObj) {
-                                    debrisMgrObj = scene->FindGameObject("DebrisManager");
-                                }
-                                if (debrisMgrObj) {
-                                    if (auto debrisMgr = debrisMgrObj->GetComponent<DebrisManagerComponent>()) {
-                                        debrisMgr->SpawnDebrisBurst(deadPos, playerPos, dropCount,
-                                                                    kDebrisBurstSpreadMin, kDebrisBurstSpeed);
-                                    }
-                                }
-
-                                // 4. 敵機体のVoxelメッシュ破砕演出（プレハブ固有のモデルメッシュから破砕）
-                                if (auto engine = scene->GetEngine()) {
-                                    if (auto voxelMgr = engine->GetVoxelParticleManager()) {
-                                        Irufemi::VoxelEmitter p{};
-                                        p.particleType = kVoxelParticleTypeDebrisExplosive;
-                                        p.lifeTime = kVoxelParticleLifeTime;
-                                        p.gravity = kVoxelParticleGravity;
-                                        p.dispersion = kVoxelParticleDispersion;
-                                        p.scale = kVoxelParticleScale;
-                                        p.startColor = kVoxelParticleStartColor;
-                                        p.endColor = kVoxelParticleEndColor;
-                                        p.dissolveEdgeColor = kVoxelParticleDissolveEdgeColor;
-                                        voxelMgr->PlayExplosion(capturedModelPath, deadPos, {0.0f, 0.0f, 0.0f},
-                                                                {0.0f, 0.0f, 0.0f}, currentScale, p,
-                                                                kVoxelGridResolution);
-                                    }
-                                }
-
-                                // 5. 撃破爆発エフェクトの再生（高圧電磁破裂）
-                                if (auto effectMgr = EffectManagerComponent::GetInstance()) {
-                                    effectMgr->PlayEffect("EnemyExplosion", deadPos);
-                                }
-
-                                // 6. スコア＆マルチキル通知（基本点100pts）
-                                if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-                                    scoreMgr->NotifyEnemyKilled(kEnemyKillBaseScore);
+                                    playerObj = scene->FindGameObject("Player");
                                 }
                             }
-                        }
+                            if (playerObj && playerObj->GetTransform()) {
+                                playerPos = playerObj->GetTransform()->GetWorldPosition();
+                            }
 
-                        // プールへの返却
-                        deadObj->SetIsActive(false);
-                        if (auto spawnerObj = weakObj.lock()) {
-                            if (auto spawner = spawnerObj->GetComponent<EnemySpawnerComponent>()) {
-                                auto it = spawner->activeEnemyHandles_.find(deadObj->GetInstanceID());
-                                if (it != spawner->activeEnemyHandles_.end()) {
-                                    const std::string& pPath = it->second.prefabPath;
-                                    auto pPoolIt = spawner->prefabPools_.find(pPath);
-                                    if (pPoolIt != spawner->prefabPools_.end() && pPoolIt->second &&
-                                        pPoolIt->second->pool) {
-                                        pPoolIt->second->pool->Release(it->second.handle);
-                                    }
-                                    spawner->activeEnemyHandles_.erase(it);
+                            // 2. スケール連動のドロップ個数決定（中型機は大量ドロップボーナス）
+                            float scaleMult = 1.0f;
+                            if (auto ec = deadObj->GetComponent<RailShooterEnemyComponent>()) {
+                                scaleMult = ec->GetScaleMultiplier();
+                            }
+                            int32_t dropCount =
+                                (scaleMult >= kLargeEnemyScaleThreshold) ? kLargeEnemyDropCount : kNormalEnemyDropCount;
+
+                            // 3. 自機手前方向への物理バーストドロップ（キャッシュ優先）
+                            if (!debrisMgrObj) {
+                                debrisMgrObj = scene->FindGameObject("DebrisManager");
+                            }
+                            if (debrisMgrObj) {
+                                if (auto debrisMgr = debrisMgrObj->GetComponent<DebrisManagerComponent>()) {
+                                    debrisMgr->SpawnDebrisBurst(deadPos, playerPos, dropCount, kDebrisBurstSpreadMin,
+                                                                kDebrisBurstSpeed);
                                 }
                             }
+
+                            // 4. 敵機体のVoxelメッシュ破砕演出（プレハブ固有のモデルメッシュから破砕）
+                            if (auto engine = scene->GetEngine()) {
+                                if (auto voxelMgr = engine->GetVoxelParticleManager()) {
+                                    Irufemi::VoxelEmitter p{};
+                                    p.particleType = kVoxelParticleTypeDebrisExplosive;
+                                    p.lifeTime = kVoxelParticleLifeTime;
+                                    p.gravity = kVoxelParticleGravity;
+                                    p.dispersion = kVoxelParticleDispersion;
+                                    p.scale = kVoxelParticleScale;
+                                    p.startColor = kVoxelParticleStartColor;
+                                    p.endColor = kVoxelParticleEndColor;
+                                    p.dissolveEdgeColor = kVoxelParticleDissolveEdgeColor;
+                                    voxelMgr->PlayExplosion(capturedModelPath, deadPos, {0.0f, 0.0f, 0.0f},
+                                                            {0.0f, 0.0f, 0.0f}, currentScale, p, kVoxelGridResolution);
+                                }
+                            }
+
+                            // 5. 撃破爆発エフェクトの再生（高圧電磁破裂）
+                            if (auto effectMgr = EffectManagerComponent::GetInstance()) {
+                                effectMgr->PlayEffect("EnemyExplosion", deadPos);
+                            }
+
+                            // 6. スコア＆マルチキル通知（基本点100pts）
+                            if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
+                                scoreMgr->NotifyEnemyKilled(kEnemyKillBaseScore);
+                            }
                         }
-                    });
+                    }
+
+                    // プールへの返却
+                    deadObj->SetIsActive(false);
+                    if (auto spawnerObj = weakObj.lock()) {
+                        if (auto spawner = spawnerObj->GetComponent<EnemySpawnerComponent>()) {
+                            auto it = spawner->activeEnemyHandles_.find(deadObj->GetInstanceID());
+                            if (it != spawner->activeEnemyHandles_.end()) {
+                                const std::string& pPath = it->second.prefabPath;
+                                auto pPoolIt = spawner->prefabPools_.find(pPath);
+                                if (pPoolIt != spawner->prefabPools_.end() && pPoolIt->second &&
+                                    pPoolIt->second->pool) {
+                                    pPoolIt->second->pool->Release(it->second.handle);
+                                }
+                                spawner->activeEnemyHandles_.erase(it);
+                            }
+                        }
+                    }
+                });
             }
 
             enemy->SetIsActive(false);

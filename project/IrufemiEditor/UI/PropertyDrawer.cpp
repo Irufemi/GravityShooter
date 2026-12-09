@@ -24,8 +24,7 @@ using namespace Irufemi;
 
 namespace {
 
-template <typename T>
-T* GetPropertyPtr(const ComponentProperty& prop) {
+template <typename T> T* GetPropertyPtr(const ComponentProperty& prop) {
     T* ptr = prop.GetData<T>();
     if (!ptr) {
         ptr = static_cast<T*>(prop.GetRawData());
@@ -136,8 +135,8 @@ public:
 
         const bool isColor =
             (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos);
-        const bool changed =
-            isColor ? ImGui::ColorEdit3(hiddenName.c_str(), &ptr->x) : ImGui::DragFloat3(hiddenName.c_str(), &ptr->x, 0.1f);
+        const bool changed = isColor ? ImGui::ColorEdit3(hiddenName.c_str(), &ptr->x)
+                                     : ImGui::DragFloat3(hiddenName.c_str(), &ptr->x, 0.1f);
         return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };
@@ -156,8 +155,8 @@ public:
 
         const bool isColor =
             (prop.name.find("Color") != std::string::npos || prop.name.find("color") != std::string::npos);
-        const bool changed =
-            isColor ? ImGui::ColorEdit4(hiddenName.c_str(), &ptr->x) : ImGui::DragFloat4(hiddenName.c_str(), &ptr->x, 0.1f);
+        const bool changed = isColor ? ImGui::ColorEdit4(hiddenName.c_str(), &ptr->x)
+                                     : ImGui::DragFloat4(hiddenName.c_str(), &ptr->x, 0.1f);
         return FinishDragEdit(actionManager, ptr, prop, changed);
     }
 };

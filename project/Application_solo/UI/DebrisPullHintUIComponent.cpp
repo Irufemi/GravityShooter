@@ -294,7 +294,8 @@ void DebrisPullHintUIComponent::Update() {
         }
     }
     if (diamondRenderer_) {
-        diamondRenderer_->SetColor(isStealMode ? Irufemi::Vector4{kDiamondStealR, kDiamondStealG, kDiamondStealB, alpha}
-                                               : Irufemi::Vector4{kDiamondNormalR, kDiamondNormalG, kDiamondNormalB, alpha});
+        diamondRenderer_->SetColor(isStealMode
+                                       ? Irufemi::Vector4{kDiamondStealR, kDiamondStealG, kDiamondStealB, alpha}
+                                       : Irufemi::Vector4{kDiamondNormalR, kDiamondNormalG, kDiamondNormalB, alpha});
     }
 }

@@ -88,7 +88,7 @@ public:
      * @return 割り当てられたID
      */
     int32_t AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot = {0, 0, 0},
-                           const Irufemi::Vector3& scale = {1, 1, 1});
+                               const Irufemi::Vector3& scale = {1, 1, 1});
 
     /**
      * @brief 仮想インスタンスを論理削除する

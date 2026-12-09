@@ -373,7 +373,7 @@ private:
 
     // Halo スロット整列 ＆ 無重力慣性追従（GRAVITY DAZE 風）
     float orbitSlotPhaseOffset_ = 0.0f;                    ///< 共有公転位相からの予約角度オフセット
-    int32_t orbitTier_ = 0;                                    ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
+    int32_t orbitTier_ = 0;                                ///< 2段Haloの段番号（0: 胸高さ, 1: 肩〜頭上）
     bool hasHaloSlot_ = false;                             ///< Haloスロット予約済みフラグ
     float targetOrbitAngle_ = 0.0f;                        ///< 再整列時の目標公転角
     bool hasTargetOrbitAngle_ = false;                     ///< 再整列目標角の有効フラグ

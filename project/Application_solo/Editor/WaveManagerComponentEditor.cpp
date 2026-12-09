@@ -350,8 +350,10 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         editStringParam("Formation");
         editIntParam("Count");
         editFloatParam("Scale", kScaleDefault, kScaleDragSpeed, kScaleMin, kScaleMax);
-        editFloatParam("CombatDuration", kCombatDurationDefault, kCombatDurationDragSpeed, kCombatDurationMin, kCombatDurationMax);
-        editFloatParam("TargetDistance", kTargetDistanceDefault, kTargetDistanceDragSpeed, kTargetDistanceMin, kTargetDistanceMax);
+        editFloatParam("CombatDuration", kCombatDurationDefault, kCombatDurationDragSpeed, kCombatDurationMin,
+                       kCombatDurationMax);
+        editFloatParam("TargetDistance", kTargetDistanceDefault, kTargetDistanceDragSpeed, kTargetDistanceMin,
+                       kTargetDistanceMax);
 
         bool hasOffset = ev.parameters.contains("OffsetFromRail");
         if (hasOffset) {

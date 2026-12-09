@@ -189,7 +189,7 @@ private:
 private:
     std::vector<std::shared_ptr<Irufemi::GameObject>>
         orbitingDebris_;        ///< 現在プレイヤーの周囲を回転しているガレキのリスト
-    int32_t maxOrbitCount_ = 5;     ///< 最大保持数
+    int32_t maxOrbitCount_ = 5; ///< 最大保持数
     float pullRadius_ = 100.0f; ///< 引き寄せ検知半径
 
     PlayerTargetingComponent* targetingComp_ = nullptr;   ///< 敵ターゲティングコンポーネントの参照
@@ -205,7 +205,7 @@ private:
     float throwTimer_ = 0.0f;      ///< 投擲インターバルタイマー
     float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
-    float throwInterval_ = 0.15f; ///< 投擲インターバル（秒）
+    float throwInterval_ = 0.15f;     ///< 投擲インターバル（秒）
     int32_t throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
 
     /// ノーロック射撃時に、レイキャストが何にも当たらなかった場合の最大飛距離

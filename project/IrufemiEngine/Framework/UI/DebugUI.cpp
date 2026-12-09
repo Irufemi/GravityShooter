@@ -660,7 +660,8 @@ void DebugUI::DebugMaterialByParticle([[maybe_unused]] Material* materialData) {
 }
 
 // 画像
-void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_unused]] int32_t& selectedTextureIndex) {
+void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource,
+                           [[maybe_unused]] int32_t& selectedTextureIndex) {
 #ifdef USE_IMGUI
     if (textureManager_ && resource) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
@@ -685,7 +686,8 @@ void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource, [[maybe_
 #endif
 }
 
-void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource, [[maybe_unused]] int32_t& selectedTextureIndex) {
+void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource,
+                           [[maybe_unused]] int32_t& selectedTextureIndex) {
 #ifdef USE_IMGUI
     if (textureManager_ && resource) {
         auto textureNames = textureManager_->GetTextureNamesForDebug();
@@ -871,7 +873,7 @@ void DrawCombinedPropertyHelper(CombinedType* combined, PostProcessMode mode, Ir
                       !std::is_same_v<StructType, LightShaftsParams> &&                                                \
                       !std::is_same_v<StructType, DualKawaseBlurParams>) {                                             \
             if (combined) {                                                                                            \
-                combined->Edit##StructType().Visit(visitor);                                                            \
+                combined->Edit##StructType().Visit(visitor);                                                           \
             }                                                                                                          \
         }                                                                                                              \
         break;
@@ -975,7 +977,8 @@ void DebugUI::PostProcessTab([[maybe_unused]] IrufemiEngine* engine) {
                 ImGui::TextDisabled("(No effects active - Clean Copy)");
             } else {
                 for (size_t i = 0; i < activeModes.size(); ++i) {
-                    ImGui::BulletText("%d: %s", static_cast<int32_t>(i + 1), modeNames[static_cast<int32_t>(activeModes[i])]);
+                    ImGui::BulletText("%d: %s", static_cast<int32_t>(i + 1),
+                                      modeNames[static_cast<int32_t>(activeModes[i])]);
                 }
             }
 
@@ -1183,16 +1186,16 @@ void DebugUI::DebugGPUParticleManager(GPUParticleManager* manager) {
 
             ImGui::Spacing();
             ImGui::Text("System Details per Texture");
-            manager->ForEachSystemForDebug(
-                [](const std::string& textureName, int32_t activeEmitters, int32_t maxEmitters, GPUParticleSystem* system) {
-                    if (ImGui::TreeNode(textureName.c_str())) {
-                        ImGui::Text("Emitters: %d / %d", activeEmitters, maxEmitters);
-                        if (system) {
-                            system->Debug();
-                        }
-                        ImGui::TreePop();
+            manager->ForEachSystemForDebug([](const std::string& textureName, int32_t activeEmitters,
+                                              int32_t maxEmitters, GPUParticleSystem* system) {
+                if (ImGui::TreeNode(textureName.c_str())) {
+                    ImGui::Text("Emitters: %d / %d", activeEmitters, maxEmitters);
+                    if (system) {
+                        system->Debug();
                     }
-                });
+                    ImGui::TreePop();
+                }
+            });
             ImGui::EndChild();
         }
         ImGui::EndTabItem();

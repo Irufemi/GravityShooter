@@ -14,37 +14,37 @@
 #include <cmath>
 
 namespace {
-    // 突入モーション遷移時間（秒）
-    constexpr float kLaunchPoseTransitionDuration = 0.15f;
+// 突入モーション遷移時間（秒）
+constexpr float kLaunchPoseTransitionDuration = 0.15f;
 
-    // マイクロフリーズ（予兆）シェイク設定
-    constexpr float kFreezeShakeAmplitude = 0.035f;
-    constexpr float kFreezeShakeFrequency = 28.0f;
+// マイクロフリーズ（予兆）シェイク設定
+constexpr float kFreezeShakeAmplitude = 0.035f;
+constexpr float kFreezeShakeFrequency = 28.0f;
 
-    // マイクロフリーズ中の機体微震動設定
-    constexpr float kFreezeJitterFreqX = 160.0f;
-    constexpr float kFreezeJitterAmpX = 0.015f;
-    constexpr float kFreezeJitterFreqY = 130.0f;
-    constexpr float kFreezeJitterAmpY = 0.008f;
-    constexpr float kFreezeJitterRollScale = 2.0f;
+// マイクロフリーズ中の機体微震動設定
+constexpr float kFreezeJitterFreqX = 160.0f;
+constexpr float kFreezeJitterAmpX = 0.015f;
+constexpr float kFreezeJitterFreqY = 130.0f;
+constexpr float kFreezeJitterAmpY = 0.008f;
+constexpr float kFreezeJitterRollScale = 2.0f;
 
-    // 自機加速軌道パラメータ
-    constexpr float kShipPullbackOffsetZ = 0.45f;
-    constexpr float kShipBoostDistanceZ = 70.0f;
-    constexpr float kShipSingularityTargetY = 0.52f;
+// 自機加速軌道パラメータ
+constexpr float kShipPullbackOffsetZ = 0.45f;
+constexpr float kShipBoostDistanceZ = 70.0f;
+constexpr float kShipSingularityTargetY = 0.52f;
 
-    // カメラ・演出パラメータ
-    constexpr float kCameraDollyDistanceZ = 28.0f;
-    constexpr float kCameraExtraFovDeg = 18.0f;
-    constexpr float kThrusterScaleZStart = 1.2f;
-    constexpr float kThrusterScaleZEnd = 2.4f;
-    constexpr float kNebulaSwirlMaxMultiplier = 2.2f;
+// カメラ・演出パラメータ
+constexpr float kCameraDollyDistanceZ = 28.0f;
+constexpr float kCameraExtraFovDeg = 18.0f;
+constexpr float kThrusterScaleZStart = 1.2f;
+constexpr float kThrusterScaleZEnd = 2.4f;
+constexpr float kNebulaSwirlMaxMultiplier = 2.2f;
 
-    // 小惑星ブラストウェーブ散開・回転パラメータ
-    constexpr float kAsteroidBlastVelocityScale = 1.8f;
-    constexpr float kAsteroidRotationSpeedX = 3.5f;
-    constexpr float kAsteroidRotationSpeedY = 5.0f;
-}
+// 小惑星ブラストウェーブ散開・回転パラメータ
+constexpr float kAsteroidBlastVelocityScale = 1.8f;
+constexpr float kAsteroidRotationSpeedX = 3.5f;
+constexpr float kAsteroidRotationSpeedY = 5.0f;
+} // namespace
 
 void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     if (!director) {
@@ -75,7 +75,8 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     // 予兆としての単発衝撃インパルス（振幅 0.035m の瞬間シェイク）
     if (auto camObj = director->GetCameraObject().lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(kFreezeShakeAmplitude, TitleSceneDirectorComponent::kDurationFreeze_, kFreezeShakeFrequency);
+            shake->PlayShakeSeconds(kFreezeShakeAmplitude, TitleSceneDirectorComponent::kDurationFreeze_,
+                                    kFreezeShakeFrequency);
         }
     }
 }
@@ -102,8 +103,10 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
                 float timer = director->GetFreezeTimer();
                 float jitterX = std::sin(timer * kFreezeJitterFreqX) * kFreezeJitterAmpX;
                 float jitterY = std::cos(timer * kFreezeJitterFreqY) * kFreezeJitterAmpY;
-                shipTransform->SetPosition({jitterX, initialShipPos.y + jitterY, initialShipPos.z - kShipPullbackOffsetZ});
-                shipTransform->SetRotationQuat(Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * kFreezeJitterRollScale}));
+                shipTransform->SetPosition(
+                    {jitterX, initialShipPos.y + jitterY, initialShipPos.z - kShipPullbackOffsetZ});
+                shipTransform->SetRotationQuat(
+                    Irufemi::Math::ToQuaternionFromEuler({0.0f, 0.0f, jitterX * kFreezeJitterRollScale}));
             }
             return; // フリーズ待機（前進加速・破砕展開を一時保留）
         }

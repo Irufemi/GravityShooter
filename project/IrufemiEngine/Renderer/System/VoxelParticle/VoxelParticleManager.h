@@ -94,7 +94,8 @@ public:
     /**
      * @brief 事前に指定された数のパーティクルシステムをロード・確保する
      */
-    void ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution, int32_t preAllocateCount = 1000);
+    void ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
+                     int32_t preAllocateCount = 1000);
 
     /**
      * @brief 全ての登録済みボクセルシステムがロード・初期化完了しているかを判定する

@@ -92,7 +92,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 int32_t maxShieldCount = cachedJson_.value("maxShieldCount", kDefaultMaxShieldCount);
-                if (ImGui::DragInt("Max Shield Count", &maxShieldCount, kMaxShieldCountDragSpeed, kMinMaxShieldCount, kMaxShieldCountLimit)) {
+                if (ImGui::DragInt("Max Shield Count", &maxShieldCount, kMaxShieldCountDragSpeed, kMinMaxShieldCount,
+                                   kMaxShieldCountLimit)) {
                     cachedJson_["maxShieldCount"] = maxShieldCount;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -100,7 +101,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 float shieldRadius = cachedJson_.value("shieldRadius", kDefaultShieldRadius);
-                if (ImGui::DragFloat("Shield Radius", &shieldRadius, kShieldRadiusDragSpeed, kMinShieldRadius, kMaxShieldRadius)) {
+                if (ImGui::DragFloat("Shield Radius", &shieldRadius, kShieldRadiusDragSpeed, kMinShieldRadius,
+                                     kMaxShieldRadius)) {
                     cachedJson_["shieldRadius"] = shieldRadius;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -108,7 +110,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 float beamInterval = cachedJson_.value("beamInterval", kDefaultBeamInterval);
-                if (ImGui::DragFloat("Beam Interval", &beamInterval, kBeamIntervalDragSpeed, kMinBeamInterval, kMaxBeamInterval)) {
+                if (ImGui::DragFloat("Beam Interval", &beamInterval, kBeamIntervalDragSpeed, kMinBeamInterval,
+                                     kMaxBeamInterval)) {
                     cachedJson_["beamInterval"] = beamInterval;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {

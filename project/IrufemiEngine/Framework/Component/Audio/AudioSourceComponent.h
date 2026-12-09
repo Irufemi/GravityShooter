@@ -90,8 +90,8 @@ public:
 private:
     void InitializeAudio();
 
-    std::string audioPath_ = "";                               // デフォルト
-    std::string loadedAudioPath_ = "";                         ///< 現在ロードされている音源パス
+    std::string audioPath_ = "";                                       // デフォルト
+    std::string loadedAudioPath_ = "";                                 ///< 現在ロードされている音源パス
     int32_t audioType_ = static_cast<int32_t>(Irufemi::AudioType::SE); // シリアライズ用
     bool playOnAwake_ = false;
     bool loop_ = false;

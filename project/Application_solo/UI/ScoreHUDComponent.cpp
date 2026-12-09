@@ -368,7 +368,8 @@ void ScoreHUDComponent::Update() {
             if (popText_) {
                 popText_->SetText(L"NO DEBRIS!");
                 popText_->SetBaseScale(kPopupNoDebrisFontScale);
-                popText_->SetColor({kNoDebrisTextRgb.x, kNoDebrisTextRgb.y, kNoDebrisTextRgb.z, alpha}); // オレンジレッド
+                popText_->SetColor(
+                    {kNoDebrisTextRgb.x, kNoDebrisTextRgb.y, kNoDebrisTextRgb.z, alpha}); // オレンジレッド
             }
             if (popScoreText_) {
                 popScoreText_->SetText(L"PULL [E / LT]");
@@ -381,7 +382,8 @@ void ScoreHUDComponent::Update() {
             if (popText_) {
                 popText_->SetText(L"MAX STOCK!");
                 popText_->SetBaseScale(kPopupDefaultFontScale);
-                popText_->SetColor({kMaxStockTextRgb.x, kMaxStockTextRgb.y, kMaxStockTextRgb.z, alpha}); // ネオングリーン
+                popText_->SetColor(
+                    {kMaxStockTextRgb.x, kMaxStockTextRgb.y, kMaxStockTextRgb.z, alpha}); // ネオングリーン
             }
             if (popScoreText_) {
                 popScoreText_->SetText(L"READY TO FIRE");
@@ -396,7 +398,8 @@ void ScoreHUDComponent::Update() {
                 if (count >= kMultiKillMaxCount) {
                     popText_->SetText(L"MULTI KILL x5!! (MAX)");
                     popText_->SetBaseScale(kPopupMultiKillMaxFontScale);
-                    popText_->SetColor({kMultiKillMaxRgb.x, kMultiKillMaxRgb.y, kMultiKillMaxRgb.z, alpha}); // ネオンピンク
+                    popText_->SetColor(
+                        {kMultiKillMaxRgb.x, kMultiKillMaxRgb.y, kMultiKillMaxRgb.z, alpha}); // ネオンピンク
                 } else if (count >= kMultiKillMidCount) {
                     popText_->SetText(L"MULTI KILL x" + std::to_wstring(count) + L"!");
                     popText_->SetBaseScale(kPopupMultiKillMidFontScale);
@@ -414,7 +417,8 @@ void ScoreHUDComponent::Update() {
             if (popScoreText_) {
                 std::wstring scorePts = L"+" + std::to_wstring(pts) + L" pts";
                 popScoreText_->SetText(scorePts);
-                popScoreText_->SetBaseScale((count >= kMultiKillMidCount) ? kPopupMultiKillScoreFontScale : kPopupScoreDefaultFontScale);
+                popScoreText_->SetBaseScale((count >= kMultiKillMidCount) ? kPopupMultiKillScoreFontScale
+                                                                          : kPopupScoreDefaultFontScale);
                 popScoreText_->SetColor({kWhiteColor.x, kWhiteColor.y, kWhiteColor.z, alpha});
             }
             break;
@@ -437,7 +441,8 @@ void ScoreHUDComponent::Update() {
         float alpha = std::clamp(progress * kCenterBannerAlphaMultiplier, 0.0f, 1.0f);
 
         // 出現初期にスケールスナップ (1.30 -> 1.00)
-        float snapT = 1.0f - std::clamp((maxTime - banner.remainingDisplayTime) / kCenterBannerSnapDuration, 0.0f, 1.0f);
+        float snapT =
+            1.0f - std::clamp((maxTime - banner.remainingDisplayTime) / kCenterBannerSnapDuration, 0.0f, 1.0f);
         float scaleMultiplier = 1.0f + snapT * kCenterBannerSnapScaleBoost;
 
         float centerX = engine ? (engine->GetGameResolution().x * 0.5f) : kFallbackScreenCenter.x;
@@ -446,7 +451,8 @@ void ScoreHUDComponent::Update() {
             centerBannerObj_->GetTransform()->SetPosition({screenCenter.x, screenCenter.y, 0.0f});
         }
         if (centerSubBannerObj_ && centerSubBannerObj_->GetTransform()) {
-            centerSubBannerObj_->GetTransform()->SetPosition({screenCenter.x, screenCenter.y + kCenterSubBannerOffsetY, 0.0f});
+            centerSubBannerObj_->GetTransform()->SetPosition(
+                {screenCenter.x, screenCenter.y + kCenterSubBannerOffsetY, 0.0f});
         }
 
         if (centerBannerText_) {

@@ -531,10 +531,9 @@ void GravityPlayerComponent::UpdateThrowing() {
                 PlayRightHandGravityPulse();
                 TriggerThrowRecoilShake();
                 if (!isFirstThrowShot_ && animatorComp_) {
-                    animatorComp_->PlayLayer(kUpperBodyAnimLayer,
-                                             "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
-                                             kRapidThrowAnimFadeDuration, kRapidThrowAnimStartTime,
-                                             kRapidThrowAnimSpeed);
+                    animatorComp_->PlayLayer(
+                        kUpperBodyAnimLayer, "resources/model/PlayerCharacter/Standing 1H Magic Attack 01.gltf", false,
+                        kRapidThrowAnimFadeDuration, kRapidThrowAnimStartTime, kRapidThrowAnimSpeed);
                 }
                 isFirstThrowShot_ = false;
 

@@ -464,8 +464,7 @@ void RailShooterEnemyComponent::Draw() {
     // ロック固定中は赤と白の超高速パルス点滅で強烈に発射警告
     if (isAimLocked_) {
         float pulse = std::sin(shootTimer_ * kShootWarningPulseFreq);
-        Irufemi::Vector4 flashColor =
-            (pulse > 0.0f) ? kTelegraphFlashRedColor : kTelegraphFlashWhiteColor;
+        Irufemi::Vector4 flashColor = (pulse > 0.0f) ? kTelegraphFlashRedColor : kTelegraphFlashWhiteColor;
         telegraphCylinder_->SetColor(flashColor);
         aoeParamsData_.warningRatio = 1.0f;
     } else {

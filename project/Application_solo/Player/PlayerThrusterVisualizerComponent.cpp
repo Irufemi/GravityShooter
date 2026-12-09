@@ -278,7 +278,8 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
         SetThrusterActive(false);
     } else if (newState == PlayerFlightState::GravityShift && oldState != PlayerFlightState::GravityShift) {
         targetScaleZ_ = maxScaleZ_ * kGravityShiftScaleMultiplier; // 重力位相スライド時は重力航跡を瞬間伸長
-        currentAuraGlowFactor_ = kGravityShiftAuraFlashGlow;      // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
+        currentAuraGlowFactor_ =
+            kGravityShiftAuraFlashGlow; // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
 
         // 案①: 進行方向へ引き伸ばした楕円スリット3D局所重力歪曲を発動地点へ配置
         // ＆ 画面縁シアン重力ビネットをトリガー（画面中央の視認性は100%クリア維持）
@@ -455,7 +456,8 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
     cParams.color1 = {centerU, centerV, progress, shiftRiftSeed_};
     cParams.param1 = shiftRiftIntensity_;
     cParams.param2 = maxRadiusUV;
-    cParams.param3 = kShiftRiftSlitModeRollOffset + shiftRiftRollAngle_; // >= 2.0f で不定形・進行方向スリット重力裂け目モード有効
+    cParams.param3 =
+        kShiftRiftSlitModeRollOffset + shiftRiftRollAngle_; // >= 2.0f で不定形・進行方向スリット重力裂け目モード有効
     cParams.param4 = shiftRiftChromatic_;
     shiftRiftMask_->SetCustomParams(cParams);
 }

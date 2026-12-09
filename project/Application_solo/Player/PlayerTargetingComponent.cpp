@@ -200,7 +200,8 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                     float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(targetPos, cameraPos));
 
                     if (hit && hitInfo.hitObject != nullptr) {
-                        if (hitInfo.hitObject != targetObj.get() && hitInfo.distance < dist3D - kOcclusionDistanceMargin) {
+                        if (hitInfo.hitObject != targetObj.get() &&
+                            hitInfo.distance < dist3D - kOcclusionDistanceMargin) {
                             canSee = false; // 障害物に遮蔽されている
                         }
                     }
@@ -321,9 +322,9 @@ void PlayerTargetingComponent::MarkTarget(size_t maxLockOn) {
     if (hoverTarget_) {
         queuedTargets_.push_back(hoverTarget_);
         // 【Juice】ロックオン数に応じた音階上昇SE（Rez風マルチロック感）
-        float pitch = kLockonSeBasePitch +
-                      (std::min)(static_cast<float>(queuedTargets_.size() - 1), kLockonSeMaxPitchSteps) *
-                          kLockonSePitchStep;
+        float pitch =
+            kLockonSeBasePitch +
+            (std::min)(static_cast<float>(queuedTargets_.size() - 1), kLockonSeMaxPitchSteps) * kLockonSePitchStep;
         SoundHelper::Play(GameSE::HudSnap, kLockonSeVolume, pitch);
         if (onTargetMarkedCallback_) {
             onTargetMarkedCallback_(queuedTargets_.size());

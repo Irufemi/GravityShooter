@@ -441,53 +441,17 @@ void DebrisComponent::UpdateAuraVisuals() {
          AuraScaleSource::Fixed,
          1.0f},
         // Pulled: 自機支配下（引き寄せ中・タイトなシアンエネルギー被膜で圧縮感を演出）
-        {true,
-         kGlowingOutlineEffectType,
-         kPlayerOutlineColor,
-         kPlayerOutlineParam,
-         true,
-         false,
-         kPullAuraColorScale,
-         kPullAuraColorMin,
-         kPullAuraFixedAlpha,
-         AuraScaleSource::Pull,
-         1.0f},
+        {true, kGlowingOutlineEffectType, kPlayerOutlineColor, kPlayerOutlineParam, true, false, kPullAuraColorScale,
+         kPullAuraColorMin, kPullAuraFixedAlpha, AuraScaleSource::Pull, 1.0f},
         // Orbiting: 自機支配下（周回中・10個保持でも照準を遮らない繊細でタイトな被膜）
-        {true,
-         kGlowingOutlineEffectType,
-         kPlayerOutlineColor,
-         kPlayerOutlineParam,
-         true,
-         false,
-         kOrbitAuraColorScale,
-         kOrbitAuraColorMin,
-         kOrbitAuraFixedAlpha,
-         AuraScaleSource::Orbit,
-         1.0f},
+        {true, kGlowingOutlineEffectType, kPlayerOutlineColor, kPlayerOutlineParam, true, false, kOrbitAuraColorScale,
+         kOrbitAuraColorMin, kOrbitAuraFixedAlpha, AuraScaleSource::Orbit, 1.0f},
         // BossOrbiting: 敵・ボスシールド（高輝度マゼンタ発光アウトライン＋鮮明なマゼンタ被膜）
-        {true,
-         kGlowingOutlineEffectType,
-         kBossOutlineColor,
-         kBossOutlineParam,
-         true,
-         true,
-         kBossAuraColorScale,
-         kBossAuraColorMin,
-         kBossAuraMinAlphaNegated,
-         AuraScaleSource::Fixed,
-         kBossAuraFixedScaleMult},
+        {true, kGlowingOutlineEffectType, kBossOutlineColor, kBossOutlineParam, true, true, kBossAuraColorScale,
+         kBossAuraColorMin, kBossAuraMinAlphaNegated, AuraScaleSource::Fixed, kBossAuraFixedScaleMult},
         // Thrown: 自機支配下（投擲解放中・エネルギー解放に合わせ少し強めの発光被膜）
-        {true,
-         kGlowingOutlineEffectType,
-         kPlayerOutlineColor,
-         kPlayerOutlineParam,
-         true,
-         false,
-         kThrownAuraColorScale,
-         kThrownAuraColorMin,
-         kThrownAuraFixedAlpha,
-         AuraScaleSource::Thrown,
-         1.0f},
+        {true, kGlowingOutlineEffectType, kPlayerOutlineColor, kPlayerOutlineParam, true, false, kThrownAuraColorScale,
+         kThrownAuraColorMin, kThrownAuraFixedAlpha, AuraScaleSource::Thrown, 1.0f},
     }};
 
     const size_t stateIdx = static_cast<size_t>(state_);
@@ -732,7 +696,8 @@ std::shared_ptr<Irufemi::Component> DebrisComponent::Clone() {
 }
 
 Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::TransformComponent* targetTransform,
-                                                         float angle, float radius, int32_t tier, float bobPhase) const {
+                                                         float angle, float radius, int32_t tier,
+                                                         float bobPhase) const {
     if (!targetTransform) {
         return {0.0f, 0.0f, 0.0f};
     }
@@ -741,8 +706,8 @@ Irufemi::Vector3 DebrisComponent::ComputeHaloWorldOffset(const Irufemi::Transfor
     Irufemi::Vector3 rawFwd = targetTransform->GetWorldForward();
     Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
     float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    forward =
-        (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
+    forward = (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len}
+                               : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
     Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
 
@@ -801,11 +766,13 @@ bool DebrisComponent::UpdatePullMovement(const Irufemi::TransformComponent* targ
     } else {
         // ② 予約された2段Haloスロット座標へ直接カーブ吸引（着地時の位置・高さ段差ゼロ）
         float t = std::clamp((pullTimer_ - kPullChargeDuration) / kPullTravelDuration, 0.0f, 1.0f);
-        float accel = t * t * (kPullEaseQuadWeight + kPullEaseCubicWeight * t); // EaseInQuad と EaseInCubic の中間カーブ
+        float accel =
+            t * t * (kPullEaseQuadWeight + kPullEaseCubicWeight * t); // EaseInQuad と EaseInCubic の中間カーブ
         float scaleSmooth = t * t * (3.0f - 2.0f * t);
         ApplyScaleMultiplier(std::lerp(1.0f, GetOrbitScaleMultiplier(), scaleSmooth));
 
-        Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + kPullChargeLiftY, pullStartOffset_.z};
+        Irufemi::Vector3 startWithLift = {pullStartOffset_.x, pullStartOffset_.y + kPullChargeLiftY,
+                                          pullStartOffset_.z};
         currentOffset = {
             std::lerp(startWithLift.x, endOffset.x, accel),
             std::lerp(startWithLift.y, endOffset.y, accel),
@@ -867,8 +834,8 @@ void DebrisComponent::InitializeOrbitTransition(const Irufemi::TransformComponen
     Irufemi::Vector3 rawFwd = targetTransform->GetWorldForward();
     Irufemi::Vector3 forward = {rawFwd.x, 0.0f, rawFwd.z};
     float len = std::sqrt(forward.x * forward.x + forward.z * forward.z);
-    forward =
-        (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len} : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
+    forward = (len > kEpsilon) ? Irufemi::Vector3{forward.x / len, 0.0f, forward.z / len}
+                               : Irufemi::Vector3{0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {forward.z, 0.0f, -forward.x};
 
     Irufemi::Vector3 diff = transform->GetWorldPosition() - targetTransform->GetWorldPosition();

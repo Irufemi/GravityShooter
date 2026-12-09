@@ -413,8 +413,8 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
             demoMode_ == DemoMode::ClearShowcase) {
             targetCursorPos = posStart_;
 
-            float launchDelay = (demoMode_ == DemoMode::TransitionShowcase) ? kTransitionShowcaseLaunchDelay
-                                                                            : kShowcaseLaunchDelay;
+            float launchDelay =
+                (demoMode_ == DemoMode::TransitionShowcase) ? kTransitionShowcaseLaunchDelay : kShowcaseLaunchDelay;
             if (demoTimeline_ >= launchDelay) {
                 TriggerDemoGameLaunch(currentScenePtr, dirComp);
             }
@@ -490,16 +490,16 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
             }
             // 【Phase 2-2】 5.60s 〜 7.00s : 「OPTIONS」へ移動し、ピタッと静止ホバー（UI行き来の心地よさ）
             else if (demoTimeline_ < kAttractOptionsHoverEndTime) {
-                float t = SmoothStep(
-                    std::clamp((demoTimeline_ - kAttractHowToHoverEndTime) / kAttractMoveToOptionsDuration, 0.0f, 1.0f));
+                float t = SmoothStep(std::clamp(
+                    (demoTimeline_ - kAttractHowToHoverEndTime) / kAttractMoveToOptionsDuration, 0.0f, 1.0f));
                 targetCursorPos.x = std::lerp(posHowToPlay_.x, posOptions_.x, t);
                 targetCursorPos.y = std::lerp(posHowToPlay_.y, posOptions_.y, t);
                 // 6.10s 〜 7.00s の間は posOptions_ 上で完全静止
             }
             // 【Phase 2-3】 7.00s 〜 8.00s : 本命「GAME START」へスッと吸い寄せ
             else if (demoTimeline_ < kAttractStartApproachEndTime) {
-                float t = SmoothStep(
-                    std::clamp((demoTimeline_ - kAttractOptionsHoverEndTime) / kAttractMoveToStartDuration, 0.0f, 1.0f));
+                float t = SmoothStep(std::clamp(
+                    (demoTimeline_ - kAttractOptionsHoverEndTime) / kAttractMoveToStartDuration, 0.0f, 1.0f));
                 targetCursorPos.x = std::lerp(posOptions_.x, posStart_.x, t);
                 targetCursorPos.y = std::lerp(posOptions_.y, posStart_.y, t);
             }

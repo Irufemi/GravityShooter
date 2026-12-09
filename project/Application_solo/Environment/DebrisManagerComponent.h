@@ -31,8 +31,8 @@ struct DebrisAnimData {
 struct PullCandidateInfo {
     bool isValid = false;
     std::weak_ptr<Irufemi::GameObject> activeObj; ///< 実体化済み Idle ガレキ
-    int32_t virtualId = -1;                           ///< 未実体化の仮想インスタンスID
-    int32_t variationIndex = -1;                      ///< バリエーション番号
+    int32_t virtualId = -1;                       ///< 未実体化の仮想インスタンスID
+    int32_t variationIndex = -1;                  ///< バリエーション番号
     Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};  ///< ワールド座標
     Irufemi::Vector2 uiPos{0.0f, 0.0f};           ///< 投影済みUI論理座標
     bool isInScreen = false;                      ///< カメラ視野内か
@@ -343,7 +343,7 @@ private:
 
     // --- Auto Supply Settings (スプライン基準・補給クラスター方式) ---
     bool autoSupplyEnabled_ = true;         ///< 前方ガレキの補給クラスター配置を有効にするか
-    int32_t targetFieldCount_ = 12;             ///< フィールド上に維持する最大目安ガレキ数
+    int32_t targetFieldCount_ = 12;         ///< フィールド上に維持する最大目安ガレキ数
     float supplyCheckInterval_ = 0.5f;      ///< 補充・リサイクルチェック間隔（秒）
     float supplyTimer_ = 0.0f;              ///< チェックタイマー
     float recycleBehindDistance_ = 25.0f;   ///< 自機後方何メートルで回収するか

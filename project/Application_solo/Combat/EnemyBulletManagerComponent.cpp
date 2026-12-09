@@ -163,8 +163,8 @@ void EnemyBulletManagerComponent::WarmupPool() {
 }
 
 Irufemi::GameObject* EnemyBulletManagerComponent::FireBullet(const Irufemi::Vector3& origin,
-                                                             const Irufemi::Vector3& direction, float speed, int32_t damage,
-                                                             float scale) {
+                                                             const Irufemi::Vector3& direction, float speed,
+                                                             int32_t damage, float scale) {
     if (!isWarmedUp_) {
         WarmupPool();
     }

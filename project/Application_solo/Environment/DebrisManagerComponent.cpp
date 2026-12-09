@@ -658,7 +658,8 @@ void DebrisManagerComponent::Update() {
                             Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
 
                         float lateral = Irufemi::Random::GeneratorFloat(-lateralRange, lateralRange);
-                        float height = Irufemi::Random::GeneratorFloat(kSupplyClusterHeightMin, kSupplyClusterHeightMax);
+                        float height =
+                            Irufemi::Random::GeneratorFloat(kSupplyClusterHeightMin, kSupplyClusterHeightMax);
                         Irufemi::Vector3 clusterCenter = {
                             railPos.x + rightVec.x * lateral,
                             railPos.y + height,

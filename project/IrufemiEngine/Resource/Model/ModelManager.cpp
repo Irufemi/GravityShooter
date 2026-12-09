@@ -959,14 +959,14 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                                              (p0.z + p1.z + p2.z) / 3.0f};
 
                 int32_t gx =
-                    std::clamp(static_cast<int32_t>((centroid.x - result.aabbMin.x) / (std::max)(voxelSize.x, 0.0001f)), 0,
-                               resolution.x - 1);
+                    std::clamp(static_cast<int32_t>((centroid.x - result.aabbMin.x) / (std::max)(voxelSize.x, 0.0001f)),
+                               0, resolution.x - 1);
                 int32_t gy =
-                    std::clamp(static_cast<int32_t>((centroid.y - result.aabbMin.y) / (std::max)(voxelSize.y, 0.0001f)), 0,
-                               resolution.y - 1);
+                    std::clamp(static_cast<int32_t>((centroid.y - result.aabbMin.y) / (std::max)(voxelSize.y, 0.0001f)),
+                               0, resolution.y - 1);
                 int32_t gz =
-                    std::clamp(static_cast<int32_t>((centroid.z - result.aabbMin.z) / (std::max)(voxelSize.z, 0.0001f)), 0,
-                               resolution.z - 1);
+                    std::clamp(static_cast<int32_t>((centroid.z - result.aabbMin.z) / (std::max)(voxelSize.z, 0.0001f)),
+                               0, resolution.z - 1);
 
                 uint64_t key = getCellKey(gx, gy, gz);
                 if (occupiedCells.find(key) != occupiedCells.end()) {

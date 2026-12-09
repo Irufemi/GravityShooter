@@ -58,7 +58,8 @@ void TitleLaunchStateCharge::Enter(TitleSceneDirectorComponent* director) {
             if (!director->GetChargeSePath().empty()) {
                 const auto* fbDesc = SoundHelper::GetDescriptor(GameSE::PlayerBoost);
                 std::string fallbackPath = fbDesc ? fbDesc->path : "";
-                auto voice = am->PlayByFile(director->GetChargeSePath(), kChargeSeVolume, 1.0f, AudioCategory::SE, fallbackPath);
+                auto voice =
+                    am->PlayByFile(director->GetChargeSePath(), kChargeSeVolume, 1.0f, AudioCategory::SE, fallbackPath);
                 director->SetChargeVoiceInstance(voice);
             }
         }

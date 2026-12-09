@@ -166,7 +166,8 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     nowLoadingText_->SetAlignment(Irufemi::TextAlignment::Right);
     nowLoadingText_->SetBaseScale(kLoadingTextBaseScale);
     nowLoadingText_->SetText(L"NOW LOADING");
-    nowLoadingText_->SetColor({kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, kLoadingTextInitAlpha});
+    nowLoadingText_->SetColor(
+        {kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, kLoadingTextInitAlpha});
     nowLoadingText_->SetLayer(Irufemi::UILayer::SystemOverlay);
     nowLoadingText_->SetSortingOrder(kLoadingUiSortingOrder);
 
@@ -193,20 +194,18 @@ void LoadingScreen::Update(float deltaTime) {
     }
 
     if (nowLoadingText_) {
-        float pulse = std::sin(animationTimer_ * kLoadingTextPulseSpeed) * kLoadingTextPulseAmplitude + kLoadingTextPulseBase;
-        nowLoadingText_->SetColor({
-            kLoadingAccentColor.x * pulse,
-            kLoadingAccentColor.y * pulse,
-            kLoadingAccentColor.z,
-            kLoadingTextMaxAlpha * masterAlpha_
-        });
+        float pulse =
+            std::sin(animationTimer_ * kLoadingTextPulseSpeed) * kLoadingTextPulseAmplitude + kLoadingTextPulseBase;
+        nowLoadingText_->SetColor({kLoadingAccentColor.x * pulse, kLoadingAccentColor.y * pulse, kLoadingAccentColor.z,
+                                   kLoadingTextMaxAlpha * masterAlpha_});
         nowLoadingText_->Update();
     }
 
     // ドットの波打つアルファウェーブ
     for (size_t i = 0; i < dots_.size(); ++i) {
         if (dots_[i]) {
-            float wave = std::sin(animationTimer_ * kDotWaveSpeed - static_cast<float>(i) * kDotWavePhaseStep) * 0.5f + 0.5f;
+            float wave =
+                std::sin(animationTimer_ * kDotWaveSpeed - static_cast<float>(i) * kDotWavePhaseStep) * 0.5f + 0.5f;
             float dAlpha = (kDotAlphaMin + wave * kDotAlphaRange) * masterAlpha_;
             dots_[i]->SetColor({kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, dAlpha});
             dots_[i]->Update();
@@ -282,7 +281,8 @@ void LoadingScreen::Draw(Irufemi::IrufemiEngine* engine) {
         engine->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
         veilResource_->UpdateTransform(*camera_);
         veilResource_->SyncBeforeDraw();
-        engine->GetDrawManager()->SubmitTopMostSprite(veilResource_.get(), kVeilSortingOrder, Irufemi::UILayer::SystemOverlay);
+        engine->GetDrawManager()->SubmitTopMostSprite(veilResource_.get(), kVeilSortingOrder,
+                                                      Irufemi::UILayer::SystemOverlay);
     }
 
     // 3. 右下 NOW LOADING テキスト ＆ ウェーブドット

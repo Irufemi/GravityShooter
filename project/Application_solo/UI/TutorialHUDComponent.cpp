@@ -404,7 +404,8 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
     fitAndPlaceLeft(headerTextObj_, headerW, kHeaderTextPosY, maxInnerW);
     fitAndPlaceLeft(instructionTextObj_, instructionW, kInstructionTextPosY, maxInnerW);
 
-    const float maxProgressW = isSkipHintVisible_ ? (std::max)(kMinInnerWidth, maxInnerW - skipW - kBottomTextGap) : maxInnerW;
+    const float maxProgressW =
+        isSkipHintVisible_ ? (std::max)(kMinInnerWidth, maxInnerW - skipW - kBottomTextGap) : maxInnerW;
     fitAndPlaceLeft(progressTextObj_, progressW, kProgressTextPosY, maxProgressW);
 
     if (skipHintTextObj_) {
@@ -442,7 +443,8 @@ void TutorialHUDComponent::Update() {
     float dt = engine->GetRealDeltaTime();
     if (isPromptBlinking_ && clearFlashTimer_ <= 0.0f && progressText_) {
         promptBlinkTimer_ += dt;
-        float pulse = kPromptBlinkPulseBase + kPromptBlinkPulseAmplitude * std::sin(promptBlinkTimer_ * kPromptBlinkSpeed);
+        float pulse =
+            kPromptBlinkPulseBase + kPromptBlinkPulseAmplitude * std::sin(promptBlinkTimer_ * kPromptBlinkSpeed);
         progressText_->SetColor({
             std::lerp(kPromptBlinkMinColor.x, kPromptBlinkMaxColor.x, pulse),
             std::lerp(kPromptBlinkMinColor.y, kPromptBlinkMaxColor.y, pulse),

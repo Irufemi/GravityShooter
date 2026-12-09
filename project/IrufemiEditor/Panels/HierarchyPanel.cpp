@@ -192,7 +192,8 @@ void HierarchyPanel::Draw() {
 
                 // --- Drag and Drop Target ---
                 if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadGameObject)) {
+                    if (const ImGuiPayload* payload =
+                            ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadGameObject)) {
                         GameObject* payload_ptr = *(GameObject**)payload->Data;
 
                         // 自分自身にはDropできない

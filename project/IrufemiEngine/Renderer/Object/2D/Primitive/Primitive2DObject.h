@@ -317,7 +317,7 @@ private:
     bool isTopMost_ = false; //!< UI用など、最前面描画フラグ
     UILayer layer_ = UILayer::GameHUD;
     int32_t sortingOrder_ = 0;
-    bool isMeshDirty_ = true;      //!< メッシュ再構築フラグ
+    bool isMeshDirty_ = true;          //!< メッシュ再構築フラグ
     int32_t selectedTextureIndex_ = 0; //!< デバッグUI用
 
     // 静的マネージャ参照

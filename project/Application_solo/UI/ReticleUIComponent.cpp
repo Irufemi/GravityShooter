@@ -157,15 +157,14 @@ void ReticleUIComponent::Update() {
         float progress = 1.0f - (bootupTimer_ / kBootupDuration_);
         // スプリング減衰収縮: 2.2 -> 0.92 -> 1.0
         float t = progress;
-        float springScale = 1.0f + kBootupSpringAmplitude * std::exp(-kBootupSpringDamping * t) * std::cos(kBootupSpringFrequency * t);
+        float springScale =
+            1.0f + kBootupSpringAmplitude * std::exp(-kBootupSpringDamping * t) * std::cos(kBootupSpringFrequency * t);
         currentScale_ = springScale;
 
         // 瞬間的なネオン閃光 (白光 -> シアン)
         float flash = std::exp(-kBootupFlashDecay * t);
-        targetColor = Irufemi::Vector4{std::lerp(kNormalColor.x, 1.0f, flash),
-                                       std::lerp(kNormalColor.y, 1.0f, flash),
-                                       kNormalColor.z,
-                                       std::lerp(kNormalColor.w, 1.0f, flash)};
+        targetColor = Irufemi::Vector4{std::lerp(kNormalColor.x, 1.0f, flash), std::lerp(kNormalColor.y, 1.0f, flash),
+                                       kNormalColor.z, std::lerp(kNormalColor.w, 1.0f, flash)};
     } else {
         // スケールのスムーズ補間
         currentScale_ = std::lerp(currentScale_, targetScale, (std::min)(1.0f, deltaTime * kScaleLerpSpeed));

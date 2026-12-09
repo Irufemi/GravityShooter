@@ -79,7 +79,8 @@ void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
     if (auto engine = director->GetEngine()) {
         if (auto am = engine->GetAudioManager()) {
             if (!director->GetGravityWarpSePath().empty()) {
-                am->PlayByFileWithFade(director->GetGravityWarpSePath(), kWarpSeSustainDuration, kWarpSeFadeOutDuration, kWarpSeVolume, AudioCategory::SE);
+                am->PlayByFileWithFade(director->GetGravityWarpSePath(), kWarpSeSustainDuration, kWarpSeFadeOutDuration,
+                                       kWarpSeVolume, AudioCategory::SE);
             }
         }
     }
@@ -118,7 +119,8 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
     // 3. ハイパースペース動的FOV
     if (camComp) {
         float initialFov = director->GetInitialCameraFov();
-        float warpFov = initialFov + Irufemi::Math::ToRadian(kWarpBaseFovOffsetDeg) + Irufemi::Math::ToRadian(kWarpAdditionalFovDeg) * p3;
+        float warpFov = initialFov + Irufemi::Math::ToRadian(kWarpBaseFovOffsetDeg) +
+                        Irufemi::Math::ToRadian(kWarpAdditionalFovDeg) * p3;
         camComp->SetFovAngleY(warpFov);
     }
 

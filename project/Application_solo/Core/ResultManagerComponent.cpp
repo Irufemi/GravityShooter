@@ -505,7 +505,8 @@ void ResultManagerComponent::SetupStatsUI() {
 
     int32_t mins = static_cast<int32_t>(stats_.clearTimeSeconds) / kSecondsPerMinute;
     int32_t secs = static_cast<int32_t>(stats_.clearTimeSeconds) % kSecondsPerMinute;
-    int32_t millis = static_cast<int32_t>((stats_.clearTimeSeconds - static_cast<int32_t>(stats_.clearTimeSeconds)) * kTenthsScale);
+    int32_t millis =
+        static_cast<int32_t>((stats_.clearTimeSeconds - static_cast<int32_t>(stats_.clearTimeSeconds)) * kTenthsScale);
     wchar_t timeBuf[32];
     swprintf_s(timeBuf, L"%02d:%02d.%1d", mins, secs, millis);
     rows.push_back({L"[05] CLEAR TIME", timeBuf});

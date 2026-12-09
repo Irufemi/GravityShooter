@@ -274,7 +274,8 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::PushItemWidth(-1);
             if (ImGui::Combo("##EmitShape", &emitType, shapeNames, 7)) {
                 int32_t oldT = comp->GetEmitType();
-                ApplyWithUndo<int32_t>(actionManager, oldT, emitType, [comp](const int32_t& v) { comp->SetEmitType(v); });
+                ApplyWithUndo<int32_t>(actionManager, oldT, emitType,
+                                       [comp](const int32_t& v) { comp->SetEmitType(v); });
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##ShapeReset", emitType != 0, [&]() {

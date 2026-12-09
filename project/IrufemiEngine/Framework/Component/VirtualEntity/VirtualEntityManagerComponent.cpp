@@ -91,7 +91,7 @@ size_t VirtualEntityManagerComponent::PrewarmPool(size_t count) {
 }
 
 int32_t VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot,
-                                                      const Irufemi::Vector3& scale) {
+                                                          const Irufemi::Vector3& scale) {
     if (freeIds_.empty()) {
         return -1; // 上限到達
     }

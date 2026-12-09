@@ -91,7 +91,7 @@ private:
     float fogStart_ = 200.0f;                           ///< 開始距離 (m)
     float fogEnd_ = 2000.0f;                            ///< 終了距離 (m)
     float fogDensity_ = 1.0f;                           ///< 密度
-    int32_t fogType_ = 0;                                   ///< 0: Linear, 1: Exponential
+    int32_t fogType_ = 0;                               ///< 0: Linear, 1: Exponential
     bool enabled_ = true;                               ///< 有効/無効フラグ
     bool isDirty_ = true;                               ///< エンジン同期フラグ
 };

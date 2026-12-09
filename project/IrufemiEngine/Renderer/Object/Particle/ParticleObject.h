@@ -958,7 +958,7 @@ private:
     void EnsureStaticModelLoaded();
 
     // エミッターの基本パラメータ
-    int32_t emitType_ = 0;           // 0: Irufemi::Sphere, 1: Beam, 2: Box, 3: Irufemi::Cylinder
+    int32_t emitType_ = 0;       // 0: Irufemi::Sphere, 1: Beam, 2: Box, 3: Irufemi::Cylinder
     float emissionRate_ = 50.0f; // 1秒あたりの発生数
     float lifeTimeMin_ = 0.5f;
     float lifeTimeMax_ = 1.0f;

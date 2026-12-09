@@ -130,8 +130,10 @@ void RailShooterPlayerComponent::OnRegisterProperties() {
     RegisterPropertyRange("Slide Brake Duration", &slideBrakeDuration_, kSlideBrakeDurationMin, kSlideBrakeDurationMax);
     RegisterPropertyRange("Slide Brake Friction", &slideBrakeFriction_, kSlideBrakeFrictionMin, kSlideBrakeFrictionMax);
     RegisterPropertyRange("Shift Cooldown", &shiftCooldown_, kShiftCooldownMin, kShiftCooldownMax);
-    RegisterPropertyRange("Shift Invincibility", &shiftInvincibilityDuration_, kShiftInvincibilityMin, kShiftInvincibilityMax);
-    RegisterPropertyRange("Shift Speed Multiplier", &shiftSpeedMultiplier_, kShiftSpeedMultiplierMin, kShiftSpeedMultiplierMax);
+    RegisterPropertyRange("Shift Invincibility", &shiftInvincibilityDuration_, kShiftInvincibilityMin,
+                          kShiftInvincibilityMax);
+    RegisterPropertyRange("Shift Speed Multiplier", &shiftSpeedMultiplier_, kShiftSpeedMultiplierMin,
+                          kShiftSpeedMultiplierMax);
     RegisterPropertyRange("Shift Max Roll Bonus", &shiftMaxRollBonus_, kShiftMaxRollBonusMin, kShiftMaxRollBonusMax);
 }
 
@@ -258,23 +260,23 @@ void RailShooterPlayerComponent::UpdateShiftBodyPose(float dt) {
         // スライド滑走中：横倒しにならない範囲で進行方向へ軽く肩を入れ、自然なしなりを作る
         const float dirX = shiftDir_.x;
         const float dirY = shiftDir_.y;
-        targetSpine1 = {kShiftSpine1BasePitch - dirY * kShiftSpine1PitchByDirY,
-                        dirX * kShiftSpine1YawByDirX,
+        targetSpine1 = {kShiftSpine1BasePitch - dirY * kShiftSpine1PitchByDirY, dirX * kShiftSpine1YawByDirX,
                         -dirX * kShiftSpine1RollByDirX};
-        targetSpine2 = {kShiftSpine2BasePitch - dirY * kShiftSpine2PitchByDirY,
-                        dirX * kShiftSpine2YawByDirX,
+        targetSpine2 = {kShiftSpine2BasePitch - dirY * kShiftSpine2PitchByDirY, dirX * kShiftSpine2YawByDirX,
                         -dirX * kShiftSpine2RollByDirX};
-        targetNeck = {kShiftNeckBasePitch + dirY * kShiftNeckPitchByDirY,
-                      -dirX * kShiftNeckYawByDirX,
+        targetNeck = {kShiftNeckBasePitch + dirY * kShiftNeckPitchByDirY, -dirX * kShiftNeckYawByDirX,
                       dirX * kShiftNeckRollByDirX};
         hasActiveShiftBodyPose_ = true;
     } else if (isBraking) {
         // GRAVITY DAZE 風の制動余韻：慣性で滑りながらスッと胸を起こして通常滑空へ戻す
-        const float brakeRatio =
-            (slideBrakeDuration_ > kMinDenominatorEpsilon) ? std::clamp(slideBrakeTimer_ / slideBrakeDuration_, 0.0f, 1.0f) : 0.0f;
+        const float brakeRatio = (slideBrakeDuration_ > kMinDenominatorEpsilon)
+                                     ? std::clamp(slideBrakeTimer_ / slideBrakeDuration_, 0.0f, 1.0f)
+                                     : 0.0f;
         const float dirX = shiftDir_.x;
-        targetSpine1 = {kBrakeSpine1Pitch * brakeRatio, dirX * kBrakeSpine1Yaw * brakeRatio, -dirX * kBrakeSpine1Roll * brakeRatio};
-        targetSpine2 = {kBrakeSpine2Pitch * brakeRatio, dirX * kBrakeSpine2Yaw * brakeRatio, -dirX * kBrakeSpine2Roll * brakeRatio};
+        targetSpine1 = {kBrakeSpine1Pitch * brakeRatio, dirX * kBrakeSpine1Yaw * brakeRatio,
+                        -dirX * kBrakeSpine1Roll * brakeRatio};
+        targetSpine2 = {kBrakeSpine2Pitch * brakeRatio, dirX * kBrakeSpine2Yaw * brakeRatio,
+                        -dirX * kBrakeSpine2Roll * brakeRatio};
         targetNeck = {kBrakeNeckPitch * brakeRatio, -dirX * kBrakeNeckYaw * brakeRatio, 0.0f};
         hasActiveShiftBodyPose_ = true;
     }
@@ -512,8 +514,10 @@ void RailShooterPlayerComponent::Update() {
     // --- 3軸姿勢制御（Pitch / Yaw / Roll）の計算 ---
     const bool isShifting = (currentState_ == PlayerFlightState::GravityShift);
     const float speedNormBase = isShifting ? (maxSpeed_ * shiftSpeedMultiplier_) : maxSpeed_;
-    const float normVx = (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.x / speedNormBase, -1.0f, 1.0f) : 0.0f;
-    const float normVy = (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.y / speedNormBase, -1.0f, 1.0f) : 0.0f;
+    const float normVx =
+        (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.x / speedNormBase, -1.0f, 1.0f) : 0.0f;
+    const float normVy =
+        (speedNormBase > kMinDenominatorEpsilon) ? std::clamp(currentVelocity_.y / speedNormBase, -1.0f, 1.0f) : 0.0f;
 
     // 1. ロール（左右移動時の動的バンク：人型が横倒しにならない約37度以内に制限）
     const float effectiveMaxRoll =

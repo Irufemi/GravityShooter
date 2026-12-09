@@ -255,7 +255,8 @@ void PlayerDeathStateBlackHole::Update(PlayerDamageVisualizerComponent* visualiz
         if (go) {
             if (auto transform = go->GetComponent<Irufemi::TransformComponent>()) {
                 float scaleFactor = (1.0f - tImplode) * kBlackHoleImplodeStartScale;
-                transform->SetScale(visualizer->GetOriginalScale() * (std::max)(scaleFactor, kBlackHoleImplodeMinScale));
+                transform->SetScale(visualizer->GetOriginalScale() *
+                                    (std::max)(scaleFactor, kBlackHoleImplodeMinScale));
             }
         }
     }

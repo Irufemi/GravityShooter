@@ -239,8 +239,8 @@ void PauseScene::CreateUIElements() {
                  engine_->SetTimeScale(1.0f);
              }
              if (auto sm = engine_ ? engine_->GetSceneManager() : nullptr) {
-                 sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, kTitleTransitionDuration,
-                                  Irufemi::EaseType::EaseInCubic, kSceneTransitionColor);
+                 sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur,
+                                  kTitleTransitionDuration, Irufemi::EaseType::EaseInCubic, kSceneTransitionColor);
              }
          }},
         {L"QUIT", MenuItem::Quit, [this]() {
@@ -436,7 +436,8 @@ void PauseScene::UpdateSelectionVisuals(float deltaTime) {
         bool isSelected = (static_cast<int32_t>(i) == selectedIndex_);
         float targetScale = isSelected ? kSelectedItemScale : 1.0f;
         // スムーズなイージング補間
-        item.currentScale += (targetScale - item.currentScale) * std::clamp(deltaTime * kSelectionScaleLerpSpeed, 0.0f, 1.0f);
+        item.currentScale +=
+            (targetScale - item.currentScale) * std::clamp(deltaTime * kSelectionScaleLerpSpeed, 0.0f, 1.0f);
 
         textComp->SetBaseScale(kMenuItemFontScale * item.currentScale);
         textComp->SetColor(isSelected ? kColorSelected : kColorUnselected);

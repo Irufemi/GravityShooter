@@ -345,10 +345,10 @@ bool StageIntroDirectorComponent::EnsureMembraneInitialized() {
     // 3. PrimitiveRendererComponent 設定（Plane板ポリゴン・Unlit・テクスチャなし・完全透過）
     auto prim = membrane->AddComponent<Irufemi::PrimitiveRendererComponent>();
     prim->SetShape(Irufemi::PrimitiveType::Plane);
-    prim->SetTexture("");                       // UVチェッカーのロードを完全遮断
-    prim->SetEnableLighting(false);             // Unlit（重力エネルギー自己発光）
-    prim->SetColor(kMembraneColor);             // 背景を完全透過し、EffectMaskの空間歪曲のみを投影
-    prim->SetIsTransparent(true); // 深度書き込み（DepthWrite）を無効化し、背後の環境物や敵の描画遮断を完全根絶
+    prim->SetTexture("");           // UVチェッカーのロードを完全遮断
+    prim->SetEnableLighting(false); // Unlit（重力エネルギー自己発光）
+    prim->SetColor(kMembraneColor); // 背景を完全透過し、EffectMaskの空間歪曲のみを投影
+    prim->SetIsTransparent(true);   // 深度書き込み（DepthWrite）を無効化し、背後の環境物や敵の描画遮断を完全根絶
 
     // 4. EffectMaskComponent 設定（膜の領域だけに局所的にSimplex Noise空間屈折・DisplacementMapを適用）
     auto maskComp = membrane->AddComponent<Irufemi::EffectMaskComponent>();
@@ -387,10 +387,9 @@ void StageIntroDirectorComponent::UpdateMembraneVisuals(float progress) {
         // 突破前: 自機の接近に伴い滑らかに重力界面の歪みがピークへ盛り上がる（クレッシェンド）
         if (maskComp) {
             float approach = std::clamp(progress / (std::max)(kMinSafeDivisor, breachProgressThreshold_), 0.0f, 1.0f);
-            float intensity =
-                membraneDisplacementIntensity_ *
-                (kMembranePreBreachBaseRatio + kMembranePreBreachApproachRatio * approach) *
-                (1.0f + kMembranePulseIntensityAmplitude * std::sin(progress * kMembranePulseFrequency));
+            float intensity = membraneDisplacementIntensity_ *
+                              (kMembranePreBreachBaseRatio + kMembranePreBreachApproachRatio * approach) *
+                              (1.0f + kMembranePulseIntensityAmplitude * std::sin(progress * kMembranePulseFrequency));
             PostProcessManager::CustomEffectParams cParams{};
             cParams.param1 = intensity;
             cParams.param2 = membraneRgbShiftRatio_;
@@ -403,9 +402,9 @@ void StageIntroDirectorComponent::UpdateMembraneVisuals(float progress) {
     } else {
         // 突破後（Breach Moment!）:
         // 自機が重力界面を突き破り、界面が外側へ弾け飛びながら滑らかに空間へ消散（S字SmoothStep減衰）
-        float t = std::clamp(
-            (progress - breachProgressThreshold_) / (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
-            0.0f, 1.0f);
+        float t = std::clamp((progress - breachProgressThreshold_) /
+                                 (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
+                             0.0f, 1.0f);
         float easeOut = 1.0f - t;
         float decay = easeOut * easeOut * (3.0f - 2.0f * easeOut); // C2連続 SmoothStep 減衰（末尾で傾きゼロに着地）
 
@@ -461,7 +460,8 @@ const StageIntroDirectorComponent::PhaseConfig& StageIntroDirectorComponent::Get
           false, nullptr, nullptr}},
         {StageIntroState::Arrival,
          {&StageIntroDirectorComponent::arrivalDuration_, kWarpThrusterScale, kNormalThrusterScale, false, true, false,
-          false, nullptr, [](StageIntroDirectorComponent* self, float progress) { self->ApplyArrivalInertia(progress); }}},
+          false, nullptr,
+          [](StageIntroDirectorComponent* self, float progress) { self->ApplyArrivalInertia(progress); }}},
         {StageIntroState::Bootup,
          {&StageIntroDirectorComponent::bootupDuration_, kNormalThrusterScale, kNormalThrusterScale, false, true, true,
           false, [](StageIntroDirectorComponent* self) { self->TriggerFCSBootupSequence(); }, nullptr}},
@@ -711,8 +711,8 @@ void StageIntroDirectorComponent::ApplyArrivalInertia(float progress) {
             // ω = 22.0 rad/s (固有角振動数)
             // t = progress * arrivalDuration_ (秒)
             float t = progress * arrivalDuration_;
-            float pitchOffset = kArrivalPitchAmplitude * std::exp(-kArrivalDampingRate * t) *
-                                std::cos(kArrivalAngularFrequency * t);
+            float pitchOffset =
+                kArrivalPitchAmplitude * std::exp(-kArrivalDampingRate * t) * std::cos(kArrivalAngularFrequency * t);
 
             auto rot = initialShipLocalRot_;
             rot.x += pitchOffset;
@@ -889,9 +889,9 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
     float curve = 1.0f;
     float blurCurve = 1.0f;
     if (progress >= breachProgressThreshold_) {
-        float t = std::clamp(
-            (progress - breachProgressThreshold_) / (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
-            0.0f, 1.0f);
+        float t = std::clamp((progress - breachProgressThreshold_) /
+                                 (std::max)(kMinSafeDivisor, 1.0f - breachProgressThreshold_),
+                             0.0f, 1.0f);
         float easeOut = 1.0f - t;
         curve = easeOut * easeOut * (3.0f - 2.0f * easeOut); // C2連続 SmoothStep
         // ラジアルブラーは突破の瞬間に急減衰させ、重力波紋のシャープな色収差を際立たせる
@@ -960,7 +960,7 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
             } else if (progress < breachProgressThreshold_) {
                 // 突入初動: 特異点（ブラックホール）の闇の余韻から前方の重力界面へ突進
                 float approach = progress / (std::max)(kMinSafeDivisor, breachProgressThreshold_);
-                fadeColor = kSingularityFadeColor;                               // 特異点暗黒
+                fadeColor = kSingularityFadeColor;                                 // 特異点暗黒
                 fadeIntensity = kInitialDarknessFadeIntensity * (1.0f - approach); // 0.45 -> 0.0 へ滑らかに透けていく
             }
 

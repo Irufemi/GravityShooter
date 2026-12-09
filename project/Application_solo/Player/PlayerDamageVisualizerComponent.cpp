@@ -368,19 +368,16 @@ void PlayerDamageVisualizerComponent::UpdateHitReaction(float dtGame) {
 
     // 体幹 -> 胸 -> 首へムチのように伝播する3関節のけぞりクォータニオンを加算（Hipsの飛行オフセットは非破壊）
     animatorComp_->SetBoneRotationOffset(
-        "mixamorig:Spine1",
-        Irufemi::Math::ToQuaternionFromEuler({kHitRecoilSpine1Pitch * sSpine1,
-                                              kHitRecoilSpine1Yaw * hitRecoilSideSign_ * sSpine1,
-                                              kHitRecoilSpine1Roll * hitRecoilSideSign_ * sSpine1}));
+        "mixamorig:Spine1", Irufemi::Math::ToQuaternionFromEuler(
+                                {kHitRecoilSpine1Pitch * sSpine1, kHitRecoilSpine1Yaw * hitRecoilSideSign_ * sSpine1,
+                                 kHitRecoilSpine1Roll * hitRecoilSideSign_ * sSpine1}));
     animatorComp_->SetBoneRotationOffset(
-        "mixamorig:Spine2",
-        Irufemi::Math::ToQuaternionFromEuler({kHitRecoilSpine2Pitch * sSpine2,
-                                              kHitRecoilSpine2Yaw * hitRecoilSideSign_ * sSpine2,
-                                              kHitRecoilSpine2Roll * hitRecoilSideSign_ * sSpine2}));
+        "mixamorig:Spine2", Irufemi::Math::ToQuaternionFromEuler(
+                                {kHitRecoilSpine2Pitch * sSpine2, kHitRecoilSpine2Yaw * hitRecoilSideSign_ * sSpine2,
+                                 kHitRecoilSpine2Roll * hitRecoilSideSign_ * sSpine2}));
     animatorComp_->SetBoneRotationOffset(
-        "mixamorig:Neck",
-        Irufemi::Math::ToQuaternionFromEuler(
-            {kHitRecoilNeckPitch * sNeck, kHitRecoilNeckYaw * hitRecoilSideSign_ * sNeck, 0.0f}));
+        "mixamorig:Neck", Irufemi::Math::ToQuaternionFromEuler(
+                              {kHitRecoilNeckPitch * sNeck, kHitRecoilNeckYaw * hitRecoilSideSign_ * sNeck, 0.0f}));
 }
 
 void PlayerDamageVisualizerComponent::HideInGameHUD() {
@@ -584,7 +581,7 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
         VoxelEmitter p{};
         p.particleType = kSupernovaParticleType; // Explosive
         p.lifeTime = kSupernovaParticleLifeTime;
-        p.gravity = 0.0f;                         // 無重力空間を放射状に直進
+        p.gravity = 0.0f;                            // 無重力空間を放射状に直進
         p.dispersion = kSupernovaParticleDispersion; // 爆円の拡大に同期した初速拡散
         p.scale = kSupernovaParticleScale;           // 細かな破片スケールを設定
         p.startColor = kSupernovaStartColor;         // 超高輝度HDRシアンホワイト

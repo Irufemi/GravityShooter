@@ -223,19 +223,17 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
     auto* engine = manager->GetDxCommon()->GetEngine();
     bindlessParams.maskTextureIndex =
         engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    bindlessParams.normalTextureIndex =
-        engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+    bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
     bindlessParams.materialTextureIndex =
         engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
     bindlessParams.velocityTextureIndex =
         engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
 
     // 6. 定数バッファのバインド
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->UploadBindlessCB(bindlessParams));
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   manager->UploadBindlessCB(bindlessParams));
 
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::Material, manager->UploadCombinedCB());
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, manager->UploadCombinedCB());
 
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::CustomEffectParams,
                                                    manager->GetCustomEffectParamsCBAddress());
@@ -264,8 +262,8 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
 
     D3D12_VIEWPORT fullViewport{};
     D3D12_RECT fullScissorRect{};
-    SetupOutputViewport(manager->GetEngine(), manager->GetDxCommon(), context.isBackBufferTarget, context.targetViewport,
-                        context.targetScissor, fullViewport, fullScissorRect);
+    SetupOutputViewport(manager->GetEngine(), manager->GetDxCommon(), context.isBackBufferTarget,
+                        context.targetViewport, context.targetScissor, fullViewport, fullScissorRect);
     commandList->RSSetViewports(1, &fullViewport);
     commandList->RSSetScissorRects(1, &fullScissorRect);
 
@@ -275,18 +273,16 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
     auto* engine = manager->GetDxCommon()->GetEngine();
     bindlessParams.maskTextureIndex =
         engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    bindlessParams.normalTextureIndex =
-        engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+    bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
     bindlessParams.materialTextureIndex =
         engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
     bindlessParams.velocityTextureIndex =
         engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
 
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::LightCommon, manager->UploadBindlessCB(bindlessParams));
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   manager->UploadBindlessCB(bindlessParams));
 
-    commandList->SetGraphicsRootConstantBufferView(
-        (UINT)RootSlot::Material, manager->UploadCombinedCB());
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Material, manager->UploadCombinedCB());
 
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::CustomEffectParams,
                                                    manager->GetCustomEffectParamsCBAddress());

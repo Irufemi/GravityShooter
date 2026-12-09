@@ -22,7 +22,7 @@ constexpr float kShieldBreakBannerDuration = 1.5f;
 
 // コア露出中のアウトライン演出設定
 const Irufemi::Vector4 kCoreExposedColor = {1.5f, 1.2f, 0.2f, 1.0f}; // 超高輝度ゴールド
-constexpr float kCoreExposedThickness = 3.0f;                      // 太線強調
+constexpr float kCoreExposedThickness = 3.0f;                        // 太線強調
 
 // 被弾ヒットフラッシュおよび破片飛散設定
 const Irufemi::Vector4 kCoreHitFlashColor = {2.5f, 2.5f, 2.5f, 1.0f}; // 白熱閃光
@@ -52,8 +52,8 @@ void BossStateCoreExposed::Enter(BossComponent* boss) {
 
     // 【Juice】画面中央に SHIELD BREAK! 特大バナーを通知 ＆ スナップSE
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
-        scoreMgr->TriggerCenterBanner(L"SHIELD BREAK!", L"CORE EXPOSED - ATTACK NOW!",
-                                      kShieldBreakBannerColor, kShieldBreakBannerDuration);
+        scoreMgr->TriggerCenterBanner(L"SHIELD BREAK!", L"CORE EXPOSED - ATTACK NOW!", kShieldBreakBannerColor,
+                                      kShieldBreakBannerDuration);
     }
     SoundHelper::Play(GameSE::HudSnap);
 

@@ -65,9 +65,9 @@ Irufemi::ObjectPool<Irufemi::GameObject>* EffectManagerComponent::GetOrCreatePoo
     Irufemi::SceneSerializer::PreloadPrefab(prefabPath, gameObject_ ? gameObject_->GetScene() : nullptr);
 
     int32_t poolCapacity = (effectKey == "Hit")              ? maxHitEffects_
-                       : (effectKey == "BossExplosion")  ? maxBossExplosions_
-                       : (effectKey == "EnemyExplosion") ? maxEnemyExplosions_
-                                                         : maxDustEffects_;
+                           : (effectKey == "BossExplosion")  ? maxBossExplosions_
+                           : (effectKey == "EnemyExplosion") ? maxEnemyExplosions_
+                                                             : maxDustEffects_;
     auto pool = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(poolCapacity, [this, prefabPath]() {
         // makeChild = true でマネージャーの子として生成し、ルート直置きを解消
         auto obj = gameObject_->Instantiate(prefabPath, {0.0f, 0.0f, 0.0f}, true);

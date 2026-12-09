@@ -41,7 +41,8 @@ public:
      * @param[in] title ウィンドウタイトル
      * @return 初期化成功なら true
      */
-    bool Initialize(HINSTANCE hInstance, int32_t width = 1280, int32_t height = 720, const std::wstring& title = L"Window");
+    bool Initialize(HINSTANCE hInstance, int32_t width = 1280, int32_t height = 720,
+                    const std::wstring& title = L"Window");
 
     /**
      * @brief 終了処理

@@ -96,11 +96,11 @@ void Effect::InitializeAura() {
         auraObject_->GetMesh().resource->SetIndexCount(customAuraResource_.indexCount);
     }
 
-    auraObject_->SetCastShadows(false);                // エフェクトなので影は不要
+    auraObject_->SetCastShadows(false);                 // エフェクトなので影は不要
     auraObject_->EditMaterial().enableLighting = false; // ライティング不要
     auraObject_->EditMaterial().color = auraConfig_.color;
     auraObject_->EditMaterial().useClampSampler = auraConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
-    auraObject_->SetScale(auraConfig_.scale);                                  // 初期スケールの適用
+    auraObject_->SetScale(auraConfig_.scale);                                   // 初期スケールの適用
 }
 
 void Effect::InitializeSwing() {
@@ -138,7 +138,7 @@ void Effect::InitializeSwing() {
 
     swingObject_->ReinitializeMesh(ringData);
 
-    swingObject_->SetCastShadows(false);                // エフェクトなので影は不要
+    swingObject_->SetCastShadows(false);                 // エフェクトなので影は不要
     swingObject_->EditMaterial().enableLighting = false; // ライティング不要
     swingObject_->EditMaterial().color = swingConfig_.color;
     swingObject_->EditMaterial().useClampSampler = swingConfig_.useClamp ? 3 : 0; // 3 = U:Wrap, V:Clamp
