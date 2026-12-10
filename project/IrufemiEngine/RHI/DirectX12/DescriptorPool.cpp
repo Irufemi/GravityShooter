@@ -5,6 +5,8 @@
 namespace Irufemi {
 
 void DescriptorPool::Initialize(ID3D12Device* device) {
+    // SM6.0 Unbounded Bindless 用の単一グローバル SRV/CBV/UAV ヒープ（上限 kMaxSRVCount = 16,384 スロット）を構築。
+    // 全テクスチャ・StructuredBuffer・UAV・ImGui がこの1つのヒープを共有し、整数インデックスだけで直接参照する。
     IRUFEMI_ASSERT(device);
     device_ = device;
 
@@ -51,6 +53,8 @@ void DescriptorPool::Free(uint32_t index) {
 }
 
 void DescriptorPool::FreeAfterFence(uint32_t index, uint64_t safeFence) {
+    // GPU がまだコマンドリスト内で参照中のスロットを即時再利用すると描画破壊が起きるため、
+    // 指定フェンス値（safeFence）の GPU 完了まで解放を保留する（Bindless ヒープ枯渇・破壊防止）。
     if (index == kInvalid) {
         return;
     }
@@ -59,6 +63,7 @@ void DescriptorPool::FreeAfterFence(uint32_t index, uint64_t safeFence) {
 }
 
 void DescriptorPool::GarbageCollect(uint64_t completedFence) {
+    // GPU が完了したフェンス値以下の保留スロットだけを freeList_ へ安全に返却する
     std::lock_guard<std::mutex> lock(mutex_);
     while (!pending_.empty() && pending_.top().fence <= completedFence) {
         freeList_.push_back(pending_.top().index);
@@ -87,6 +92,7 @@ void DescriptorPool::RebuildFreeListExcept(const std::vector<uint32_t>& usedSort
 }
 
 void DescriptorPool::ReservePrefix(uint32_t count) {
+    // ImGui やシステム固定スロット用にヒープ先頭の予約領域を確保する（Allocate 開始前に一度だけ呼ぶ）
     IRUFEMI_ASSERT(nextIndex_ == 0 && freeList_.empty()); // 最初に呼ぶこと
     baseIndex_ = count;
     nextIndex_ = count;

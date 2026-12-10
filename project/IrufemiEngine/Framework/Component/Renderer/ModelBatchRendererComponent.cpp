@@ -44,6 +44,8 @@ void ModelBatchRendererComponent::Update() {
 }
 
 void ModelBatchRendererComponent::Draw() {
+    // VirtualEntityManagerComponent 等から今フレーム分として登録された全インスタンスを
+    // ModelBatch 経由で一括描画（Submit）し、通常再生時は次フレームに備えて登録リストをクリアする。
     if (!gameObject_ || !gameObject_->GetIsActive()) {
         return;
     }
@@ -165,6 +167,7 @@ void ModelBatchRendererComponent::SetColor(const Irufemi::Vector4& color) {
 
 void ModelBatchRendererComponent::AddInstance(const Irufemi::Transform& t, int32_t effectType, float effectParam,
                                               bool enableMask) {
+    // 未昇格の仮想インスタンスなど、ローカルTRSからバッチ描画へ登録するエントリーポイント
     if (batch_) {
         batch_->AddInstance(t, color_, effectType, effectParam, enableMask);
     }
@@ -172,6 +175,7 @@ void ModelBatchRendererComponent::AddInstance(const Irufemi::Transform& t, int32
 
 void ModelBatchRendererComponent::AddInstanceWorld(const Irufemi::Matrix4x4& world, int32_t effectType,
                                                    float effectParam, bool enableMask) {
+    // 昇格済み GameObject など、既に計算済みのワールド行列をそのままバッチ描画へ登録するエントリーポイント
     if (batch_) {
         batch_->AddInstanceWorld(world, color_, effectType, effectParam, enableMask);
     }

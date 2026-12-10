@@ -159,6 +159,8 @@ void BaseScene::Update() {
     }
 
     // --- 遅延キューの処理 ---
+    // Update ループ中に追加・削除要求された GameObject をフレーム冒頭の安全なタイミングで一括反映し、
+    // イテレータ破壊およびスレッド競合を防ぐ。
     {
         std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
         for (auto& obj : pendingAdds_) {
@@ -181,6 +183,10 @@ void BaseScene::Update() {
     }
 
     // --- Start() フェーズ ---
+    // Unity 準拠のライフサイクル設計:
+    // まだ1度も Start() していないルート GameObject（途中スポーン含む）に対し、
+    // 全オブジェクトの登録完了後・初回 Update() の直前に1回だけ Start() を実行する。
+    // （PlayMode 時のみ実行することで、エディタ編集中にゲームロジックが暴発するのを防ぐ）
     if (isPlayMode) {
         for (auto& obj : gameObjects_) {
             if (obj && !obj->GetParent() && !obj->IsDestroyed() && !obj->IsStarted()) {
@@ -190,6 +196,8 @@ void BaseScene::Update() {
     }
 
     // --- GameObject の更新 (バッチ並列化) ---
+    // ルート GameObject 単位でチャンク分割して ThreadPool へ投入し、マルチコアで並列 Update する。
+    // （子オブジェクトは親の Update 内から再帰的に更新されるため、ルートのみを対象にする）
     std::vector<GameObject*> updateTargets;
     updateTargets.reserve(gameObjects_.size());
     for (const auto& obj : gameObjects_) {
@@ -278,6 +286,7 @@ void BaseScene::Update() {
 
 void BaseScene::Draw() {
     // --- GameObject の描画 (バッチ並列化) ---
+    // Update と同様にルート GameObject 単位でチャンク分割し、コマンド生成・パケット登録を並列実行する。
     std::vector<GameObject*> drawTargets;
     drawTargets.reserve(gameObjects_.size());
     for (const auto& obj : gameObjects_) {

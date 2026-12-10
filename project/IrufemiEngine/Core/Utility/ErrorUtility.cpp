@@ -7,6 +7,8 @@
 namespace Irufemi {
 
 void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char* file, int line) {
+    // 致命的 DirectX エラー用（デバイス生成やスワップチェーン作成など、失敗時に続行不可能な箇所）:
+    // 16進コードと _com_error 変換文をログ出力したうえで、ビルド構成に応じた停止・例外・終了処理を行う。
     if (FAILED(hr)) {
         std::string errMsg = GetErrorMessage(hr);
         std::string hexHr = std::format("0x{:08X}", static_cast<uint32_t>(hr));
@@ -45,6 +47,9 @@ void ErrorUtility::ThrowIfFailed(HRESULT hr, const std::string& msg, const char*
 }
 
 bool ErrorUtility::ReportDxError(HRESULT hr, const std::string& msg, const char* func, const char* file, int line) {
+    // 回復可能 DirectX エラー用（IRUFEMI_CHECK_HR から呼ばれる Graceful Degradation 経路）:
+    // 例外や強制終了は行わず、詳細ログを出力して false を返すことで呼び出し元での安全な早期リターンを促す。
+    // （宣言側の [[nodiscard]] により、呼び出し元での戻り値チェック漏れをコンパイル警告で防止している）
     if (SUCCEEDED(hr)) {
         return true;
     }
@@ -86,6 +91,7 @@ bool ErrorUtility::ReportDxError(HRESULT hr, const std::string& msg, const char*
 }
 
 std::string ErrorUtility::GetErrorMessage(HRESULT hr) {
+    // Windows の _com_error を用いて 16進数 HRESULT を人間が読めるエラー説明文へ変換する
     _com_error err(hr);
 #ifdef UNICODE
     return ConvertString(err.ErrorMessage());
@@ -99,6 +105,8 @@ void ErrorUtility::ShowErrorBox(const std::string& title, const std::string& mes
 }
 
 void ErrorUtility::Assert(bool condition, const std::string& msg, const char* file, int line) {
+    // エンジン標準の致命的アサーション:
+    // 標準 assert() は Release で消えてしまうため、Release ビルドでも例外送出で原因を記録しつつ安全終了する。
     if (!condition) {
         std::string fullMsg = "Assertion Failed!\n";
         if (!msg.empty()) {

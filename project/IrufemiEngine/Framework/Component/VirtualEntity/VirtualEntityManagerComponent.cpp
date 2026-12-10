@@ -72,14 +72,20 @@ void VirtualEntityManagerComponent::Setup(int poolSize, int maxVirtualInstances,
                                           std::function<std::shared_ptr<GameObject>()> factory) {
     maxPoolSize_ = poolSize;
     maxVirtualInstances_ = maxVirtualInstances;
+
+    // 仮想データ（dense_/sparse_）と実体（GameObject）を完全に別枠で管理する2層構造を構築。
+    // 重い GameObject を別枠の ObjectPool に分離することで、dense_ の1要素を軽量に保ち連続メモリ走査を高速化する。
     pool_ = std::make_unique<ObjectPool<GameObject>>(poolSize, factory);
 
+    // Sparse Set の初期化:
+    // - dense_ : 生存中の仮想データのみを隙間なく詰める密配列（毎フレームの描画バッチ転送用）
+    // - sparse_: 仮想ID -> dense_ 添字の変換表（未存在時は -1）
     dense_.reserve(maxVirtualInstances_);
     sparse_.resize(maxVirtualInstances_, -1);
 
-    // IDを再利用可能なキューに積む
+    // 削除済みIDを O(1) で再利用するための空きIDキューを初期化
     std::queue<int> empty;
-    std::swap(freeIds_, empty); // キューをリセット
+    std::swap(freeIds_, empty);
     for (int i = 0; i < maxVirtualInstances_; ++i) {
         freeIds_.push(i);
     }
@@ -92,12 +98,13 @@ size_t VirtualEntityManagerComponent::PrewarmPool(size_t count) {
 int VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& pos, const Irufemi::Vector3& rot,
                                                       const Irufemi::Vector3& scale) {
     if (freeIds_.empty()) {
-        return -1; // 上限到達
+        return -1; // 仮想上限到達
     }
 
     int id = freeIds_.front();
     freeIds_.pop();
 
+    // 非実体化（未昇格）の軽量データを作成（当たり判定やコンポーネントは持たず座標・姿勢のみ）
     VirtualInstance vi;
     vi.id = id;
     vi.position = pos;
@@ -107,6 +114,7 @@ int VirtualEntityManagerComponent::AddVirtualInstance(const Irufemi::Vector3& po
     vi.isDestroyed = false;
     vi.promotedHandle = ObjectPool<GameObject>::Handle();
 
+    // dense_ の末尾へ詰めて配置し、sparse_[id] にその格納インデックスを記録（検索・追加ともに O(1)）
     dense_.push_back(vi);
     sparse_[id] = static_cast<int>(dense_.size() - 1);
 
@@ -119,6 +127,7 @@ void VirtualEntityManagerComponent::RemoveVirtualInstance(int id) {
         return; // 範囲外またはすでに存在しない
     }
 
+    // 昇格中（実体化済み）であれば、先に GameObject を非アクティブ化してプールへ返却する
     auto& vi = dense_[denseIndex];
     if (vi.isPromoted && vi.promotedHandle.IsValid()) {
         auto obj = pool_ ? pool_->Resolve(vi.promotedHandle) : nullptr;
@@ -132,12 +141,12 @@ void VirtualEntityManagerComponent::RemoveVirtualInstance(int id) {
         vi.promotedHandle = ObjectPool<GameObject>::Handle();
     }
 
-    // Sparse Setの実装：削除対象と末尾要素をスワップして削除（O(1)）
+    // Sparse Set の O(1) 削除（スワップ＆ポップ）:
+    // 通常の vector::erase のように後続要素をシフトせず、末尾要素を穴へ上書きして pop_back する。
+    // 移動してきた末尾要素の sparse_ 索引だけを更新することで、dense_ の連続メモリを維持する。
     int lastDenseIndex = static_cast<int>(dense_.size() - 1);
     if (denseIndex != lastDenseIndex) {
-        // 末尾の要素を削除対象の位置に移動
         dense_[denseIndex] = dense_[lastDenseIndex];
-        // 移動した要素のsparse_を更新
         sparse_[dense_[denseIndex].id] = denseIndex;
     }
 
@@ -150,6 +159,7 @@ std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int id) {
     if (!pool_) {
         return nullptr;
     }
+    // 1. sparse_ から dense_ 上の仮想データを O(1) で特定
     int denseIndex = GetSparseIndex(id);
     if (denseIndex == -1) {
         return nullptr;
@@ -157,10 +167,14 @@ std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int id) {
 
     auto& vi = dense_[denseIndex];
     if (!vi.isDestroyed && !vi.isPromoted) {
+        // 2. 別枠の ObjectPool から空きスロットの Handle を O(1) で借りる
+        //    （未生成スロットの初回利用時のみ factory_ が実行され、2回目以降は動的確保ゼロ）
         auto handle = pool_->Acquire();
         if (handle.IsValid()) {
             auto obj = pool_->Resolve(handle);
             if (obj) {
+                // 3. 既に全コンポーネント装着済みの GameObject を有効化し、仮想データの座標・姿勢を引き継ぐ
+                //    （プレイ中の AddComponent を排除してスパイクを防ぐ）
                 obj->SetIsActive(true);
                 auto t = obj->GetComponent<TransformComponent>();
                 if (t) {
@@ -168,9 +182,11 @@ std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int id) {
                     t->SetRotation(vi.rotation);
                     t->SetScale(vi.scale);
                 }
+                // 4. dense_ 側に昇格中フラグと貸出 Handle を記録（Update での二重描画を防止）
                 vi.isPromoted = true;
                 vi.promotedHandle = handle;
                 activeHandles_[obj.get()] = handle;
+                // 5. シーンツリーへ接続（Update 時の昇格済み描画走査およびコンポーネント更新の対象になる）
                 gameObject_->AddChild(obj);
                 return obj;
             }
@@ -193,7 +209,7 @@ void VirtualEntityManagerComponent::Demote(int id) {
     if (vi.isPromoted && vi.promotedHandle.IsValid()) {
         auto obj = pool_ ? pool_->Resolve(vi.promotedHandle) : nullptr;
         if (obj) {
-            // 現在のTransformをVirtualに書き戻す
+            // 1. 実体側で更新された最新 Transform を仮想データへ書き戻し、降格時の位置ワープを防ぐ
             auto t = obj->GetComponent<TransformComponent>();
             if (t) {
                 vi.position = t->GetPosition();
@@ -201,11 +217,13 @@ void VirtualEntityManagerComponent::Demote(int id) {
                 vi.scale = t->GetScale();
             }
 
+            // 2. GameObject を非アクティブ化してシーンツリーから切り離す（破棄せずプールで再利用する）
             obj->SetIsActive(false);
             activeHandles_.erase(obj.get());
             gameObject_->RemoveChild(obj);
         }
 
+        // 3. プールへ返却（世代をインクリメントして古い Handle を無効化）し、非実体化状態へ戻す
         if (pool_) {
             pool_->Release(vi.promotedHandle);
         }
@@ -216,6 +234,7 @@ void VirtualEntityManagerComponent::Demote(int id) {
 }
 
 void VirtualEntityManagerComponent::ReleaseGameObject(const std::shared_ptr<GameObject>& obj) {
+    // 仮想IDに紐付いていない実体が返却された場合の安全フォールバック
     if (obj) {
         obj->SetIsActive(false);
         if (pool_) {
@@ -243,7 +262,9 @@ void VirtualEntityManagerComponent::Update() {
 
     batchRenderer_->ClearInstances();
 
-    // 仮想インスタンス（未昇格）の描画
+    // 1. 非実体化（未昇格）インスタンスの描画登録:
+    //    dense_ は連続メモリのため高速に走査できる。
+    //    isPromoted == true の要素は下の GameObject 側で描画するためスキップし、二重描画を防ぐ。
     for (auto& vi : dense_) {
         if (!vi.isPromoted) {
             Irufemi::Transform t;
@@ -255,9 +276,10 @@ void VirtualEntityManagerComponent::Update() {
         }
     }
 
-    // 実体化済みのインスタンスの描画（Promote時にAddChildされているためGetChildrenで走査可能）
-    // Per-Instance Override: 子オブジェクトに有効な EffectMaskComponent が付いていれば個別属性を優先適用し、
-    // 未設定・無効時はゼロコストでバッチ既定値（defaultEffectType_）へフォールバックする
+    // 2. 実体化済み（昇格済み）インスタンスの描画登録:
+    //    Promote 時に AddChild されているため GetChildren() で走査可能。
+    //    Per-Instance Override: 子オブジェクトに有効な EffectMaskComponent が付いていれば個別属性を優先適用し、
+    //    未設定・無効時はゼロコストでバッチ既定値（defaultEffectType_）へフォールバックする。
     for (auto& child : gameObject_->GetChildren()) {
         if (child && child->GetIsActive() && !child->IsDestroyed()) {
             auto t = child->GetComponent<TransformComponent>();

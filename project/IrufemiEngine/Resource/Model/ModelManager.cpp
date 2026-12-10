@@ -670,6 +670,11 @@ Irufemi::Vector3 Barycentric(const Irufemi::Vector3& p, const Irufemi::Vector3& 
 
 VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi::Vector3Int& resolution,
                                            TextureManager* textureManager) {
+    // 非水密・薄型メッシュ対応の3段階フォールバック付きボクセル化:
+    // Step 1: 3軸（X/Y/Z）レイキャスト奇偶判定の 2/3 多数決による内部ボクセル生成
+    // Step 2: 生成数0個時（羽・薄板装甲・オープンメッシュ等）のみ、各三角形重心をグリッドへサンプリング
+    // Step 3: それでも0個なら AABB 中心へ1個保証（Voxelization FAILED を構造的に根絶）
+    // ※計算量 O(ResX*ResY*ResZ*NumFaces) の初回コストは非同期実行とキャッシュで吸収する。
     VoxelizedModel result;
     result.resolution = resolution;
 
@@ -936,6 +941,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     // 閉じたソリッド（水密メッシュ）でない場合や解像度が粗い場合、insideVotes >= 2 に該当するボクセルが0個になる。
     // その場合、メッシュ表面の各ポリゴン重心をボクセルグリッドにサンプリングして確実にボクセルを生成する。
     if (result.voxels.empty()) {
+        // 3軸座標を各 21bit でビットパッキングした uint64_t ハッシュで同一グリッドセルの重複配置を O(1) 排除する
         std::unordered_set<uint64_t> occupiedCells;
         auto getCellKey = [](int x, int y, int z) -> uint64_t {
             return (static_cast<uint64_t>(x & 0x1FFFFF) << 42) | (static_cast<uint64_t>(y & 0x1FFFFF) << 21) |
@@ -995,6 +1001,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                     if (img) {
                         int width = static_cast<int>(img->GetMetadata().width);
                         int height = static_cast<int>(img->GetMetadata().height);
+                        // 未ロードテクスチャ（幅・高さ 0）に対する % width 整数ゼロ除算クラッシュ（0xc0000094）を防止
                         if (width > 0 && height > 0) {
                             int texX = static_cast<int>(avgUV.x * width) % width;
                             int texY = static_cast<int>(avgUV.y * height) % height;
@@ -1044,6 +1051,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
 std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::string& filename,
                                                                 const Irufemi::Vector3Int& resolution) {
+    // モデルの非同期ロード完了を condition_variable で待機し、モデル×解像度単位でボクセル化結果をキャッシュ返却する
     ResourceHandle handle = LoadModel(filename);
     if (!modelPool_.IsValid(handle)) {
         return nullptr;

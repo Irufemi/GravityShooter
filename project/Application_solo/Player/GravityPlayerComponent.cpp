@@ -43,6 +43,7 @@
 #include <functional>
 
 void GravityPlayerComponent::LoadStatusFromJson() {
+    // 保持上限・吸引半径・連射間隔などのゲームバランス値を JSON からデータ駆動で読み込む
     if (statusDataPath_.empty()) {
         return;
     }
@@ -194,6 +195,7 @@ void GravityPlayerComponent::Update() {
 }
 
 void GravityPlayerComponent::ExecuteCommand(IPlayerCommand& command) {
+    // Command パターン経由でアクションを実行し、入力検知（Handle*）と実処理（Execute*）を疎結合に分離する
     command.Execute(this);
 }
 
@@ -226,6 +228,10 @@ void GravityPlayerComponent::HandlePullInput() {
 }
 
 void GravityPlayerComponent::ExecutePullAction() {
+    // 引き寄せアクション本体:
+    // 優先順位 1) ロックオン/ホバー中のボスシールド強奪（IShieldHolder経由で生成・破棄ゼロ移籍）
+    // 優先順位 2) 周囲の浮遊ガレキを SSOT 選定関数で1個抽出・Promote
+    // 優先順位 3) 周囲にガレキが無く所持数ゼロの場合は前方18mへ緊急生成（ゼロ弾薬フェイルセーフ）
     if (static_cast<int>(orbitingDebris_.size()) >= maxOrbitCount_) {
         return;
     }
@@ -274,6 +280,8 @@ void GravityPlayerComponent::ExecutePullAction() {
     }
 
     // 2. ターゲットが見つかった場合、シールド保持アクター（ボス／シールド敵）からシールドを強奪する
+    //    IShieldHolder インターフェース経由で解除するため、ボス本体へ直接依存せず雑魚シールド敵にも対応できる。
+    //    実体化済みの GameObject をそのまま Pulled 状態へ切り替えるため、新規生成・Promote コストはゼロ。
     if (targetToSteal) {
         auto debrisComp = targetToSteal->GetComponent<DebrisComponent>();
         if (auto holderTarget = debrisComp->GetTarget().lock()) {
@@ -415,6 +423,8 @@ void GravityPlayerComponent::HandleThrowInput() {
 }
 
 void GravityPlayerComponent::ExecuteThrowAction() {
+    // 投擲シーケンス開始:
+    // ロックオン済みなら min(所持数, ロック数) 発を連続射出、ノーロックなら照準点へ1発だけ射出する。
     if (orbitingDebris_.empty()) {
         // 【Juice】弾切れ空撃ち警告ポップ＆SE
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
@@ -456,6 +466,8 @@ void GravityPlayerComponent::ExecuteThrowAction() {
 }
 
 void GravityPlayerComponent::UpdateThrowing() {
+    // 連射タイマーに従い、保持中のガレキを1発ずつ Thrown 状態へ遷移させて射出する。
+    // 発射元（OwnerObject）を設定することで、射出直後の自機自身との誤衝突を防止している。
     if (throwRemainingCount_ <= 0 || orbitingDebris_.empty()) {
         isThrowing_ = false;
         if (targetingComp_) {
@@ -535,6 +547,7 @@ void GravityPlayerComponent::UpdateThrowing() {
 }
 
 Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
+    // ポストプロセス（重力歪み等）の中心基準となる自機右手のスクリーンUV座標を算出する
     constexpr Irufemi::Vector2 kFallbackUV{0.5f, 0.55f};
     auto engine = GetEngine();
     if (!engine || !gameObject_) {
@@ -581,6 +594,8 @@ Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
 }
 
 void GravityPlayerComponent::PlayRightHandGravityPulse() const {
+    // 右手ボーン位置から重力パルスVFXを再生する。
+    // 常駐アタッチ済みリグを優先再利用することでプレイ中の動的生成スパイクを避け、未配置シーンのみ動的生成へフォールバック。
     if (!gameObject_) {
         return;
     }

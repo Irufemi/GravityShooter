@@ -29,7 +29,8 @@ cbuffer CullingData : register(b0) {
     float padding;
 };
 
-// 入力: CPUからアップロードされた未計算のTransform
+// 入力: CPUからアップロードされた軽量な TransformData（80B/体）
+// 行列化済みの InstanceData（224B/体）を CPU で計算・転送せず GPU 側で生成することで帯域と CPU 負荷を削減する
 StructuredBuffer<TransformData> InputInstances : register(t0);
 
 // 出力: カリングを生き残ったインスタンス（行列化済み）
@@ -79,7 +80,8 @@ void main(uint3 DTid : SV_DispatchThreadID) {
         }
     }
 
-    // 可視オブジェクトならOutputに追加し、CommandBufferのInstanceCountをインクリメント
+    // 可視オブジェクトのみ OutputInstances へ詰め込み、ExecuteIndirect 引数（CommandBuffer[1] = InstanceCount）を原子加算する。
+    // ※10,000体規模では単一カウンタへの InterlockedAdd で十分高速なため簡潔さを優先（数万体超では WavePrefixSum へ拡張可能）
     if (isVisible) {
         uint visibleIndex = 0;
         InterlockedAdd(CommandBuffer[1], 1, visibleIndex);

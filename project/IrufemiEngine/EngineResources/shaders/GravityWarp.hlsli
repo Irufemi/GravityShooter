@@ -66,6 +66,8 @@ float EvaluateGravityPinchProfile(float dist, float maxRadius) {
  * @return プリズム分光発光RGB
  */
 float3 EvaluateGravitySpectrumFringe(float slope, float3 sensitivity, float3 rgbWeight, float maskWeight) {
+    // 暗い背景では単なるUV屈折だけだと歪みが視認しづらいため、
+    // 波面勾配の符号に応じて外側（正）に赤・内側（負）にシアンのプリズム分光光彩を加算する
     float3 glow = float3(
         saturate(slope * sensitivity.x),
         saturate(abs(slope) * sensitivity.y),
@@ -258,7 +260,7 @@ GravityRippleResult EvaluateLocalGravityRipple(float2 uv, float2 center, float a
     float dist = length(delta);
     float rNorm = dist / maxRadiusUV;
 
-    // Plane内接円の外側は完全に無加工でバイパス（四角いエッジ見切れを1pxも出さない）
+    // Plane内接円の外側は即バイパス（四角いエッジ見切れ防止 ＋ 後段の色収差3回フェッチ負荷を削減）
     if (rNorm >= 1.0f || dist <= 0.0001f) {
         return result;
     }

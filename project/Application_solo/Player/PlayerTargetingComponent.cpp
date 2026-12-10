@@ -131,6 +131,10 @@ void PlayerTargetingComponent::OnRegisterProperties() {
 }
 
 void PlayerTargetingComponent::UpdateHoverTarget() {
+    // 2D/3Dハイブリッド照準選定 ＋ Amortization（負荷分散）による遮蔽判定:
+    // 1. 保留中の非同期 Raycast 結果をポーリングして視線キャッシュを更新（weak_ptr で UAF を防止）
+    // 2. score = 2D距離 * w2D + 3D距離 * w3D で「照準近傍かつ手前の敵」を最優先評価
+    // 3. 初回検出のみ同期 Raycast で壁裏透過ロックを防ぎ、追尾継続中は 0.1秒間隔の非同期 Raycast へ切替
     hoverTarget_ = nullptr;
 
     auto engine = GetEngine();
@@ -232,6 +236,8 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                     Irufemi::Vector3 toTarget = Irufemi::Math::Subtract(worldPos, cameraPos);
                     float dist3D = Irufemi::Math::Length(toTarget);
 
+                    // 2D距離だけでは遠方敵を誤吸着し、3D距離だけでは画面端の敵を不自然に吸着するため、
+                    // 両者を重み付け加算したハイブリッドスコアで照準近傍かつ手前の敵を最優先する。
                     float score = std::sqrt(dist2DSq) * weight2D_ + dist3D * weight3D_;
 
                     if (score < bestScore) {
@@ -288,6 +294,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
 }
 
 void PlayerTargetingComponent::MarkTarget(size_t maxLockOn) {
+    // 現在ホバー中の最良ターゲットをロックオンキューへ確定登録（上限は所持ガレキ数と連動）
     if (queuedTargets_.size() >= maxLockOn) {
         return;
     }
@@ -337,6 +344,8 @@ std::shared_ptr<Irufemi::GameObject> PlayerTargetingComponent::PopTarget() {
 }
 
 Irufemi::Vector3 PlayerTargetingComponent::CalculateAimPoint(float maxDistance) const {
+    // ノーロック投擲時の目標ワールド座標を算出:
+    // 仮想カーソル位置から3Dレイを飛ばし、敵・敵シールド・建造物に当たればその着弾点、無衝突なら最大距離先を返す。
     auto engine = GetEngine();
     if (!engine) {
         return {0.0f, 0.0f, 0.0f};
@@ -370,6 +379,7 @@ Irufemi::Vector3 PlayerTargetingComponent::CalculateAimPoint(float maxDistance) 
 }
 
 void PlayerTargetingComponent::UpdateOutlineHighlights() {
+    // 確定ロックオン中のターゲットだけアウトラインを黄色に差し替え、解除時は退避しておいた元の色へ復元する
     std::unordered_set<uint64_t> currentTargetIds;
 
     // 照準ホバー（カーソル近傍）では3Dモデルのアウトライン色は変えず、

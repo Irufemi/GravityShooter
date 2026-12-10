@@ -19,6 +19,8 @@ void VoxelParticleManager::Finalize() {
 
 VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const std::string& modelName,
                                                                           const Irufemi::Vector3Int& resolution) {
+    // モデル名×解像度（SystemKey）ごとに VoxelParticleSystem を1つ共有し、
+    // 同じモデルを使う複数エミッターを単一の GPU Compute / インスタンシング描画へ集約する。
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     SystemKey key{modelName, resolution};
     auto& context = systems_[key];
@@ -32,6 +34,7 @@ VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const 
         idLookup_[context.systemId] = &context;
     }
 
+    // 返却済みスロット（freeIndices）があれば O(1) で再利用し、無ければ新規インデックスを払い出す
     uint32_t index = 0;
     if (!context.freeIndices.empty()) {
         index = context.freeIndices.back();
@@ -47,6 +50,7 @@ VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const 
         context.slotGenerations.resize(index + 1, 1);
     }
 
+    // 世代番号（generation）を詰めたハンドルを発行し、解放済みスロットへの古い参照からの誤操作を防止する
     EmitterHandle handle;
     handle.systemId = context.systemId;
     handle.emitterIndex = static_cast<uint16_t>(index);
@@ -149,6 +153,8 @@ void VoxelParticleManager::Update(float deltaTime) {
         }
     }
 
+    // ワンショット爆発エミッターの寿命管理:
+    // emitTimer 経過で新規放出を止め、lifeTimer（パーティクル消滅後）経過でスロットを自動解放する。
     std::erase_if(oneShots_, [this, deltaTime](auto& shot) {
         if (shot.emitTimer > 0.0f) {
             shot.emitTimer -= deltaTime;
@@ -182,6 +188,8 @@ void VoxelParticleManager::Draw() {
 
 void VoxelParticleManager::ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
                                        int preAllocateCount) {
+    // ロード画面中に該当モデル×解像度の非同期ボクセル化と GPU リソース生成を先行開始しておく
+    // （インゲーム中の初回撃破・破砕時のフレーム落ちを防止する）
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto handle = RegisterEmitter(modelName, resolution);
     UnregisterEmitter(handle);
@@ -227,6 +235,8 @@ void VoxelParticleManager::PlayExplosion(const std::string& modelName, const Iru
                                          const Irufemi::Vector3& velocity, const Irufemi::Vector3& rotate,
                                          const Irufemi::Vector3& scale, const VoxelEmitter& params,
                                          const Irufemi::Vector3Int& resolution) {
+    // ワンショットのボクセル破砕爆発を再生:
+    // 空きエミッタースロットを1つ借りて 0.1秒間だけ放出し、パーティクル寿命+0.5秒後に自動返却する。
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto handle = RegisterEmitter(modelName, resolution);
     if (!handle.IsValid()) {

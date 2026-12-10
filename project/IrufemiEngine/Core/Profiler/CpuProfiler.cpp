@@ -143,6 +143,9 @@ void CpuProfiler::BeginSession(const std::string& sessionName, const std::string
 }
 
 std::vector<ProfileScopeSummary> CpuProfiler::EndSession() {
+    // セッション終了処理:
+    // 全スレッドのローカルバッファを一括ドレインし、Perfetto 互換の Chrome Trace JSON と
+    // 合計時間降順の Markdown サマリーを同時出力する。
     if (!isActive_.exchange(false, std::memory_order_acq_rel)) {
         return {};
     }
@@ -197,6 +200,8 @@ std::string CpuProfiler::GetCurrentSessionName() const {
 }
 
 void CpuProfiler::RecordEvent(ProfileEvent&& ev) {
+    // 非計測時は atomic ロード1回で即リターンし、通常プレイへのオーバーヘッドを事実上ゼロに抑える。
+    // 計測中もグローバルロックを取らずスレッドローカルバッファへ記録し、スレッド間競合を最小化している。
     if (!IsSessionActive()) {
         return;
     }

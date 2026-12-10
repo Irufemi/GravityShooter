@@ -102,6 +102,8 @@ void RailShooterPlayerComponent::SetState(PlayerFlightState newState) {
 }
 
 void RailShooterPlayerComponent::TriggerGravityShift(const Irufemi::Vector3& shiftDir) {
+    // グラビティ・シフト（能動回避ダッシュ）の発動処理:
+    // 移動速度ブースト・短時間の無敵付与・カメラキックシェイクを連動させ、回避成功時の手触りを強調する。
     shiftDir_ = shiftDir;
     shiftTimer_ = shiftDuration_;
     slideBrakeTimer_ = 0.0f;
@@ -258,6 +260,8 @@ void RailShooterPlayerComponent::UpdateStateTransitions(float inputLen, float cu
 }
 
 void RailShooterPlayerComponent::Update() {
+    // レール上のローカルXY回避移動・加減速慣性・バンク姿勢・飛行ステート遷移を一括更新する。
+    // （レール前進そのものは親 PlayerCart の SplineFollowerComponent が担い、自機は相対平面内の操作に専念する）
     if (!gameObject_) {
         return;
     }

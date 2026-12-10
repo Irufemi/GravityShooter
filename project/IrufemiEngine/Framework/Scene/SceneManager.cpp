@@ -329,8 +329,9 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
             // LoadingWait フェーズにて、描画ループを回しながらタイムスライス（StepPriming）で毎フレーム分散実行します。
         }
     } else if (transitionPhase_ == TransitionPhase::LoadingWait) {
-        // タイムスライス方式で毎フレーム最大 primingBudgetMs_
-        // 分、オブジェクトのStart()を消化（ローディング画面を一切止めない）
+        // タイムスライス初期化（StepPriming）:
+        // 一括 Start() による数秒フリーズ（25〜30FPS低下）を防ぐため、毎フレーム最大 primingBudgetMs_（4.0ms予算）分だけ
+        // 初期化を分散消化し、ローディング画面の 60FPS 描画を維持する。
         bool isPrimingDone = true;
         if (!sceneStack_.empty()) {
             auto t0 = std::chrono::steady_clock::now();

@@ -57,6 +57,7 @@ void BossComponent::LoadStatusFromJson() {
 BossComponent::BossComponent() {}
 
 void BossComponent::Initialize() {
+    // ボス本体は「シールド全剥離でコアが露出した状態（IsCoreExposed）」のみロックオン可能にする述語を登録
     auto targetable = gameObject_->GetComponent<TargetableComponent>();
     if (!targetable) {
         auto comp = gameObject_->AddComponent<TargetableComponent>();
@@ -94,7 +95,7 @@ void BossComponent::Initialize() {
     }
     beamTimer_ = 0.0f;
 
-    // 初期ステートの設定
+    // ボスは単体かつフェーズごとの振る舞いが複雑なため、GoF State パターン（IBossState）で状態管理する
     ChangeState(std::make_unique<BossStateIdle>());
 }
 
@@ -155,6 +156,8 @@ void BossComponent::Start() {
 }
 
 void BossComponent::ActivateBossCombat() {
+    // ボス戦闘の開始処理（Wave終盤の遅延登場に対応）:
+    // 本体の有効化、DebrisManager からのシールド展開、ドローン配備、警告バナー演出を一括起動する。
     if (isCombatActive_ || !gameObject_) {
         return;
     }
@@ -250,6 +253,8 @@ std::shared_ptr<Irufemi::GameObject> BossComponent::ExtractDebris() {
 }
 
 void BossComponent::RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) {
+    // IShieldHolder 実装: プレイヤーによるシールド強奪・破壊時に管理配列から該当ガレキを除外する
+    // （expired になった弱参照も同時に掃除する）
     if (!shield) {
         return;
     }
@@ -261,6 +266,7 @@ void BossComponent::RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) {
 }
 
 void BossComponent::CleanupSubEntities() {
+    // ボス撃破・リセット時にドローン・シールド・弾をすべて安全回収し、シーンへの残留を防ぐ
     if (droneManager_) {
         droneManager_->RecallAllDrones();
     }
@@ -284,6 +290,7 @@ void BossComponent::TakeDamage(float damage) {
 }
 
 void BossComponent::ChangeState(std::unique_ptr<IBossState> newState) {
+    // GoF State パターンの状態遷移（旧ステートの Exit -> 新ステートへ差し替え -> Enter の順を保証）
     if (currentState_) {
         currentState_->Exit(this);
     }
@@ -294,6 +301,7 @@ void BossComponent::ChangeState(std::unique_ptr<IBossState> newState) {
 }
 
 void BossComponent::NotifyDamageTaken(float damage) {
+    // コールバック実行中にリスナー自身が解除（Remove）されてもイテレータ破壊しないようコピーしてから通知する
     auto listenersCopy = onDamageTakenListeners_;
     for (const auto& entry : listenersCopy) {
         if (entry.callback) {
@@ -313,6 +321,7 @@ bool BossComponent::RemoveOnDamageTakenListener(ListenerId id) {
 }
 
 void BossComponent::NotifyBossDied() {
+    // 通知中のリスナー登録解除によるイテレータ破壊を防ぐためコピーに対して発火する
     auto listenersCopy = onBossDiedListeners_;
     for (const auto& entry : listenersCopy) {
         if (entry.callback) {
