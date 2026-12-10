@@ -45,6 +45,11 @@ public:
     void Update() override;
 
     /**
+     * @brief 描画前のステート同期（ロード済みモデルリソースの事前初期化）を実行します
+     */
+    void SyncRenderState() override;
+
+    /**
      * @brief 登録された全インスタンスをバッチ描画します（autoClearEveryFrame が有効な場合は描画後にクリアします）
      */
     void Draw() override;

@@ -246,6 +246,61 @@ void DebrisManagerComponent::Start() {
     InitializeCaptureRipplePool();
 }
 
+void DebrisManagerComponent::EnsureInitialClustersSpawned() {
+    if (!autoSupplyEnabled_ || hasInitialClusterSpawned_) {
+        return;
+    }
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+    if (!scene) {
+        return;
+    }
+    auto cartObj = scene->FindGameObject("PlayerCart");
+    auto pathObj = scene->FindGameObject("PathManager");
+    auto* follower = cartObj ? cartObj->GetComponent<SplineFollowerComponent>() : nullptr;
+    auto* spline = pathObj ? pathObj->GetComponent<Irufemi::SplineComponent>() : nullptr;
+    if (!spline || !follower || spline->GetWaypoints().empty()) {
+        return;
+    }
+
+    const float totalLen = spline->GetTotalLength();
+    if (totalLen <= 1.0f) {
+        return;
+    }
+
+    auto spawnClusterAt = [&](float targetSplineDist, float lateralRange) {
+        float clampedDist = std::clamp(targetSplineDist, 0.0f, totalLen);
+        Irufemi::Vector3 railPos = spline->GetPointAtDistance(clampedDist);
+        Irufemi::Vector3 tangent = Irufemi::Math::Normalize(spline->GetTangentAtDistance(clampedDist));
+        Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
+
+        float lateral = Irufemi::Random::GeneratorFloat(-lateralRange, lateralRange);
+        float height = Irufemi::Random::GeneratorFloat(0.6f, 2.4f);
+        Irufemi::Vector3 clusterCenter = {
+            railPos.x + rightVec.x * lateral,
+            railPos.y + height,
+            railPos.z + rightVec.z * lateral,
+        };
+        int clusterCount = static_cast<int>(Irufemi::Random::GeneratorUint64(3, 4));
+        SpawnDebrisCluster(clusterCenter, clusterCount, 2.2f);
+    };
+
+    const float currentDist = follower->GetCurrentDistance();
+    hasInitialClusterSpawned_ = true;
+    // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
+    spawnClusterAt(currentDist + 34.0f, 3.5f);
+    spawnClusterAt(currentDist + 82.0f, 5.0f);
+    nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+}
+
+void DebrisManagerComponent::SyncRenderState() {
+    EnsureInitialClustersSpawned();
+    for (auto& var : variations_) {
+        if (var.virtualManager) {
+            var.virtualManager->SyncRenderState();
+        }
+    }
+}
+
 void DebrisManagerComponent::ClearAllDebris() {
     // 昇格中（プレイヤー保持中・投擲中など）のガレキは壊さず、未昇格の仮想ガレキのみを一括クリアする
     ResetAllCaptureRipples();
@@ -554,11 +609,7 @@ void DebrisManagerComponent::Update() {
                     if (spline && follower && !spline->GetWaypoints().empty()) {
                         float currentDist = follower->GetCurrentDistance();
                         if (!hasInitialClusterSpawned_) {
-                            hasInitialClusterSpawned_ = true;
-                            // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
-                            spawnClusterAlongSpline(currentDist + 34.0f, 3.5f);
-                            spawnClusterAlongSpline(currentDist + 82.0f, 5.0f);
-                            nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+                            EnsureInitialClustersSpawned();
                         } else if (currentDist >= nextClusterSpawnDist_) {
                             nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
                             int activeCount = 0;

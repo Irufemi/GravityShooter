@@ -32,6 +32,7 @@ public:
 
     void Initialize() override;
     void Update() override;
+    void SyncRenderState() override;
     void OnDestroy() override;
     void OnRegisterProperties() override;
 

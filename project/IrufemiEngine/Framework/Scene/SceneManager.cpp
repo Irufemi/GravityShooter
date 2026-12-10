@@ -109,10 +109,9 @@ bool SceneManager::ChangeTo(std::string_view next) {
     item.name = std::string(next);
     item.scene = it->second();
 
-    // シーンにエンジンコンテキストを確実に先行バインド
+    // シーンにエンジンコンテキストを確実に先行バインドし、JSONロード完了まで初期化中フラグを維持
     isInitializing_ = true;
     item.scene->Initialize(engine_);
-    isInitializing_ = false;
 
     // データがあればロード
     bool hasData = SceneSerializer::Load(item.scene.get(), std::string(next));
@@ -123,6 +122,24 @@ bool SceneManager::ChangeTo(std::string_view next) {
         SceneSerializer::Save(item.scene.get(), std::string(next));
     }
 #endif
+    isInitializing_ = false;
+
+    // 準備完了バリア（Readiness Barrier）:
+    // 同期切替であっても、Start()/プリウォームの収束と保留中の非同期アセットロード完了を待機してから
+    // 初回描画ウォームアップへ進むことで、シーン開始直後のモデルポップインを構造的に防ぐ。
+    while (true) {
+        constexpr float kSyncPrimingStepBudgetMs = 1000.0f;
+        bool primingDone = item.scene->StepPriming(kSyncPrimingStepBudgetMs);
+        bool assetsDone = !engine_->IsAssetLoading();
+        if (primingDone && assetsDone) {
+            break;
+        }
+        if (!assetsDone) {
+            if (!engine_->WaitForAssetLoading()) {
+                break; // 安全タイムアウト時は無限ループを防いで抜ける
+            }
+        }
+    }
 
     item.scene->OnEnter();           // シーン開始
     item.scene->WarmUpRenderState(); // 初回描画ステートのウォームアップ

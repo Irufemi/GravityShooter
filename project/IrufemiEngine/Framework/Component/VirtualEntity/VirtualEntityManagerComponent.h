@@ -50,6 +50,10 @@ public:
      */
     void Update() override;
     /**
+     * @brief シーン開始前（WarmUpRenderState）に初回フレーム分のバッチインスタンスを事前提出する
+     */
+    void SyncRenderState() override;
+    /**
      * @brief コンポーネント破棄時の処理。プール内の全GameObjectを安全にDestroyする。
      */
     void OnDestroy() override;
@@ -206,6 +210,11 @@ private:
      * @brief プール内のオブジェクトを安全に解放・破棄する
      */
     void CleanUpPool();
+
+    /**
+     * @brief 現在の仮想・実体インスタンス群をバッチレンダラーへリセット＆提出する（Reset-then-Push）
+     */
+    void SubmitInstancesToBatch();
 
     // --- 内部データ構造 ---
     static std::vector<VirtualEntityManagerComponent*> instances_;

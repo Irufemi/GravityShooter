@@ -57,6 +57,7 @@ public: // メンバ関数
 
     void Initialize() override;
     void Update() override;
+    void SyncRenderState() override;
     void Draw() override;
 
     std::string GetComponentName() const override {
@@ -68,6 +69,7 @@ public: // メンバ関数
 private:
     void CreateConstantBuffer();
     void CreateMeshGrid();
+    void SyncCameraSnap();
 
 private: // メンバ変数
     Irufemi::DirectXCommon* dxCommon_ = nullptr;

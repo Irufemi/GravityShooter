@@ -29,6 +29,10 @@ static void ApplyAlphaRecursive(GameObject* obj, float groupAlpha) {
     }
 }
 
+void CanvasComponent::SyncRenderState() {
+    Update();
+}
+
 void CanvasComponent::Update() {
     if (!gameObject_) {
         return;

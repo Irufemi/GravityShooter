@@ -412,8 +412,21 @@ void BaseScene::WarmUpRenderState() {
         engine_->GetCameraManager()->Update();
     }
 
-    // 6. 全GameObjectの描画前ステート同期（スキニングの初期ポーズ計算 & ComputeTask先行登録 &
-    // マスク描画パラメータ初期化）
+    // 5.5. 演出サブシステム（Voxel / GPU Particle）のシーン開始前ウォームアップ（旧パーティクルのクリア）
+    // ※ 新シーン側の ParticleEmitterComponent::SyncRenderState() より先にクリアすることで、
+    //    同期直後の新エミッター状態が消されない順序を保証する。
+    // ※ スタック・オーバーレイシーン等の場合は既存演出の余韻を保護するためスキップ。
+    if (ResetsGlobalSystemsOnWarmUp() && engine_) {
+        if (auto vpm = engine_->GetVoxelParticleManager()) {
+            vpm->WarmUp();
+        }
+        if (auto gpm = engine_->GetGPUParticleManager()) {
+            gpm->WarmUp();
+        }
+    }
+
+    // 6. 全GameObjectの描画前ステート同期（初期ポーズ評価・ボーン追従・スキニング予約・
+    // バッチ/エミッター初期化・マスク描画パラメータ初期化）
     for (const auto& obj : gameObjects_) {
         if (obj && !obj->GetParent() && !obj->IsDestroyed()) {
             obj->SyncRenderState();
@@ -429,17 +442,6 @@ void BaseScene::WarmUpRenderState() {
     // 7. 初回フレームデータ（カメラ行列、ライト、フォグ等）をレンダラーへ提出
     if (OverridesFrameData()) {
         SubmitFrameData();
-    }
-
-    // 8. 演出サブシステム（Voxel / GPU Particle）のシーン開始前ウォームアップ
-    // ※ スタック・オーバーレイシーン等の場合は既存演出の余韻を保護するためスキップ
-    if (ResetsGlobalSystemsOnWarmUp() && engine_) {
-        if (auto vpm = engine_->GetVoxelParticleManager()) {
-            vpm->WarmUp();
-        }
-        if (auto gpm = engine_->GetGPUParticleManager()) {
-            gpm->WarmUp();
-        }
     }
 }
 
@@ -499,18 +501,27 @@ bool BaseScene::StepPriming(float maxTimeMs) {
                 return false; // 未完了（次フレームへ継続）
             }
         }
+
+        // 2.8. 不動点収束チェック:
+        // Start() やプリウォームタスクの実行中に AddGameObject() / InstantiatePrefab() されたオブジェクトを
+        // 再フラッシュし、未Startオブジェクトや新規プリウォームタスクが残っていれば次フレームへ継続する。
+        FlushPendingObjects();
+        if (primingIndex_ < gameObjects_.size() || !primingTasks_.empty()) {
+            return false;
+        }
     } else {
         primingIndex_ = gameObjects_.size();
         primingTasks_.clear();
     }
 
-    // 3. 全てのオブジェクトの Start() およびプリウォームタスクが完了
+    // 3. 全てのオブジェクトの Start() およびプリウォームタスクが完了（不動点に収束）
     return true; // 完了
 }
 
 bool BaseScene::IsPrimingCompleted() const {
     if (engine_ && engine_->IsPlayMode()) {
-        return primingIndex_ >= gameObjects_.size() && primingTasks_.empty();
+        std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
+        return primingIndex_ >= gameObjects_.size() && primingTasks_.empty() && pendingAdds_.empty();
     }
     return true;
 }

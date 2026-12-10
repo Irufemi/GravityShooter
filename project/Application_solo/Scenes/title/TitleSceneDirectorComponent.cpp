@@ -437,6 +437,16 @@ void TitleSceneDirectorComponent::CleanupAsteroidBelt() {
     asteroidInstances_.clear();
 }
 
+void TitleSceneDirectorComponent::SyncRenderState() {
+    if (asteroidInstances_.empty()) {
+        SpawnAsteroidBelt();
+    }
+    if (auto* renderer = GetAsteroidBatchRenderer()) {
+        renderer->SyncRenderState();
+    }
+    RenderAsteroidBelt();
+}
+
 void TitleSceneDirectorComponent::RenderAsteroidBelt() {
     auto* renderer = GetAsteroidBatchRenderer();
     if (!renderer) {

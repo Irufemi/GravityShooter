@@ -5,6 +5,7 @@
 #include "Physics/Collision/Collision.h"
 #include "Core/Math/Geometry/OBB.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Framework/Scene/SceneManager.h"
 #include <cmath>
 
 namespace Irufemi {
@@ -43,6 +44,12 @@ void ModelBatchRendererComponent::Update() {
     // 基本的には外部から AddInstance() を呼ばれることを想定するため、ここでは何もしません。
 }
 
+void ModelBatchRendererComponent::SyncRenderState() {
+    if (batch_) {
+        batch_->SyncResources();
+    }
+}
+
 void ModelBatchRendererComponent::Draw() {
     // VirtualEntityManagerComponent 等から今フレーム分として登録された全インスタンスを
     // ModelBatch 経由で一括描画（Submit）し、通常再生時は次フレームに備えて登録リストをクリアする。
@@ -51,12 +58,18 @@ void ModelBatchRendererComponent::Draw() {
     }
     if (batch_) {
         batch_->Draw();
-        // シミュレーション停止中（ポーズ中）は再描画のためにインスタンスを保持し、クリアをスキップ
-        bool isPaused = false;
+        // シミュレーション停止中（ポーズ中）またはシーンフェードイン中（Opening: Update凍結中）は
+        // 再描画のためにインスタンスを保持し、クリアをスキップ
+        bool isUpdateFrozen = false;
         if (auto engine = GetEngine()) {
-            isPaused = engine->IsSimulationPaused();
+            isUpdateFrozen = engine->IsSimulationPaused();
+            if (!isUpdateFrozen) {
+                if (auto* sm = engine->GetSceneManager()) {
+                    isUpdateFrozen = sm->IsOpening();
+                }
+            }
         }
-        if (autoClearEveryFrame_ && !isPaused) {
+        if (autoClearEveryFrame_ && !isUpdateFrozen) {
             batch_->ClearInstances();
         }
     }

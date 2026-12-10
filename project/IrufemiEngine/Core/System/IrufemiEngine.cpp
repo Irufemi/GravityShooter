@@ -15,8 +15,10 @@
 // 標準 / OS ライブラリ
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <cstdint>
 #include <format>
+#include <thread>
 #include <DbgHelp.h>
 #include <mmsystem.h>
 #ifdef USE_IMGUI
@@ -836,7 +838,19 @@ void IrufemiEngine::Execute() {
 
     // 初期シーンが指定されていれば遷移
     if (!initialSceneName_.empty()) {
+#ifdef EditorMode
+        // エディタ起動時は開発テンポ優先で同期バリア付き即時切替（ChangeTo）を使用
         sceneManager_->ChangeTo(initialSceneName_);
+#else
+        // 通常実行時は非同期ロード画面（Request -> Initializing -> LoadingWait -> Opening）経由でブートし、
+        // 起動直後のOS応答なしと未ロードモデルのポップインを同時に防ぐ。
+        // （ローディング画面が未登録のアプリでは同期バリア付きの ChangeTo へフォールバック）
+        if (loadingScreen_) {
+            sceneManager_->Request(initialSceneName_);
+        } else {
+            sceneManager_->ChangeTo(initialSceneName_);
+        }
+#endif
     }
 
     while (winApp_->ProcessMessages()) {
@@ -1290,6 +1304,36 @@ bool IrufemiEngine::IsAssetLoading() const {
     bool fontsLoaded = !fontManager_ || fontManager_->IsAllLoaded();
     bool voxelLoaded = !voxelParticleManager_ || voxelParticleManager_->IsAllReady();
     return !modelsLoaded || !texturesLoaded || !fontsLoaded || !voxelLoaded;
+}
+
+bool IrufemiEngine::WaitForAssetLoading(float timeoutSeconds) {
+    if (!IsAssetLoading()) {
+        return true;
+    }
+
+    const auto startTime = std::chrono::steady_clock::now();
+    while (IsAssetLoading()) {
+        // メインスレッド側での GPU リソース確定（FinishInitialization 等）が必要なサブシステムをポンプ
+        if (voxelParticleManager_) {
+            voxelParticleManager_->Update(0.0f);
+        }
+
+        if (!IsAssetLoading()) {
+            return true;
+        }
+
+        const float elapsedSec =
+            std::chrono::duration<float>(std::chrono::steady_clock::now() - startTime).count();
+        if (timeoutSeconds > 0.0f && elapsedSec >= timeoutSeconds) {
+            Log::OutPutLog(std::cerr,
+                           std::format("[IrufemiEngine] Warning: WaitForAssetLoading timed out after {:.2f}s.\n",
+                                       elapsedSec));
+            return false;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return true;
 }
 
 bool IrufemiEngine::SaveScreenShot(const std::wstring& filePath) {

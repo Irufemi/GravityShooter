@@ -9,6 +9,14 @@
 namespace Irufemi {
 
 SkyDomeComponent::~SkyDomeComponent() {
+    if (textureHandle_.IsValid()) {
+        if (auto* engine = GetEngine()) {
+            if (auto* texManager = engine->GetTextureManager()) {
+                texManager->ReleaseTexture(textureHandle_);
+            }
+        }
+        textureHandle_ = ResourceHandle();
+    }
     if (materialResource_ && mappedMaterialData_) {
         materialResource_->Unmap(0, nullptr);
         mappedMaterialData_ = nullptr;
@@ -47,8 +55,12 @@ void SkyDomeComponent::ReloadTexture() {
     }
 
     auto texManager = engine->GetTextureManager();
-    auto handle = texManager->LoadTexture(texturePath_);
-    textureIndex_ = texManager->GetSrvIndex(handle);
+    if (textureHandle_.IsValid()) {
+        texManager->ReleaseTexture(textureHandle_);
+    }
+    textureHandle_ = texManager->LoadTexture(texturePath_);
+    textureIndex_ = texManager->GetSrvIndex(textureHandle_);
+    isDirty_ = true;
 }
 
 void SkyDomeComponent::UpdateMaterialBuffer() {
@@ -78,10 +90,23 @@ void SkyDomeComponent::UpdateMaterialBuffer() {
     isDirty_ = false;
 }
 
-void SkyDomeComponent::Update() {
+void SkyDomeComponent::SyncRenderState() {
+    if (auto* engine = GetEngine()) {
+        if (auto* texManager = engine->GetTextureManager(); texManager && textureHandle_.IsValid()) {
+            const uint32_t resolvedIndex = texManager->GetSrvIndex(textureHandle_);
+            if (resolvedIndex != textureIndex_) {
+                textureIndex_ = resolvedIndex;
+                isDirty_ = true;
+            }
+        }
+    }
     if (isDirty_) {
         UpdateMaterialBuffer();
     }
+}
+
+void SkyDomeComponent::Update() {
+    SyncRenderState();
 }
 
 void SkyDomeComponent::Draw() {

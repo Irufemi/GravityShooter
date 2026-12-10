@@ -248,6 +248,18 @@ void VirtualEntityManagerComponent::ReleaseGameObject(const std::shared_ptr<Game
     }
 }
 
+void VirtualEntityManagerComponent::SyncRenderState() {
+    if (!batchRenderer_ && gameObject_) {
+        batchRenderer_ = gameObject_->GetComponent<ModelBatchRendererComponent>();
+    }
+    if (!batchRenderer_) {
+        return;
+    }
+    // コンポーネント登録順によらず、モデルリソースの事前初期化を確定してから初回インスタンスを提出
+    batchRenderer_->SyncRenderState();
+    SubmitInstancesToBatch();
+}
+
 void VirtualEntityManagerComponent::Update() {
     if (!batchRenderer_) {
         return;
@@ -256,6 +268,14 @@ void VirtualEntityManagerComponent::Update() {
     auto engine = GetEngine();
     if (engine && engine->IsSimulationPaused()) {
         return; // ポーズ中は前フレームのバッチインスタンスをそのまま保持
+    }
+
+    SubmitInstancesToBatch();
+}
+
+void VirtualEntityManagerComponent::SubmitInstancesToBatch() {
+    if (!batchRenderer_ || !gameObject_) {
+        return;
     }
 
     activeInstanceCount_ = static_cast<int>(dense_.size());

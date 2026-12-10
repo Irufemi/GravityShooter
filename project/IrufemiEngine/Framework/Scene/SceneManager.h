@@ -160,6 +160,15 @@ public:
         return transitionPhase_ != TransitionPhase::None;
     }
 
+    /**
+     * @brief 新シーンのフェードイン演出（Opening）中かどうかを取得
+     * @details Opening 中はシーンの Draw() は実行されるが Update() は凍結（スキップ）されるため、
+     *          バッチ描画コンポーネント等が初回フレームのインスタンスを維持する判定に使用します。
+     */
+    bool IsOpening() const {
+        return transitionPhase_ == TransitionPhase::Opening;
+    }
+
     /** @brief チラつき防止（アンチフリッカー）機能付きで、ローディング画面を描画すべきかを取得 */
     bool ShouldDrawLoadingScreen() const;
 

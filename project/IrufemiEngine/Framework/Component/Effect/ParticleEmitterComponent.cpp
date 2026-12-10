@@ -59,6 +59,13 @@ void ParticleEmitterComponent::OnSpawned() {
     }
 }
 
+void ParticleEmitterComponent::SyncRenderState() {
+    if (!particleObj_) {
+        return;
+    }
+    Update();
+}
+
 void ParticleEmitterComponent::Update() {
     if (auto* transform = GetTransform()) {
         particleObj_->SetPosition(transform->GetWorldPosition());

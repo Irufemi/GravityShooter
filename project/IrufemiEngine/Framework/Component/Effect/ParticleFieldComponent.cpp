@@ -43,6 +43,13 @@ void ParticleFieldComponent::OnDestroy() {
     }
 }
 
+void ParticleFieldComponent::SyncRenderState() {
+    if (!fieldHandle_.IsValid()) {
+        Start();
+    }
+    Update();
+}
+
 void ParticleFieldComponent::Update() {
     if (GetTransform()) {
         fieldData_.position = GetTransform()->GetWorldPosition();

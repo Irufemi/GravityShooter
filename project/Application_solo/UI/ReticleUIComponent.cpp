@@ -42,6 +42,36 @@ void ReticleUIComponent::TriggerBootupAnimation() {
     currentScale_ = 2.2f;
 }
 
+void ReticleUIComponent::SyncRenderState() {
+    if (!gameObject_) {
+        return;
+    }
+    auto engine = GetEngine();
+    auto transform = GetTransform();
+    if (!engine || !transform) {
+        return;
+    }
+    if (!primitiveRenderer_) {
+        primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
+        if (primitiveRenderer_) {
+            primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
+            primitiveRenderer_->SetSize({36.0f, 36.0f});
+            primitiveRenderer_->SetThickness(2.0f);
+            primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
+            primitiveRenderer_->SetSortingOrder(20);
+        }
+    }
+    if (auto inputManager = engine->GetInputManager()) {
+        const auto& cursorPos = inputManager->GetVirtualCursorPosition();
+        transform->SetPosition(Irufemi::Vector3{cursorPos.x, cursorPos.y, 0.0f});
+        transform->UpdateMatrixImmediate();
+    }
+    if (primitiveRenderer_) {
+        primitiveRenderer_->SetColor({0.1f, 0.85f, 1.0f, 0.65f});
+        primitiveRenderer_->SyncRenderState();
+    }
+}
+
 void ReticleUIComponent::Update() {
     if (!gameObject_) {
         return;

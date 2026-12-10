@@ -21,6 +21,10 @@ public:
      * @brief Update を実行する。
      */
     void Update() override;
+    /**
+     * @brief シーン開始前（WarmUpRenderState）に初期グループアルファを子階層へ反映する
+     */
+    void SyncRenderState() override;
 
     /**
      * @brief ComponentName を取得する。

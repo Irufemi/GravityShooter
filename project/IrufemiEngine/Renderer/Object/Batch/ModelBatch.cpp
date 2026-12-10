@@ -97,15 +97,22 @@ float ModelBatch::GetBoundingSphereRadius() const {
     return m && m->cpuModel ? m->cpuModel->boundingSphere.radius : 0.0f;
 }
 
+bool ModelBatch::SyncResources() {
+    if (isResourcesInitialized_) {
+        return true;
+    }
+    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    if (m && m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
+        InitializeResources();
+        return isResourcesInitialized_;
+    }
+    return false;
+}
+
 void ModelBatch::Draw() {
     // 非同期ロード完了待ちの遅延初期化: ロード済みになった初回フレームでマテリアル・テクスチャを構築する
-    if (!isResourcesInitialized_) {
-        auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
-        if (m && m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
-            InitializeResources();
-        } else {
-            return; // ロード未完了のため今フレームは描画スキップ
-        }
+    if (!SyncResources()) {
+        return; // ロード未完了のため今フレームは描画スキップ
     }
 
     if (!GetGpuMesh() || GetGpuMesh()->vertexCount == 0 || (instances_.empty() && instanceWorlds_.empty())) {

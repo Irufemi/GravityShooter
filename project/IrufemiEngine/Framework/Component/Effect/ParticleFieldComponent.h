@@ -46,6 +46,11 @@ public:
     void Update() override;
 
     /**
+     * @brief シーン開始前（WarmUpRenderState）にフォースフィールドの初期パラメータをGPUへ同期する
+     */
+    void SyncRenderState() override;
+
+    /**
      * @brief 描画処理（空実装）
      */
     void Draw() override {}

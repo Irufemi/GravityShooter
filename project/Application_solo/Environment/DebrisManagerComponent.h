@@ -49,6 +49,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void SyncRenderState() override;
     void OnDestroy() override;
     void OnRegisterProperties() override;
     std::string GetComponentName() const override {
@@ -90,6 +91,11 @@ public:
 
     // 破壊通知
     void NotifyDestroyed(int virtualId, int variationIndex);
+
+    /**
+     * @brief 開幕直後の初期ガレキクラスターをスプライン沿いに事前配置する
+     */
+    void EnsureInitialClustersSpawned();
 
     /**
      * @brief プール枯渇時用：一番遠いIdle状態のがれきを強制降格して枠を空ける

@@ -19,6 +19,7 @@ public:
 
     void Initialize() override;
     void Update() override;
+    void SyncRenderState() override;
 
     /**
      * @brief FCSブート時のスプリング展開アニメーションを発火する
