@@ -1,3 +1,4 @@
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/Utility/ErrorUtility.h"
 #include "Renderer/Pipeline/PSOManager.h"
 #include <dxcapi.h>
@@ -740,6 +741,7 @@ bool PSOManager::LoadAndPreWarmManifest(ThreadPool* threadPool, const std::strin
 }
 
 void PSOManager::PreWarmCommonPSOs(ThreadPool* threadPool) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "PSOManager::PreWarmCommonPSOs");
     // 1. データ駆動: マニフェスト（pso_manifest.json）から全PSOを一括プリウォーム
     if (LoadAndPreWarmManifest(threadPool)) {
         GetCopyImage();

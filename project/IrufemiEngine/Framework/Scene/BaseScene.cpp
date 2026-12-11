@@ -1,4 +1,5 @@
 #include "Framework/Scene/BaseScene.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "Framework/Scene/SceneObjectRegistry.h"
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
@@ -381,6 +382,7 @@ void BaseScene::FlushPendingObjects() {
 }
 
 void BaseScene::WarmUpRenderState() {
+    IRUFEMI_PROFILE_CATEGORY("Load", "BaseScene::WarmUpRenderState");
     // 1. 遅延登録キューのフラッシュ（ロード済みオブジェクトをリストに確定）
     FlushPendingObjects();
 
@@ -446,6 +448,7 @@ void BaseScene::WarmUpRenderState() {
 }
 
 bool BaseScene::StepPriming(float maxTimeMs) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "BaseScene::StepPriming");
     // 1. 遅延登録キューのフラッシュ（初回あるいは動的追加分）
     FlushPendingObjects();
 

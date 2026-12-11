@@ -395,6 +395,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Resource\Model\ModelManager.cpp" />
     <ClCompile Include="Resource\Model\ModelImporter.cpp" />
     <ClCompile Include="Resource\Model\ModelSerializer.cpp" />
+    <ClCompile Include="Resource\Model\VoxelSerializer.cpp" />
+    <ClCompile Include="Resource\AssetCooker.cpp" />
     <ClCompile Include="Resource\Model\AnimationImporter.cpp" />
     <ClCompile Include="Resource\Model\AnimationSerializer.cpp" />
     <ClCompile Include="Resource\Texture\Texture.cpp" />
@@ -636,6 +638,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Resource\Model\ModelManager.h" />
     <ClInclude Include="Resource\Model\ModelImporter.h" />
     <ClInclude Include="Resource\Model\ModelSerializer.h" />
+    <ClInclude Include="Resource\Model\VoxelSerializer.h" />
+    <ClInclude Include="Resource\AssetCooker.h" />
     <ClInclude Include="Resource\Model\AnimationImporter.h" />
     <ClInclude Include="Resource\Model\AnimationSerializer.h" />
     <ClInclude Include="Resource\Model\Data\Animation.h" />

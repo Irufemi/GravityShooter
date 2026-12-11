@@ -57,6 +57,10 @@ CpuProfiler& CpuProfiler::GetInstance() {
 }
 
 CpuProfiler::CpuProfiler() {
+    LARGE_INTEGER freq{};
+    if (::QueryPerformanceFrequency(&freq) && freq.QuadPart > 0) {
+        qpcFrequency_ = freq.QuadPart;
+    }
     g_cpuProfilerAlive.store(true, std::memory_order_release);
 }
 
@@ -131,12 +135,14 @@ void CpuProfiler::BeginSession(const std::string& sessionName, const std::string
     {
         std::lock_guard<std::mutex> lock(sessionMetaMutex_);
         sessionName_ = sessionName.empty() ? "session" : sessionName;
-        outputDir_ = outputDir.empty() ? FileSystem::GetLogPath() : outputDir;
+        outputDir_ = outputDir; // 空のまま保持し、EndSession() 時点（FileSystem初期化後）で解決する
         lastTraceFilePath_.clear();
         lastSummaryFilePath_.clear();
     }
 
-    sessionStartTime_ = std::chrono::steady_clock::now();
+    LARGE_INTEGER nowQpc{};
+    ::QueryPerformanceCounter(&nowQpc);
+    sessionStartQpc_ = nowQpc.QuadPart;
     isActive_.store(true, std::memory_order_release);
 
     Log::OutPutLog(std::cout, "[CpuProfiler] Session started: " + sessionName_ + "\n");
@@ -217,10 +223,38 @@ void CpuProfiler::RecordEvent(ProfileEvent&& ev) {
     buf.events.push_back(std::move(ev));
 }
 
+void CpuProfiler::RecordGpuEvent(const char* category, std::string name, uint64_t startUs, uint64_t durationUs,
+                                 uint32_t gpuTrackId) {
+    if (!IsSessionActive()) {
+        return;
+    }
+
+    ProfileEvent ev;
+    ev.name = nullptr;
+    ev.ownedName = std::move(name);
+    ev.category = category ? category : "GPU";
+    ev.startUs = startUs;
+    ev.durationUs = durationUs;
+    ev.threadId = gpuTrackId;
+    ev.depth = 0;
+    RecordEvent(std::move(ev));
+}
+
 uint64_t CpuProfiler::GetCurrentTimestampUs() const {
-    const auto now = std::chrono::steady_clock::now();
-    const auto diff = std::chrono::duration_cast<std::chrono::microseconds>(now - sessionStartTime_);
-    return (diff.count() > 0) ? static_cast<uint64_t>(diff.count()) : 0ULL;
+    LARGE_INTEGER nowQpc{};
+    ::QueryPerformanceCounter(&nowQpc);
+    return ConvertQpcToSessionUs(nowQpc.QuadPart);
+}
+
+uint64_t CpuProfiler::ConvertQpcToSessionUs(int64_t qpcTick) const noexcept {
+    if (qpcTick <= sessionStartQpc_ || qpcFrequency_ <= 0) {
+        return 0ULL;
+    }
+    const int64_t delta = qpcTick - sessionStartQpc_;
+    // オーバーフロー防止のため秒成分と余り成分に分けてマイクロ秒変換する
+    const int64_t wholeSec = delta / qpcFrequency_;
+    const int64_t remTicks = delta % qpcFrequency_;
+    return static_cast<uint64_t>(wholeSec * 1000000LL + (remTicks * 1000000LL) / qpcFrequency_);
 }
 
 uint32_t CpuProfiler::PushScopeDepth() noexcept {
@@ -316,6 +350,16 @@ bool CpuProfiler::WriteChromeTraceJson(const std::string& filepath, const std::v
 
     const uint32_t pid = static_cast<uint32_t>(::GetCurrentProcessId());
     ofs << "{\n  \"displayTimeUnit\": \"ms\",\n  \"traceEvents\": [\n";
+
+    // GPU 仮想トラックのメタデータ（Perfetto / Chrome Tracing でトラック名を表示するため）
+    ofs << "    {\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":" << pid << ",\"tid\":" << kGpuDirectQueueTrackId
+        << ",\"args\":{\"name\":\"GPU Direct Queue\"}}";
+    ofs << ",\n    {\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":" << pid << ",\"tid\":" << kGpuUploadTrackId
+        << ",\"args\":{\"name\":\"GPU Upload (Direct Queue)\"}}";
+    if (!events.empty()) {
+        ofs << ",";
+    }
+    ofs << "\n";
 
     for (size_t i = 0; i < events.size(); ++i) {
         const auto& ev = events[i];

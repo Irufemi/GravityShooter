@@ -7,6 +7,7 @@
 #include <format>
 
 #include "Resource/Texture/TextureManager.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "../../../externals/DirectXTex/DirectXTex.h"
@@ -57,6 +58,7 @@ void TextureManager::Initialize(DirectXCommon* dxCommon) {
 
 // 指定フォルダ配下を走査してロード(キーはフルパス文字列)
 void TextureManager::LoadAllFromFolder(const std::string& folderPath) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "TextureManager::LoadAllFromFolder");
     if (!std::filesystem::exists(folderPath)) {
         Log::OutPutLog(std::cerr, "[TextureManager] Warning: Folder not found: " + folderPath + "\n");
         return;
@@ -119,6 +121,7 @@ ResourceHandle TextureManager::LoadTexture(const std::string& name) {
     // shared_ptrをキャプチャして、タスク実行中も生存させる
     auto texPtr = tex;
     EnqueueTask([texPtr, name, handle, this]() {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Texture::Worker:" + std::filesystem::path(name).filename().string());
         texPtr->Initialize(name);
 
         // ロード完了後にサイズとプールスロットサイズを更新（メインスレッドのI/Oブロックを排除）

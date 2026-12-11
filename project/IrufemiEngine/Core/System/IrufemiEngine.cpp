@@ -109,6 +109,7 @@ IrufemiEngine::~IrufemiEngine() {
 
 // 初期化
 void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, int32_t clientHeight) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "IrufemiEngine::Initialize");
     // パス解決機能の初期化 (一番最初に呼ぶ)
     FileSystem::Initialize();
 
@@ -157,15 +158,21 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Irufemi::Random::SeedEngine();
 
     // AudioManagerの生成と初期化(Media Foundation含む)
-    audioManager_ = std::make_unique<Irufemi::AudioManager>();
-    audioManager_->Initialize();
-    audioManager_->LoadAllSoundsFromFolder("resources/audio", threadPool_.get());
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AudioInitAndLoad");
+        audioManager_ = std::make_unique<Irufemi::AudioManager>();
+        audioManager_->Initialize();
+        audioManager_->LoadAllSoundsFromFolder("resources/audio", threadPool_.get());
+    }
 
     // DirectX 基盤
-    dxCommon_ = std::make_unique<DirectXCommon>();
-    dxCommon_->SetLog(log_.get());
-    dxCommon_->SetEngine(this);
-    dxCommon_->Initialize(winApp_->GetHwnd(), winApp_->GetClientWidth(), winApp_->GetClientHeight());
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::DirectXCommon::Initialize");
+        dxCommon_ = std::make_unique<DirectXCommon>();
+        dxCommon_->SetLog(log_.get());
+        dxCommon_->SetEngine(this);
+        dxCommon_->Initialize(winApp_->GetHwnd(), winApp_->GetClientWidth(), winApp_->GetClientHeight());
+    }
 
     BaseResource::SetDirectXCommon(dxCommon_.get());
     BaseBatch::SetDirectXCommon(dxCommon_.get());
@@ -198,20 +205,26 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     }
 
     // テクスチャ管理
-    textureManager_ = std::make_unique<TextureManager>();
-    textureManager_->Initialize(dxCommon_.get());
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::TextureManager::InitAndBulkLoad");
+        textureManager_ = std::make_unique<TextureManager>();
+        textureManager_->Initialize(dxCommon_.get());
 
 #if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
-    textureManager_->LoadAllFromFolder("resources/");
+        textureManager_->LoadAllFromFolder("resources/");
 #endif
+    }
 
     // フォント管理
-    fontManager_ = std::make_unique<FontManager>();
-    fontManager_->Initialize(this);
-    Text::SetFontManager(fontManager_.get());
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::FontManager::InitAndBulkLoad");
+        fontManager_ = std::make_unique<FontManager>();
+        fontManager_->Initialize(this);
+        Text::SetFontManager(fontManager_.get());
 
-    // resources/fonts/ 以下のフォントをすべて自動ロード
-    fontManager_->LoadAllFromFolder("resources/fonts/");
+        // resources/fonts/ 以下のフォントをすべて自動ロード
+        fontManager_->LoadAllFromFolder("resources/fonts/");
+    }
 
     // モデル管理
     modelManager_ = std::make_unique<ModelManager>();
@@ -430,16 +443,19 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
 
     // アプリケーション固有シェーダーの登録（PSOプリウォーム前に実行してマニフェスト駆動に統合）
     if (shaderRegistrar_) {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AppShaderRegistrar");
         shaderRegistrar_(*this);
     }
 
     // PSO（パイプラインステート）の事前コンパイルを実行し、実行中のヒッチ（カクつき）を防止（ThreadPoolによる並列コンパイル）
     if (GetPSOManager()) {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::PSOManager::PreWarmCommonPSOs");
         GetPSOManager()->PreWarmCommonPSOs(threadPool_.get());
     }
 
     // 初回描画時の遅延ハードウェアコンパイル（PSO JITウォームアップ）
     if (dxCommon_) {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::DirectXCommon::PreWarmJITCompile");
         dxCommon_->PreWarmJITCompile();
     }
 

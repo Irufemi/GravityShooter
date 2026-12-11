@@ -1,3 +1,4 @@
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/Utility/ErrorUtility.h"
 #include "Audio/AudioManager.h"
 #include "Core/System/ThreadPool.h"
@@ -283,6 +284,7 @@ void AudioManager::Update(float deltaTime) {
 }
 
 void AudioManager::LoadAllSoundsFromFolder(const std::string& folderPath, ThreadPool* threadPool) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "AudioManager::LoadAllSoundsFromFolder");
     soundRegistry_.WithWrite([](auto& state) {
         state.registry.clear();
         state.categoryMap.clear();

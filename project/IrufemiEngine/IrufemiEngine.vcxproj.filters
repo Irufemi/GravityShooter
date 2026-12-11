@@ -762,6 +762,12 @@
     <ClCompile Include="Resource\Model\ModelSerializer.cpp">
       <Filter>Resource\Model</Filter>
     </ClCompile>
+    <ClCompile Include="Resource\Model\VoxelSerializer.cpp">
+      <Filter>Resource\Model</Filter>
+    </ClCompile>
+    <ClCompile Include="Resource\AssetCooker.cpp">
+      <Filter>Resource</Filter>
+    </ClCompile>
     <ClCompile Include="Resource\Model\AnimationImporter.cpp">
       <Filter>Resource\Model</Filter>
     </ClCompile>
@@ -1471,6 +1477,12 @@
     </ClInclude>
     <ClInclude Include="Resource\Model\ModelSerializer.h">
       <Filter>Resource\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Resource\Model\VoxelSerializer.h">
+      <Filter>Resource\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Resource\AssetCooker.h">
+      <Filter>Resource</Filter>
     </ClInclude>
     <ClInclude Include="Resource\Model\AnimationImporter.h">
       <Filter>Resource\Model</Filter>

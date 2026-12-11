@@ -15,12 +15,14 @@
 #include "Core/Utility/FileSystem.h"
 #include "../../../externals/DirectXTex/d3dx12.h"
 #include <algorithm>
+#include <filesystem>
 #include <dxgidebug.h>
 #pragma comment(lib, "dxguid.lib")
 
 #include "RHI/DirectX12/DXCommandManager.h"
 #include "RHI/DirectX12/DXSwapChainManager.h"
 #include "RHI/DirectX12/DirectXUtils.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/Profiler/GpuProfiler.h"
 
 namespace Irufemi {
@@ -107,6 +109,7 @@ void DirectXCommon::Finalize() {
 
     // GPU同期 (全フレームの完了を待機)
     if (commandManager_) {
+        commandManager_->SetGpuProfiler(nullptr);
         commandManager_->Finalize();
         commandManager_.reset();
     }
@@ -220,6 +223,9 @@ void DirectXCommon::Initialize(HWND hwnd, int32_t w, int32_t h) {
     // GpuProfilerの初期化
     gpuProfiler_ = std::make_unique<GpuProfiler>();
     gpuProfiler_->Initialize(this);
+    if (commandManager_) {
+        commandManager_->SetGpuProfiler(gpuProfiler_.get());
+    }
 }
 
 void DirectXCommon::CreateDepthSRV() {
@@ -341,6 +347,7 @@ void DirectXCommon::CreatePSOs() {
 }
 
 void DirectXCommon::RegisterAllShaders() {
+    IRUFEMI_PROFILE_CATEGORY("Load", "DirectXCommon::RegisterAllShaders");
     // --- シェーダコンパイル設定 ---
     ShaderCompileOptions options;
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
@@ -731,14 +738,16 @@ DirectXCommon::UploadTextureData(const Microsoft::WRL::ComPtr<ID3D12Resource>& t
     uint64_t intermediateSize = GetRequiredIntermediateSize(texture.Get(), 0, UINT(subResources.size()));
     Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource = CreateBufferResource(intermediateSize);
 
-    ExecuteUploadCommands([&](ID3D12GraphicsCommandList* cmdList) {
-        UpdateSubresources(cmdList, texture.Get(), intermediateResource.Get(), 0, 0, UINT(subResources.size()),
-                           subResources.data());
+    ExecuteUploadCommands(
+        [&](ID3D12GraphicsCommandList* cmdList) {
+            UpdateSubresources(cmdList, texture.Get(), intermediateResource.Get(), 0, 0, UINT(subResources.size()),
+                               subResources.data());
 
-        // Textureへの転送後は利用できるよう、ResourceStateを変更
-        DirectXUtils::TransitionBarrier(cmdList, texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
-                                        D3D12_RESOURCE_STATE_GENERIC_READ);
-    });
+            // Textureへの転送後は利用できるよう、ResourceStateを変更
+            DirectXUtils::TransitionBarrier(cmdList, texture.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
+                                            D3D12_RESOURCE_STATE_GENERIC_READ);
+        },
+        "UploadTextureData");
 
     // 中間リソースを遅延解放に登録
     ReleaseAfterFence(intermediateResource);
@@ -833,8 +842,37 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
         isSRGB = false;
     }
 
-    HRESULT hr;
+    HRESULT hr = E_FAIL;
     TextureUtility::TextureFileType fileType = TextureUtility::GetTextureFileType(filePathW);
+
+    // --- 統一 DDC テクスチャキャッシュ (.mip.dds) の確認 ---
+    // 元ファイルが DDS 以外の場合、事前生成済みミップチェーン（または --cook-assets の BC7 DDS）が
+    // 元ファイルより新しければ WIC デコードおよび CPU ミップ生成を完全にスキップして即座にロードする。
+    std::string cachePath;
+    if (fileType != TextureUtility::TextureFileType::DDS) {
+        std::string candidate = StringUtility::GetCacheFilePath(filePath, "texture", ".mip.dds");
+        if (candidate.starts_with("generated/cache/")) {
+            cachePath = std::move(candidate);
+        }
+        if (!cachePath.empty()) {
+            std::error_code ec;
+            if (std::filesystem::exists(cachePath, ec) && !ec) {
+                auto srcTime = std::filesystem::last_write_time(filePath, ec);
+                std::error_code ec2;
+                auto cacheTime = std::filesystem::last_write_time(cachePath, ec2);
+                if (!ec && !ec2 && cacheTime >= srcTime) {
+                    const std::wstring cachePathW = ConvertString(cachePath);
+                    // キャッシュは DDS_FLAGS_FORCE_DX10_EXT で元の DXGI_FORMAT をそのまま保存しているため、
+                    // OverrideFormat(MakeSRGB) は行わず保存時の色空間をビット完全一致で復元する。
+                    if (SUCCEEDED(LoadFromDDSFile(cachePathW.c_str(), DDS_FLAGS_NONE, nullptr, image)) &&
+                        image.GetMetadata().width > 0 && image.GetMetadata().height > 0) {
+                        return image;
+                    }
+                    image.Release();
+                }
+            }
+        }
+    }
 
     if (fileType == TextureUtility::TextureFileType::DDS) {
         hr = LoadFromDDSFile(filePathW.c_str(), DDS_FLAGS_NONE, nullptr, image);
@@ -887,11 +925,17 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
     }
 
     ScratchImage mipImages{};
-    if (IsCompressed(image.GetMetadata().format)) {
+    const auto& srcMeta = image.GetMetadata();
+    if (IsCompressed(srcMeta.format) ||
+        (fileType == TextureUtility::TextureFileType::DDS && srcMeta.mipLevels > 1)) {
         mipImages = std::move(image);
     } else {
-        TEX_FILTER_FLAGS filter = isSRGB ? TEX_FILTER_SRGB : TEX_FILTER_DEFAULT;
-        hr = GenerateMipMaps(image.GetImages(), image.GetImageCount(), image.GetMetadata(), filter, 0, mipImages);
+        // 初回ロード自体の高速化: TEX_FILTER_BOX は 2 のべき乗サイズ専用のため、非 2 のべき乗時は DEFAULT を使用
+        const bool isPow2 = (srcMeta.width > 0 && (srcMeta.width & (srcMeta.width - 1)) == 0) &&
+                            (srcMeta.height > 0 && (srcMeta.height & (srcMeta.height - 1)) == 0);
+        const TEX_FILTER_FLAGS baseFilter = isPow2 ? TEX_FILTER_BOX : TEX_FILTER_DEFAULT;
+        const TEX_FILTER_FLAGS filter = isSRGB ? (baseFilter | TEX_FILTER_SRGB) : baseFilter;
+        hr = GenerateMipMaps(image.GetImages(), image.GetImageCount(), srcMeta, filter, 0, mipImages);
         if (FAILED(hr)) {
             _com_error err(hr);
             std::wstring msg =
@@ -902,6 +946,27 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
             Log::OutPutLog(std::cerr, ConvertString(msg));
             // ミップマップ生成に失敗した場合は、元の画像をそのまま返す
             return image;
+        }
+    }
+
+    // 初回生成したミップ済み画像を統一 DDC (.mip.dds) へアトミック保存
+    // DDS_FLAGS_FORCE_DX10_EXT により元の DXGI_FORMAT（UNORM / SRGB）を欠落なく保持する
+    if (!cachePath.empty() && mipImages.GetImageCount() > 0) {
+        std::error_code ec;
+        std::filesystem::path cacheFsPath(cachePath);
+        if (cacheFsPath.has_parent_path()) {
+            std::filesystem::create_directories(cacheFsPath.parent_path(), ec);
+        }
+        const std::string tmpPath = cachePath + ".tmp." + std::to_string(::GetCurrentThreadId());
+        const std::wstring tmpPathW = ConvertString(tmpPath);
+        const std::wstring dstPathW = ConvertString(cachePath);
+        if (SUCCEEDED(SaveToDDSFile(mipImages.GetImages(), mipImages.GetImageCount(), mipImages.GetMetadata(),
+                                    DDS_FLAGS_FORCE_DX10_EXT, tmpPathW.c_str()))) {
+            if (!::MoveFileExW(tmpPathW.c_str(), dstPathW.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                std::filesystem::remove(tmpPath, ec);
+            }
+        } else {
+            std::filesystem::remove(tmpPath, ec);
         }
     }
 
@@ -974,45 +1039,49 @@ UINT DirectXCommon::GetBackBufferIndex(const Microsoft::WRL::ComPtr<IDXGISwapCha
 }
 
 void DirectXCommon::PreWarmJITCompile() {
+    IRUFEMI_PROFILE_CATEGORY("Load", "DirectXCommon::PreWarmJITCompile");
     if (!commandManager_) {
         return;
     }
 
-    commandManager_->ExecuteUploadCommands([&](ID3D12GraphicsCommandList* uploadCommandList) {
-        // --- Compute PSO ---
-        uploadCommandList->SetComputeRootSignature(GetComputeRootSignature());
+    commandManager_->ExecuteUploadCommands(
+        [&](ID3D12GraphicsCommandList* uploadCommandList) {
+            // --- Compute PSO ---
+            uploadCommandList->SetComputeRootSignature(GetComputeRootSignature());
 
-        // ウォームアップ用の空 Dispatch(0,0,0) を発行し、
-        // NVIDIAやIntelのドライバに対し、最初のDraw()より前に強制的に
-        // ハードウェア専用のISA（機械語）へJITコンパイルさせる
-        const char* csNames[] = {"Skinning",
-                                 "GpuParticleInitialize",
-                                 "GpuParticleEmit",
-                                 "GpuParticleUpdate",
-                                 "GpuParticleInitSort",
-                                 "GpuParticleBitonicSort",
-                                 "VoxelParticleInitialize",
-                                 "VoxelParticleEmit",
-                                 "VoxelParticleUpdate"};
-        for (const char* name : csNames) {
-            if (auto pso = psoManager_->GetComputePSO(name)) {
-                uploadCommandList->SetPipelineState(pso);
+            // ウォームアップ用の空 Dispatch(0,0,0) を発行し、
+            // NVIDIAやIntelのドライバに対し、最初のDraw()より前に強制的に
+            // ハードウェア専用のISA（機械語）へJITコンパイルさせる
+            const char* csNames[] = {"Skinning",
+                                     "GpuParticleInitialize",
+                                     "GpuParticleEmit",
+                                     "GpuParticleUpdate",
+                                     "GpuParticleInitSort",
+                                     "GpuParticleBitonicSort",
+                                     "VoxelParticleInitialize",
+                                     "VoxelParticleEmit",
+                                     "VoxelParticleUpdate"};
+            for (const char* name : csNames) {
+                if (auto pso = psoManager_->GetComputePSO(name)) {
+                    uploadCommandList->SetPipelineState(pso);
+                }
             }
-        }
 
-        // --- Graphics PSO (重いもの) ---
-        uploadCommandList->SetGraphicsRootSignature(GetRootSignature());
-        uploadCommandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            // --- Graphics PSO (重いもの) ---
+            uploadCommandList->SetGraphicsRootSignature(GetRootSignature());
+            uploadCommandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-        if (psoManager_) {
-            // 例: 高負荷な特殊パイプライン(電撃エフェクト等)
-        }
-    });
+            if (psoManager_) {
+                // 例: 高負荷な特殊パイプライン(電撃エフェクト等)
+            }
+        },
+        "PreWarmJITCompile");
 }
 
-void DirectXCommon::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands) {
+void DirectXCommon::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands,
+                                          const char* profileLabel) {
     if (commandManager_) {
-        commandManager_->ExecuteUploadCommands(commands);
+        commandManager_->ExecuteUploadCommands(commands, profileLabel);
     }
 }
 
