@@ -1279,6 +1279,9 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
         prim->SetEnableLighting(false);
         prim->SetColor({0.0f, 0.85f, 1.0f, 0.0f});
         prim->SetIsTransparent(true);
+        // マスク書き込み専用PSO: Color/Normal/Material/Velocity を保護しつつ SV_TARGET1(Mask) のみ書き込む
+        prim->SetCustomPSO("EffectMaskOnly", Irufemi::BlendMode::kBlendModeNone,
+                           Irufemi::PSOManager::DepthWrite::Disable, Irufemi::PSOManager::CullMode::None);
 
         maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
         maskComp->SetEnableEffectMask(false);

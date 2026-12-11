@@ -6,12 +6,13 @@
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Camera/CameraComponent.h"
-#include "Framework/Component/Renderer/PrimitiveRendererComponent.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Framework/Component/Effect/ParticleEmitterComponent.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
+#include "Renderer/Pipeline/PSOManager.h"
+#include "RHI/DirectX12/DirectXCommon.h"
 #include "Core/Math/MathFunction.h"
 #include "Core/System/IrufemiEngine.h"
 #include <algorithm>
@@ -42,8 +43,6 @@ void PlayerThrusterVisualizerComponent::Initialize() {
     baseCameraFovRad_ = 0.0f;
     hasCachedBaseFov_ = false;
     currentFovOffsetRad_ = 0.0f;
-    shiftRiftObj_.reset();
-    shiftRiftMask_ = nullptr;
     isShiftRiftActive_ = false;
     shiftRiftElapsed_ = 0.0f;
     shiftRiftRollAngle_ = 0.0f;
@@ -131,19 +130,10 @@ void PlayerThrusterVisualizerComponent::Start() {
                 }
             });
     }
-
-    // 3. 回避用3D局所重力歪曲ノードを Start() 時点で事前生成・非アクティブ待機（実行時ヒッチ・遅延生成を排除）
-    EnsureShiftRiftObject();
 }
 
 void PlayerThrusterVisualizerComponent::OnDestroy() {
     CleanupFlightCameraFeedback();
-
-    if (shiftRiftObj_) {
-        shiftRiftObj_->Destroy();
-        shiftRiftObj_.reset();
-        shiftRiftMask_ = nullptr;
-    }
 
     // リスナーの明示的な購読解除 (Unsubscribe)
     if (gameObject_) {
@@ -243,7 +233,7 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
         targetScaleZ_ = maxScaleZ_ * 1.75f; // 重力位相スライド時は重力航跡を瞬間伸長
         currentAuraGlowFactor_ = 3.2f;      // 発動瞬間の高輝度シアンリムフラッシュ（視認性を損なわない輪郭発光）
 
-        // 案①: 進行方向へ引き伸ばした楕円スリット3D局所重力歪曲を発動地点へ配置
+        // 進行方向へ引き伸ばした楕円スリット局所重力歪曲ボリュームを発動地点へ配置（gMaskTexture非侵略型）
         // ＆ 画面縁シアン重力ビネットをトリガー（画面中央の視認性は100%クリア維持）
         if (!isWarpEntry_ && !(healthComp_ && healthComp_->IsDead())) {
             TriggerShiftRiftDistortion();
@@ -271,46 +261,8 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
     }
 }
 
-void PlayerThrusterVisualizerComponent::EnsureShiftRiftObject() {
-    if (shiftRiftObj_ && shiftRiftMask_) {
-        return;
-    }
-    if (!gameObject_) {
-        return;
-    }
-    auto scene = gameObject_->GetScene();
-    if (!scene) {
-        return;
-    }
-
-    auto riftObj = std::make_shared<Irufemi::GameObject>("PlayerGravityShiftRift");
-    riftObj->SetIsSerializable(false);
-    riftObj->SetHideInHierarchy(true);
-
-    auto prim = riftObj->AddComponent<Irufemi::PrimitiveRendererComponent>();
-    auto maskComp = riftObj->AddComponent<Irufemi::EffectMaskComponent>();
-
-    scene->AddGameObject(riftObj);
-    if (!prim->GetRenderable()) {
-        prim->Initialize();
-    }
-    prim->SetShape(Irufemi::PrimitiveType::Plane);
-    prim->SetTexture("");
-    prim->SetEnableLighting(false);
-    prim->SetColor({0.0f, 0.85f, 1.0f, 0.0f});
-    prim->SetIsTransparent(true);
-
-    maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
-    maskComp->SetEnableEffectMask(false);
-    riftObj->SetIsActive(false);
-
-    shiftRiftObj_ = riftObj;
-    shiftRiftMask_ = maskComp.get();
-}
-
 void PlayerThrusterVisualizerComponent::TriggerShiftRiftDistortion() {
-    EnsureShiftRiftObject();
-    if (!shiftRiftObj_ || !shiftRiftMask_ || !gameObject_) {
+    if (!gameObject_) {
         return;
     }
     auto transform = gameObject_->GetTransform();
@@ -335,17 +287,10 @@ void PlayerThrusterVisualizerComponent::TriggerShiftRiftDistortion() {
             hasLastParentWorldPos_ = true;
         }
     }
-
-    shiftRiftObj_->SetIsActive(true);
-    shiftRiftMask_->SetCustomEffectType(29);
-    shiftRiftMask_->SetEnableEffectMask(true);
-
-    // 発火フレームに即時パラメータを同期（1フレーム遅延を防止）
-    UpdateShiftRiftDistortion(0.0f);
 }
 
 void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
-    if (!isShiftRiftActive_ || !shiftRiftObj_ || !shiftRiftMask_) {
+    if (!isShiftRiftActive_) {
         return;
     }
 
@@ -353,8 +298,6 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
     if (shiftRiftElapsed_ >= shiftRiftDuration_) {
         isShiftRiftActive_ = false;
         shiftRiftElapsed_ = 0.0f;
-        shiftRiftMask_->SetEnableEffectMask(false);
-        shiftRiftObj_->SetIsActive(false);
         return;
     }
 
@@ -377,18 +320,16 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
     auto engine = GetEngine();
     auto camMgr = engine ? engine->GetCameraManager() : nullptr;
     auto camera = camMgr ? camMgr->GetActiveCamera() : nullptr;
-    auto riftTransform = shiftRiftObj_->GetTransform();
-    if (!camera || !riftTransform) {
+    auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
+    auto dxCommon = engine ? engine->GetDirectXCommon() : nullptr;
+    auto psoMgr = engine ? engine->GetPSOManager() : nullptr;
+    if (!camera || !ppm || !dxCommon || !psoMgr) {
         return;
     }
 
-    const float progress = std::clamp(shiftRiftElapsed_ / (std::max)(shiftRiftDuration_, 0.001f), 0.0f, 1.0f);
-
-    // 正方形ビルボードPlane（内接円外をシェーダーで無加工バイパスするため、四角いエッジ見切れが1pxも発生しない）
-    const float diameter = shiftRiftWorldRadius_ * 2.0f;
-    riftTransform->SetWorldPosition(shiftRiftWorldPos_);
-    riftTransform->SetWorldRotation(camera->GetRotate());
-    riftTransform->SetWorldScale({diameter, diameter, 1.0f});
+    if (!shiftRiftCB_.IsInitialized()) {
+        shiftRiftCB_.Initialize(dxCommon);
+    }
 
     const Irufemi::Matrix4x4 viewMat = camera->GetViewMatrix();
     const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
@@ -396,29 +337,36 @@ void PlayerThrusterVisualizerComponent::UpdateShiftRiftDistortion(float dt) {
 
     const Irufemi::Vector3 viewPos = Irufemi::Math::Transform(shiftRiftWorldPos_, viewMat);
     const float depth = viewPos.z;
-
-    PostProcessManager::CustomEffectParams cParams{};
     if (depth <= 0.15f) {
-        cParams.param1 = 0.0f;
-        cParams.param3 = 0.001f;
-        shiftRiftMask_->SetCustomParams(cParams);
         return;
     }
 
+    const float progress = std::clamp(shiftRiftElapsed_ / (std::max)(shiftRiftDuration_, 0.001f), 0.0f, 1.0f);
     const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(shiftRiftWorldPos_, viewProj);
     const float centerU = (clipPos.x + 1.0f) * 0.5f;
     const float centerV = (1.0f - clipPos.y) * 0.5f;
 
-    // 正方形Planeの内接円に対応する等方UV最大半径を厳密算出
+    // ワールド半径に対応する等方UV最大半径を厳密算出
     const float radiusUV = shiftRiftWorldRadius_ / (2.0f * depth * halfTanFov);
     const float maxRadiusUV = radiusUV * 0.90f;
 
-    cParams.color1 = {centerU, centerV, progress, shiftRiftSeed_};
-    cParams.param1 = shiftRiftIntensity_;
-    cParams.param2 = maxRadiusUV;
-    cParams.param3 = 10.0f + shiftRiftRollAngle_; // >= 2.0f で不定形・進行方向スリット重力裂け目モード有効
-    cParams.param4 = shiftRiftChromatic_;
-    shiftRiftMask_->SetCustomParams(cParams);
+    // アプリ固有シェーダー (GravityShiftRift.PS.hlsl) 用の定数バッファを更新し、エンジンの汎用カスタムパスAPIへ提出
+    const uint32_t frameIndex = dxCommon->GetFrameIndex();
+    ShiftRiftCBData cbData{};
+    cbData.centerProgressSeed = {centerU, centerV, progress, shiftRiftSeed_};
+    cbData.params = {shiftRiftIntensity_, maxRadiusUV, shiftRiftRollAngle_, shiftRiftChromatic_};
+    shiftRiftCB_.Update(cbData, frameIndex);
+
+    ID3D12PipelineState* pso =
+        psoMgr->GetPSO("GravityShiftRift", Irufemi::BlendMode::kBlendModeNone, Irufemi::PSOManager::DepthWrite::Off,
+                       Irufemi::PSOManager::CullMode::None);
+    if (pso) {
+        PostProcessManager::CustomPostProcessPass customPass{};
+        customPass.pso = pso;
+        customPass.cbvAddress = shiftRiftCB_.GetGPUVirtualAddress(frameIndex);
+        customPass.layer = PostProcessManager::Layer::PreUI;
+        ppm->SubmitCustomPass(customPass);
+    }
 }
 
 Irufemi::CameraComponent* PlayerThrusterVisualizerComponent::ResolveMainCameraComponent() {
@@ -443,12 +391,6 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
     if (isShiftRiftActive_) {
         isShiftRiftActive_ = false;
         shiftRiftElapsed_ = 0.0f;
-        if (shiftRiftMask_) {
-            shiftRiftMask_->SetEnableEffectMask(false);
-        }
-        if (shiftRiftObj_) {
-            shiftRiftObj_->SetIsActive(false);
-        }
     }
 
     if (hasCachedBaseVignette_) {

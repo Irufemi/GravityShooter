@@ -5,6 +5,10 @@
 #include "Renderer/PostProcess/Effects/KawaseBlurEffect.h"
 #include "Renderer/PostProcess/Effects/CombinedPostEffect.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
+#include "Renderer/Data/RenderContext.h"
+#include "Renderer/DrawManager.h"
+#include "Core/System/IrufemiEngine.h"
+#include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "RHI/DirectX12/DirectXUtils.h"
 #include <algorithm>
@@ -182,6 +186,7 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
     size_t layerIdx = static_cast<size_t>(layer);
     size_t modeIdx = 0;
     int pingPongIdx = 0;
+    bool hasAppliedPreUIMask = false;
     RenderTexture* finalWrittenTexture = nullptr;
 
     while (modeIdx < modes.size()) {
@@ -323,6 +328,11 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
             }
 
             combinedEffect_->SetBatch(batch);
+            const bool useMask = (layer == PostProcessManager::Layer::PreUI) && !hasAppliedPreUIMask;
+            if (useMask) {
+                hasAppliedPreUIMask = true;
+            }
+            manager->combinedParams_.useMask = useMask ? 1 : 0;
             Irufemi::PostProcessRenderContext ctx{manager,       commandList,        currentSource,  targetHandle,
                                                   writeToScreen, isBackBufferTarget, targetViewport, targetScissor};
             combinedEffect_->Render(ctx);
@@ -364,11 +374,12 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
         return;
     }
 
-    if (modes.empty()) {
+    const auto& customPasses = manager->GetActiveCustomPasses(layer);
+    if (modes.empty() && customPasses.empty()) {
         // エフェクトなしの場合、直接出力先へコピーパスを追加
         if (isFinalOutput && dstHandle != srcHandle) {
             bool useMask = (layer == PostProcessManager::Layer::PreUI);
-            combinedEffect_->PopulatePasses(renderGraph, manager, srcHandle, dstHandle, true, {}, useMask);
+            combinedEffect_->PopulatePasses(renderGraph, manager, srcHandle, dstHandle, true, {}, useMask, layer);
         }
         return;
     }
@@ -386,6 +397,61 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
     TransientResourceHandle currentIn = srcHandle;
     size_t modeIdx = 0;
     int pingPongIdx = 0;
+    bool hasAppliedPreUIMask = false;
+
+    // アプリケーション側から登録されたカスタムポストプロセスパスを先頭で順次実行
+    // ※ カスタムPSO ("PostProcessBase") は UNORM 作業バッファ向けに固定されているため、
+    //    常に中間 Work バッファ (R8G8B8A8_UNORM) へ出力してフォーマット整合性を保証する。
+    for (size_t ci = 0; ci < customPasses.size(); ++ci) {
+        TransientResourceHandle nextOut = workHandles_[layerIdx][pingPongIdx % 2];
+        const auto passDesc = customPasses[ci];
+
+        renderGraph->AddPass(
+            "PostProcess_Custom",
+            [currentIn, nextOut](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
+                builder.RequireTransientState(currentIn, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                builder.RequireTransientState(nextOut, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                if (rc.engine) {
+                    if (auto tex = rc.engine->GetEffectMaskTexture()) {
+                        builder.RequireState(tex->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                    }
+                    if (auto tex = rc.engine->GetNormalTexture()) {
+                        builder.RequireState(tex->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                    }
+                    if (auto tex = rc.engine->GetMaterialTexture()) {
+                        builder.RequireState(tex->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                    }
+                    if (auto tex = rc.engine->GetVelocityTexture()) {
+                        builder.RequireState(tex->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                    }
+                }
+                if (rc.drawManager && rc.drawManager->GetDxCommon()) {
+                    builder.RequireState(rc.drawManager->GetDxCommon()->GetDepthStencilResource(),
+                                         D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                }
+            },
+            [manager, currentIn, nextOut, passDesc](const Irufemi::RenderContext& rc) {
+                auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+                auto* inputTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(currentIn);
+                auto* outTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(nextOut);
+                if (!outTex) {
+                    return;
+                }
+                manager->ExecuteCustomPass(cmdList, passDesc, inputTex, outTex->GetRtvHandle());
+            });
+
+        currentIn = nextOut;
+        pingPongIdx++;
+    }
+
+    // カスタムパスのみで標準エフェクト(modes)が空の場合、UNORM 作業バッファから最終出力先 (SRGB / BackBuffer) へ安全に転送
+    if (modes.empty()) {
+        if (isFinalOutput && dstHandle != currentIn) {
+            const bool useMask = (layer == PostProcessManager::Layer::PreUI);
+            combinedEffect_->PopulatePasses(renderGraph, manager, currentIn, dstHandle, true, {}, useMask, layer);
+        }
+        return;
+    }
 
     while (modeIdx < modes.size()) {
         Mode mode = modes[modeIdx];
@@ -443,8 +509,13 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
             writeToScreen = isFinalOutput && isLastBatch;
             nextOut = writeToScreen ? dstHandle : workHandles_[layerIdx][pingPongIdx % 2];
 
-            bool useMask = (layer == PostProcessManager::Layer::PreUI);
-            combinedEffect_->PopulatePasses(renderGraph, manager, currentIn, nextOut, writeToScreen, batch, useMask);
+            // PreUI の個別カスタムエフェクト・局所歪曲・マスクアウトラインは最初の1バッチのみに適用（複数バッチでの二重歪曲・二重描画を防止）
+            const bool useMask = (layer == PostProcessManager::Layer::PreUI) && !hasAppliedPreUIMask;
+            if (useMask) {
+                hasAppliedPreUIMask = true;
+            }
+            combinedEffect_->PopulatePasses(renderGraph, manager, currentIn, nextOut, writeToScreen, batch, useMask,
+                                            layer);
 
             currentIn = nextOut;
             pingPongIdx++;

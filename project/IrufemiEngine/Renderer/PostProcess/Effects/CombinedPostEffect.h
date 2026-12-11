@@ -47,11 +47,13 @@ public:
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
     /**
-     * @brief バッチおよびマスクフラグを直接指定してパスを構築する
+     * @brief バッチおよびマスクフラグ・出力レイヤーを直接指定してパスを構築する
+     * @param[in] layer 実行レイヤー（PostUI の最終出力時のみバックバッファ直接出力対象）
      */
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen,
-                        const std::vector<PostProcessManager::Mode>& batch, bool useMask);
+                        const std::vector<PostProcessManager::Mode>& batch, bool useMask,
+                        PostProcessManager::Layer layer = PostProcessManager::Layer::PreUI);
 
     /**
      * @brief 指定したバッチ情報を用いて描画を実行する

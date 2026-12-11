@@ -414,6 +414,11 @@ void DirectXCommon::RegisterAllShaders() {
     obj3dDesc.shaders = {vs3d, ps3d};
     psoManager_->RegisterShader("Object3D", obj3dDesc);
 
+    // 3D空間局所ポストプロセスマスク専用パイプライン（SV_TARGET1: Mask のみ書き込み、G-Buffer の Color/Normal/Material を保護）
+    PSOManager::PipelineStateDesc maskOnlyDesc = obj3dDesc;
+    maskOnlyDesc.maskWriteOnly = true;
+    psoManager_->RegisterShader("EffectMaskOnly", maskOnlyDesc);
+
     PSOManager::PipelineStateDesc batchDesc = mrtDesc;
     batchDesc.shaders = {vsBatch, ps3d};
     psoManager_->RegisterShader("Batch", batchDesc); // ps3dを共有
@@ -524,6 +529,17 @@ void DirectXCommon::RegisterAllShaders() {
     fogDesc.rtvFormat = mrtDesc.rtvFormat;
     fogDesc.dsvFormat = DXGI_FORMAT_UNKNOWN;
     psoManager_->RegisterShader("Fog", fogDesc);
+
+    // 汎用フルスクリーンポストプロセス用ベース設定
+    // アプリケーション側が RegisterShaderWithPSOverride("MyEffect", "PostProcessBase", psBlob) で PS のみ差し替え可能
+    PSOManager::PipelineStateDesc postProcessBaseDesc{};
+    postProcessBaseDesc.shaders = {vsFullscreen, nullptr};
+    postProcessBaseDesc.disableDepthTest = true;
+    postProcessBaseDesc.noDSV = true;
+    postProcessBaseDesc.useNullInputLayout = true;
+    postProcessBaseDesc.rtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+    postProcessBaseDesc.dsvFormat = DXGI_FORMAT_UNKNOWN;
+    psoManager_->RegisterShader("PostProcessBase", postProcessBaseDesc);
 
     // バックバッファ書き込み用のスプライト設定
     PSOManager::PipelineStateDesc spriteBBDesc{};

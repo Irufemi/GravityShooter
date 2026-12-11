@@ -176,6 +176,10 @@ void RegisterShaders(IrufemiEngine& engine) {
     auto vsNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.VS.hlsl", options);
     auto psNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.PS.hlsl", options);
     psoManager->RegisterShader("NebulaSeaFloor", {{vsNebulaSea, psNebulaSea}});
+
+    // グラビティ・シフト回避用：不定形局所重力裂け目カスタムポストプロセス ("PostProcessBase" 継承)
+    auto psGravityShiftRift = shaderManager->GetOrCompile(L"GravityShiftRift.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("GravityShiftRift", "PostProcessBase", psGravityShiftRift);
 }
 
 // --- コンポーネント登録処理 ---
