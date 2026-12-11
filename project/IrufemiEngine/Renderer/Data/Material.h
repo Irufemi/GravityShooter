@@ -34,7 +34,8 @@ struct Material {
     float customEffectParam = 0.0f; //!< カスタムエフェクトのパラメータ
 
     int32_t enableEffectMask = 0;   //!< 1: エフェクト等のマスクバッファにシルエットを出力する
-    int32_t padding[3] = {0, 0, 0}; //!< 16バイトアライメント用
+    float saturation = 1.0f;        //!< 彩度乗数 (0.0: グレースケール, 1.0: 元色そのまま, >1.0: 彩度強調)
+    int32_t padding[2] = {0, 0};    //!< 16バイトアライメント用
 };
 
 static_assert(sizeof(Material) == 144, "Material size mismatch with HLSL");

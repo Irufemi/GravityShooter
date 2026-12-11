@@ -178,19 +178,25 @@ void ModelBatchRendererComponent::SetColor(const Irufemi::Vector4& color) {
     }
 }
 
+void ModelBatchRendererComponent::SetSaturation(float saturation) {
+    if (batch_) {
+        batch_->SetSaturation(saturation);
+    }
+}
+
 void ModelBatchRendererComponent::AddInstance(const Irufemi::Transform& t, int32_t effectType, float effectParam,
-                                              bool enableMask) {
+                                              bool enableMask, float saturationOverride) {
     // 未昇格の仮想インスタンスなど、ローカルTRSからバッチ描画へ登録するエントリーポイント
     if (batch_) {
-        batch_->AddInstance(t, color_, effectType, effectParam, enableMask);
+        batch_->AddInstance(t, color_, effectType, effectParam, enableMask, saturationOverride);
     }
 }
 
 void ModelBatchRendererComponent::AddInstanceWorld(const Irufemi::Matrix4x4& world, int32_t effectType,
-                                                   float effectParam, bool enableMask) {
+                                                   float effectParam, bool enableMask, float saturationOverride) {
     // 昇格済み GameObject など、既に計算済みのワールド行列をそのままバッチ描画へ登録するエントリーポイント
     if (batch_) {
-        batch_->AddInstanceWorld(world, color_, effectType, effectParam, enableMask);
+        batch_->AddInstanceWorld(world, color_, effectType, effectParam, enableMask, saturationOverride);
     }
 }
 

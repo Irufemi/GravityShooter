@@ -292,7 +292,7 @@ void VirtualEntityManagerComponent::SubmitInstancesToBatch() {
             t.rotate = vi.rotation;
             t.scale = vi.scale;
             batchRenderer_->AddInstance(t, static_cast<int32_t>(defaultEffectType_), defaultEffectParam_,
-                                        defaultEnableMask_);
+                                        defaultEnableMask_, virtualSaturation_);
         }
     }
 
@@ -314,7 +314,8 @@ void VirtualEntityManagerComponent::SubmitInstancesToBatch() {
                         enableMask = true;
                     }
                 }
-                batchRenderer_->AddInstanceWorld(t->GetWorldMatrix(), effectType, effectParam, enableMask);
+                batchRenderer_->AddInstanceWorld(t->GetWorldMatrix(), effectType, effectParam, enableMask,
+                                                 promotedSaturation_);
             }
         }
     }

@@ -65,7 +65,9 @@ PixelShaderOutput main(VertexShaderOutput input)
 	}
 	
 	// ライティング計算
-	
+	// 有効彩度: customEffect.w > 0 ならインスタンス個別彩度 (customEffect.w - 1.0)、0 なら gMaterial.saturation
+	float32_t effectiveSaturation = (input.customEffect.w > 0.0f) ? max(0.0f, input.customEffect.w - 1.0f) : gMaterial.saturation;
+
 	if (gMaterial.enableLighting != 0) //Lightingする場合
 	{
 		LightContext context;
@@ -74,6 +76,11 @@ PixelShaderOutput main(VertexShaderOutput input)
 		context.toEye = normalize(gPerFrame.cameraWorldPosition - input.worldPosition);
 
 		float3 albedo = gMaterial.color.rgb * textureColor.rgb * input.color.rgb;
+		if (abs(effectiveSaturation - 1.0f) > 0.001f)
+		{
+			float lum = dot(albedo, float3(0.2126f, 0.7152f, 0.0722f));
+			albedo = max(0.0f, lerp(float3(lum, lum, lum), albedo, effectiveSaturation));
+		}
 		if (gMaterial.lightingMode == 9)
 		{
 			float luminance = dot(albedo, float3(0.2125f, 0.7154f, 0.0721f));
@@ -156,6 +163,11 @@ PixelShaderOutput main(VertexShaderOutput input)
 	else
 	{
 		output.color = gMaterial.color * textureColor * input.color;
+		if (abs(effectiveSaturation - 1.0f) > 0.001f)
+		{
+			float lum = dot(output.color.rgb, float3(0.2126f, 0.7152f, 0.0722f));
+			output.color.rgb = max(0.0f, lerp(float3(lum, lum, lum), output.color.rgb, effectiveSaturation));
+		}
 		if (gMaterial.lightingMode == 9)
 		{
 			float luminance = dot(output.color.rgb, float3(0.2125f, 0.7154f, 0.0721f));

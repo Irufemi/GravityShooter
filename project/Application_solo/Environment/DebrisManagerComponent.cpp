@@ -65,6 +65,8 @@ void DebrisManagerComponent::OnRegisterProperties() {
     RegisterProperty("Player Aura Color", &playerAuraColor_);
     RegisterProperty("Boss Aura Color", &bossAuraColor_);
     RegisterProperty("Idle Aura Color", &idleAuraColor_);
+    RegisterPropertyRange("Idle Debris Saturation", &idleDebrisSaturation_, 0.0f, 2.0f);
+    RegisterPropertyRange("Active Debris Saturation", &activeDebrisSaturation_, 0.0f, 2.0f);
     RegisterProperty("Catch Distance Sq", &catchDistanceSq_);
     RegisterProperty("Boss Shield Radius", &bossShieldRadius_);
 
@@ -137,7 +139,7 @@ void DebrisManagerComponent::Initialize() {
 
             // 状態連動アウトライン用（Per-Instance Override: Idle時は無効でスロット非消費・黒インク線維持）
             auto effectMask = obj->AddComponent<Irufemi::EffectMaskComponent>();
-            effectMask->SetCustomEffectType(31);
+            effectMask->SetCustomEffectType(static_cast<int>(PostProcessMode::BandeDessineeOutline));
             effectMask->SetEnableEffectMask(false);
 
             // --- Aura (EnergyCore) ---
@@ -169,8 +171,11 @@ void DebrisManagerComponent::Initialize() {
         // 仮想IDと1対1対応する並行配列（Data-Oriented Parallel Array）を同サイズで確保
         var.animDataList.resize(var.maxVirtualCount + 500);
 
-        // セマンティックID: effectType=1.0 (Debrisカテゴリ), effectParam=0.0 (個別スロット非消費), enableMask=true
-        var.virtualManager->SetDefaultEffectAttributes(1.0f, 0.0f, true);
+        // デフォルト描画属性: PostProcessMode::None（テクスチャ本来の色・グラデーションを保持）、
+        // effectParam=0.0（個別スロット非消費）、enableMask=true（バンド・デシネ黒インク外郭シルエット線を維持）
+        var.virtualManager->SetDefaultEffectAttributes(PostProcessMode::None, 0.0f, true);
+        var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+        var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
 
         if (gameObject_) {
             gameObject_->AddChild(var.poolObject);
@@ -296,6 +301,8 @@ void DebrisManagerComponent::SyncRenderState() {
     EnsureInitialClustersSpawned();
     for (auto& var : variations_) {
         if (var.virtualManager) {
+            var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+            var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
             var.virtualManager->SyncRenderState();
         }
     }
@@ -675,6 +682,9 @@ void DebrisManagerComponent::Update() {
             if (!var.virtualManager) {
                 continue;
             }
+            // エディタ／インスペクタからの彩度調整をリアルタイム反映
+            var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+            var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
             auto& instances = var.virtualManager->GetDenseInstancesMutable();
             for (auto& vi : instances) {
                 if (vi.isPromoted || vi.isDestroyed || vi.id < 0) {
@@ -1283,7 +1293,7 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
         prim->SetCustomPSO("EffectMaskOnly", Irufemi::BlendMode::kBlendModeNone,
                            Irufemi::PSOManager::DepthWrite::Disable, Irufemi::PSOManager::CullMode::None);
 
-        maskComp->SetCustomEffectType(29); // kPostProcessMode_GravityDistortion
+        maskComp->SetCustomEffectType(static_cast<int>(PostProcessMode::GravityDistortion));
         maskComp->SetEnableEffectMask(false);
         rippleObj->SetIsActive(false);
 
@@ -1335,7 +1345,7 @@ void DebrisManagerComponent::SpawnCaptureRipple(const Irufemi::Vector3& worldPos
         t->SetWorldScale({diameter, diameter, 1.0f});
     }
 
-    selected->maskComp->SetCustomEffectType(29);
+    selected->maskComp->SetCustomEffectType(static_cast<int>(PostProcessMode::GravityDistortion));
     selected->maskComp->SetEnableEffectMask(true);
 
     // 発火フレームの初期パラメータを即時同期（1フレーム遅延によるデフォルト描画を防止）

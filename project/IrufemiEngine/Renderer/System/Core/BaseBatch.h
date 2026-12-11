@@ -214,6 +214,11 @@ public:
      */
     void SetColor(const Irufemi::Vector4& color);
     /**
+     * @brief マテリアル全体の彩度乗数を設定する（0.0: グレースケール, 1.0: 元色そのまま, >1.0: 彩度強調）
+     * @param[in] saturation 設定する彩度乗数（0.0f 以上）
+     */
+    void SetSaturation(float saturation);
+    /**
      * @brief EnvironmentCoefficient を設定する。
      * @param[in] coefficient 設定する EnvironmentCoefficient の値
      */
@@ -235,30 +240,32 @@ public:
      * @brief AddInstance を実行する。
      */
     void AddInstance(const Irufemi::Transform& t, int32_t effectType = 0, float effectParam = 0.0f,
-                     bool enableMask = false);
+                     bool enableMask = false, float saturationOverride = -1.0f);
     /**
      * @brief AddInstance を実行する。
      */
     void AddInstance(const Irufemi::Transform& t, const Irufemi::Vector4& color, int32_t effectType = 0,
-                     float effectParam = 0.0f, bool enableMask = false);
+                     float effectParam = 0.0f, bool enableMask = false, float saturationOverride = -1.0f);
     /**
      * @brief AddInstance を実行する。
      */
     void AddInstance(const Irufemi::Vector3& center, float scale = 1.0f, const Irufemi::Vector3& rotate = {0, 0, 0},
-                     int32_t effectType = 0, float effectParam = 0.0f, bool enableMask = false);
+                     int32_t effectType = 0, float effectParam = 0.0f, bool enableMask = false,
+                     float saturationOverride = -1.0f);
     /**
      * @brief AddInstance を実行する。
      */
     void AddInstance(const Irufemi::Vector3& center, float scale, const Irufemi::Vector3& rotate,
                      const Irufemi::Vector4& color, int32_t effectType = 0, float effectParam = 0.0f,
-                     bool enableMask = false);
+                     bool enableMask = false, float saturationOverride = -1.0f);
 
     // World matrix based instances
     /**
      * @brief AddInstanceWorld を実行する。
      */
     void AddInstanceWorld(const Irufemi::Matrix4x4& world, const Irufemi::Vector4& color = {1, 1, 1, 1},
-                          int32_t effectType = 0, float effectParam = 0.0f, bool enableMask = false);
+                          int32_t effectType = 0, float effectParam = 0.0f, bool enableMask = false,
+                          float saturationOverride = -1.0f);
 
     /**
      * @brief UpdateInstance を実行する。
