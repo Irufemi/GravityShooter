@@ -103,9 +103,8 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
     }
 
     if (isBlending_ && previousAnimation_) {
-        fadeTimer_ += rawDeltaTime; // フェードは等速(playbackSpeedに依存しない)
-        float prevDeltaTime =
-            rawDeltaTime * playbackSpeed_; // ブレンド元の旧アニメーションも同一の再生速度で進行
+        fadeTimer_ += rawDeltaTime;                          // フェードは等速(playbackSpeedに依存しない)
+        float prevDeltaTime = rawDeltaTime * playbackSpeed_; // ブレンド元の旧アニメーションも同一の再生速度で進行
         previousAnimationTime_ += prevDeltaTime;
         if (previousAnimation_->duration > 0.0f) {
             if (previousIsLooping_) {

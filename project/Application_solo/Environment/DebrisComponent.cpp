@@ -318,8 +318,7 @@ void DebrisComponent::UpdateAuraVisuals() {
         float fixedScaleMult;
     };
 
-    static constexpr int kGlowingOutlineEffectType =
-        static_cast<int>(PostProcessMode::BandeDessineeOutline);
+    static constexpr int kGlowingOutlineEffectType = static_cast<int>(PostProcessMode::BandeDessineeOutline);
     // DebrisState の定義順 (Idle, Pulled, Orbiting, BossOrbiting, Thrown) に対応したデータテーブル
     static constexpr std::array<DebrisAuraVisualPreset, 5> kVisualPresets = {{
         // Idle: 未回収（個別スロットを解放し、バッチ既定の無機質な岩石＋黒インク線へ戻す）

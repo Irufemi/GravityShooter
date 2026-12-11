@@ -119,7 +119,8 @@ private:
     /// @brief グラビティ・シフト回避用カスタムポストプロセスシェーダー (GravityShiftRift.PS.hlsl) 用 CBV 構造体
     struct ShiftRiftCBData {
         Irufemi::Vector4 centerProgressSeed = {0.5f, 0.5f, 0.0f, 0.0f}; //!< xy: centerUV, z: progress, w: seed
-        Irufemi::Vector4 params = {0.0f, 0.0f, 0.0f, 0.0f};             //!< x: intensity, y: maxRadiusUV, z: angleRad, w: chromaticRatio
+        Irufemi::Vector4 params = {0.0f, 0.0f, 0.0f,
+                                   0.0f}; //!< x: intensity, y: maxRadiusUV, z: angleRad, w: chromaticRatio
     };
 
     Irufemi::ConstantBuffer<ShiftRiftCBData> shiftRiftCB_;

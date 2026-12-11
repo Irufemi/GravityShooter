@@ -1338,12 +1338,11 @@ bool IrufemiEngine::WaitForAssetLoading(float timeoutSeconds) {
             return true;
         }
 
-        const float elapsedSec =
-            std::chrono::duration<float>(std::chrono::steady_clock::now() - startTime).count();
+        const float elapsedSec = std::chrono::duration<float>(std::chrono::steady_clock::now() - startTime).count();
         if (timeoutSeconds > 0.0f && elapsedSec >= timeoutSeconds) {
-            Log::OutPutLog(std::cerr,
-                           std::format("[IrufemiEngine] Warning: WaitForAssetLoading timed out after {:.2f}s.\n",
-                                       elapsedSec));
+            Log::OutPutLog(
+                std::cerr,
+                std::format("[IrufemiEngine] Warning: WaitForAssetLoading timed out after {:.2f}s.\n", elapsedSec));
             return false;
         }
 

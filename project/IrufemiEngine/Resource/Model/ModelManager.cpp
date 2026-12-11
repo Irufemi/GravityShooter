@@ -735,18 +735,18 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
     for (uint32_t ti = 0; ti < static_cast<uint32_t>(triangles.size()); ++ti) {
         const auto& tri = triangles[ti];
-        const int x0 = std::clamp(static_cast<int>(std::floor((tri.minB.x - result.aabbMin.x) * invVoxelX)) - 1, 0,
-                                  resX - 1);
-        const int x1 = std::clamp(static_cast<int>(std::floor((tri.maxB.x - result.aabbMin.x) * invVoxelX)) + 1, 0,
-                                  resX - 1);
-        const int y0 = std::clamp(static_cast<int>(std::floor((tri.minB.y - result.aabbMin.y) * invVoxelY)) - 1, 0,
-                                  resY - 1);
-        const int y1 = std::clamp(static_cast<int>(std::floor((tri.maxB.y - result.aabbMin.y) * invVoxelY)) + 1, 0,
-                                  resY - 1);
-        const int z0 = std::clamp(static_cast<int>(std::floor((tri.minB.z - result.aabbMin.z) * invVoxelZ)) - 1, 0,
-                                  resZ - 1);
-        const int z1 = std::clamp(static_cast<int>(std::floor((tri.maxB.z - result.aabbMin.z) * invVoxelZ)) + 1, 0,
-                                  resZ - 1);
+        const int x0 =
+            std::clamp(static_cast<int>(std::floor((tri.minB.x - result.aabbMin.x) * invVoxelX)) - 1, 0, resX - 1);
+        const int x1 =
+            std::clamp(static_cast<int>(std::floor((tri.maxB.x - result.aabbMin.x) * invVoxelX)) + 1, 0, resX - 1);
+        const int y0 =
+            std::clamp(static_cast<int>(std::floor((tri.minB.y - result.aabbMin.y) * invVoxelY)) - 1, 0, resY - 1);
+        const int y1 =
+            std::clamp(static_cast<int>(std::floor((tri.maxB.y - result.aabbMin.y) * invVoxelY)) + 1, 0, resY - 1);
+        const int z0 =
+            std::clamp(static_cast<int>(std::floor((tri.minB.z - result.aabbMin.z) * invVoxelZ)) - 1, 0, resZ - 1);
+        const int z1 =
+            std::clamp(static_cast<int>(std::floor((tri.maxB.z - result.aabbMin.z) * invVoxelZ)) + 1, 0, resZ - 1);
 
         for (int z = z0; z <= z1; ++z) {
             for (int y = y0; y <= y1; ++y) {
@@ -1207,10 +1207,9 @@ std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::strin
 
     // ディスク DDC キャッシュ (.voxel.ibin) を確認（モデルパスと解像度ごとに独立保存）
     const std::string voxelExt = std::format("_{}x{}x{}.voxel.ibin", resolution.x, resolution.y, resolution.z);
-    const std::string cachePath =
-        !managedModel->sourceFilePath.empty()
-            ? StringUtility::GetCacheFilePath(managedModel->sourceFilePath, "voxel", voxelExt)
-            : "";
+    const std::string cachePath = !managedModel->sourceFilePath.empty()
+                                      ? StringUtility::GetCacheFilePath(managedModel->sourceFilePath, "voxel", voxelExt)
+                                      : "";
 
     if (!cachePath.empty()) {
         auto cachedModel = std::make_shared<VoxelizedModel>();
@@ -1249,8 +1248,8 @@ std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::strin
     }
 
     // キャッシュミス時は空間分割高速化版 VoxelizeModel を実行し、DDC キャッシュへ永続化
-    IRUFEMI_PROFILE_CATEGORY(
-        "Load", "Voxel::Build:" + SplitDirectoryAndFile(managedModel->sourceFilePath).second + voxelExt);
+    IRUFEMI_PROFILE_CATEGORY("Load",
+                             "Voxel::Build:" + SplitDirectoryAndFile(managedModel->sourceFilePath).second + voxelExt);
     auto vModel = std::make_shared<VoxelizedModel>(VoxelizeModel(*managedModel->cpuModel, resolution, textureManager_));
     if (!cachePath.empty()) {
         VoxelSerializer::Serialize(cachePath, *vModel, managedModel->lastLoadTime);

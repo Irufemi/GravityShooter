@@ -268,11 +268,13 @@ void VoxelParticleSystem::DispatchCompute() {
 
     // Emit: アクティブなエミッターのボクセル初期位置・速度を粒子バッファへ放出
     commandList->SetPipelineState(emitPSO_.Get());
-    commandList->SetComputeRootDescriptorTable(0, voxelSrvHandleGPU_);                                       // t0: gVoxels
-    commandList->SetComputeRootDescriptorTable(3, particleUavHandleGPU_);                                    // u0: gParticles
-    commandList->SetComputeRootConstantBufferView(4, voxelSystemCbBuffer_.GetGPUVirtualAddress(frameIndex)); // b0: SystemCB
-    commandList->SetComputeRootConstantBufferView(5, perFrameBuffer_.GetGPUVirtualAddress(frameIndex));      // b1: PerFrameCB
-    commandList->SetComputeRootDescriptorTable(1, emittersSrvHandleGPU_[frameIndex]);                        // t1: gEmitters
+    commandList->SetComputeRootDescriptorTable(0, voxelSrvHandleGPU_);    // t0: gVoxels
+    commandList->SetComputeRootDescriptorTable(3, particleUavHandleGPU_); // u0: gParticles
+    commandList->SetComputeRootConstantBufferView(
+        4, voxelSystemCbBuffer_.GetGPUVirtualAddress(frameIndex)); // b0: SystemCB
+    commandList->SetComputeRootConstantBufferView(5,
+                                                  perFrameBuffer_.GetGPUVirtualAddress(frameIndex)); // b1: PerFrameCB
+    commandList->SetComputeRootDescriptorTable(1, emittersSrvHandleGPU_[frameIndex]);                // t1: gEmitters
     commandList->Dispatch(dispatchGroups, 1, 1);
     DirectXUtils::UAVBarrier(commandList, particleBuffer_.Get());
 

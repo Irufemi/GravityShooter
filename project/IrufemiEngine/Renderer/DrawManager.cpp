@@ -1633,8 +1633,7 @@ void DrawManager::BuildRenderGraph(IrufemiEngine* engine) {
     auto ppMgr = engine->GetPostProcessManager();
     const auto& preUiModes =
         ppMgr ? ppMgr->GetActiveModes(PostProcessManager::Layer::PreUI) : std::vector<PostProcessManager::Mode>{};
-    const bool hasPreUiCustom =
-        ppMgr && !ppMgr->GetActiveCustomPasses(PostProcessManager::Layer::PreUI).empty();
+    const bool hasPreUiCustom = ppMgr && !ppMgr->GetActiveCustomPasses(PostProcessManager::Layer::PreUI).empty();
     if ((!preUiModes.empty() || hasPreUiCustom) && ppMgr && ppMgr->GetRunner()) {
         D3D12_RESOURCE_DESC desc = engine->GetMainRenderTexture()->GetResource()->GetDesc();
         auto preUiSrc = renderGraph_->CreateTransientResource("PP_PreUISrc", desc);

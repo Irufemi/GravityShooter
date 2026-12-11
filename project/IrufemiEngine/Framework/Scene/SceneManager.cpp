@@ -357,8 +357,8 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
         }
     } else if (transitionPhase_ == TransitionPhase::LoadingWait) {
         // タイムスライス初期化（StepPriming）:
-        // 一括 Start() による数秒フリーズ（25〜30FPS低下）を防ぐため、毎フレーム最大 primingBudgetMs_（4.0ms予算）分だけ
-        // 初期化を分散消化し、ローディング画面の 60FPS 描画を維持する。
+        // 一括 Start() による数秒フリーズ（25〜30FPS低下）を防ぐため、毎フレーム最大
+        // primingBudgetMs_（4.0ms予算）分だけ 初期化を分散消化し、ローディング画面の 60FPS 描画を維持する。
         bool isPrimingDone = true;
         if (!sceneStack_.empty()) {
             IRUFEMI_PROFILE_CATEGORY("Load", "SceneManager::StepPriming");
@@ -423,8 +423,8 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
                 const double assetCompleteMs =
                     std::chrono::duration<double, std::milli>(assetDoneAt - loadMetrics_.waitStartTime).count();
                 const auto realWorkDoneAt = (primingDoneAt > assetDoneAt) ? primingDoneAt : assetDoneAt;
-                const double artificialWaitMs = (std::max)(
-                    0.0, std::chrono::duration<double, std::milli>(tWarmUp0 - realWorkDoneAt).count());
+                const double artificialWaitMs =
+                    (std::max)(0.0, std::chrono::duration<double, std::milli>(tWarmUp0 - realWorkDoneAt).count());
 
                 Log::OutPutLog(
                     std::cout,

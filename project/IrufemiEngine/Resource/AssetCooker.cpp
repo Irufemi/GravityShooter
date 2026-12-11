@@ -140,9 +140,8 @@ AssetCookStats AssetCooker::CookTextures(const std::string& rootFolder, bool for
         // 512px 以上かつ 4 の倍数のテクスチャは BC7 圧縮（CPU マルチスレッド並列圧縮）で VRAM 1/4 化
         // 元画像の色空間（IsSRGB）と完全一致する BC7 フォーマットを選択する
         const auto& mipMeta = mipChain.GetMetadata();
-        const bool canCompressBC7 =
-            (mipMeta.width >= 512 && mipMeta.height >= 512 && (mipMeta.width % 4 == 0) && (mipMeta.height % 4 == 0) &&
-             !IsCompressed(mipMeta.format));
+        const bool canCompressBC7 = (mipMeta.width >= 512 && mipMeta.height >= 512 && (mipMeta.width % 4 == 0) &&
+                                     (mipMeta.height % 4 == 0) && !IsCompressed(mipMeta.format));
 
         ScratchImage finalImage{};
         bool compressedToBC7 = false;
@@ -190,10 +189,9 @@ AssetCookStats AssetCooker::CookTextures(const std::string& rootFolder, bool for
     }
 
     stats.elapsedSec = std::chrono::duration<double>(std::chrono::steady_clock::now() - tStart).count();
-    Log::OutPutLog(
-        std::cout,
-        std::format("[AssetCooker] Completed in {:.2f}s (BC7: {}, RawMip: {}, Skipped: {}, Failed: {})\n",
-                    stats.elapsedSec, stats.cookedBC7, stats.cookedRaw, stats.skipped, stats.failed));
+    Log::OutPutLog(std::cout,
+                   std::format("[AssetCooker] Completed in {:.2f}s (BC7: {}, RawMip: {}, Skipped: {}, Failed: {})\n",
+                               stats.elapsedSec, stats.cookedBC7, stats.cookedRaw, stats.skipped, stats.failed));
 
     if (shouldUninitCom) {
         ::CoUninitialize();

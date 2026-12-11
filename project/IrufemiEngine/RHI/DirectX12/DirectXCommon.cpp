@@ -421,7 +421,8 @@ void DirectXCommon::RegisterAllShaders() {
     obj3dDesc.shaders = {vs3d, ps3d};
     psoManager_->RegisterShader("Object3D", obj3dDesc);
 
-    // 3D空間局所ポストプロセスマスク専用パイプライン（SV_TARGET1: Mask のみ書き込み、G-Buffer の Color/Normal/Material を保護）
+    // 3D空間局所ポストプロセスマスク専用パイプライン（SV_TARGET1: Mask のみ書き込み、G-Buffer の Color/Normal/Material
+    // を保護）
     PSOManager::PipelineStateDesc maskOnlyDesc = obj3dDesc;
     maskOnlyDesc.maskWriteOnly = true;
     psoManager_->RegisterShader("EffectMaskOnly", maskOnlyDesc);
@@ -926,8 +927,7 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
 
     ScratchImage mipImages{};
     const auto& srcMeta = image.GetMetadata();
-    if (IsCompressed(srcMeta.format) ||
-        (fileType == TextureUtility::TextureFileType::DDS && srcMeta.mipLevels > 1)) {
+    if (IsCompressed(srcMeta.format) || (fileType == TextureUtility::TextureFileType::DDS && srcMeta.mipLevels > 1)) {
         mipImages = std::move(image);
     } else {
         // 初回ロード自体の高速化: TEX_FILTER_BOX は 2 のべき乗サイズ専用のため、非 2 のべき乗時は DEFAULT を使用

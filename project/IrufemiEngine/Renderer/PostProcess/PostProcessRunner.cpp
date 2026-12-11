@@ -444,7 +444,8 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
         pingPongIdx++;
     }
 
-    // カスタムパスのみで標準エフェクト(modes)が空の場合、UNORM 作業バッファから最終出力先 (SRGB / BackBuffer) へ安全に転送
+    // カスタムパスのみで標準エフェクト(modes)が空の場合、UNORM 作業バッファから最終出力先 (SRGB / BackBuffer)
+    // へ安全に転送
     if (modes.empty()) {
         if (isFinalOutput && dstHandle != currentIn) {
             const bool useMask = (layer == PostProcessManager::Layer::PreUI);
@@ -509,7 +510,8 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
             writeToScreen = isFinalOutput && isLastBatch;
             nextOut = writeToScreen ? dstHandle : workHandles_[layerIdx][pingPongIdx % 2];
 
-            // PreUI の個別カスタムエフェクト・局所歪曲・マスクアウトラインは最初の1バッチのみに適用（複数バッチでの二重歪曲・二重描画を防止）
+            // PreUI
+            // の個別カスタムエフェクト・局所歪曲・マスクアウトラインは最初の1バッチのみに適用（複数バッチでの二重歪曲・二重描画を防止）
             const bool useMask = (layer == PostProcessManager::Layer::PreUI) && !hasAppliedPreUIMask;
             if (useMask) {
                 hasAppliedPreUIMask = true;

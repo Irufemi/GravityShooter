@@ -302,7 +302,7 @@ private:
     Irufemi::Vector4 idleAuraColor_ = {0.6f, 0.2f, 1.0f, 0.4f};
     float idleDebrisSaturation_ = 1.0f;   ///< 未回収ガレキの彩度乗数 (0.0: 白黒, 1.0: 元テクスチャそのまま, >1.0: 強調)
     float activeDebrisSaturation_ = 1.0f; ///< 回収・周回・投擲中ガレキの彩度乗数 (0.0: 白黒, 1.0: 元テクスチャそのまま)
-    float catchDistanceSq_ = 25.0f; ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
+    float catchDistanceSq_ = 25.0f;       ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
     float bossShieldRadius_ = 8.0f;
 
     Irufemi::Vector3 debrisBaseScale_ = {0.85f, 0.85f, 0.85f};
