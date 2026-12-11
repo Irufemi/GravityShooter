@@ -53,11 +53,22 @@ void Animator::Play(const std::string& filename, bool loop, float fadeDuration) 
 }
 
 void Animator::Update(SkeletonPose& targetPose) {
+    if (!engine_) {
+        return;
+    }
+    UpdateWithDeltaTime(targetPose, engine_->GetGameDeltaTime());
+}
+
+void Animator::EvaluatePose(SkeletonPose& targetPose) {
+    UpdateWithDeltaTime(targetPose, 0.0f);
+}
+
+void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime) {
     if (!currentAnimation_ || !engine_) {
         return;
     }
 
-    float deltaTime = engine_->GetGameDeltaTime() * playbackSpeed_;
+    float deltaTime = rawDeltaTime * playbackSpeed_;
     float prevTime = animationTime_;
     animationTime_ += deltaTime;
 
@@ -92,9 +103,8 @@ void Animator::Update(SkeletonPose& targetPose) {
     }
 
     if (isBlending_ && previousAnimation_) {
-        fadeTimer_ += engine_->GetGameDeltaTime(); // フェードは等速(playbackSpeedに依存しない)
-        float prevDeltaTime =
-            engine_->GetGameDeltaTime() * playbackSpeed_; // ブレンド元の旧アニメーションも同一の再生速度で進行
+        fadeTimer_ += rawDeltaTime;                          // フェードは等速(playbackSpeedに依存しない)
+        float prevDeltaTime = rawDeltaTime * playbackSpeed_; // ブレンド元の旧アニメーションも同一の再生速度で進行
         previousAnimationTime_ += prevDeltaTime;
         if (previousAnimation_->duration > 0.0f) {
             if (previousIsLooping_) {
@@ -104,7 +114,7 @@ void Animator::Update(SkeletonPose& targetPose) {
             }
         }
 
-        float weight = fadeTimer_ / fadeDuration_;
+        float weight = (fadeDuration_ > 0.0f) ? (fadeTimer_ / fadeDuration_) : 1.0f;
         if (weight >= 1.0f) {
             isBlending_ = false;
             previousAnimation_.reset();
@@ -143,7 +153,7 @@ void Animator::Update(SkeletonPose& targetPose) {
 
         float currentLayerWeight = layer.weight;
         if (layer.isBlending) {
-            layer.fadeTimer += engine_->GetGameDeltaTime();
+            layer.fadeTimer += rawDeltaTime;
             float blendRatio = layer.fadeDuration > 0.0f ? (layer.fadeTimer / layer.fadeDuration) : 1.0f;
             if (blendRatio >= 1.0f) {
                 layer.isBlending = false;

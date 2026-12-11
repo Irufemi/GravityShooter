@@ -34,7 +34,8 @@ float4 main(VertexShaderOutput input) : SV_Target {
     float localDist = length(localDelta);
     float2 localDir = (localDist > 0.0001f) ? (localDelta / localDist) : float2(0.0f, 0.0f);
 
-    // 2. クアッドの四角いエッジを完全に隠す円形フェードマスク (0.35〜0.50で滑らかに0へ)
+    // 2. クアッドの四角いエッジを完全に隠す円形フェードマスク (0.32〜0.49で滑らかに0へ)
+    //    外周ピクセルを即 discard することで、後段の色収差3回フェッチ負荷をクアッド内円のみへ限定する
     float quadMask = 1.0f - smoothstep(0.32f, 0.49f, localDist);
     if (quadMask <= 0.001f) {
         discard;
@@ -62,7 +63,8 @@ float4 main(VertexShaderOutput input) : SV_Target {
     // 4. ピクセルのスクリーン座標から背景UVを算出
     float2 screenUV = input.position.xy / gPerFrame.resolution;
 
-    // 5. 局所色収差（プリズムRGBズレ）を伴うシーンカラーサンプリング
+    // 5. SM6.0 Unbounded Bindless（gTextures[texIdx]）で背景シーンカラーRTを直接参照し、
+    //    ディスクリプタテーブル切替なしで局所色収差（RGB3回フェッチ）を完結させる
     float3 resultScene;
     uint texIdx = gDistortionParams.sceneTextureIndex;
 

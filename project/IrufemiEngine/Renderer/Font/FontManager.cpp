@@ -1,5 +1,6 @@
 #include "Renderer/Font/FontManager.h"
 #include <cstdint>
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Core/System/ThreadPool.h"
@@ -146,6 +147,7 @@ void FontManager::Finalize() {
 }
 
 bool FontManager::LoadFont(const std::string& fontId, const std::string& ttfPath) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "Font::Load:" + fontId);
     msdfgen::FontHandle* font = msdfgen::loadFont(impl_->ftLibrary, ttfPath.c_str());
     if (font) {
         impl_->cache_.WithWrite([&](auto& data) { data.fonts[fontId] = font; });
@@ -155,6 +157,7 @@ bool FontManager::LoadFont(const std::string& fontId, const std::string& ttfPath
 }
 
 void FontManager::LoadAllFromFolder(const std::string& folderPath) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "FontManager::LoadAllFromFolder");
     if (!std::filesystem::exists(folderPath)) {
         return;
     }

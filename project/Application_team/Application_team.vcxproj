@@ -245,11 +245,11 @@ exit 0</Command>
       <WholeProgramOptimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</WholeProgramOptimization>
     </ClCompile>
     <ClCompile Include="scene\GameOver\GameOverScene.cpp" />
-    <ClCompile Include="scene\InGame\GameScene.cpp" />
+    <ClCompile Include="scene\inGame\GameScene.cpp" />
     <ClCompile Include="scene\Pause\PauseScene.cpp" />
     <ClCompile Include="scene\Clear\ClearScene.cpp" />
-    <ClCompile Include="scene\StageSelect\SelectScene.cpp" />
-    <ClCompile Include="scene\Title\TitleScene.cpp" />
+    <ClCompile Include="scene\stageSelect\SelectScene.cpp" />
+    <ClCompile Include="scene\title\TitleScene.cpp" />
     <ClCompile Include="UI\LoadingScreen.cpp" />
     <ClCompile Include="UI\PromptController.cpp" />
 
@@ -259,11 +259,11 @@ exit 0</Command>
     <ClInclude Include="GameApplication.h" />
 
     <ClInclude Include="scene\GameOver\GameOverScene.h" />
-    <ClInclude Include="scene\InGame\GameScene.h" />
+    <ClInclude Include="scene\inGame\GameScene.h" />
     <ClInclude Include="scene\Pause\PauseScene.h" />
     <ClInclude Include="scene\Clear\ClearScene.h" />
-    <ClInclude Include="scene\StageSelect\SelectScene.h" />
-    <ClInclude Include="scene\Title\TitleScene.h" />
+    <ClInclude Include="scene\stageSelect\SelectScene.h" />
+    <ClInclude Include="scene\title\TitleScene.h" />
     <ClInclude Include="UI\LoadingScreen.h" />
     <ClInclude Include="UI\PromptController.h" />
 

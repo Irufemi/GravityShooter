@@ -4,6 +4,9 @@
 #include <string>
 
 #include "Engine/Irufemi.h"
+#include "Core/Profiler/CpuProfiler.h"
+#include "Core/Utility/FileSystem.h"
+#include "Resource/AssetCooker.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Component/ComponentFactory.h"
 #include "RailMechanics/RailShooterPlayerComponent.h"
@@ -176,6 +179,10 @@ void RegisterShaders(IrufemiEngine& engine) {
     auto vsNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.VS.hlsl", options);
     auto psNebulaSea = shaderManager->GetOrCompile(L"NebulaSeaFloor.PS.hlsl", options);
     psoManager->RegisterShader("NebulaSeaFloor", {{vsNebulaSea, psNebulaSea}});
+
+    // グラビティ・シフト回避用：不定形局所重力裂け目カスタムポストプロセス ("PostProcessBase" 継承)
+    auto psGravityShiftRift = shaderManager->GetOrCompile(L"GravityShiftRift.PS.hlsl", options);
+    psoManager->RegisterShaderWithPSOverride("GravityShiftRift", "PostProcessBase", psGravityShiftRift);
 }
 
 // --- コンポーネント登録処理 ---
@@ -343,12 +350,22 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo / --kiosk / --benchmark）による起動モード上書き
+    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets）による起動モード上書き
     bool isBenchmarkLaunch = false;
+    bool enableLoadProfiling = false;
     if (const wchar_t* cmdLine = GetCommandLineW()) {
+        if (wcsstr(cmdLine, L"--cook-assets") || wcsstr(cmdLine, L"-cook-assets")) {
+            Irufemi::FileSystem::Initialize();
+            const bool forceRecook = (wcsstr(cmdLine, L"--force") != nullptr);
+            Irufemi::AssetCooker::CookTextures("resources/", forceRecook);
+            return;
+        }
         if (wcsstr(cmdLine, L"-demo") || wcsstr(cmdLine, L"--demo") || wcsstr(cmdLine, L"-kiosk") ||
             wcsstr(cmdLine, L"--kiosk")) {
             demoConfig.enabledOnStart = true;
+        }
+        if (wcsstr(cmdLine, L"--profile-load") || wcsstr(cmdLine, L"-profile-load")) {
+            enableLoadProfiling = true;
         }
         if (wcsstr(cmdLine, L"--benchmark") || wcsstr(cmdLine, L"-benchmark")) {
             Irufemi::BenchmarkConfig benchConfig{};
@@ -372,8 +389,19 @@ void GameApplication::Run() {
     // アプリ固有シェーダー登録コールバックを事前注入（Initialize内のマニフェストプリウォーム＆ホットリロードへ統合）
     engine->SetShaderRegistrar(RegisterShaders);
 
+    // --profile-load 指定時は起動初期化の開始直前から BootLoad セッションを記録（初回シーン準備完了で自動終了）
+    if (enableLoadProfiling && !isBenchmarkLaunch) {
+        Irufemi::CpuProfiler::GetInstance().BeginSession("BootLoad");
+    }
+
     // エンジンの初期化
     engine->Initialize(title, clientWidth, clientHeight, clearColor);
+
+    if (enableLoadProfiling && !isBenchmarkLaunch) {
+        if (auto* sm = engine->GetSceneManager()) {
+            sm->SetLoadProfilingEnabled(true);
+        }
+    }
 
 #ifdef EditorMode
     // エンジン初期化後にエディタへ登録（OnInitialize内でレジストリが生成されるため）
@@ -399,12 +427,18 @@ void GameApplication::Run() {
     engine->SetLoadingScreen(loadingScreen);
 
     // UIサウンドシステムの初期化・アセット事前ロード
-    UISound::Initialize(engine->GetAudioManager());
-    UISound::Preload();
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::UISound::Preload");
+        UISound::Initialize(engine->GetAudioManager());
+        UISound::Preload();
+    }
 
     // ゲームサウンドシステム（データドリブン定義）の初期化・事前ロード
-    SoundHelper::Initialize(engine->GetAudioManager());
-    SoundHelper::PreloadAll();
+    {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::SoundHelper::PreloadAll");
+        SoundHelper::Initialize(engine->GetAudioManager());
+        SoundHelper::PreloadAll();
+    }
 
     // シーンの登録
     engine->SetSceneRegistrar(RegisterScenes);

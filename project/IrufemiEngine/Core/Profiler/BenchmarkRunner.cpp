@@ -86,6 +86,9 @@ void BenchmarkRunner::Start(IrufemiEngine* engine, BaseScene* scene, const Bench
 }
 
 void BenchmarkRunner::Update(float deltaTime) {
+    // 隔離ベンチマークの進行ステートマシン:
+    // Warmup（初回シェーダ/キャッシュのゆらぎを除外する助走フレーム）-> Measuring（純粋CPU/GPU/RenderGraph統計の収集）
+    // の2段階で実行し、本番 GameScene にベンチ用分岐を一切混ぜずに決定論的 A/B 比較を行う。
     if (state_ == State::Idle || state_ == State::AllCompleted || currentCaseIndex_ >= cases_.size()) {
         return;
     }
@@ -238,6 +241,7 @@ void BenchmarkRunner::FinishCurrentCase() {
     res.frameTimeMs = ComputeStats(std::move(frameTimes));
     res.cpuTimeMs = ComputeStats(std::move(cpuTimes));
     res.gpuTimeMs = ComputeStats(std::move(gpuTimes));
+    // 平均FPSとあわせて P99 フレーム時間由来の 1% Low FPS を算出し、スパイクや引っかかりを客観評価する
     res.avgFps = (res.frameTimeMs.avg > 0.0001) ? (1000.0 / res.frameTimeMs.avg) : 0.0;
     res.onePercentLowFps = (res.frameTimeMs.p99 > 0.0001) ? (1000.0 / res.frameTimeMs.p99) : 0.0;
     res.renderGraphStats = lastCapturedRgStats_;
@@ -315,6 +319,7 @@ void BenchmarkRunner::RestoreDisplaySettings() {
 }
 
 BenchmarkEnvironmentInfo BenchmarkRunner::CollectEnvironmentInfo() const {
+    // 追試時の客観性を担保するため、CPU型番（__cpuid）・GPU名・VRAM・解像度・ビルド構成をレポートへ自動刻印する
     BenchmarkEnvironmentInfo info{};
     info.cpuBrand = DetectCpuBrandString();
     info.buildConfig = GetBuildConfigName();

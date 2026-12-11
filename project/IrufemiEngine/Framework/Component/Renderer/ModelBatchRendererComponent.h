@@ -45,6 +45,11 @@ public:
     void Update() override;
 
     /**
+     * @brief 描画前のステート同期（ロード済みモデルリソースの事前初期化）を実行します
+     */
+    void SyncRenderState() override;
+
+    /**
      * @brief 登録された全インスタンスをバッチ描画します（autoClearEveryFrame が有効な場合は描画後にクリアします）
      */
     void Draw() override;
@@ -133,24 +138,32 @@ public:
     }
 
     /**
+     * @brief バッチ描画のベース彩度乗数を設定します（0.0: グレースケール, 1.0: 元色そのまま）
+     * @param[in] saturation 彩度乗数
+     */
+    void SetSaturation(float saturation);
+
+    /**
      * @brief バッチ描画するインスタンスを追加します
      * @param[in] t インスタンスのローカルトランスフォーム
-     * @param[in] effectType 適用するエフェクトタイプ（シェーダー側で解釈）
+     * @param[in] effectType 適用するエフェクトタイプ（PostProcessMode に対応）
      * @param[in] effectParam エフェクトパラメータ
      * @param[in] enableMask マスク描画を有効にするか
+     * @param[in] saturationOverride インスタンス個別の彩度上書き（負値でマテリアル既定値を使用）
      */
     void AddInstance(const Irufemi::Transform& t, int32_t effectType = 0, float effectParam = 0.0f,
-                     bool enableMask = false);
+                     bool enableMask = false, float saturationOverride = -1.0f);
 
     /**
      * @brief ワールド行列を直接指定してインスタンスを追加します
      * @param[in] world ワールド変換行列
-     * @param[in] effectType 適用するエフェクトタイプ
+     * @param[in] effectType 適用するエフェクトタイプ（PostProcessMode に対応）
      * @param[in] effectParam エフェクトパラメータ
      * @param[in] enableMask マスク描画を有効にするか
+     * @param[in] saturationOverride インスタンス個別の彩度上書き（負値でマテリアル既定値を使用）
      */
     void AddInstanceWorld(const Irufemi::Matrix4x4& world, int32_t effectType = 0, float effectParam = 0.0f,
-                          bool enableMask = false);
+                          bool enableMask = false, float saturationOverride = -1.0f);
 
     /**
      * @brief ワールド行列とカラーを指定してインスタンスを追加します

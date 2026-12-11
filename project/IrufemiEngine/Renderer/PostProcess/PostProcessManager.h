@@ -326,6 +326,36 @@ public:
     }
     void UnregisterCustomEffectParams(uint64_t objectId);
 
+    /**
+     * @struct CustomPostProcessPass
+     * @brief アプリケーション側から任意のフルスクリーンポストプロセスシェーダーを差し込むための汎用パス記述子
+     * @details エンジン側はシェーダーの中身やゲーム固有仕様を一切知らず、
+     *          指定された PSO と定数バッファ (RootSlot::Special / b6) をバインドして 1 パス実行する。
+     */
+    struct CustomPostProcessPass {
+        ID3D12PipelineState* pso = nullptr;       //!< 描画に使用するフルスクリーン用 PSO（"PostProcessBase" 継承推奨）
+        D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = 0; //!< アプリ固有パラメータ用 CBV（b6 にバインド、不要なら 0）
+        Layer layer = Layer::PreUI;               //!< 挿入先レイヤー
+    };
+
+    /**
+     * @brief アプリケーション固有のカスタムポストプロセスパスを今フレームの描画キューへ登録する
+     * @details スレッドセーフであり、フレーム開始時（BeginFrame）にスナップショット化されて自動クリアされる。
+     * @param[in] pass カスタムポストプロセスパス記述子
+     */
+    void SubmitCustomPass(const CustomPostProcessPass& pass);
+
+    /**
+     * @brief 指定レイヤーで今フレーム有効なカスタムポストプロセスパス一覧を取得する
+     */
+    const std::vector<CustomPostProcessPass>& GetActiveCustomPasses(Layer layer) const;
+
+    /**
+     * @brief 登録されたカスタムポストプロセスパスを 1 パス描画実行する
+     */
+    void ExecuteCustomPass(ID3D12GraphicsCommandList* commandList, const CustomPostProcessPass& pass,
+                           Irufemi::RenderTexture* srcTexture, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle);
+
     void TryIncrementBindlessOffset() {
         if (bindlessBufferOffset_ + 1 < kMaxPostProcessBufferEntries) {
             bindlessBufferOffset_++;
@@ -584,6 +614,13 @@ private:
     std::vector<uint32_t> freeSlots_;
     Microsoft::WRL::ComPtr<ID3D12Resource> customEffectParamsCB_;
     CustomEffectParams* mappedCustomEffectParams_ = nullptr;
+
+    // アプリケーション拡張用カスタムポストプロセスパス（フレーム単位スナップショット）
+    std::mutex customPassesMutex_;
+    std::vector<CustomPostProcessPass> pendingCustomPassesPreUI_;
+    std::vector<CustomPostProcessPass> pendingCustomPassesPostUI_;
+    std::vector<CustomPostProcessPass> activeCustomPassesPreUI_;
+    std::vector<CustomPostProcessPass> activeCustomPassesPostUI_;
 
     // 単一パス用フォールバック PSO
     std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, 40> psos_;

@@ -1,3 +1,5 @@
+#include "Core/Profiler/CpuProfiler.h"
+#include "Core/Profiler/GpuProfiler.h"
 #include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/Log.h"
 #include "RHI/DirectX12/DXCommandManager.h"
@@ -142,26 +144,76 @@ bool DXCommandManager::WaitForFenceValue(uint64_t fenceValue, DWORD timeoutMs) {
     return reached;
 }
 
-void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands) {
-    std::lock_guard<std::mutex> lock(uploadMutex_);
-    uploadCommandAllocator_->Reset();
-    uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands,
+                                             const char* profileLabel) {
+    const char* label = profileLabel ? profileLabel : "UploadCommands";
+    const bool profiling = CpuProfiler::GetInstance().IsSessionActive();
 
-    commands(uploadCommandList_.Get());
-
-    uploadCommandList_->Close();
-    ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
-    commandQueue_->ExecuteCommandLists(1, ppCommandLists);
-
-    uploadFenceValue_++;
-    commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
-
-    HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    if (uploadFence_->GetCompletedValue() < uploadFenceValue_) {
-        uploadFence_->SetEventOnCompletion(uploadFenceValue_, event);
-        WaitForSingleObject(event, INFINITE);
+    std::unique_lock<std::mutex> lock(uploadMutex_, std::defer_lock);
+    if (profiling) {
+        IRUFEMI_PROFILE_CATEGORY("GPU_Sync", "Upload::MutexWait");
+        lock.lock();
+    } else {
+        lock.lock();
     }
-    CloseHandle(event);
+
+    bool gpuScoped = false;
+    {
+        if (profiling) {
+            IRUFEMI_PROFILE_CATEGORY("GPU_Sync", std::string("Upload::Record:") + label);
+            uploadCommandAllocator_->Reset();
+            uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+
+            if (gpuProfiler_) {
+                gpuScoped = gpuProfiler_->BeginUploadScope(uploadCommandList_.Get());
+            }
+            commands(uploadCommandList_.Get());
+            if (gpuScoped && gpuProfiler_) {
+                gpuProfiler_->EndUploadScope(uploadCommandList_.Get());
+            }
+            uploadCommandList_->Close();
+        } else {
+            uploadCommandAllocator_->Reset();
+            uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+            commands(uploadCommandList_.Get());
+            uploadCommandList_->Close();
+        }
+    }
+
+    {
+        if (profiling) {
+            IRUFEMI_PROFILE_CATEGORY("GPU_Sync", std::string("Upload::FenceWait:") + label);
+            ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
+            commandQueue_->ExecuteCommandLists(1, ppCommandLists);
+
+            uploadFenceValue_++;
+            commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
+
+            HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+            if (uploadFence_->GetCompletedValue() < uploadFenceValue_) {
+                uploadFence_->SetEventOnCompletion(uploadFenceValue_, event);
+                WaitForSingleObject(event, INFINITE);
+            }
+            CloseHandle(event);
+        } else {
+            ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
+            commandQueue_->ExecuteCommandLists(1, ppCommandLists);
+
+            uploadFenceValue_++;
+            commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
+
+            HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+            if (uploadFence_->GetCompletedValue() < uploadFenceValue_) {
+                uploadFence_->SetEventOnCompletion(uploadFenceValue_, event);
+                WaitForSingleObject(event, INFINITE);
+            }
+            CloseHandle(event);
+        }
+    }
+
+    if (gpuScoped && gpuProfiler_) {
+        gpuProfiler_->ResolveUploadScope(label);
+    }
 }
 
 ID3D12CommandAllocator* DXCommandManager::GetCommandAllocator(uint32_t frameIndex) const {

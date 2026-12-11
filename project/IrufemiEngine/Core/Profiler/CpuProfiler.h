@@ -81,6 +81,9 @@ public:
      */
     std::string GetCurrentSessionName() const;
 
+    static constexpr uint32_t kGpuDirectQueueTrackId = 0x7FFF0001u; ///< Perfetto 仮想トラックID: GPU Direct Queue
+    static constexpr uint32_t kGpuUploadTrackId = 0x7FFF0002u;      ///< Perfetto 仮想トラックID: GPU Upload
+
     /**
      * @brief 1件の計測イベントを現在のスレッドローカルバッファへ記録する
      * @param[in] ev 記録するイベント情報
@@ -88,10 +91,36 @@ public:
     void RecordEvent(ProfileEvent&& ev);
 
     /**
+     * @brief GPU タイムスタンプ由来の計測イベントを統合タイムラインへ記録する
+     * @param[in] category カテゴリ名（例: "GPU", "GPU_Upload"）
+     * @param[in] name イベント名
+     * @param[in] startUs セッション開始からの相対開始時刻（マイクロ秒）
+     * @param[in] durationUs GPU 実行時間（マイクロ秒）
+     * @param[in] gpuTrackId Perfetto 上の GPU 仮想トラック ID
+     */
+    void RecordGpuEvent(const char* category, std::string name, uint64_t startUs, uint64_t durationUs,
+                        uint32_t gpuTrackId = kGpuDirectQueueTrackId);
+
+    /**
      * @brief セッション開始からの相対経過時間（マイクロ秒）を取得する
      * @return 経過マイクロ秒
      */
     uint64_t GetCurrentTimestampUs() const;
+
+    /**
+     * @brief QueryPerformanceCounter (QPC) 値をセッション開始からの相対マイクロ秒へ変換する
+     * @param[in] qpcTick QPC カウンタ値
+     * @return セッション開始からの相対マイクロ秒
+     */
+    uint64_t ConvertQpcToSessionUs(int64_t qpcTick) const noexcept;
+
+    /**
+     * @brief QPC の周波数（ticks / sec）を取得する
+     * @return QPC 周波数
+     */
+    int64_t GetQpcFrequency() const noexcept {
+        return qpcFrequency_;
+    }
 
     /**
      * @brief 直前の EndSession() で書き出されたトレース JSON のファイルパスを取得する
@@ -156,7 +185,8 @@ private:
 
     std::atomic<bool> isActive_{false};
     std::atomic<uint64_t> sessionGeneration_{0};
-    std::chrono::steady_clock::time_point sessionStartTime_{};
+    int64_t sessionStartQpc_ = 0;
+    int64_t qpcFrequency_ = 1;
 
     mutable std::mutex sessionMetaMutex_;
     std::string sessionName_;

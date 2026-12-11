@@ -1,5 +1,6 @@
 #include "Resource/Model/ModelManager.h"
 #include <cstdint>
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/StringUtility.h"
 #include "Core/Utility/Log.h"
@@ -7,6 +8,7 @@
 #include "Core/System/ThreadPool.h"
 #include "Resource/Model/ModelImporter.h"
 #include "Resource/Model/ModelSerializer.h"
+#include "Resource/Model/VoxelSerializer.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "Resource/Texture/TextureManager.h"
@@ -174,6 +176,7 @@ ManagedModel* ModelManager::Resolve(ResourceHandle handle) const {
 void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, const std::string& fullPath) {
 
     std::string key = SplitDirectoryAndFile(fullPath).second;
+    IRUFEMI_PROFILE_CATEGORY("Load", "Model::Load:" + key);
     Log::OutPutLog(std::cout, std::format("[ModelManager] [Thread:{}] Worker START: {}", GetCurrentThreadId(), key));
 
     managedModel->status.store(ManagedModel::LoadingStatus::Loading);
@@ -298,29 +301,9 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
             managedModel->gpuMaterials.push_back(std::move(gpuMaterial));
         }
 
-        // --- すべてのテクスチャのロード完了を待機 ---
-        std::vector<std::string> texturePaths;
-        for (const auto& mesh : managedModel->cpuModel->meshes) {
-            if (!mesh.material.textureFilePath.empty()) {
-                texturePaths.push_back(mesh.material.textureFilePath);
-            }
-        }
-
-        bool allTexturesReady = false;
-        while (!allTexturesReady) {
-            allTexturesReady = true;
-            for (const auto& path : texturePaths) {
-                auto status = textureManager_->GetTextureStatus(path);
-                if (status == Texture::LoadingStatus::Loading || status == Texture::LoadingStatus::Pending) {
-                    allTexturesReady = false;
-                    break;
-                }
-            }
-            if (!allTexturesReady) {
-                std::this_thread::yield(); // 他のロードタスク（TextureManager側）に CPU を譲る
-            }
-        }
-
+        // NOTE: テクスチャのロード完了待機はここで行わず、IrufemiEngine::IsAssetLoading() の
+        // モデル＆テクスチャ全体同期バリアへ委譲する。これにより ModelManager の 4 スレッドが
+        // テクスチャ完了待ちスピンロックで占有されるのを防ぎ、全モデル・全テクスチャを完全並列ロードできる。
         managedModel->SetStatusAndNotify(ManagedModel::LoadingStatus::Loaded);
         Log::OutPutLog(std::cout,
                        std::format("[ModelManager] [Thread:{}] Worker FINISH: {}", GetCurrentThreadId(), key));
@@ -671,6 +654,11 @@ Irufemi::Vector3 Barycentric(const Irufemi::Vector3& p, const Irufemi::Vector3& 
 
 VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi::Vector3Int& resolution,
                                            TextureManager* textureManager) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "ModelManager::VoxelizeModel");
+    // 非水密・薄型メッシュ対応の3段階フォールバック付きボクセル化:
+    // Step 1: 3軸（X/Y/Z）2D軸別グリッドバケット加速によるレイキャスト奇偶判定（2/3 多数決）
+    // Step 2: 生成数0個時（羽・薄板装甲・オープンメッシュ等）のみ、各三角形重心をグリッドへサンプリング
+    // Step 3: それでも0個なら AABB 中心へ1個保証（Voxelization FAILED を構造的に根絶）
     VoxelizedModel result;
     result.resolution = resolution;
 
@@ -694,77 +682,219 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     Irufemi::Vector3 aabbSize = {result.aabbMax.x - result.aabbMin.x, result.aabbMax.y - result.aabbMin.y,
                                  result.aabbMax.z - result.aabbMin.z};
     Irufemi::Vector3 voxelSize = {aabbSize.x / resolution.x, aabbSize.y / resolution.y, aabbSize.z / resolution.z};
+    const float invVoxelX = (voxelSize.x > 1e-6f) ? (1.0f / voxelSize.x) : 0.0f;
+    const float invVoxelY = (voxelSize.y > 1e-6f) ? (1.0f / voxelSize.y) : 0.0f;
+    const float invVoxelZ = (voxelSize.z > 1e-6f) ? (1.0f / voxelSize.z) : 0.0f;
+
+    // 1.5. 全三角形の事前フラット化と 2D 軸別グリッドバケット構築（空間分割高速化）
+    struct TriRecord {
+        Irufemi::Vector3 p0;
+        Irufemi::Vector3 p1;
+        Irufemi::Vector3 p2;
+        Irufemi::Vector3 minB;
+        Irufemi::Vector3 maxB;
+        const ObjMesh* mesh = nullptr;
+        VertexData v0;
+        VertexData v1;
+        VertexData v2;
+    };
+
+    std::vector<TriRecord> triangles;
+    {
+        size_t totalTris = 0;
+        for (const auto& mesh : model.meshes) {
+            size_t faceCount = mesh.indices.empty() ? mesh.vertices.size() : mesh.indices.size();
+            totalTris += faceCount / 3;
+        }
+        triangles.reserve(totalTris);
+        for (const auto& mesh : model.meshes) {
+            size_t faceCount = mesh.indices.empty() ? mesh.vertices.size() : mesh.indices.size();
+            for (size_t i = 0; i + 2 < faceCount; i += 3) {
+                TriRecord tri;
+                tri.v0 = mesh.indices.empty() ? mesh.vertices[i] : mesh.vertices[mesh.indices[i]];
+                tri.v1 = mesh.indices.empty() ? mesh.vertices[i + 1] : mesh.vertices[mesh.indices[i + 1]];
+                tri.v2 = mesh.indices.empty() ? mesh.vertices[i + 2] : mesh.vertices[mesh.indices[i + 2]];
+                tri.p0 = {tri.v0.position.x, tri.v0.position.y, tri.v0.position.z};
+                tri.p1 = {tri.v1.position.x, tri.v1.position.y, tri.v1.position.z};
+                tri.p2 = {tri.v2.position.x, tri.v2.position.y, tri.v2.position.z};
+                tri.minB = {(std::min)({tri.p0.x, tri.p1.x, tri.p2.x}), (std::min)({tri.p0.y, tri.p1.y, tri.p2.y}),
+                            (std::min)({tri.p0.z, tri.p1.z, tri.p2.z})};
+                tri.maxB = {(std::max)({tri.p0.x, tri.p1.x, tri.p2.x}), (std::max)({tri.p0.y, tri.p1.y, tri.p2.y}),
+                            (std::max)({tri.p0.z, tri.p1.z, tri.p2.z})};
+                tri.mesh = &mesh;
+                triangles.push_back(tri);
+            }
+        }
+    }
+
+    const int32_t resX = resolution.x;
+    const int32_t resY = resolution.y;
+    const int32_t resZ = resolution.z;
+    std::vector<std::vector<uint32_t>> gridX(static_cast<size_t>(resY) * resZ); // X+レイ用 (y, z)
+    std::vector<std::vector<uint32_t>> gridY(static_cast<size_t>(resX) * resZ); // Y+レイ用 (x, z)
+    std::vector<std::vector<uint32_t>> gridZ(static_cast<size_t>(resX) * resY); // Z+レイ用 (x, y)
+
+    for (uint32_t ti = 0; ti < static_cast<uint32_t>(triangles.size()); ++ti) {
+        const auto& tri = triangles[ti];
+        const int32_t x0 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.minB.x - result.aabbMin.x) * invVoxelX)) - 1, 0, resX - 1);
+        const int32_t x1 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.maxB.x - result.aabbMin.x) * invVoxelX)) + 1, 0, resX - 1);
+        const int32_t y0 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.minB.y - result.aabbMin.y) * invVoxelY)) - 1, 0, resY - 1);
+        const int32_t y1 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.maxB.y - result.aabbMin.y) * invVoxelY)) + 1, 0, resY - 1);
+        const int32_t z0 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.minB.z - result.aabbMin.z) * invVoxelZ)) - 1, 0, resZ - 1);
+        const int32_t z1 =
+            std::clamp(static_cast<int32_t>(std::floor((tri.maxB.z - result.aabbMin.z) * invVoxelZ)) + 1, 0, resZ - 1);
+
+        for (int32_t z = z0; z <= z1; ++z) {
+            for (int32_t y = y0; y <= y1; ++y) {
+                gridX[static_cast<size_t>(z) * resY + y].push_back(ti);
+            }
+        }
+        for (int32_t z = z0; z <= z1; ++z) {
+            for (int32_t x = x0; x <= x1; ++x) {
+                gridY[static_cast<size_t>(z) * resX + x].push_back(ti);
+            }
+        }
+        for (int32_t y = y0; y <= y1; ++y) {
+            for (int32_t x = x0; x <= x1; ++x) {
+                gridZ[static_cast<size_t>(y) * resX + x].push_back(ti);
+            }
+        }
+    }
+
+    const Irufemi::Vector3 rayDirX = {1.0f, 0.0f, 0.0f};
+    const Irufemi::Vector3 rayDirY = {0.0f, 1.0f, 0.0f};
+    const Irufemi::Vector3 rayDirZ = {0.0f, 0.0f, 1.0f};
+
+    // 圧縮テクスチャ（BC7 等）からボクセル色・法線をサンプリングするための 1 回限りミップ 0 展開キャッシュ
+    std::unordered_map<std::string, DirectX::ScratchImage> decompressedTexCache;
+    auto getReadableImage = [&](const std::string& texPath) -> const DirectX::Image* {
+        if (texPath.empty() || !textureManager) {
+            return nullptr;
+        }
+        const DirectX::ScratchImage* img = textureManager->GetScratchImage(texPath);
+        if (!img || img->GetMetadata().width == 0 || img->GetMetadata().height == 0) {
+            return nullptr;
+        }
+        const DirectX::Image* baseImg = img->GetImage(0, 0, 0);
+        if (!baseImg) {
+            return nullptr;
+        }
+        if (!DirectX::IsCompressed(img->GetMetadata().format)) {
+            return baseImg;
+        }
+        auto it = decompressedTexCache.find(texPath);
+        if (it == decompressedTexCache.end()) {
+            DirectX::ScratchImage dec;
+            if (SUCCEEDED(DirectX::Decompress(*baseImg, DXGI_FORMAT_R8G8B8A8_UNORM, dec))) {
+                it = decompressedTexCache.emplace(texPath, std::move(dec)).first;
+            } else {
+                return nullptr;
+            }
+        }
+        return it->second.GetImage(0, 0, 0);
+    };
 
     // 2. 全てのボクセルをループ処理
-    for (int32_t z = 0; z < resolution.z; ++z) {
-        for (int32_t y = 0; y < resolution.y; ++y) {
-            for (int32_t x = 0; x < resolution.x; ++x) {
+    for (int32_t z = 0; z < resZ; ++z) {
+        for (int32_t y = 0; y < resY; ++y) {
+            const auto& cellX = gridX[static_cast<size_t>(z) * resY + y];
+            for (int32_t x = 0; x < resX; ++x) {
                 // 3. 各ボクセルの中心座標を計算
                 Irufemi::Vector3 voxelCenter = {result.aabbMin.x + (x + 0.5f) * voxelSize.x,
                                                 result.aabbMin.y + (y + 0.5f) * voxelSize.y,
                                                 result.aabbMin.z + (z + 0.5f) * voxelSize.z};
 
-                int32_t intersections = 0;
+                // 4. 2D 軸別グリッドバケットを用いて 3 方向独立に交差カウント
+                int32_t hitX = 0;
+                for (uint32_t ti : cellX) {
+                    const auto& tri = triangles[ti];
+                    if (tri.maxB.x < voxelCenter.x) {
+                        continue;
+                    }
+                    float t;
+                    if (IntersectRayTriangle(voxelCenter, rayDirX, tri.p0, tri.p1, tri.p2, t) && t > 0.0f) {
+                        hitX++;
+                    }
+                }
 
-                // 3方向にレイを飛ばして多数決で内外判定 (1方向だと法線平行のポリゴンで誤判定しやすい)
-                const Irufemi::Vector3 rayDirs[3] = {
-                    {1.0f, 0.0f, 0.0f}, // X+
-                    {0.0f, 1.0f, 0.0f}, // Y+
-                    {0.0f, 0.0f, 1.0f}, // Z+
-                };
-                int32_t intersectionPerDir[3] = {0, 0, 0};
+                int32_t hitY = 0;
+                const auto& cellY = gridY[static_cast<size_t>(z) * resX + x];
+                for (uint32_t ti : cellY) {
+                    const auto& tri = triangles[ti];
+                    if (tri.maxB.y < voxelCenter.y) {
+                        continue;
+                    }
+                    float t;
+                    if (IntersectRayTriangle(voxelCenter, rayDirY, tri.p0, tri.p1, tri.p2, t) && t > 0.0f) {
+                        hitY++;
+                    }
+                }
 
-                float minDistance = (std::numeric_limits<float>::max)();
-                const ObjMesh* closestMesh = nullptr;
-                VertexData closestTri[3];
+                // X と Y がどちらも偶数（0票）なら Z の結果に関わらず 2/3 多数決を満たさないため早期スキップ
+                int32_t insideVotes = (hitX & 1) + (hitY & 1);
+                if (insideVotes == 0) {
+                    continue;
+                }
 
-                // 4. メッシュとの交差判定と最も近いポリゴンの探索
-                for (const auto& mesh : model.meshes) {
-                    size_t faceCount = mesh.indices.empty() ? mesh.vertices.size() : mesh.indices.size();
-                    for (size_t i = 0; i < faceCount; i += 3) {
-                        VertexData v0 = mesh.indices.empty() ? mesh.vertices[i] : mesh.vertices[mesh.indices[i]];
-                        VertexData v1 =
-                            mesh.indices.empty() ? mesh.vertices[i + 1] : mesh.vertices[mesh.indices[i + 1]];
-                        VertexData v2 =
-                            mesh.indices.empty() ? mesh.vertices[i + 2] : mesh.vertices[mesh.indices[i + 2]];
+                if (insideVotes == 1) {
+                    int32_t hitZ = 0;
+                    const auto& cellZ = gridZ[static_cast<size_t>(y) * resX + x];
+                    for (uint32_t ti : cellZ) {
+                        const auto& tri = triangles[ti];
+                        if (tri.maxB.z < voxelCenter.z) {
+                            continue;
+                        }
+                        float t;
+                        if (IntersectRayTriangle(voxelCenter, rayDirZ, tri.p0, tri.p1, tri.p2, t) && t > 0.0f) {
+                            hitZ++;
+                        }
+                    }
+                    insideVotes += (hitZ & 1);
+                }
 
-                        Irufemi::Vector3 p0 = {v0.position.x, v0.position.y, v0.position.z};
-                        Irufemi::Vector3 p1 = {v1.position.x, v1.position.y, v1.position.z};
-                        Irufemi::Vector3 p2 = {v2.position.x, v2.position.y, v2.position.z};
+                // 5. 内部のボクセルのみ生成（2/3方向以上が内部判定で採用）
+                // 最近傍ポリゴン探索は内部ボクセルに対してのみ遅延実行＋AABB最短距離²枝刈りを行う
+                if (insideVotes >= 2) {
+                    float minDistance = (std::numeric_limits<float>::max)();
+                    const TriRecord* closestTriRec = nullptr;
 
-                        // 3方向それぞれ独立にカウント
-                        for (int32_t d = 0; d < 3; ++d) {
-                            float t;
-                            if (IntersectRayTriangle(voxelCenter, rayDirs[d], p0, p1, p2, t) && t > 0.0f) {
-                                intersectionPerDir[d]++;
-                            }
+                    for (const auto& tri : triangles) {
+                        // 三角形 AABB までの最短距離²で枝刈り
+                        const float dx = (voxelCenter.x < tri.minB.x)   ? (tri.minB.x - voxelCenter.x)
+                                         : (voxelCenter.x > tri.maxB.x) ? (voxelCenter.x - tri.maxB.x)
+                                                                        : 0.0f;
+                        const float dy = (voxelCenter.y < tri.minB.y)   ? (tri.minB.y - voxelCenter.y)
+                                         : (voxelCenter.y > tri.maxB.y) ? (voxelCenter.y - tri.maxB.y)
+                                                                        : 0.0f;
+                        const float dz = (voxelCenter.z < tri.minB.z)   ? (tri.minB.z - voxelCenter.z)
+                                         : (voxelCenter.z > tri.maxB.z) ? (voxelCenter.z - tri.maxB.z)
+                                                                        : 0.0f;
+                        if (dx * dx + dy * dy + dz * dz >= minDistance) {
+                            continue;
                         }
 
-                        // 最も近いポリゴンを見つける
-                        Irufemi::Vector3 closestPoint = ClosestPointOnTriangle(voxelCenter, p0, p1, p2);
+                        Irufemi::Vector3 closestPoint = ClosestPointOnTriangle(voxelCenter, tri.p0, tri.p1, tri.p2);
                         Irufemi::Vector3 diff = closestPoint - voxelCenter;
                         float distanceSq = Irufemi::Math::Dot(diff, diff);
-
                         if (distanceSq < minDistance) {
                             minDistance = distanceSq;
-                            closestMesh = &mesh;
-                            closestTri[0] = v0;
-                            closestTri[1] = v1;
-                            closestTri[2] = v2;
+                            closestTriRec = &tri;
                         }
                     }
-                }
 
-                // 5. 内外判定：各方向の交差回数が奇数なら「内部」→ 2/3以上で内部と判断（多数決）
-                int32_t insideVotes = 0;
-                for (int32_t d = 0; d < 3; ++d) {
-                    if (intersectionPerDir[d] % 2 != 0) {
-                        insideVotes++;
+                    const ObjMesh* closestMesh = closestTriRec ? closestTriRec->mesh : nullptr;
+                    VertexData closestTri[3];
+                    if (closestTriRec) {
+                        closestTri[0] = closestTriRec->v0;
+                        closestTri[1] = closestTriRec->v1;
+                        closestTri[2] = closestTriRec->v2;
                     }
-                }
 
-                // 内部のボクセルのみ生成（2/3方向以上が内部判定で採用）
-                if (insideVotes >= 2) {
                     Irufemi::Voxel newVoxel;
                     newVoxel.position = voxelCenter;
                     newVoxel.normal = {0.0f, 1.0f, 0.0f};      // 初期法線
@@ -808,11 +938,10 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                         // 法線マップからの詳細な法線の計算・焼き付け
                         // ==========================================
                         if (!closestMesh->material.normalMapFilePath.empty() && textureManager) {
-                            const DirectX::ScratchImage* nimg =
-                                textureManager->GetScratchImage(closestMesh->material.normalMapFilePath);
-                            if (nimg && nimg->GetMetadata().width > 0 && nimg->GetMetadata().height > 0) {
-                                int32_t nwidth = static_cast<int32_t>(nimg->GetMetadata().width);
-                                int32_t nheight = static_cast<int32_t>(nimg->GetMetadata().height);
+                            const DirectX::Image* nimage = getReadableImage(closestMesh->material.normalMapFilePath);
+                            if (nimage && nimage->width > 0 && nimage->height > 0) {
+                                int32_t nwidth = static_cast<int32_t>(nimage->width);
+                                int32_t nheight = static_cast<int32_t>(nimage->height);
 
                                 int32_t ntexX = static_cast<int32_t>(interpolatedUV.x * nwidth) % nwidth;
                                 int32_t ntexY = static_cast<int32_t>(interpolatedUV.y * nheight) % nheight;
@@ -823,11 +952,10 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                                     ntexY += nheight;
                                 }
 
-                                const DirectX::Image* nimage = nimg->GetImage(0, 0, 0);
-                                if (nimage) {
+                                size_t npixelStride = DirectX::BitsPerPixel(nimage->format) / 8;
+                                if (npixelStride >= 3) {
                                     uint8_t* npixels = nimage->pixels;
                                     size_t nrowPitch = nimage->rowPitch;
-                                    size_t npixelStride = DirectX::BitsPerPixel(nimg->GetMetadata().format) / 8;
                                     uint8_t* npixel = npixels + (ntexY * nrowPitch) + (ntexX * npixelStride);
 
                                     // 1. サンプリングしたRGB[0, 255]を[-1.0, 1.0]のベクトルに変換
@@ -881,13 +1009,10 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                         // ==========================================
 
                         if (!closestMesh->material.textureFilePath.empty() && textureManager) {
-                            // GetScratchImage を使用する
-                            const DirectX::ScratchImage* img =
-                                textureManager->GetScratchImage(closestMesh->material.textureFilePath);
-
-                            if (img && img->GetMetadata().width > 0 && img->GetMetadata().height > 0) {
-                                int32_t width = static_cast<int32_t>(img->GetMetadata().width);
-                                int32_t height = static_cast<int32_t>(img->GetMetadata().height);
+                            const DirectX::Image* image = getReadableImage(closestMesh->material.textureFilePath);
+                            if (image && image->width > 0 && image->height > 0) {
+                                int32_t width = static_cast<int32_t>(image->width);
+                                int32_t height = static_cast<int32_t>(image->height);
 
                                 int32_t texX = static_cast<int32_t>(interpolatedUV.x * width) % width;
                                 int32_t texY = static_cast<int32_t>(interpolatedUV.y * height) % height;
@@ -898,25 +1023,16 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                                     texY += height;
                                 }
 
-                                // 元のコードに合わせて GetImage(0, 0, 0) からピクセルデータを取得
-                                const DirectX::Image* image = img->GetImage(0, 0, 0);
-                                if (image && !DirectX::IsCompressed(img->GetMetadata().format)) {
+                                size_t pixelStride = DirectX::BitsPerPixel(image->format) / 8;
+                                if (pixelStride >= 4) {
                                     uint8_t* pixels = image->pixels;
                                     size_t rowPitch = image->rowPitch;
-                                    size_t pixelStride = DirectX::BitsPerPixel(img->GetMetadata().format) / 8;
-
-                                    // RGBA8 系統の場合のみ安全に読み取れる（雑な実装なため）
-                                    if (pixelStride >= 4) {
-                                        uint8_t* pixel = pixels + (texY * rowPitch) + (texX * pixelStride);
-                                        newVoxel.color.x = pixel[0] / 255.0f;
-                                        newVoxel.color.y = pixel[1] / 255.0f;
-                                        newVoxel.color.z = pixel[2] / 255.0f;
-                                        newVoxel.color.w = pixel[3] / 255.0f;
-                                    } else {
-                                        newVoxel.color = closestMesh->material.color;
-                                    }
+                                    uint8_t* pixel = pixels + (texY * rowPitch) + (texX * pixelStride);
+                                    newVoxel.color.x = pixel[0] / 255.0f;
+                                    newVoxel.color.y = pixel[1] / 255.0f;
+                                    newVoxel.color.z = pixel[2] / 255.0f;
+                                    newVoxel.color.w = pixel[3] / 255.0f;
                                 } else {
-                                    // 圧縮テクスチャや不明な形式の場合はマテリアルカラーで代用
                                     newVoxel.color = closestMesh->material.color;
                                 }
                             } else {
@@ -937,6 +1053,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     // 閉じたソリッド（水密メッシュ）でない場合や解像度が粗い場合、insideVotes >= 2 に該当するボクセルが0個になる。
     // その場合、メッシュ表面の各ポリゴン重心をボクセルグリッドにサンプリングして確実にボクセルを生成する。
     if (result.voxels.empty()) {
+        // 3軸座標を各 21bit でビットパッキングした uint64_t ハッシュで同一グリッドセルの重複配置を O(1) 排除する
         std::unordered_set<uint64_t> occupiedCells;
         auto getCellKey = [](int32_t x, int32_t y, int32_t z) -> uint64_t {
             return (static_cast<uint64_t>(x & 0x1FFFFF) << 42) | (static_cast<uint64_t>(y & 0x1FFFFF) << 21) |
@@ -996,6 +1113,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                     if (img) {
                         int32_t width = static_cast<int32_t>(img->GetMetadata().width);
                         int32_t height = static_cast<int32_t>(img->GetMetadata().height);
+                        // 未ロードテクスチャ（幅・高さ 0）に対する % width 整数ゼロ除算クラッシュ（0xc0000094）を防止
                         if (width > 0 && height > 0) {
                             int32_t texX = static_cast<int32_t>(avgUV.x * width) % width;
                             int32_t texY = static_cast<int32_t>(avgUV.y * height) % height;
@@ -1045,6 +1163,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
 std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::string& filename,
                                                                 const Irufemi::Vector3Int& resolution) {
+    // モデルの非同期ロード完了を condition_variable で待機し、モデル×解像度単位でボクセル化結果をキャッシュ返却する
     ResourceHandle handle = LoadModel(filename);
     if (!modelPool_.IsValid(handle)) {
         return nullptr;
@@ -1079,7 +1198,7 @@ std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::strin
 
     std::lock_guard<std::mutex> lock(managedModel->voxelMutex);
 
-    // 既に同じ解像度でボクセル化されていれば、それを返す
+    // 既に同じ解像度でメモリキャッシュされていれば返す
     for (const auto& cached : managedModel->cachedVoxelModels) {
         if (cached->resolution.x == resolution.x && cached->resolution.y == resolution.y &&
             cached->resolution.z == resolution.z) {
@@ -1087,8 +1206,55 @@ std::shared_ptr<VoxelizedModel> ModelManager::GetVoxelizedModel(const std::strin
         }
     }
 
-    // 見つからなければ新規計算して、キャッシュリストに追加
+    // ディスク DDC キャッシュ (.voxel.ibin) を確認（モデルパスと解像度ごとに独立保存）
+    const std::string voxelExt = std::format("_{}x{}x{}.voxel.ibin", resolution.x, resolution.y, resolution.z);
+    const std::string cachePath = !managedModel->sourceFilePath.empty()
+                                      ? StringUtility::GetCacheFilePath(managedModel->sourceFilePath, "voxel", voxelExt)
+                                      : "";
+
+    if (!cachePath.empty()) {
+        auto cachedModel = std::make_shared<VoxelizedModel>();
+        if (VoxelSerializer::Deserialize(cachePath, resolution, managedModel->lastLoadTime, *cachedModel)) {
+            managedModel->cachedVoxelModels.push_back(cachedModel);
+            return cachedModel;
+        }
+    }
+
+    // キャッシュミス時は、参照テクスチャの非同期ロード完了を安全に待ってからボクセル化を実行する
+    // （Texture::Initialize との ScratchImage 同時アクセス競合および未ロード白ボクセルのキャッシュ汚染を防止）
+    if (textureManager_) {
+        std::vector<std::string> refTextures;
+        for (const auto& mesh : managedModel->cpuModel->meshes) {
+            if (!mesh.material.textureFilePath.empty()) {
+                refTextures.push_back(mesh.material.textureFilePath);
+            }
+            if (!mesh.material.normalMapFilePath.empty()) {
+                refTextures.push_back(mesh.material.normalMapFilePath);
+            }
+        }
+        bool allReady = false;
+        while (!allReady) {
+            allReady = true;
+            for (const auto& texPath : refTextures) {
+                auto st = textureManager_->GetTextureStatus(texPath);
+                if (st == Texture::LoadingStatus::Loading || st == Texture::LoadingStatus::Pending) {
+                    allReady = false;
+                    break;
+                }
+            }
+            if (!allReady) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+    }
+
+    // キャッシュミス時は空間分割高速化版 VoxelizeModel を実行し、DDC キャッシュへ永続化
+    IRUFEMI_PROFILE_CATEGORY("Load",
+                             "Voxel::Build:" + SplitDirectoryAndFile(managedModel->sourceFilePath).second + voxelExt);
     auto vModel = std::make_shared<VoxelizedModel>(VoxelizeModel(*managedModel->cpuModel, resolution, textureManager_));
+    if (!cachePath.empty()) {
+        VoxelSerializer::Serialize(cachePath, *vModel, managedModel->lastLoadTime);
+    }
     managedModel->cachedVoxelModels.push_back(vModel);
 
     return vModel;

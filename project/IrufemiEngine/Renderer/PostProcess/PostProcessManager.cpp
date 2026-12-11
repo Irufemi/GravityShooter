@@ -53,6 +53,15 @@ void PostProcessManager::Reset(Layer layer) {
         gravityDistortionTimer_ = 0.0f;
         isOutlineMuted_ = false;
         ResetCustomEffectSlots();
+        {
+            std::lock_guard<std::mutex> lock(customPassesMutex_);
+            pendingCustomPassesPreUI_.clear();
+            activeCustomPassesPreUI_.clear();
+            if (layer == Layer::All) {
+                pendingCustomPassesPostUI_.clear();
+                activeCustomPassesPostUI_.clear();
+            }
+        }
     }
 }
 
@@ -102,10 +111,21 @@ void PostProcessManager::BeginFrame() {
     bindlessBufferOffset_ = 0;
     combinedBufferOffset_ = 0;
 
-    std::lock_guard<std::mutex> lock(customParamsMutex_);
-    if (mappedCustomEffectParams_) {
-        std::memcpy(mappedCustomEffectParams_, persistentCustomParams_.data(),
-                    sizeof(CustomEffectParams) * kMaxCustomEffectParams);
+    {
+        std::lock_guard<std::mutex> lock(customParamsMutex_);
+        if (mappedCustomEffectParams_) {
+            std::memcpy(mappedCustomEffectParams_, persistentCustomParams_.data(),
+                        sizeof(CustomEffectParams) * kMaxCustomEffectParams);
+        }
+    }
+
+    // 今フレーム分のアプリ固有カスタムポストプロセスパスを確定し、次フレーム用にキューをクリア
+    {
+        std::lock_guard<std::mutex> lock(customPassesMutex_);
+        activeCustomPassesPreUI_.swap(pendingCustomPassesPreUI_);
+        pendingCustomPassesPreUI_.clear();
+        activeCustomPassesPostUI_.swap(pendingCustomPassesPostUI_);
+        pendingCustomPassesPostUI_.clear();
     }
 }
 
@@ -507,6 +527,67 @@ void PostProcessManager::UnregisterCustomEffectParams(uint64_t objectId) {
         }
         objectToSlotMap_.erase(it);
     }
+}
+
+void PostProcessManager::SubmitCustomPass(const CustomPostProcessPass& pass) {
+    if (!pass.pso) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(customPassesMutex_);
+    if (pass.layer == Layer::PostUI) {
+        pendingCustomPassesPostUI_.push_back(pass);
+    } else {
+        pendingCustomPassesPreUI_.push_back(pass);
+    }
+}
+
+const std::vector<PostProcessManager::CustomPostProcessPass>&
+PostProcessManager::GetActiveCustomPasses(Layer layer) const {
+    return (layer == Layer::PostUI) ? activeCustomPassesPostUI_ : activeCustomPassesPreUI_;
+}
+
+void PostProcessManager::ExecuteCustomPass(ID3D12GraphicsCommandList* commandList, const CustomPostProcessPass& pass,
+                                           RenderTexture* srcTexture, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle) {
+    if (!commandList || !pass.pso || !dxCommon_ || !engine_) {
+        return;
+    }
+
+    commandList->OMSetRenderTargets(1, &rtvHandle, false, nullptr);
+
+    D3D12_VIEWPORT vp{};
+    vp.Width = static_cast<float>(engine_->GetGameResolutionWidth());
+    vp.Height = static_cast<float>(engine_->GetGameResolutionHeight());
+    vp.MaxDepth = 1.0f;
+    D3D12_RECT scissor{0, 0, static_cast<LONG>(engine_->GetGameResolutionWidth()),
+                       static_cast<LONG>(engine_->GetGameResolutionHeight())};
+    commandList->RSSetViewports(1, &vp);
+    commandList->RSSetScissorRects(1, &scissor);
+
+    commandList->SetPipelineState(pass.pso);
+    commandList->SetGraphicsRootSignature(rootSig_);
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    mappedBindless_[bindlessBufferOffset_].mainTextureIndex = srcTexture ? srcTexture->GetSrvIndex() : 0;
+    mappedBindless_[bindlessBufferOffset_].extraTextureIndex = depthSrvIndex_;
+    mappedBindless_[bindlessBufferOffset_].maskTextureIndex =
+        engine_->GetEffectMaskTexture() ? engine_->GetEffectMaskTexture()->GetSrvIndex() : 0;
+    mappedBindless_[bindlessBufferOffset_].normalTextureIndex =
+        engine_->GetNormalTexture() ? engine_->GetNormalTexture()->GetSrvIndex() : 0;
+    mappedBindless_[bindlessBufferOffset_].materialTextureIndex =
+        engine_->GetMaterialTexture() ? engine_->GetMaterialTexture()->GetSrvIndex() : 0;
+    mappedBindless_[bindlessBufferOffset_].velocityTextureIndex =
+        engine_->GetVelocityTexture() ? engine_->GetVelocityTexture()->GetSrvIndex() : 0;
+
+    commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
+                                                   bindlessCB_->GetGPUVirtualAddress() +
+                                                       bindlessBufferOffset_ * sizeof(BindlessParams));
+    TryIncrementBindlessOffset();
+
+    if (pass.cbvAddress != 0) {
+        commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::Special, pass.cbvAddress);
+    }
+
+    commandList->DrawInstanced(3, 1, 0, 0);
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS PostProcessManager::AllocateBindlessParams(uint32_t mainTextureIndex,

@@ -117,6 +117,13 @@ public:
     /// @brief 時間を進めて指定されたポーズを更新する
     void Update(SkeletonPose& targetPose);
 
+    /**
+     * @brief 時間を進めずに（dt = 0）現在時刻のアニメーション姿勢・レイヤー・ボーンオフセットを評価する
+     * @details シーン開始前の WarmUpRenderState() / SyncRenderState() から呼び出し、T-POSE 描画を防ぎます。
+     * @param[in,out] targetPose 評価結果を書き込む SkeletonPose
+     */
+    void EvaluatePose(SkeletonPose& targetPose);
+
     /// @brief ルートモーション用の移動量（1フレーム間の差分）を取得する
     Vector3 GetDeltaRootTranslation() const {
         return deltaRootTranslation_;
@@ -204,6 +211,11 @@ private:
     std::unordered_map<std::string, Quaternion> boneRotationOffsets_;
 
     // ヘルパ
+    /**
+     * @brief 指定した経過時間（0.0f 許容）でベース・レイヤー・ボーンオフセットを評価する内部共通処理
+     */
+    void UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime);
+
     /**
      * @brief ExtractRootMotion を実行する。
      */

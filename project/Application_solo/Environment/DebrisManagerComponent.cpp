@@ -63,8 +63,7 @@ constexpr float kCaptureRippleIntensityMin = 0.01f;
 constexpr float kCaptureRippleIntensityMax = 0.3f;
 
 // --- 初期化・プール・エフェクト属性 ---
-constexpr int32_t kDebrisOutlineEffectType = 31;
-constexpr float kDebrisCategoryEffectType = 1.0f;
+constexpr int32_t kDebrisOutlineEffectType = static_cast<int32_t>(Irufemi::PostProcessMode::BandeDessineeOutline);
 constexpr int32_t kVirtualInstanceExtraCapacity = 500;
 const Irufemi::Vector3Int kVoxelResolution = {2, 2, 2};
 constexpr int32_t kVoxelPreAllocateCount = 16;
@@ -181,6 +180,8 @@ void DebrisManagerComponent::OnRegisterProperties() {
     RegisterProperty("Player Aura Color", &playerAuraColor_);
     RegisterProperty("Boss Aura Color", &bossAuraColor_);
     RegisterProperty("Idle Aura Color", &idleAuraColor_);
+    RegisterPropertyRange("Idle Debris Saturation", &idleDebrisSaturation_, 0.0f, 2.0f);
+    RegisterPropertyRange("Active Debris Saturation", &activeDebrisSaturation_, 0.0f, 2.0f);
     RegisterProperty("Catch Distance Sq", &catchDistanceSq_);
     RegisterProperty("Boss Shield Radius", &bossShieldRadius_);
 
@@ -219,6 +220,9 @@ void DebrisManagerComponent::Initialize() {
         return;
     }
 
+    // DebrisPalette.json からガレキバリエーション定義をデータ駆動で読み込み、
+    // モデル種別ごとに「バッチ描画（ModelBatchRenderer）」＋「仮想/実体2層管理（VirtualEntityManager）」を1対1で構築する。
+    // （GPUインスタンシング / ExecuteIndirect がモデル単位でバッチを組むため、種類ごとにマネージャを分けている）
     const auto& variationsJson = j["variations"];
     int32_t varIndex = 0;
     for (const auto& v : variationsJson) {
@@ -236,6 +240,9 @@ void DebrisManagerComponent::Initialize() {
 
         var.virtualManager = var.poolObject->AddComponent<Irufemi::VirtualEntityManagerComponent>().get();
 
+        // ObjectPool が実体スロットを初回生成するときだけ呼ばれるファクトリ関数。
+        // プレイ中の AddComponent / 動的メモリ確保を避けるため、必要コンポーネントとオーラ子オブジェクトを
+        // 最初から全部装着した完成品を SetIsActive(false) で待機させ、Promote 時は SetIsActive(true) のみで再利用する。
         auto debrisFactory = [this, varIndex, modelPath = var.modelPath]() -> std::shared_ptr<Irufemi::GameObject> {
             auto obj = std::make_shared<Irufemi::GameObject>("Debris");
             auto transform = obj->GetTransform();
@@ -280,11 +287,16 @@ void DebrisManagerComponent::Initialize() {
             return obj;
         };
 
+        // 仮想上限に余裕を持たせ、ボスシールド等の瞬間的な追加スポーンでもID枯渇しないようにする
         var.virtualManager->Setup(var.maxPoolSize, var.maxVirtualCount + kVirtualInstanceExtraCapacity, debrisFactory);
+        // 仮想IDと1対1対応する並行配列（Data-Oriented Parallel Array）を同サイズで確保
         var.animDataList.resize(var.maxVirtualCount + kVirtualInstanceExtraCapacity);
 
-        // セマンティックID: effectType=1.0 (Debrisカテゴリ), effectParam=0.0 (個別スロット非消費), enableMask=true
-        var.virtualManager->SetDefaultEffectAttributes(kDebrisCategoryEffectType, 0.0f, true);
+        // デフォルト描画属性: PostProcessMode::None（テクスチャ本来の色・グラデーションを保持）、
+        // effectParam=0.0（個別スロット非消費）、enableMask=true（バンド・デシネ黒インク外郭シルエット線を維持）
+        var.virtualManager->SetDefaultEffectAttributes(Irufemi::PostProcessMode::None, 0.0f, true);
+        var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+        var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
 
         if (gameObject_) {
             gameObject_->AddChild(var.poolObject);
@@ -360,7 +372,66 @@ void DebrisManagerComponent::Start() {
     InitializeCaptureRipplePool();
 }
 
+void DebrisManagerComponent::EnsureInitialClustersSpawned() {
+    if (!autoSupplyEnabled_ || hasInitialClusterSpawned_) {
+        return;
+    }
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
+    if (!scene) {
+        return;
+    }
+    auto cartObj = scene->FindGameObject("PlayerCart");
+    auto pathObj = scene->FindGameObject("PathManager");
+    auto* follower = cartObj ? cartObj->GetComponent<SplineFollowerComponent>() : nullptr;
+    auto* spline = pathObj ? pathObj->GetComponent<Irufemi::SplineComponent>() : nullptr;
+    if (!spline || !follower || spline->GetWaypoints().empty()) {
+        return;
+    }
+
+    const float totalLen = spline->GetTotalLength();
+    if (totalLen <= kMinValidSplineLength) {
+        return;
+    }
+
+    auto spawnClusterAt = [&](float targetSplineDist, float lateralRange) {
+        float clampedDist = std::clamp(targetSplineDist, 0.0f, totalLen);
+        Irufemi::Vector3 railPos = spline->GetPointAtDistance(clampedDist);
+        Irufemi::Vector3 tangent = Irufemi::Math::Normalize(spline->GetTangentAtDistance(clampedDist));
+        Irufemi::Vector3 rightVec = Irufemi::Math::Normalize(Irufemi::Vector3{tangent.z, 0.0f, -tangent.x});
+
+        float lateral = Irufemi::Random::GeneratorFloat(-lateralRange, lateralRange);
+        float height = Irufemi::Random::GeneratorFloat(kSupplyClusterHeightMin, kSupplyClusterHeightMax);
+        Irufemi::Vector3 clusterCenter = {
+            railPos.x + rightVec.x * lateral,
+            railPos.y + height,
+            railPos.z + rightVec.z * lateral,
+        };
+        int32_t clusterCount =
+            static_cast<int32_t>(Irufemi::Random::GeneratorUint64(kSupplyClusterCountMin, kSupplyClusterCountMax));
+        SpawnDebrisCluster(clusterCenter, clusterCount, kSupplyClusterSpreadRadius);
+    };
+
+    const float currentDist = follower->GetCurrentDistance();
+    hasInitialClusterSpawned_ = true;
+    // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
+    spawnClusterAt(currentDist + kInitialNearClusterOffset, kInitialNearClusterLateralRange);
+    spawnClusterAt(currentDist + kInitialFarClusterOffset, kInitialFarClusterLateralRange);
+    nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+}
+
+void DebrisManagerComponent::SyncRenderState() {
+    EnsureInitialClustersSpawned();
+    for (auto& var : variations_) {
+        if (var.virtualManager) {
+            var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+            var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
+            var.virtualManager->SyncRenderState();
+        }
+    }
+}
+
 void DebrisManagerComponent::ClearAllDebris() {
+    // 昇格中（プレイヤー保持中・投擲中など）のガレキは壊さず、未昇格の仮想ガレキのみを一括クリアする
     ResetAllCaptureRipples();
     hasPrevCartWorldPos_ = false;
     hasInitialClusterSpawned_ = false;
@@ -459,6 +530,7 @@ void DebrisManagerComponent::TrimExcessVirtualInstances(DebrisVariation& var) {
     if (!var.virtualManager) {
         return;
     }
+    // 仮想ガレキ数が上限を超えた場合、FIFOキュー（activeIds）の先頭＝最も古い未昇格ガレキから間引く
     while (var.activeIds.size() > static_cast<size_t>(var.maxVirtualCount)) {
         int32_t oldestId = var.activeIds.front();
         var.activeIds.pop();
@@ -673,13 +745,7 @@ void DebrisManagerComponent::Update() {
                     if (spline && follower && !spline->GetWaypoints().empty()) {
                         float currentDist = follower->GetCurrentDistance();
                         if (!hasInitialClusterSpawned_) {
-                            hasInitialClusterSpawned_ = true;
-                            // 開幕直後に迷わず回収できる前方2箇所へ初期補給クラスターを事前配置
-                            spawnClusterAlongSpline(currentDist + kInitialNearClusterOffset,
-                                                    kInitialNearClusterLateralRange);
-                            spawnClusterAlongSpline(currentDist + kInitialFarClusterOffset,
-                                                    kInitialFarClusterLateralRange);
-                            nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
+                            EnsureInitialClustersSpawned();
                         } else if (currentDist >= nextClusterSpawnDist_) {
                             nextClusterSpawnDist_ = currentDist + clusterSpawnInterval_;
                             int32_t activeCount = 0;
@@ -730,17 +796,24 @@ void DebrisManagerComponent::Update() {
             }
         }
 
+        // 状態別リストごとに一括更新を実行。
+        // DebrisComponent 自身に Update() を持たせず Manager から必要状態の個体だけ回すことで、
+        // 大量の Idle ガレキに対する無駄な更新呼び出しを排除している。
         UpdatePulledDebris(deltaTime);
         UpdateOrbitingDebris(deltaTime, cartDelta);
         UpdateBossOrbitingDebris(deltaTime);
         UpdateThrownDebris(deltaTime);
         UpdateCaptureRipples(deltaTime, cartDelta);
 
-        // --- 未回収（Idle状態）ガレキの微細ホバリング＆タンブリング自転 ---
+        // --- 未回収（非実体化 / Idle状態）ガレキの微細ホバリング＆タンブリング自転 ---
+        // 実体（GameObject）を持たないまま dense_ の連続メモリを直接走査して座標・回転を更新するため超軽量。
         for (auto& var : variations_) {
             if (!var.virtualManager) {
                 continue;
             }
+            // エディタ／インスペクタからの彩度調整をリアルタイム反映
+            var.virtualManager->SetVirtualSaturation(idleDebrisSaturation_);
+            var.virtualManager->SetPromotedSaturation(activeDebrisSaturation_);
             auto& instances = var.virtualManager->EditDenseInstances();
             for (auto& vi : instances) {
                 if (vi.isPromoted || vi.isDestroyed || vi.id < 0) {
@@ -759,6 +832,8 @@ void DebrisManagerComponent::Update() {
         }
     }
 
+    // 遅延削除キュー（pendingReleases_ / pendingDestroys_）をフレーム末尾で一括処理。
+    // Update ループや衝突コールバックの途中で直接返却・削除することによるイテレータ破壊や競合を防ぐ。
     std::vector<std::shared_ptr<Irufemi::GameObject>> releasesToProcess;
     std::vector<std::pair<int32_t, int32_t>> destroysToProcess;
     {
@@ -785,10 +860,13 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::GetDebris(int32_t v
         variationIndex = 0; // 範囲外時は安全にデフォルト0番へフォールバック
     }
 
+    // ボスシールドや緊急補充など「最初から実体（GameObject）が必要なケース」でも、
+    // 仮想IDを1枠発行してから Promote() を通すことで、全実体のライフサイクルを2層管理へ統一する。
     auto& var = variations_[variationIndex];
     int32_t id = var.virtualManager->AddVirtualInstance({0, 0, 0}, {0, 0, 0}, kDefaultGetDebrisScale);
     auto obj = var.virtualManager->Promote(id);
     if (!obj) {
+        // 実体プールが満杯の場合は、最遠の未干渉 Idle 実体を強制降格して枠を空け再試行する
         if (DemoteFarthestIdleDebris({0.0f, 0.0f, 0.0f})) {
             obj = var.virtualManager->Promote(id);
         }
@@ -826,13 +904,16 @@ void DebrisManagerComponent::ReleaseDebris(std::shared_ptr<Irufemi::GameObject> 
     }
     auto comp = debris->GetComponent<DebrisComponent>();
     if (comp) {
+        // 状態・オーラ・コリジョンマスクを初期状態へ戻してから返却する
         comp->ResetForPool();
 
         int32_t vid = comp->GetVirtualId();
         int32_t vIndex = comp->GetVariationIndex();
         if (vid >= 0 && vIndex >= 0 && vIndex < variations_.size()) {
+            // 通常ルート: 仮想IDに紐付く実体を降格（Demote）してプールへ返却
             variations_[vIndex].virtualManager->Demote(vid);
         } else if (vIndex >= 0 && vIndex < variations_.size()) {
+            // 安全フォールバック: 仮想IDを持たない実体が渡された場合でも直接プール返却
             variations_[vIndex].virtualManager->ReleaseGameObject(debris);
         } else {
             debris->SetIsActive(false);
@@ -841,6 +922,7 @@ void DebrisManagerComponent::ReleaseDebris(std::shared_ptr<Irufemi::GameObject> 
 }
 
 void DebrisManagerComponent::MarkForRelease(std::shared_ptr<Irufemi::GameObject> debris) {
+    // Update ループ中のイテレータ破壊を防ぐため、即時返却せず遅延キューへ積む
     if (debris) {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         pendingReleases_.push_back(std::move(debris));
@@ -858,6 +940,8 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractNearestIdleD
 
 PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi::Vector3& playerPos,
                                                                   float maxRadius) const {
+    // 非実体化ガレキは物理コライダーを持たないため、dense_ の座標に対する距離判定と
+    // カメラ投影（画面中央寄り＋手前優先）の純粋な数値スコア計算だけで引き寄せ対象1個を選定する。
     PullCandidateInfo bestInScreen{};
     float bestInScreenScore = (std::numeric_limits<float>::max)();
 
@@ -984,7 +1068,7 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractCandidate(co
         }
     }
 
-    // 2. 仮想インスタンスならピンポイントで Promote して返す
+    // 2. 仮想インスタンスなら、選定されたたった1個だけをピンポイントで Promote（実体化）して返す
     if (candidate.virtualId >= 0 && candidate.variationIndex >= 0 &&
         candidate.variationIndex < static_cast<int32_t>(variations_.size())) {
         auto& var = variations_[candidate.variationIndex];
@@ -993,6 +1077,7 @@ std::shared_ptr<Irufemi::GameObject> DebrisManagerComponent::ExtractCandidate(co
         }
         auto obj = var.virtualManager->Promote(candidate.virtualId);
         if (!obj) {
+            // プール枯渇時は最遠の未干渉 Idle 実体を強制降格して枠を空けてから再昇格
             if (DemoteFarthestIdleDebris(fromPos)) {
                 obj = var.virtualManager->Promote(candidate.virtualId);
             }
@@ -1089,6 +1174,8 @@ void DebrisManagerComponent::NotifyDestroyed(int32_t virtualId, int32_t variatio
 }
 
 bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fromPos) {
+    // プール枯渇時のフェイルセーフ:
+    // プレイヤーから最も遠い「実体化済み Idle ガレキ」を強制的に Demote（仮想化＋プール返却）して1枠確保する。
     float maxDistSq = -1.0f;
     DebrisComponent* farthestComp = nullptr;
 
@@ -1125,11 +1212,13 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
 }
 
 void DebrisManagerComponent::MarkForDestroy(int32_t virtualId, int32_t variationIndex) {
+    // Update ループ中の Sparse Set 書き換えによる競合を防ぐため、フレーム末尾で一括削除するキューへ積む
     std::lock_guard<std::mutex> lock(debrisListsMutex_);
     pendingDestroys_.push_back({virtualId, variationIndex});
 }
 
 std::vector<DebrisComponent*>* DebrisManagerComponent::GetDebrisList(DebrisState state) {
+    // 状態ごとの更新リストへ O(1) でアクセスするディスパッチテーブル
     using DebrisListMemberPtr = std::vector<DebrisComponent*> DebrisManagerComponent::*;
     static const std::unordered_map<DebrisState, DebrisListMemberPtr> kStateListMap = {
         {DebrisState::Idle, &DebrisManagerComponent::activeIdleDebris_},
@@ -1153,6 +1242,7 @@ void DebrisManagerComponent::RegisterDebris(DebrisComponent* debris, DebrisState
 }
 
 void DebrisManagerComponent::UnregisterDebris(DebrisComponent* debris, DebrisState state) {
+    // 状態別リストは順序不問のため、EraseSwap（末尾スワップ削除）で O(1) 除外する
     std::lock_guard<std::mutex> lock(debrisListsMutex_);
     if (auto* list = GetDebrisList(state)) {
         Irufemi::Container::EraseSwap(*list, debris);
@@ -1160,6 +1250,8 @@ void DebrisManagerComponent::UnregisterDebris(DebrisComponent* debris, DebrisSta
 }
 
 void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
+    // 引き寄せ開始時点で、既存周回中・引き寄せ中ガレキの角度分布から最も空きギャップが大きい角度と
+    // 上下2段バランス（下段:胸高さ / 上段:肩〜頭上）を算出して着地スロットを事前予約する。
     if (!debris) {
         return;
     }
@@ -1232,12 +1324,14 @@ void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
     float catchDistSq = GetCatchDistanceSq();
     float pullSpeed = GetDebrisPullSpeed();
 
+    // 並列 Update 中の状態遷移によるリスト書き換えを避けるためスナップショットを取得してから走査する
     std::vector<DebrisComponent*> pulledSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         pulledSnapshot = pulledDebris_;
     }
 
+    // ループ途中で SetState() するとリスト構造が変わるため、キャッチ完了分は一旦別配列へ集約してから遷移させる
     std::vector<DebrisComponent*> caughtDebris;
 
     for (int32_t i = static_cast<int32_t>(pulledSnapshot.size()) - 1; i >= 0; --i) {
@@ -1324,8 +1418,11 @@ void DebrisManagerComponent::InitializeCaptureRipplePool() {
         prim->SetEnableLighting(false);
         prim->SetColor(kCaptureRippleBaseColor);
         prim->SetIsTransparent(true);
+        // マスク書き込み専用PSO: Color/Normal/Material/Velocity を保護しつつ SV_TARGET1(Mask) のみ書き込む
+        prim->SetCustomPSO("EffectMaskOnly", Irufemi::BlendMode::kBlendModeNone,
+                           Irufemi::PSOManager::DepthWrite::Disable, Irufemi::PSOManager::CullMode::None);
 
-        maskComp->SetCustomEffectType(kGravityDistortionEffectType); // kPostProcessMode_GravityDistortion
+        maskComp->SetCustomEffectType(static_cast<int32_t>(Irufemi::PostProcessMode::GravityDistortion));
         maskComp->SetEnableEffectMask(false);
         rippleObj->SetIsActive(false);
 
@@ -1377,7 +1474,7 @@ void DebrisManagerComponent::SpawnCaptureRipple(const Irufemi::Vector3& worldPos
         t->SetWorldScale({diameter, diameter, 1.0f});
     }
 
-    selected->maskComp->SetCustomEffectType(kGravityDistortionEffectType);
+    selected->maskComp->SetCustomEffectType(static_cast<int32_t>(Irufemi::PostProcessMode::GravityDistortion));
     selected->maskComp->SetEnableEffectMask(true);
 
     // 発火フレームの初期パラメータを即時同期（1フレーム遅延によるデフォルト描画を防止）

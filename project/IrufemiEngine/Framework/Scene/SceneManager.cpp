@@ -1,5 +1,6 @@
 #include "Framework/Scene/SceneManager.h"
 #include <cstdint>
+#include "Core/Profiler/CpuProfiler.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Audio/AudioManager.h"
 #include "Renderer/DrawManager.h"
@@ -110,10 +111,9 @@ bool SceneManager::ChangeTo(std::string_view next) {
     item.name = std::string(next);
     item.scene = it->second();
 
-    // シーンにエンジンコンテキストを確実に先行バインド
+    // シーンにエンジンコンテキストを確実に先行バインドし、JSONロード完了まで初期化中フラグを維持
     isInitializing_ = true;
     item.scene->Initialize(engine_);
-    isInitializing_ = false;
 
     // データがあればロード
     bool hasData = SceneSerializer::Load(item.scene.get(), std::string(next));
@@ -124,6 +124,24 @@ bool SceneManager::ChangeTo(std::string_view next) {
         SceneSerializer::Save(item.scene.get(), std::string(next));
     }
 #endif
+    isInitializing_ = false;
+
+    // 準備完了バリア（Readiness Barrier）:
+    // 同期切替であっても、Start()/プリウォームの収束と保留中の非同期アセットロード完了を待機してから
+    // 初回描画ウォームアップへ進むことで、シーン開始直後のモデルポップインを構造的に防ぐ。
+    while (true) {
+        constexpr float kSyncPrimingStepBudgetMs = 1000.0f;
+        bool primingDone = item.scene->StepPriming(kSyncPrimingStepBudgetMs);
+        bool assetsDone = !engine_->IsAssetLoading();
+        if (primingDone && assetsDone) {
+            break;
+        }
+        if (!assetsDone) {
+            if (!engine_->WaitForAssetLoading()) {
+                break; // 安全タイムアウト時は無限ループを防いで抜ける
+            }
+        }
+    }
 
     item.scene->OnEnter();           // シーン開始
     item.scene->WarmUpRenderState(); // 初回描画ステートのウォームアップ
@@ -326,14 +344,25 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
             }
 
             transitionPhase_ = TransitionPhase::LoadingWait; // ロード待機フェーズへ
+            if (loadMetrics_.active) {
+                auto now = std::chrono::steady_clock::now();
+                loadMetrics_.waitStartTime = now;
+                loadMetrics_.asyncInitMs =
+                    std::chrono::duration<double, std::milli>(now - loadMetrics_.loadStartTime).count();
+                loadMetrics_.primingFrames = 0;
+                loadMetrics_.primingDoneRecorded = false;
+                loadMetrics_.assetDoneRecorded = false;
+            }
             // ※従来のメインスレッド一括 WarmUpRenderState() は廃止。
             // LoadingWait フェーズにて、描画ループを回しながらタイムスライス（StepPriming）で毎フレーム分散実行します。
         }
     } else if (transitionPhase_ == TransitionPhase::LoadingWait) {
-        // タイムスライス方式で毎フレーム最大 primingBudgetMs_
-        // 分、オブジェクトのStart()を消化（ローディング画面を一切止めない）
+        // タイムスライス初期化（StepPriming）:
+        // 一括 Start() による数秒フリーズ（25〜30FPS低下）を防ぐため、毎フレーム最大
+        // primingBudgetMs_（4.0ms予算）分だけ 初期化を分散消化し、ローディング画面の 60FPS 描画を維持する。
         bool isPrimingDone = true;
         if (!sceneStack_.empty()) {
+            IRUFEMI_PROFILE_CATEGORY("Load", "SceneManager::StepPriming");
             auto t0 = std::chrono::steady_clock::now();
             isPrimingDone = sceneStack_.back().scene->StepPriming(primingBudgetMs_);
             auto ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -347,6 +376,21 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
         bool isAssetLoading = engine_->IsAssetLoading();
         bool durationMet = (loadingTimer_ >= minLoadingDuration_);
 
+        if (loadMetrics_.active) {
+            auto now = std::chrono::steady_clock::now();
+            if (!loadMetrics_.primingDoneRecorded) {
+                ++loadMetrics_.primingFrames;
+                if (isPrimingDone) {
+                    loadMetrics_.primingDoneTime = now;
+                    loadMetrics_.primingDoneRecorded = true;
+                }
+            }
+            if (!loadMetrics_.assetDoneRecorded && !isAssetLoading) {
+                loadMetrics_.assetDoneTime = now;
+                loadMetrics_.assetDoneRecorded = true;
+            }
+        }
+
         // 全オブジェクトのStart()完了 かつ 全アセットのロード完了 かつ 最低表示保証時間を満たすのを待つ
         if (isPrimingDone && !isAssetLoading && durationMet) {
             transitionPhase_ = TransitionPhase::Opening;
@@ -359,9 +403,48 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
             // これを防ぐため、ゲームロジック（Update）は動かさずに、描画ステート・
             // GPUスキニング予約・初回フレームデータ提出（WarmUpRenderState）のみを安全に済ませる。
             // ---------------------------------------------------------
+            auto tWarmUp0 = std::chrono::steady_clock::now();
             if (!sceneStack_.empty()) {
+                IRUFEMI_PROFILE_CATEGORY("Load", "SceneManager::OnEnterAndWarmUp");
                 sceneStack_.back().scene->OnEnter(); // ロード完了直後にBGM再生等を開始
                 sceneStack_.back().scene->WarmUpRenderState();
+            }
+            const double warmUpMs =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tWarmUp0).count();
+
+            if (loadMetrics_.active) {
+                auto openingStart = std::chrono::steady_clock::now();
+                const double totalLoadMs =
+                    std::chrono::duration<double, std::milli>(openingStart - loadMetrics_.loadStartTime).count();
+                const auto primingDoneAt =
+                    loadMetrics_.primingDoneRecorded ? loadMetrics_.primingDoneTime : openingStart;
+                const auto assetDoneAt = loadMetrics_.assetDoneRecorded ? loadMetrics_.assetDoneTime : openingStart;
+                const double primingCompleteMs =
+                    std::chrono::duration<double, std::milli>(primingDoneAt - loadMetrics_.waitStartTime).count();
+                const double assetCompleteMs =
+                    std::chrono::duration<double, std::milli>(assetDoneAt - loadMetrics_.waitStartTime).count();
+                const auto realWorkDoneAt = (primingDoneAt > assetDoneAt) ? primingDoneAt : assetDoneAt;
+                const double artificialWaitMs =
+                    (std::max)(0.0, std::chrono::duration<double, std::milli>(tWarmUp0 - realWorkDoneAt).count());
+
+                Log::OutPutLog(
+                    std::cout,
+                    std::format("[SceneManager-Perf] Load breakdown for '{}': Total={:.2f}ms | AsyncInit={:.2f}ms | "
+                                "PrimingComplete={:.2f}ms ({} frames) | AssetComplete={:.2f}ms | "
+                                "ArtificialWait(minLoadingDuration)={:.2f}ms | WarmUp={:.2f}ms\n",
+                                loadMetrics_.sceneName, totalLoadMs, loadMetrics_.asyncInitMs, primingCompleteMs,
+                                loadMetrics_.primingFrames, assetCompleteMs, artificialWaitMs, warmUpMs));
+                loadMetrics_.active = false;
+            }
+
+            // --profile-load 有効時はロード完了（Opening突入）タイミングでセッションを終了・レポート出力
+            if (loadProfilingEnabled_) {
+                auto& profiler = CpuProfiler::GetInstance();
+                if (ownsLoadProfileSession_ ||
+                    (profiler.IsSessionActive() && profiler.GetCurrentSessionName() == "BootLoad")) {
+                    profiler.EndSession();
+                    ownsLoadProfileSession_ = false;
+                }
             }
 
             // ロードが完了した瞬間に、フェードインを開始する
@@ -525,6 +608,23 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
     }
 
     auto tMainStart = std::chrono::steady_clock::now();
+
+    // シーン遷移ロード計測セッションの開始（BenchmarkRunner 等で既にアクティブな場合は上書きしない）
+    if (loadProfilingEnabled_) {
+        auto& profiler = CpuProfiler::GetInstance();
+        if (!profiler.IsSessionActive()) {
+            profiler.BeginSession("SceneLoad_" + next);
+            ownsLoadProfileSession_ = true;
+        }
+    }
+
+    loadMetrics_ = LoadMetrics{};
+    loadMetrics_.sceneName = next;
+    loadMetrics_.loadStartTime = tMainStart;
+    loadMetrics_.active = true;
+
+    IRUFEMI_PROFILE_CATEGORY("Load", "SceneManager::StartAsyncInitialize:" + next);
+
     Factory factory = it->second;
     Key previousScene = GetCurrent();
     isAsyncInitializing_.store(true);
@@ -604,6 +704,7 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
                     msMainTearDown));
 
     initFuture_ = std::async(std::launch::async, [this, factory, next]() {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Scene::AsyncWorker:" + next);
         auto tWorker0 = std::chrono::steady_clock::now();
         Log::OutPutLog(std::cout, "[SceneManager-Perf] [WorkerThread] Start async loading for: " + next + "\n");
 
@@ -612,12 +713,19 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
 
         // 初期化（裏ロード: シーンにエンジンコンテキストを先行バインド）
         auto tInit0 = std::chrono::steady_clock::now();
-        newScene->Initialize(engine_);
+        {
+            IRUFEMI_PROFILE_CATEGORY("Load", "Scene::Initialize:" + next);
+            newScene->Initialize(engine_);
+        }
         auto msInit = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tInit0).count();
 
         // データがあればロード
         auto tLoad0 = std::chrono::steady_clock::now();
-        bool hasData = SceneSerializer::Load(newScene.get(), next);
+        bool hasData = false;
+        {
+            IRUFEMI_PROFILE_CATEGORY("Load", "SceneSerializer::Load:" + next);
+            hasData = SceneSerializer::Load(newScene.get(), next);
+        }
         auto msLoad = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tLoad0).count();
 
         // データがなくてエディタモードなら、初期状態を自動生成

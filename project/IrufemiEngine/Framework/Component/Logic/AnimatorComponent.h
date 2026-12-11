@@ -34,6 +34,10 @@ public:
      * @brief Update を実行する。
      */
     void Update() override;
+    /**
+     * @brief シーン開始前（WarmUpRenderState）に現在時刻の初期ポーズを評価し、SkinnedMeshRenderer へ反映する
+     */
+    void SyncRenderState() override;
 
     /**
      * @brief OnRegisterProperties を実行する。

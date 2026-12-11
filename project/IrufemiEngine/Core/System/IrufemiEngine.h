@@ -791,6 +791,15 @@ public: // ゲッター
      */
     bool IsAssetLoading() const;
 
+    /**
+     * @brief 保留中の全非同期アセットロード（モデル・テクスチャ・フォント・ボクセル）が完了するまで待機する
+     * @details 待機中もメインスレッドでのGPUリソース確定が必要なサブシステム（VoxelParticleManager 等）を
+     *          ポンプすることでデッドロックを防ぎます。同期シーン切替（ChangeTo 等）の完了バリアに使用します。
+     * @param[in] timeoutSeconds 安全タイムアウト時間（秒）。超過時は警告ログを出力して false を返す。
+     * @return 全アセットのロードがタイムアウト内に完了すれば true
+     */
+    bool WaitForAssetLoading(float timeoutSeconds = 30.0f);
+
     // --- エディタ・プレイスタイル関連の状態 ---
     /**
      * @brief IsPlayMode かどうかを判定する。

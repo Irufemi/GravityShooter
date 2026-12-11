@@ -35,6 +35,8 @@ VoxelParticleSystem::~VoxelParticleSystem() {
         initializeFuture_.wait();
     }
 
+    // GPU がまだ参照中の SRV スロット・バッファを即座に破棄しないよう、
+    // 現在フレームのフェンス完了後に安全解放（FreeAfterFence / ReleaseAfterFence）へ予約する。
     if (engine_) {
         if (auto* dxCommon = engine_->GetDirectXCommon()) {
             uint64_t fv = dxCommon->GetCurrentFrameFenceValue();
@@ -115,7 +117,8 @@ void VoxelParticleSystem::FinishInitialization() {
 
     CreateCubeMesh(voxelW, voxelH, voxelD);
 
-    // 動的MaxInstances計算 (最大32)
+    // VRAM 予算上限（100MB）から同時稼働エミッター上限（1〜32）を動的算出する。
+    // 高解像度モデル（ボクセル数が多い）は同時数を抑え、軽量モデル（ガレキ等）は最大32個まで並列許容する。
     uint64_t targetVRAM = 100 * 1024 * 1024;
     uint64_t bytesPerInstance = static_cast<uint64_t>(voxelCount_) * sizeof(VoxelParticle);
     maxInstances_ = static_cast<uint32_t>(targetVRAM / bytesPerInstance);
@@ -237,6 +240,9 @@ bool VoxelParticleSystem::IsInFrustum(uint32_t index) const {
 }
 
 void VoxelParticleSystem::DispatchCompute() {
+    // GPU Compute 3段階パイプライン（Initialize -> Emit -> Update）:
+    // 全ボクセル（voxelCount_ * maxInstances_）を 64スレッド/グループで並列計算し、
+    // 各ステージ間に UAVBarrier を挟んで粒子バッファ（gParticles）の読み書き整合性を保証する。
     if (status_.load() != LoadingStatus::Loaded || !voxelBuffer_ || !engine_) {
         return;
     }
@@ -261,27 +267,19 @@ void VoxelParticleSystem::DispatchCompute() {
         needsInitialize_ = false;
     }
 
-    // Emit
+    // Emit: アクティブなエミッターのボクセル初期位置・速度を粒子バッファへ放出
     commandList->SetPipelineState(emitPSO_.Get());
-    commandList->SetComputeRootDescriptorTable(0, voxelSrvHandleGPU_);                                       // t0
-    commandList->SetComputeRootDescriptorTable(3, particleUavHandleGPU_);                                    // u0
-    commandList->SetComputeRootConstantBufferView(4, voxelSystemCbBuffer_.GetGPUVirtualAddress(frameIndex)); // b0
-    commandList->SetComputeRootConstantBufferView(5, perFrameBuffer_.GetGPUVirtualAddress(frameIndex));      // b1
-    // t1: gEmitters (ComputeRootDescriptorTable 1 is used for textures, wait, we must set t1 properly)
-    // Engine's compute root signature might not map t1 properly if we don't have a slot.
-    // Wait! Compute root signature in DirectXCommon:
-    //   0: DescriptorTable(t0)
-    //   1: DescriptorTable(t1)  (in my GPUParticle architecture, this might be available!)
-    //   2: DescriptorTable(t2)
-    //   3: DescriptorTable(u0)
-    //   4: CBV(b0)
-    //   5: CBV(b1)
-    //   6: CBV(b2)
-    commandList->SetComputeRootDescriptorTable(1, emittersSrvHandleGPU_[frameIndex]); // t1
+    commandList->SetComputeRootDescriptorTable(0, voxelSrvHandleGPU_);    // t0: gVoxels
+    commandList->SetComputeRootDescriptorTable(3, particleUavHandleGPU_); // u0: gParticles
+    commandList->SetComputeRootConstantBufferView(
+        4, voxelSystemCbBuffer_.GetGPUVirtualAddress(frameIndex)); // b0: SystemCB
+    commandList->SetComputeRootConstantBufferView(5,
+                                                  perFrameBuffer_.GetGPUVirtualAddress(frameIndex)); // b1: PerFrameCB
+    commandList->SetComputeRootDescriptorTable(1, emittersSrvHandleGPU_[frameIndex]);                // t1: gEmitters
     commandList->Dispatch(dispatchGroups, 1, 1);
     DirectXUtils::UAVBarrier(commandList, particleBuffer_.Get());
 
-    // Update
+    // Update: 重力・拡散・寿命・ディゾルブ進行を GPU 上で並列更新
     commandList->SetPipelineState(updatePSO_.Get());
     commandList->SetComputeRootDescriptorTable(3, particleUavHandleGPU_);                                    // u0
     commandList->SetComputeRootConstantBufferView(4, voxelSystemCbBuffer_.GetGPUVirtualAddress(frameIndex)); // b0

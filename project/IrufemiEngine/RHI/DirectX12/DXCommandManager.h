@@ -11,6 +11,7 @@ namespace Irufemi {
 
 // 前方宣言
 class DirectXCommon;
+class GpuProfiler;
 
 /**
  * @class DXCommandManager
@@ -50,8 +51,18 @@ public:
     /**
      * @brief 任意のコマンドリストを同期的にアップロードキューで実行し待機します
      * @param[in] commands コマンドを記録する関数（ラムダ等）
+     * @param[in] profileLabel プロファイリング用ラベル（任意）
      */
-    void ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands);
+    void ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands,
+                               const char* profileLabel = "UploadCommands");
+
+    /**
+     * @brief アップロード計測用の GpuProfiler を設定する（非所有ポインタ）
+     * @param[in] profiler GpuProfiler ポインタ（解放時は nullptr を設定）
+     */
+    void SetGpuProfiler(GpuProfiler* profiler) {
+        gpuProfiler_ = profiler;
+    }
 
 public: // ゲッター・セッター
     /** @brief メインのコマンドキューを取得する */
@@ -133,6 +144,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> uploadCommandList_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Fence> uploadFence_ = nullptr;
     uint64_t uploadFenceValue_ = 0;
+    GpuProfiler* gpuProfiler_ = nullptr;
 };
 
 } // namespace Irufemi

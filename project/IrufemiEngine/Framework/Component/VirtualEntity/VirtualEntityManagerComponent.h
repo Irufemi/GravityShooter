@@ -2,6 +2,7 @@
 #include "Framework/Component/Component.h"
 #include <cstdint>
 #include "Core/Utility/ObjectPool.h"
+#include "Renderer/PostProcess/PostProcessManager.h"
 #include "Core/Math/Vector3.h"
 #include <memory>
 #include <vector>
@@ -50,6 +51,10 @@ public:
      * @brief Update を実行する。
      */
     void Update() override;
+    /**
+     * @brief シーン開始前（WarmUpRenderState）に初回フレーム分のバッチインスタンスを事前提出する
+     */
+    void SyncRenderState() override;
     /**
      * @brief コンポーネント破棄時の処理。プール内の全GameObjectを安全にDestroyする。
      */
@@ -121,15 +126,43 @@ public:
     }
 
     /**
-     * @brief 仮想インスタンス群のデフォルト描画属性を設定する
-     * @param effectType エフェクト種別（シェーダー側で解釈）
-     * @param effectParam エフェクトパラメータ
-     * @param enableMask G-Buffer マスクを有効化するか
+     * @brief 仮想インスタンス群のデフォルト描画属性を型安全に設定する（推奨）
+     * @param[in] mode 適用するポストプロセスモード（通常描画時は PostProcessMode::None）
+     * @param[in] effectParam エフェクトパラメータ
+     * @param[in] enableMask G-Buffer マスクを有効化するか
+     */
+    void SetDefaultEffectAttributes(PostProcessMode mode, float effectParam, bool enableMask) {
+        defaultEffectType_ = static_cast<float>(mode);
+        defaultEffectParam_ = effectParam;
+        defaultEnableMask_ = enableMask;
+    }
+
+    /**
+     * @brief 仮想インスタンス群のデフォルト描画属性を設定する（後方互換用）
+     * @param[in] effectType PostProcessMode に対応する数値
+     * @param[in] effectParam エフェクトパラメータ
+     * @param[in] enableMask G-Buffer マスクを有効化するか
      */
     void SetDefaultEffectAttributes(float effectType, float effectParam, bool enableMask) {
         defaultEffectType_ = effectType;
         defaultEffectParam_ = effectParam;
         defaultEnableMask_ = enableMask;
+    }
+
+    /**
+     * @brief 未昇格（仮想）インスタンスの彩度乗数を設定する（負値でマテリアル既定値を使用）
+     * @param[in] saturation 0.0: グレースケール, 1.0: 元色そのまま, >1.0: 彩度強調
+     */
+    void SetVirtualSaturation(float saturation) {
+        virtualSaturation_ = saturation;
+    }
+
+    /**
+     * @brief 昇格済み（実体）インスタンスの彩度乗数を設定する（負値でマテリアル既定値を使用）
+     * @param[in] saturation 0.0: グレースケール, 1.0: 元色そのまま, >1.0: 彩度強調
+     */
+    void SetPromotedSaturation(float saturation) {
+        promotedSaturation_ = saturation;
     }
 
     /**
@@ -208,6 +241,11 @@ private:
      */
     void CleanUpPool();
 
+    /**
+     * @brief 現在の仮想・実体インスタンス群をバッチレンダラーへリセット＆提出する（Reset-then-Push）
+     */
+    void SubmitInstancesToBatch();
+
     // --- 内部データ構造 ---
     static std::vector<VirtualEntityManagerComponent*> instances_;
     std::vector<VirtualInstance> dense_;
@@ -225,6 +263,8 @@ private:
     float defaultEffectType_ = 0.0f;
     float defaultEffectParam_ = 0.0f;
     bool defaultEnableMask_ = false;
+    float virtualSaturation_ = -1.0f;  ///< 未昇格インスタンスの彩度乗数（<0でマテリアル既定値）
+    float promotedSaturation_ = -1.0f; ///< 昇格済みインスタンスの彩度乗数（<0でマテリアル既定値）
 };
 
 } // namespace Irufemi

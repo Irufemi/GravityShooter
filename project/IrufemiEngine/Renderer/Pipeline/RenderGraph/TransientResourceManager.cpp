@@ -11,6 +11,8 @@
 namespace Irufemi {
 
 void TransientResourceManager::Initialize(DirectXCommon* dxCommon, uint64_t heapSizeInBytes) {
+    // プレイ中の CreateCommittedResource によるヒッチと VRAM 断片化を排除するため、
+    // 起動時に一時レンダーターゲット専用の DEFAULT ヒープを一括確保する。
     dxCommon_ = dxCommon;
     heapSize_ = heapSizeInBytes;
 
@@ -55,6 +57,9 @@ ID3D12Resource* TransientResourceManager::AcquirePlacedResource(const D3D12_RESO
                                                                 D3D12_RESOURCE_STATES initialState,
                                                                 const D3D12_CLEAR_VALUE* clearValue,
                                                                 D3D12_RESOURCE_STATES* outCurrentState) {
+    // 指定オフセット・仕様に一致する既存 PlacedResource をキャッシュから再利用し、無ければ新規配置する。
+    // 再利用時は前フレーム終了時の実ステート（Last Known State）を outCurrentState へ返すことで、
+    // 初期ステートを COMMON と誤仮定する DirectX 12 DebugLayer エラーを防止している。
     if (!heap_) {
         return nullptr;
     }
@@ -113,6 +118,7 @@ ID3D12Resource* TransientResourceManager::AcquirePlacedResource(const D3D12_RESO
 }
 
 void TransientResourceManager::UpdateResourceState(ID3D12Resource* resource, D3D12_RESOURCE_STATES state) {
+    // フレーム終了時の最終ステート（Last Known State）をキャッシュへ同期し、次フレーム再利用時の不整合を防ぐ
     if (!resource) {
         return;
     }

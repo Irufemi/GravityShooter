@@ -25,5 +25,6 @@ struct Material {
     float32_t customEffectParam; //!< カスタムエフェクトのパラメータ
     
     int32_t enableEffectMask;    //!< 1: エフェクト等のマスクバッファにシルエットを出力する
-    int32_t padding[3];          //!< 16バイトアライメント用
+    float32_t saturation;        //!< 彩度乗数 (0.0: グレースケール, 1.0: 元色そのまま, >1.0: 彩度強調)
+    int32_t padding[2];          //!< 16バイトアライメント用
 };

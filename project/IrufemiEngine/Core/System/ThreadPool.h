@@ -59,9 +59,6 @@ public:
      * @brief キューで待機中のタスク数を取得
      */
     size_t GetQueuedTaskCount() const {
-        /**
-         * @brief lock を実行する。
-         */
         std::lock_guard<std::mutex> lock(queueMutex_);
         return tasks_.size();
     }
@@ -99,14 +96,13 @@ private:
 };
 
 inline ThreadPool::ThreadPool(size_t numThreads) : stop_(false) {
+    // 並列 Update / 非同期 Raycast / 非同期ボクセル化を支える常駐ワーカースレッド群を起動。
+    // タスク未到着時は condition_variable でスリープし、CPU ビジーウェイトを発生させない。
     for (size_t i = 0; i < numThreads; ++i) {
         workers_.emplace_back([this] {
             while (true) {
                 std::function<void()> task;
                 {
-                    /**
-                     * @brief lock を実行する。
-                     */
                     std::unique_lock<std::mutex> lock(this->queueMutex_);
                     this->condition_.wait(lock, [this] { return this->stop_ || !this->tasks_.empty(); });
                     if (this->stop_ && this->tasks_.empty()) {
@@ -129,6 +125,7 @@ template <class F, class... Args>
 auto ThreadPool::Enqueue(F&& f, Args&&... args) -> std::future<typename std::invoke_result_t<F, Args...>> {
     using return_type = typename std::invoke_result_t<F, Args...>;
 
+    // 任意の戻り値型・引数を packaged_task に包み、呼び出し元へ std::future で非同期結果を受け渡す
     auto task = std::make_shared<std::packaged_task<return_type()>>(
         [func = std::forward<F>(f), argsTuple = std::make_tuple(std::forward<Args>(args)...)]() mutable -> return_type {
             return std::apply(std::move(func), std::move(argsTuple));
@@ -136,9 +133,6 @@ auto ThreadPool::Enqueue(F&& f, Args&&... args) -> std::future<typename std::inv
 
     std::future<return_type> res = task->get_future();
     {
-        /**
-         * @brief lock を実行する。
-         */
         std::unique_lock<std::mutex> lock(queueMutex_);
         if (stop_) {
             throw std::runtime_error("Enqueue on stopped ThreadPool");
@@ -164,9 +158,6 @@ auto ThreadPool::Enqueue(std::shared_ptr<TaskGroup> group, F&& f, Args&&... args
 
     std::future<return_type> res = task->get_future();
     {
-        /**
-         * @brief lock を実行する。
-         */
         std::unique_lock<std::mutex> lock(queueMutex_);
         if (stop_) {
             if (group) {
@@ -195,9 +186,6 @@ auto ThreadPool::Enqueue(std::shared_ptr<TaskGroup> group, F&& f, Args&&... args
 
 inline ThreadPool::~ThreadPool() {
     {
-        /**
-         * @brief lock を実行する。
-         */
         std::unique_lock<std::mutex> lock(queueMutex_);
         stop_ = true;
         // アプリケーション終了時など、未実行のタスクを破棄して速やかにスレッドを終了させる

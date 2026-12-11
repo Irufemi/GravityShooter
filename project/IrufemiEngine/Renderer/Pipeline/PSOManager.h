@@ -70,6 +70,8 @@ public:
         bool disableDepthTest = false;                // バックバッファ書き込みなど、深度テストを無効化する用
         bool noDSV = false; // バックバッファなど、DSVを一切バインドしないパス用 (DSVFormat = UNKNOWN を強制する)
         bool useNullInputLayout = false; // CopyImageなど、頂点バッファを入力としないパス用
+        bool maskWriteOnly = false;      ///< MRT用: IndependentBlendEnable で SV_TARGET1 (Mask)
+                                         ///< のみ書き込み、Color/Normal/Material/Velocity を保護
     };
 
     /**

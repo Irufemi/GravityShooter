@@ -143,6 +143,26 @@ void NebulaSeaFloorComponent::CreateMeshGrid() {
     }
 }
 
+void NebulaSeaFloorComponent::SyncRenderState() {
+    SyncCameraSnap();
+}
+
+void NebulaSeaFloorComponent::SyncCameraSnap() {
+    // カメラ位置の取得（セル単位スナップによるジッター防止）
+    if (auto scene = GetScene()) {
+        if (auto camObj = scene->FindGameObject("MainCamera")) {
+            if (auto t = camObj->GetTransform()) {
+                lastCameraPos_ = t->GetWorldPosition();
+            }
+        }
+    }
+
+    // カメラのXZ位置をセルサイズ単位でスナップさせてオフセット
+    float snapX = std::floor(lastCameraPos_.x / kCellSize) * kCellSize;
+    float snapZ = std::floor(lastCameraPos_.z / kCellSize) * kCellSize;
+    params_.cameraSnapXZ = {snapX, snapZ, 0.0f, 0.0f};
+}
+
 void NebulaSeaFloorComponent::Update() {
     auto engine = GetEngine();
     if (!engine) {
@@ -155,19 +175,7 @@ void NebulaSeaFloorComponent::Update() {
     }
     totalTime_ += dt;
 
-    // カメラ位置の取得（セル単位スナップによるジッター防止）
-    if (auto scene = GetScene()) {
-        if (auto camObj = scene->FindGameObject("MainCamera")) {
-            if (auto t = camObj->GetTransform()) {
-                lastCameraPos_ = t->GetPosition();
-            }
-        }
-    }
-
-    // カメラのXZ位置をセルサイズ単位でスナップさせてオフセット
-    float snapX = std::floor(lastCameraPos_.x / kCellSize) * kCellSize;
-    float snapZ = std::floor(lastCameraPos_.z / kCellSize) * kCellSize;
-    params_.cameraSnapXZ = {snapX, snapZ, 0.0f, 0.0f};
+    SyncCameraSnap();
 
     // 時間更新（GPU定数バッファへの書き込みは描画パス内の現フレームスロットへ安全反映）
     params_.time = totalTime_;

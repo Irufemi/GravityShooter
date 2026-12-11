@@ -35,6 +35,11 @@ public:
     void Update() override;
 
     /**
+     * @brief シーン開始前（WarmUpRenderState）に対象ボーンの初期ポーズ位置へ即座にスナップする
+     */
+    void SyncRenderState() override;
+
+    /**
      * @brief インスペクタ用プロパティの登録
      * @details エディタから targetName_ や targetBoneName_ を編集できるように登録します。
      */

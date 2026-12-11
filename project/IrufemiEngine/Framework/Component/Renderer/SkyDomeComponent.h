@@ -5,6 +5,7 @@
 #include "Core/Math/Vector2.h"
 #include "Renderer/Data/Material.h"
 #include "RHI/DirectX12/DeferredResource.h"
+#include "Core/System/ResourceHandle.h"
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <string>
@@ -35,6 +36,11 @@ public:
      * @brief 毎フレームの更新処理（マテリアル定数バッファの同期）を行います
      */
     void Update() override;
+
+    /**
+     * @brief シーン開始前（WarmUpRenderState）に非同期ロード完了後のテクスチャSRVとマテリアルを同期する
+     */
+    void SyncRenderState() override;
 
     /**
      * @brief 描画コマンドの送信（DrawManager::SubmitSkydome）を行います
@@ -114,6 +120,7 @@ private:
     Irufemi::Vector2 uvOffset_ = {0.0f, 0.0f};                      ///< UVオフセット
     Irufemi::Vector2 uvTiling_ = {1.0f, 1.0f};                      ///< UVタイリング
 
+    ResourceHandle textureHandle_{};                  ///< テクスチャハンドル（非同期ロード後のSRV再解決用）
     uint32_t textureIndex_ = 0;                       ///< [Bindless] テクスチャインデックス
     DeferredResource materialResource_ = nullptr;     ///< マテリアル定数バッファ
     Irufemi::Material* mappedMaterialData_ = nullptr; ///< マップポインタ

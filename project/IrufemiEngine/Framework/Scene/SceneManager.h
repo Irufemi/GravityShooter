@@ -158,6 +158,15 @@ public:
         return transitionPhase_ != TransitionPhase::None;
     }
 
+    /**
+     * @brief 新シーンのフェードイン演出（Opening）中かどうかを取得
+     * @details Opening 中はシーンの Draw() は実行されるが Update() は凍結（スキップ）されるため、
+     *          バッチ描画コンポーネント等が初回フレームのインスタンスを維持する判定に使用します。
+     */
+    bool IsOpening() const {
+        return transitionPhase_ == TransitionPhase::Opening;
+    }
+
     /** @brief チラつき防止（アンチフリッカー）機能付きで、ローディング画面を描画すべきかを取得 */
     bool ShouldDrawLoadingScreen() const;
 
@@ -184,6 +193,16 @@ public:
     /** @brief ローディング画面の最低表示保証時間（秒）を取得 */
     float GetMinLoadingDuration() const {
         return minLoadingDuration_;
+    }
+
+    /** @brief シーンロード時の CpuProfiler/GpuProfiler 自動セッション記録を有効/無効化する */
+    void SetLoadProfilingEnabled(bool enabled) {
+        loadProfilingEnabled_ = enabled;
+    }
+
+    /** @brief シーンロード時の自動セッション記録が有効かを取得する */
+    bool IsLoadProfilingEnabled() const {
+        return loadProfilingEnabled_;
     }
     ///@}
 
@@ -215,7 +234,7 @@ private:
     float loadingTimer_ = 0.0f; ///< ロード状態の継続時間を計測するタイマー
 
     // --- ローディング画面の最低表示保証とフェード演出 ---
-    float minLoadingDuration_ = 1.5f;    ///< ローディング画面の最低表示保証時間（秒）
+    float minLoadingDuration_ = 0.5f;    ///< ローディング画面の最低表示保証時間（秒）
     float loadingFadeInDuration_ = 0.3f; ///< フェードイン時間（秒）
     float loadingFadeDuration_ = 0.5f;   ///< 終了時のフェードアウト時間（秒）
     float loadingFadeAlpha_ = 0.0f;      ///< 現在のローディング画面アルファ値（0.0f〜1.0f）
@@ -223,6 +242,23 @@ private:
 
     // --- タイムスライス初期化 (Scene Priming) ---
     float primingBudgetMs_ = 4.0f; ///< 1フレームあたりの最大処理バジェット（ミリ秒）
+
+    // --- ロード時間内訳計測 ---
+    struct LoadMetrics {
+        std::string sceneName;
+        std::chrono::steady_clock::time_point loadStartTime{};
+        std::chrono::steady_clock::time_point waitStartTime{};
+        std::chrono::steady_clock::time_point primingDoneTime{};
+        std::chrono::steady_clock::time_point assetDoneTime{};
+        double asyncInitMs = 0.0;
+        uint32_t primingFrames = 0;
+        bool primingDoneRecorded = false;
+        bool assetDoneRecorded = false;
+        bool active = false;
+    };
+    LoadMetrics loadMetrics_{};
+    bool loadProfilingEnabled_ = false;
+    bool ownsLoadProfileSession_ = false;
 
     // --- 非同期読み込み用 ---
     std::future<void> initFuture_;

@@ -53,13 +53,15 @@ public:
     explicit ObjectPool(size_t capacity, std::function<std::shared_ptr<T>()> factory = nullptr,
                         size_t initialPrewarm = 0)
         : factory_(std::move(factory)) {
+        // 全スロットを「次の空きスロット番号（nextFree）」で数珠つなぎ（Intrusive Free List）にする。
+        // 別コンテナを増やさずに、空き探索ループなしで Acquire/Release を常に O(1) で完結させる設計。
         slots_.resize(capacity);
         for (size_t i = 0; i < capacity; ++i) {
             slots_[i].nextFree = static_cast<uint32_t>(i + 1);
             slots_[i].generation = 1;
             slots_[i].active = false;
 
-            // 初期プリウォーム数のみ先行生成（指定がなければ0で完全遅延生成）
+            // 初期プリウォーム数のみ先行生成（デフォルト0で全枠の初回一括生成によるロードフリーズを防止）
             if (i < initialPrewarm) {
                 if (factory_) {
                     slots_[i].data = factory_();
@@ -70,7 +72,7 @@ public:
                 slots_[i].data = nullptr;
             }
         }
-        // 最後の要素の nextFree は無効値
+        // 末尾スロットの nextFree に終端マークを設定し、フリーリスト先頭を 0 番にする
         if (capacity > 0) {
             slots_[capacity - 1].nextFree = kInvalidIndex;
         }
@@ -109,13 +111,14 @@ public:
      */
     Handle Acquire() {
         if (headFree_ == kInvalidIndex) {
-            return Handle(); // 空きなし
+            return Handle(); // プール満杯（空きなし）
         }
 
+        // フリーリストの先頭（headFree_）を即座に取り出し、先頭ポインタを次の空き番号へ進める（探索ゼロ・O(1)）
         uint32_t index = headFree_;
         headFree_ = slots_[index].nextFree;
 
-        // 遅延生成：スロットが未生成の場合は初回利用時に実体化
+        // オンデマンド遅延生成: 未生成スロットの初回利用時のみ実体を構築（2回目以降はそのまま再利用）
         if (!slots_[index].data) {
             if (factory_) {
                 slots_[index].data = factory_();
@@ -127,6 +130,7 @@ public:
         slots_[index].active = true;
         --freeCount_;
 
+        // スロット番号と現在の世代を詰めた Handle を発行（古い参照との区別に使用）
         Handle h;
         h.index = index;
         h.generation = slots_[index].generation;
@@ -143,14 +147,15 @@ public:
      */
     void Release(Handle handle) {
         if (!IsValidHandle(handle)) {
-            return;
+            return; // 二重返却や古い世代のハンドルを安全に無視
         }
 
         uint32_t index = handle.index;
         slots_[index].active = false;
-        slots_[index].generation++; // 次の利用者のために世代を進める
+        // 世代を進めることで、返却前の古い Handle を使った再利用先オブジェクトへの誤操作を構造的に防止
+        slots_[index].generation++;
 
-        // フリーリストの先頭に追加
+        // 返却スロットをフリーリストの先頭へ繋ぎ直す（O(1)）
         slots_[index].nextFree = headFree_;
         headFree_ = index;
         ++freeCount_;
@@ -206,13 +211,13 @@ private:
      */
     bool IsValidHandle(Handle handle) const {
         if (handle.index >= slots_.size()) {
-            return false;
+            return false; // 範囲外インデックス
         }
         if (!slots_[handle.index].active) {
-            return false;
+            return false; // 既に返却済み（非アクティブ）
         }
         if (slots_[handle.index].generation != handle.generation) {
-            return false; // 世代アンマッチ（古いハンドル）
+            return false; // 世代アンマッチ（再利用前の古いハンドルによる不正アクセスを遮断）
         }
         return true;
     }

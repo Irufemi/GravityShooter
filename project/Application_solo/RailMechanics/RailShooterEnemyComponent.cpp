@@ -75,6 +75,9 @@ void RailShooterEnemyComponent::OnRegisterProperties() {
 }
 
 void RailShooterEnemyComponent::Initialize() {
+    // 雑魚敵の初期化:
+    // 行動フェーズ（接近/交戦/突撃/離脱）は State パターン、攻撃パターン（通常/予測スナイパー/ダイブ）は
+    // Strategy パターンへ委譲し、敵バリエーションの追加を疎結合に行える構成としている。
     if (!gameObject_) {
         return;
     }
@@ -157,6 +160,9 @@ Irufemi::GameObject* RailShooterEnemyComponent::GetPlayerObject() {
 }
 
 void RailShooterEnemyComponent::Update() {
+    // レールスプライン基準の敵位置・姿勢更新:
+    // プレイヤーの現在レール進行距離（playerDist）に対する相対距離オフセット（currentDistanceOffset_）と
+    // Frenet-Serret 局所基底（Right/Up）からワールド座標を算出し、カーブ区間でも自然な編隊飛行を維持する。
     if (!gameObject_ || !isActive_) {
         return;
     }
@@ -376,6 +382,7 @@ void RailShooterEnemyComponent::ReleaseAllShields() {
 }
 
 void RailShooterEnemyComponent::RemoveShield(std::shared_ptr<Irufemi::GameObject> shield) {
+    // IShieldHolder 実装: ボスと同一インターフェースでプレイヤーからのシールド強奪・破壊に対応する
     if (!shield) {
         return;
     }

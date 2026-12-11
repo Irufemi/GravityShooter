@@ -1,3 +1,4 @@
+#include "Core/Profiler/CpuProfiler.h"
 #include "Core/Utility/ErrorUtility.h"
 #include <cstdint>
 #include "Renderer/Pipeline/PSOManager.h"
@@ -254,7 +255,20 @@ ID3D12PipelineState* PSOManager::GetPSO(const std::string& name, Irufemi::BlendM
         desc.GS = {psoDesc.shaders.gsBlob->GetBufferPointer(), psoDesc.shaders.gsBlob->GetBufferSize()};
     }
 
-    desc.BlendState = MakeBlend(blend);
+    if (psoDesc.maskWriteOnly) {
+        D3D12_BLEND_DESC maskBlend{};
+        maskBlend.AlphaToCoverageEnable = FALSE;
+        maskBlend.IndependentBlendEnable = TRUE;
+        for (int32_t i = 0; i < 8; ++i) {
+            maskBlend.RenderTarget[i].BlendEnable = FALSE;
+            maskBlend.RenderTarget[i].RenderTargetWriteMask = 0;
+        }
+        // SV_TARGET1 (gMaskTexture) のみ書き込み許可（Color/Normal/Material/Velocity を一切汚染しない）
+        maskBlend.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+        desc.BlendState = maskBlend;
+    } else {
+        desc.BlendState = MakeBlend(blend);
+    }
 
     D3D12_RASTERIZER_DESC rast{};
     rast.FillMode =
@@ -728,6 +742,7 @@ bool PSOManager::LoadAndPreWarmManifest(ThreadPool* threadPool, const std::strin
 }
 
 void PSOManager::PreWarmCommonPSOs(ThreadPool* threadPool) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "PSOManager::PreWarmCommonPSOs");
     // 1. データ駆動: マニフェスト（pso_manifest.json）から全PSOを一括プリウォーム
     if (LoadAndPreWarmManifest(threadPool)) {
         GetCopyImage();

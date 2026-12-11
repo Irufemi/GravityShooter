@@ -68,7 +68,7 @@ constexpr float kDirectHitShatterPitch = 1.0f;
 constexpr float kDirectHitStopDuration = 0.04f;
 
 // ステート別オーラ・アウトライン視覚プリセット
-constexpr int32_t kGlowingOutlineEffectType = 31;
+constexpr int32_t kGlowingOutlineEffectType = static_cast<int32_t>(Irufemi::PostProcessMode::BandeDessineeOutline);
 constexpr size_t kDebrisStateCount = 5;
 const Irufemi::Vector4 kPlayerOutlineColor = {0.20f, 1.45f, 1.75f, 1.0f};
 constexpr float kPlayerOutlineParam = 2.2f;
@@ -147,6 +147,8 @@ const Irufemi::Vector4 kExplosionEndColor = {0.2f, 0.2f, 0.2f, 1.0f};
 const Irufemi::Vector3Int kExplosionVoxelResolution = {2, 2, 2};
 } // namespace
 
+// 共通パラメータ（速度・ダメージ・オーラ色・軌道係数等）は個体ごとに重複保持せず、
+// DebrisManagerComponent 側の一元設定を参照する（メモリ節約＆ImGuiからの一括調整対応）。
 float DebrisComponent::GetPullSpeed() const {
     return manager_ ? manager_->GetDebrisPullSpeed() : kDefaultPullSpeed;
 }
@@ -241,10 +243,12 @@ void DebrisComponent::Initialize() {
 }
 
 void DebrisComponent::OnEnable() {
+    // プールから貸し出されて有効化された際の初期設定（状態リセット＋ロックオン条件の登録）
     state_ = DebrisState::Idle;
     targetObject_.reset();
     idleTimeY_ = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase); // ランダムな位相で開始
 
+    // BossOrbiting（ボスシールド）状態のときのみ自機ロックオン対象になるよう述語を登録
     if (gameObject_) {
         if (auto targetable = gameObject_->GetComponent<TargetableComponent>()) {
             targetable->SetTargetType(TargetType::BossShield);
@@ -258,18 +262,22 @@ void DebrisComponent::OnEnable() {
 }
 
 void DebrisComponent::OnDisable() {
+    // 非アクティブ化（プール返却など）時に Manager の状態別更新リストから確実に除外する
     if (manager_) {
         manager_->UnregisterDebris(this, state_);
     }
 }
 
 void DebrisComponent::OnDestroy() {
+    // 破棄時にダングリングポインタが残らないよう Manager の状態別リストから除外する
     if (manager_) {
         manager_->UnregisterDebris(this, state_);
     }
 }
 
 void DebrisComponent::DestroyAsShield() {
+    // ボスシールドとして破壊された際の解除処理:
+    // ボス側のシールド配列から自身を外したうえで、プール返却＋仮想データ削除を遅延キューへ積む。
     if (state_ != DebrisState::BossOrbiting) {
         return;
     }
@@ -295,6 +303,9 @@ void DebrisComponent::DestroyAsShield() {
 }
 
 void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
+    // 投擲中（Thrown）の衝突判定のみ処理する。
+    // 自機・発射元を除外し、ConsumeHitAuthority() で同一フレーム内の多重ヒットを防ぎながら
+    // シールド破壊／敵・ボスダメージ／地形衝突を振り分けて破砕・プール返却を行う。
     if (state_ != DebrisState::Thrown) {
         return;
     }
@@ -407,6 +418,8 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
 }
 
 void DebrisComponent::UpdateAuraVisuals() {
+    // 現在の DebrisState に応じて、本体の発光アウトライン（EffectMask）と
+    // 子オブジェクト DebrisAura（エネルギー被膜球）の色・透明度・スケールをデータテーブルから一括適用する。
     if (!gameObject_) {
         return;
     }
@@ -517,6 +530,9 @@ void DebrisComponent::UpdateAuraVisuals() {
 }
 
 void DebrisComponent::ResetForPool() {
+    // プール返却・再利用時の完全初期化処理:
+    // 状態別リストからの登録解除、スケール復元、各種タイマー・参照のリセット、
+    // 投擲トレイル破棄、コリジョンマスク無効化（mask = 0）を一括で行う。
     if (manager_) {
         manager_->UnregisterDebris(this, state_);
     }
@@ -570,6 +586,11 @@ void DebrisComponent::ResetForPool() {
 }
 
 void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
+    // ガレキの5状態FSM（Idle / Pulled / Orbiting / BossOrbiting / Thrown）の状態遷移中枢:
+    // 1. Manager の状態別更新リストを旧状態 -> 新状態へ移籍
+    // 2. オーラ・アウトライン演出を新状態へ切替
+    // 3. コンポーネント付け外しを行わず、コリジョンレイヤー＆マスク切替のみで当たり判定を制御
+    // 4. 状態固有パラメータの初期化および投擲トレイルの着脱
     if (state_ == newState && !forceVisualUpdate) {
         return;
     }
@@ -603,6 +624,8 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
                 bool resetAuthority;
             };
 
+            // 状態連動コリジョン設定テーブル:
+            // Idle/Pulled は mask=0 で衝突無効、Thrown 時のみ敵・地形・ボスシールドへ当たり判定を有効化する。
             const std::unordered_map<DebrisState, StateCollisionConfig> kStateConfigs = {
                 {DebrisState::Idle, {neutralLayer, 0, false}},
                 {DebrisState::Pulled, {neutralLayer, 0, false}},
@@ -930,6 +953,7 @@ void DebrisComponent::UpdatePlayerOrbit(const Irufemi::TransformComponent* targe
 
 void DebrisComponent::UpdateBossShieldOrbit(const Irufemi::Vector3& targetPos, float currentRadiusBase,
                                             float shieldRotationSpeed, float deltaTime) {
+    // ボス周囲を3軸ランダム回転行列で球殻状に周回させるシールド軌道更新（各個体で角速度・半径オフセットが異なる）
     auto transform = GetTransform();
     if (!transform) {
         return;
@@ -957,6 +981,7 @@ void DebrisComponent::UpdateBossShieldOrbit(const Irufemi::Vector3& targetPos, f
 
 bool DebrisComponent::UpdateThrownMovement(float throwSpeed, float maxDistSq, float deltaTime,
                                            Irufemi::Vector3& outPos) {
+    // 投擲中の直進移動とスケール膨張演出を更新し、発射地点からの飛距離が上限を超えたら true（破砕・回収）を返す
     auto transform = GetTransform();
     if (!transform) {
         return false;
@@ -1000,6 +1025,7 @@ void DebrisComponent::SetBossOrbitParams(float angleX, float angleY, float angle
 }
 
 void DebrisComponent::PlayBreakEffect(const Irufemi::Vector3& hitPos) {
+    // 衝突位置へヒットエフェクトおよび現在のオーラ色を反映したボクセル破砕パーティクルを再生する
     EffectManagerComponent* effectManager = nullptr;
     if (auto go = effectManagerObj_.lock()) {
         effectManager = go->GetComponent<EffectManagerComponent>();

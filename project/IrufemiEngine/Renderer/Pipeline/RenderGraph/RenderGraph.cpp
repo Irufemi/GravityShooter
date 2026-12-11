@@ -18,6 +18,8 @@ void RenderGraph::AddPass(std::unique_ptr<IRenderPass> pass) {
 }
 
 void RenderGraph::InitializeTransientResourceManager(DirectXCommon* dxCommon) {
+    // 一時レンダーターゲットをフレームごとに CreateCommittedResource するとヒッチと VRAM 断片化が起きるため、
+    // 起動時に 512MB の専用 DEFAULT ヒープを一括確保し、PlacedResource のエイリアシング配置で使い回す。
     transientResourceManager_ = std::make_unique<TransientResourceManager>();
     transientResourceManager_->Initialize(dxCommon, 512 * 1024 * 1024); // 512MBへ拡大してOOMを防止
 }
@@ -85,13 +87,16 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
     }
 #endif
 
-    // 1. Compile Phase (全パスの Setup を実行し、リソース要求を収集)
+    // 1. Compile Phase (全パスの Setup を実行し、入出力リソース要求を宣言的に収集)
+    //    パスの実行順は登録順の線形実行とし、毎フレームの DAG トポロジカルソート負荷を抑えている。
     for (size_t i = 0; i < passes_.size(); ++i) {
         builder_.SetCurrentPassIndex(i);
         passes_[i]->Setup(builder_, rc);
     }
 
-    // 2. Resource Allocation Phase (Transient Resource の寿命計算とエイリアシング)
+    // 2. Resource Allocation Phase (Transient Resource の寿命計算とメモリエイリアシング)
+    //    各一時リソースが「最初の使用パス〜最後の使用パス」までしか生存しないことを利用し、
+    //    寿命が重ならないリソース同士を同一ヒープオフセットへ重ねて配置することで VRAM ピークを削減する。
     struct TransientResourceLifetime {
         size_t firstPass = static_cast<size_t>(-1);
         size_t lastPass = 0;
@@ -127,10 +132,12 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
         transientRenderTextures_.push_back(std::make_unique<RenderTexture>());
     }
 
-    // エイリアシングによるヒープオフセットの決定 (貪欲法)
+    // エイリアシングによるヒープオフセットの決定 (貪欲法):
+    // 先行配置済みリソースと「生存期間（overlapTime）」かつ「メモリ範囲」の両方が重なる場合のみ、
+    // その直後のアライメント境界へずらして配置する。寿命が重ならなければ同じオフセットを再利用する。
     for (size_t i = 0; i < lifetimes.size(); ++i) {
         if (lifetimes[i].firstPass == static_cast<size_t>(-1)) {
-            continue;
+            continue; // どのパスからも参照されない未使用リソースは物理確保をスキップ（動的リソース縮退）
         }
 
         uint64_t requiredSize = lifetimes[i].size;
@@ -154,7 +161,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                     uint64_t startJ = lifetimes[j].offset;
                     uint64_t endJ = startJ + lifetimes[j].size;
 
-                    // メモリ領域も重なるなら、J の後ろに配置を試みる
+                    // メモリ領域も重なるなら、J の後ろの alignment 境界（ビットマスク切り上げ）へ配置を試みる
                     if (startI < endJ && endI > startJ) {
                         bestOffset = (endJ + alignment - 1) & ~(alignment - 1);
                         placed = false;
@@ -192,7 +199,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
         transientPhysicalResources_[i] = lifetimes[i].physicalResource;
     }
 
-    // 3. Execution Phase (バリアの発行と描画コマンドの積み込み)
+    // 3. Execution Phase (自動バリア発行と各パスの描画コマンド積み込み)
+    //    直前ステート（resourceStates_）とパス要求ステートの差分から最小限のバリアのみを1回へまとめて発行する。
     uint32_t frameTransitionBarriers = 0;
     uint32_t frameAliasingBarriers = 0;
     for (size_t passIdx = 0; passIdx < passes_.size(); ++passIdx) {

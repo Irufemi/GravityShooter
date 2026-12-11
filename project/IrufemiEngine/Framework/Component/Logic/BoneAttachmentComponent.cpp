@@ -15,6 +15,10 @@ BoneAttachmentComponent::~BoneAttachmentComponent() = default;
 
 void BoneAttachmentComponent::Initialize() {}
 
+void BoneAttachmentComponent::SyncRenderState() {
+    Update();
+}
+
 void BoneAttachmentComponent::Update() {
     if (targetName_.empty() || targetBoneName_.empty()) {
         return;

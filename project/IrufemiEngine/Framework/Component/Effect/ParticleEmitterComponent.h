@@ -36,6 +36,10 @@ public:
      */
     void Update() override;
     /**
+     * @brief シーン開始前（WarmUpRenderState）にエミッター座標・スキニング参照・GPUバッファを同期する
+     */
+    void SyncRenderState() override;
+    /**
      * @brief Draw を実行する。
      */
     void Draw() override;

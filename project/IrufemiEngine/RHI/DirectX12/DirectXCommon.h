@@ -511,8 +511,10 @@ public: // ゲッター
     /**
      * @brief 任意のコマンドリストを同期的にアップロードキューで実行し待機します
      * @param[in] commands コマンドを記録する関数（ラムダ等）
+     * @param[in] profileLabel プロファイリング用ラベル（任意）
      */
-    void ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands);
+    void ExecuteUploadCommands(std::function<void(ID3D12GraphicsCommandList*)> commands,
+                               const char* profileLabel = "UploadCommands");
 
     /**
      * @brief RTVインデックスの割り当て

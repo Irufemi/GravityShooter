@@ -143,32 +143,26 @@ float32_t3 ApplyMaskBasedOutline(float32_t3 color, float32_t2 uv, float32_t2 uvS
 
 PixelShaderOutput main(VertexShaderOutput input) {
     float32_t4 color = gTexture.Sample(gSampler, input.texcoord);
-    float32_t4 mask = gMaskTexture.Sample(gSampler, input.texcoord);
     
     float32_t2 uv = input.texcoord;
     uint32_t width, height;
     gTexture.GetDimensions(width, height);
     float32_t2 uvStepSize = rcp(float32_t2(width, height));
 
-    // マスク情報の復元
+    // マスク情報の復元（IDバッファは補間による値破損を防ぐため必ず Point サンプリングを使用）
     float32_t4 maskPoint = gMaskTexture.Sample(gSamplerPoint, input.texcoord);
-    int customEffect = (gParams.useMask != 0) ? round(mask.r * 255.0f) : 0;
-    float customParam = mask.g;
-    int pointEffect = (gParams.useMask != 0) ? round(maskPoint.r * 255.0f) : 0;
+    int customEffect = (gParams.useMask != 0) ? round(maskPoint.r * 255.0f) : 0;
+    float customParam = maskPoint.g;
     int pointInstanceID = round(maskPoint.g * 255.0f);
     bool isLocalGravityRipple = (pointInstanceID > 0 && pointInstanceID < 256) &&
-                                IsLocalGravityDistortionPlane(pointEffect, gCustomParams[pointInstanceID]);
-    bool isProtected = (gParams.useMask != 0) && (mask.b > 0.5f) && !isLocalGravityRipple;
+                                IsLocalGravityDistortionPlane(customEffect, gCustomParams[pointInstanceID]);
+    bool isProtected = (gParams.useMask != 0) && (maskPoint.b > 0.5f) && !isLocalGravityRipple;
     
     PixelShaderOutput output;
     
-    // 0. 全画面でのマスクベースのアウトラインエッジ検出
-    // 背景ピクセルであっても、隣接するピクセルがアウトライン対象であれば描画する
-    if (gParams.useMask != 0) {
-        color.rgb = ApplyMaskBasedOutline(color.rgb, uv, uvStepSize, gMaskTexture, gSamplerPoint);
-    }
-    
-    // 1. 個別カスタムエフェクトの適用
+    // 1. 個別カスタムエフェクトの適用（空間歪曲・局所エフェクトを先に確定）
+    // ※ ApplyLocalGravityDistortion 等は gTexture を再サンプリングするため、
+    //    外周アウトライン（ApplyMaskBasedOutline）より先に実行してアウトラインの上書き消失を防ぐ。
     if (customEffect != 0) {
         int instanceID = round(customParam * 255.0f);
         CustomEffectParams cParams;
@@ -270,12 +264,18 @@ PixelShaderOutput main(VertexShaderOutput input) {
                 break;
             case kPostProcessMode_GravityDistortion:
                 if (instanceID > 0 && cParams.param3 > 0.0f) {
-                    color.rgb = ApplyLocalGravityDistortion(uv, cParams.color1.xy, cParams.param2, cParams.param1, cParams.color1.z, cParams.color1.w, cParams.param4, cParams.param3, gTexture, gSampler);
+                    color.rgb = ApplyLocalGravityDistortion(color.rgb, uv, cParams.color1.xy, cParams.param2, cParams.param1, cParams.color1.z, cParams.color1.w, cParams.param4, cParams.param3, gTexture, gSampler);
                 } else {
                     color.rgb = ApplyGravityDistortion(uv, gParams.gravityDistortionCenter, gParams.gravityDistortionRadius, instanceID > 0 ? cParams.param1 : gParams.gravityDistortionIntensity, gParams.gravityDistortionWaveWidth, gParams.gravityDistortionChromaticRatio, gParams.gravityDistortionTime, gTexture, gSampler);
                 }
                 break;
         }
+    }
+
+    // 1.5. 全画面でのマスクベースのアウトラインエッジ検出
+    // 局所重力歪曲等の個別エフェクト適用後に合成することで、背景歪曲と自機/ターゲットの外周アウトラインを両立する。
+    if (gParams.useMask != 0) {
+        color.rgb = ApplyMaskBasedOutline(color.rgb, uv, uvStepSize, gMaskTexture, gSamplerPoint);
     }
     
     // 2. グローバルポストプロセスループ

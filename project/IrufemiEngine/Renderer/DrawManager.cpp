@@ -847,6 +847,10 @@ void DrawManager::DrawModelBatch(const RenderPackets::ModelBatchPacket& packet) 
 }
 
 void DrawManager::DispatchGPUCulling(const RenderPackets::ModelBatchPacket& packet) {
+    // ExecuteIndirect 駆動カリングの GPU 側ディスパッチ:
+    // 1. InstanceCount=0 の初期引数を UploadBuffer から IndirectCommandBuffer へコピー
+    // 2. GPUCulling.CS.hlsl でワールド行列生成・視錐台球判定・可視配列詰込み・InterlockedAdd を GPU 完結実行
+    // ※全バッチ完了後に ExecuteComputePasses() 側でグローバル UAV バリアを1回に集約している。
     if (!packet.inputInstancesSrv.ptr || !packet.outputInstancesUav.ptr || !packet.cullingDataAddress ||
         !packet.indirectCommandBuffer || !packet.indirectCommandUploadBuffer) {
         return;
@@ -1609,6 +1613,10 @@ void DrawManager::EndShadowPass() {
 }
 
 void DrawManager::BuildRenderGraph(IrufemiEngine* engine) {
+    // 宣言型 RenderGraph のパス構築（Pre-UI 分離 ＆ ネイティブ解像度 UI 直接描画パイプライン）:
+    // 3D シーンのみ内部解像度上で重力歪み・DoF・Bloom を適用してからバックバッファへアップスケール転送し、
+    // UIPass で実機ネイティブ解像度へ直接ラスタライズすることで「HUD の歪み巻き込み」と「文字ボケ」を同時解消する。
+    // PostUIPass はフル解像度帯域を節約するため、アルファブレンド1パスの暗転フェード専用と割り切っている。
     if (!renderGraph_ || !engine) {
         return;
     }
@@ -1626,7 +1634,8 @@ void DrawManager::BuildRenderGraph(IrufemiEngine* engine) {
     auto ppMgr = engine->GetPostProcessManager();
     const auto& preUiModes =
         ppMgr ? ppMgr->GetActiveModes(PostProcessManager::Layer::PreUI) : std::vector<PostProcessManager::Mode>{};
-    if (!preUiModes.empty() && ppMgr && ppMgr->GetRunner()) {
+    const bool hasPreUiCustom = ppMgr && !ppMgr->GetActiveCustomPasses(PostProcessManager::Layer::PreUI).empty();
+    if ((!preUiModes.empty() || hasPreUiCustom) && ppMgr && ppMgr->GetRunner()) {
         D3D12_RESOURCE_DESC desc = engine->GetMainRenderTexture()->GetResource()->GetDesc();
         auto preUiSrc = renderGraph_->CreateTransientResource("PP_PreUISrc", desc);
         renderGraph_->AddPass(std::make_unique<PostProcessCopyPass>("PP_PreUISrc", preUiSrc));

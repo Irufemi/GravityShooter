@@ -49,6 +49,8 @@ bool SceneSerializer::Exists(IScene* scene, const std::string& sceneName) {
 
 bool SceneSerializer::SavePrefab(const std::shared_ptr<GameObject>& obj, const std::string& filepath,
                                  bool saveNestedPrefabs) {
+    // Prefab 分離編集モードからの書き出し処理:
+    // ネストされた子 Prefab を先に元ファイルへ保存し、ルート自身は差分保存ではなく完全定義として書き出す。
     if (!obj) {
         return false;
     }

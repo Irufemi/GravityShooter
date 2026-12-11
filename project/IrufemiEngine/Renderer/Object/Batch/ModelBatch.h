@@ -35,6 +35,13 @@ public:
     void Initialize(const std::string& objFilename);
 
     /**
+     * @brief 非同期ロード完了済みモデルのGPUリソース（マテリアル・テクスチャ等）を事前初期化する
+     * @details WarmUpRenderState() / SyncRenderState() から呼び出すことで、初回Draw()時の遅延初期化を排除します。
+     * @return 描画可能な状態であれば true
+     */
+    bool SyncResources();
+
+    /**
      * @brief インスタンシングバッチ描画を実行する
      */
     void Draw() override;

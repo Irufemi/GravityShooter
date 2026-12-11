@@ -13,6 +13,8 @@ namespace Irufemi {
 ModelManager* ModelBatch::modelManager_ = nullptr;
 
 void ModelBatch::Initialize(const std::string& objFilename) {
+    // モデルの非同期ロードを依頼し、既にキャッシュ読み込み済みであれば即時リソース初期化する。
+    // 未完了の場合は Draw() 側でロード完了を検知したタイミングで遅延初期化する。
     IRUFEMI_ASSERT(modelManager_ && "ModelBatch::Initialize: ModelManager is not set.");
     modelHandle_ = modelManager_->LoadModel(objFilename);
     isResourcesInitialized_ = false;
@@ -25,6 +27,7 @@ void ModelBatch::Initialize(const std::string& objFilename) {
 }
 
 void ModelBatch::InitializeResources() {
+    // ModelBatch は GPU 駆動インスタンシングの簡潔さと高速性を優先し、先頭1メッシュ限定でバッチ描画を行う。
     auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
     if (!m || !m->cpuModel || m->cpuModel->meshes.empty()) {
         return;
@@ -94,21 +97,29 @@ float ModelBatch::GetBoundingSphereRadius() const {
     return m && m->cpuModel ? m->cpuModel->boundingSphere.radius : 0.0f;
 }
 
+bool ModelBatch::SyncResources() {
+    if (isResourcesInitialized_) {
+        return true;
+    }
+    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    if (m && m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
+        InitializeResources();
+        return isResourcesInitialized_;
+    }
+    return false;
+}
+
 void ModelBatch::Draw() {
-    // If not initialized, attempt to init
-    if (!isResourcesInitialized_) {
-        auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
-        if (m && m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
-            InitializeResources();
-        } else {
-            return; // Not loaded yet
-        }
+    // 非同期ロード完了待ちの遅延初期化: ロード済みになった初回フレームでマテリアル・テクスチャを構築する
+    if (!SyncResources()) {
+        return; // ロード未完了のため今フレームは描画スキップ
     }
 
     if (!GetGpuMesh() || GetGpuMesh()->vertexCount == 0 || (instances_.empty() && instanceWorlds_.empty())) {
         return;
     }
 
+    // CPU 側に積まれたインスタンス配列（TransformData 等）を今フレーム用の GPU バッファへ同期転送
     SyncBeforeDraw();
 
     RenderPackets::ModelBatchPacket p{};
@@ -116,6 +127,9 @@ void ModelBatch::Draw() {
     p.materialAddress = GetMaterialVAddress();
 
     if (useGPUCulling_) {
+        // GPU 駆動カリングパス（ExecuteIndirect）:
+        // CPU は軽量な入力インスタンス群と初期コマンドバッファのみ渡し、
+        // 視錐台判定・可視インスタンス詰込み・最終描画数のカウントは GPUCulling.CS.hlsl で完結させる。
         p.useGPUCulling = true;
         p.instancingSrvHandleGPU = GetOutputInstancesSrvHandleGPU();
         p.indirectCommandBuffer = GetIndirectCommandBuffer();
@@ -126,9 +140,10 @@ void ModelBatch::Draw() {
         p.outputInstancesUav = GetOutputInstancesUavHandleGPU();
         p.outputInstancesBuffer = GetOutputInstanceBuffer();
         p.maxInstanceCount = GetMaxInstanceCount();
-        p.instanceCount = GetMaxInstanceCount(); // CPU側での最大数をセットしておく(描画には使用されない)
+        p.instanceCount = GetMaxInstanceCount(); // CPU側での最大数をセットしておく(実描画数はGPU側が決定)
 
-        // UploadBufferへ描画引数の初期値を書き込む
+        // ExecuteIndirect 用の描画引数を UploadBuffer へ初期化:
+        // InstanceCount を 0 でリセットしておき、GPUCulling.CS.hlsl の InterlockedAdd で可視個体数だけ加算させる。
         if (ID3D12Resource* uploadBuffer = GetIndirectCommandUploadBuffer()) {
             D3D12_DRAW_INDEXED_ARGUMENTS args{};
             args.IndexCountPerInstance =

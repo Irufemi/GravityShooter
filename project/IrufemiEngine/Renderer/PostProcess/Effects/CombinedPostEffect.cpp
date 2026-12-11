@@ -298,14 +298,15 @@ void CombinedPostEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMan
 void CombinedPostEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager,
                                         TransientResourceHandle inputHandle, TransientResourceHandle outputHandle,
                                         bool writeToScreen, const std::vector<PostProcessManager::Mode>& batch,
-                                        bool useMask) {
+                                        bool useMask, PostProcessManager::Layer layer) {
     if (!renderGraph || !manager) {
         return;
     }
 
     // --- 一線級エンジンの設計: 出力先端末の決定ロジックを一元化 (Single Source of Truth) ---
-    // バックバッファへの直接出力は、「画面書き出し要求」かつ「エディタ外」、かつ「PostUIレイヤー(!useMask)」のときのみ
-    const bool isBackBufferTarget = writeToScreen && !useMask;
+    // バックバッファへの直接出力は、「画面書き出し要求」かつ「PostUIレイヤー」のときのみ
+    // （useMask フラグと出力先レイヤー判定を型レベルで分離し、PreUI 2バッチ目以降の誤出力を防止）
+    const bool isBackBufferTarget = writeToScreen && (layer == PostProcessManager::Layer::PostUI);
 
     renderGraph->AddPass(
         "PostProcess_Combined",

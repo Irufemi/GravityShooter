@@ -43,6 +43,33 @@ void AnimatorComponent::Play(const std::string& animationName, bool loop, float 
     animator_->Play(animationName, loop, actualFade);
 }
 
+void AnimatorComponent::SyncRenderState() {
+    if (!animator_) {
+        return;
+    }
+    if (defaultAnimation_ != currentLoadedAnimation_ && !defaultAnimation_.empty()) {
+        Play(defaultAnimation_, true);
+    }
+
+    if (!cachedRenderer_ && GetGameObject()) {
+        cachedRenderer_ = GetGameObject()->GetComponent<SkinnedMeshRendererComponent>();
+    }
+    if (!cachedRenderer_ || !cachedRenderer_->GetRawObject()) {
+        return;
+    }
+
+    // コンポーネント登録順によらず、先にレンダラーのスケルトンリソース初期化を確定させる
+    cachedRenderer_->SyncRenderState();
+
+    SkeletonPose* pose = cachedRenderer_->GetRawObject()->GetInternalSkeletonPose();
+    if (pose && pose->data) {
+        animator_->EvaluatePose(*pose);
+        cachedRenderer_->SetPoseOverride(pose);
+        // 計算済み初期ポーズで AnimatedMeshObject::Update() と Compute スキニング予約を再同期
+        cachedRenderer_->SyncRenderState();
+    }
+}
+
 void AnimatorComponent::Update() {
     // エディタ等で文字列が変更された場合の動的ロード検知
     if (defaultAnimation_ != currentLoadedAnimation_) {

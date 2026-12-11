@@ -50,6 +50,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void SyncRenderState() override;
     void OnDestroy() override;
     void OnRegisterProperties() override;
     std::string GetComponentName() const override {
@@ -91,6 +92,11 @@ public:
 
     // 破壊通知
     void NotifyDestroyed(int32_t virtualId, int32_t variationIndex);
+
+    /**
+     * @brief 開幕直後の初期ガレキクラスターをスプライン沿いに事前配置する
+     */
+    void EnsureInitialClustersSpawned();
 
     /**
      * @brief プール枯渇時用：一番遠いIdle状態のがれきを強制降格して枠を空ける
@@ -295,7 +301,9 @@ private:
     Irufemi::Vector4 playerAuraColor_ = {0.0f, 0.8f, 1.0f, 0.4f};
     Irufemi::Vector4 bossAuraColor_ = {0.8f, 0.0f, 0.6f, 0.4f};
     Irufemi::Vector4 idleAuraColor_ = {0.6f, 0.2f, 1.0f, 0.4f};
-    float catchDistanceSq_ = 25.0f; ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
+    float idleDebrisSaturation_ = 1.0f;   ///< 未回収ガレキの彩度乗数 (0.0: 白黒, 1.0: 元テクスチャそのまま, >1.0: 強調)
+    float activeDebrisSaturation_ = 1.0f; ///< 回収・周回・投擲中ガレキの彩度乗数 (0.0: 白黒, 1.0: 元テクスチャそのまま)
+    float catchDistanceSq_ = 25.0f;       ///< キャッチ判定の二乗距離 (半径5.0m相当、公転軌道2〜4mを確実に包摂)
     float bossShieldRadius_ = 8.0f;
 
     Irufemi::Vector3 debrisBaseScale_ = {0.85f, 0.85f, 0.85f};

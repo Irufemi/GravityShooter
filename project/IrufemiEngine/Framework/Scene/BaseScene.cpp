@@ -1,4 +1,5 @@
 #include "Framework/Scene/BaseScene.h"
+#include "Core/Profiler/CpuProfiler.h"
 #include "Framework/Scene/SceneObjectRegistry.h"
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
@@ -159,6 +160,8 @@ void BaseScene::Update() {
     }
 
     // --- 遅延キューの処理 ---
+    // Update ループ中に追加・削除要求された GameObject をフレーム冒頭の安全なタイミングで一括反映し、
+    // イテレータ破壊およびスレッド競合を防ぐ。
     {
         std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
         for (auto& obj : pendingAdds_) {
@@ -181,6 +184,10 @@ void BaseScene::Update() {
     }
 
     // --- Start() フェーズ ---
+    // Unity 準拠のライフサイクル設計:
+    // まだ1度も Start() していないルート GameObject（途中スポーン含む）に対し、
+    // 全オブジェクトの登録完了後・初回 Update() の直前に1回だけ Start() を実行する。
+    // （PlayMode 時のみ実行することで、エディタ編集中にゲームロジックが暴発するのを防ぐ）
     if (isPlayMode) {
         for (auto& obj : gameObjects_) {
             if (obj && !obj->GetParent() && !obj->IsDestroyed() && !obj->IsStarted()) {
@@ -190,6 +197,8 @@ void BaseScene::Update() {
     }
 
     // --- GameObject の更新 (バッチ並列化) ---
+    // ルート GameObject 単位でチャンク分割して ThreadPool へ投入し、マルチコアで並列 Update する。
+    // （子オブジェクトは親の Update 内から再帰的に更新されるため、ルートのみを対象にする）
     std::vector<GameObject*> updateTargets;
     updateTargets.reserve(gameObjects_.size());
     for (const auto& obj : gameObjects_) {
@@ -278,6 +287,7 @@ void BaseScene::Update() {
 
 void BaseScene::Draw() {
     // --- GameObject の描画 (バッチ並列化) ---
+    // Update と同様にルート GameObject 単位でチャンク分割し、コマンド生成・パケット登録を並列実行する。
     std::vector<GameObject*> drawTargets;
     drawTargets.reserve(gameObjects_.size());
     for (const auto& obj : gameObjects_) {
@@ -372,6 +382,7 @@ void BaseScene::FlushPendingObjects() {
 }
 
 void BaseScene::WarmUpRenderState() {
+    IRUFEMI_PROFILE_CATEGORY("Load", "BaseScene::WarmUpRenderState");
     // 1. 遅延登録キューのフラッシュ（ロード済みオブジェクトをリストに確定）
     FlushPendingObjects();
 
@@ -403,8 +414,21 @@ void BaseScene::WarmUpRenderState() {
         engine_->GetCameraManager()->Update();
     }
 
-    // 6. 全GameObjectの描画前ステート同期（スキニングの初期ポーズ計算 & ComputeTask先行登録 &
-    // マスク描画パラメータ初期化）
+    // 5.5. 演出サブシステム（Voxel / GPU Particle）のシーン開始前ウォームアップ（旧パーティクルのクリア）
+    // ※ 新シーン側の ParticleEmitterComponent::SyncRenderState() より先にクリアすることで、
+    //    同期直後の新エミッター状態が消されない順序を保証する。
+    // ※ スタック・オーバーレイシーン等の場合は既存演出の余韻を保護するためスキップ。
+    if (ResetsGlobalSystemsOnWarmUp() && engine_) {
+        if (auto vpm = engine_->GetVoxelParticleManager()) {
+            vpm->WarmUp();
+        }
+        if (auto gpm = engine_->GetGPUParticleManager()) {
+            gpm->WarmUp();
+        }
+    }
+
+    // 6. 全GameObjectの描画前ステート同期（初期ポーズ評価・ボーン追従・スキニング予約・
+    // バッチ/エミッター初期化・マスク描画パラメータ初期化）
     for (const auto& obj : gameObjects_) {
         if (obj && !obj->GetParent() && !obj->IsDestroyed()) {
             obj->SyncRenderState();
@@ -421,20 +445,10 @@ void BaseScene::WarmUpRenderState() {
     if (OverridesFrameData()) {
         SubmitFrameData();
     }
-
-    // 8. 演出サブシステム（Voxel / GPU Particle）のシーン開始前ウォームアップ
-    // ※ スタック・オーバーレイシーン等の場合は既存演出の余韻を保護するためスキップ
-    if (ResetsGlobalSystemsOnWarmUp() && engine_) {
-        if (auto vpm = engine_->GetVoxelParticleManager()) {
-            vpm->WarmUp();
-        }
-        if (auto gpm = engine_->GetGPUParticleManager()) {
-            gpm->WarmUp();
-        }
-    }
 }
 
 bool BaseScene::StepPriming(float maxTimeMs) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "BaseScene::StepPriming");
     // 1. 遅延登録キューのフラッシュ（初回あるいは動的追加分）
     FlushPendingObjects();
 
@@ -490,18 +504,27 @@ bool BaseScene::StepPriming(float maxTimeMs) {
                 return false; // 未完了（次フレームへ継続）
             }
         }
+
+        // 2.8. 不動点収束チェック:
+        // Start() やプリウォームタスクの実行中に AddGameObject() / InstantiatePrefab() されたオブジェクトを
+        // 再フラッシュし、未Startオブジェクトや新規プリウォームタスクが残っていれば次フレームへ継続する。
+        FlushPendingObjects();
+        if (primingIndex_ < gameObjects_.size() || !primingTasks_.empty()) {
+            return false;
+        }
     } else {
         primingIndex_ = gameObjects_.size();
         primingTasks_.clear();
     }
 
-    // 3. 全てのオブジェクトの Start() およびプリウォームタスクが完了
+    // 3. 全てのオブジェクトの Start() およびプリウォームタスクが完了（不動点に収束）
     return true; // 完了
 }
 
 bool BaseScene::IsPrimingCompleted() const {
     if (engine_ && engine_->IsPlayMode()) {
-        return primingIndex_ >= gameObjects_.size() && primingTasks_.empty();
+        std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
+        return primingIndex_ >= gameObjects_.size() && primingTasks_.empty() && pendingAdds_.empty();
     }
     return true;
 }

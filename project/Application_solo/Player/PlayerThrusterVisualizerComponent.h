@@ -1,5 +1,6 @@
 #pragma once
 #include "Framework/Component/Component.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include <memory>
 
 namespace Irufemi {
@@ -74,13 +75,10 @@ private:
     /// @brief 本コンポーネントが適用したFOVおよび3D局所歪曲を安全に復元・停止する
     void CleanupFlightCameraFeedback();
 
-    /// @brief 進行方向へ引き伸ばされた楕円スリット3D局所重力歪曲ノードを初期化する
-    void EnsureShiftRiftObject();
-
-    /// @brief 発動地点へ楕円スリット3D局所重力歪曲（案①）を発生させる
+    /// @brief 発動地点へ楕円スリット局所重力歪曲ボリュームを発生させる
     void TriggerShiftRiftDistortion();
 
-    /// @brief 楕円スリット3D局所重力歪曲の毎フレーム更新（ビルボード＋進行方向ロール＋レール追従）
+    /// @brief 楕円スリット局所重力歪曲ボリュームの毎フレーム更新（スクリーン投影＋レール追従＋ポストプロセス提出）
     void UpdateShiftRiftDistortion(float dt);
 
     /// @brief シーン内のメインカメラコンポーネントを取得する
@@ -118,8 +116,14 @@ private:
     bool hasCachedBaseFov_ = false;
     float currentFovOffsetRad_ = 0.0f;
 
-    std::shared_ptr<Irufemi::GameObject> shiftRiftObj_;
-    Irufemi::EffectMaskComponent* shiftRiftMask_ = nullptr;
+    /// @brief グラビティ・シフト回避用カスタムポストプロセスシェーダー (GravityShiftRift.PS.hlsl) 用 CBV 構造体
+    struct ShiftRiftCBData {
+        Irufemi::Vector4 centerProgressSeed = {0.5f, 0.5f, 0.0f, 0.0f}; //!< xy: centerUV, z: progress, w: seed
+        Irufemi::Vector4 params = {0.0f, 0.0f, 0.0f,
+                                   0.0f}; //!< x: intensity, y: maxRadiusUV, z: angleRad, w: chromaticRatio
+    };
+
+    Irufemi::ConstantBuffer<ShiftRiftCBData> shiftRiftCB_;
     bool isShiftRiftActive_ = false;
     float shiftRiftElapsed_ = 0.0f;
     float shiftRiftDuration_ = 0.28f;

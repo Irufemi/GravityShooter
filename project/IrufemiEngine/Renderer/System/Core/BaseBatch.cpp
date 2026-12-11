@@ -62,6 +62,10 @@ void BaseBatch::SetColor(const Irufemi::Vector4& color) {
     hasCustomColor_ = true;
 }
 
+void BaseBatch::SetSaturation(float saturation) {
+    cpuMaterialData_.saturation = (std::max)(0.0f, saturation);
+}
+
 void BaseBatch::SetEnvironmentCoefficient(float coefficient) {
     cpuMaterialData_.environmentCoefficient = coefficient;
 }
@@ -85,50 +89,65 @@ void BaseBatch::SetAllInstanceColor(const Irufemi::Vector4& color) {
     MarkInstanceDirty();
 }
 
-void BaseBatch::AddInstance(const Irufemi::Transform& t, int32_t effectType, float effectParam, bool enableMask) {
+namespace {
+// シェーダー規約: customEffect.w == 0.0f は未指定（gMaterial.saturation を使用）、
+// > 0.0f は (saturation + 1.0f) としてエンコードする。
+inline float EncodeInstanceSaturation(float saturationOverride) noexcept {
+    return (saturationOverride >= 0.0f) ? (saturationOverride + 1.0f) : 0.0f;
+}
+} // namespace
+
+void BaseBatch::AddInstance(const Irufemi::Transform& t, int32_t effectType, float effectParam, bool enableMask,
+                            float saturationOverride) {
     instances_.push_back(t);
     instanceColors_.push_back({1.0f, 1.0f, 1.0f, 1.0f});
-    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f, 0.0f});
+    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f,
+                                EncodeInstanceSaturation(saturationOverride)});
     MarkInstanceDirty();
 }
 
 void BaseBatch::AddInstance(const Irufemi::Transform& t, const Irufemi::Vector4& color, int32_t effectType,
-                            float effectParam, bool enableMask) {
+                            float effectParam, bool enableMask, float saturationOverride) {
     instances_.push_back(t);
     instanceColors_.push_back(color);
-    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f, 0.0f});
+    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f,
+                                EncodeInstanceSaturation(saturationOverride)});
     MarkInstanceDirty();
 }
 
 void BaseBatch::AddInstance(const Irufemi::Vector3& center, float scale, const Irufemi::Vector3& rotate,
-                            int32_t effectType, float effectParam, bool enableMask) {
+                            int32_t effectType, float effectParam, bool enableMask, float saturationOverride) {
     Irufemi::Transform t;
     t.translate = center;
     t.scale = {scale, scale, scale};
     t.rotate = rotate;
     instances_.push_back(t);
     instanceColors_.push_back({1.0f, 1.0f, 1.0f, 1.0f});
-    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f, 0.0f});
+    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f,
+                                EncodeInstanceSaturation(saturationOverride)});
     MarkInstanceDirty();
 }
 
 void BaseBatch::AddInstance(const Irufemi::Vector3& center, float scale, const Irufemi::Vector3& rotate,
-                            const Irufemi::Vector4& color, int32_t effectType, float effectParam, bool enableMask) {
+                            const Irufemi::Vector4& color, int32_t effectType, float effectParam, bool enableMask,
+                            float saturationOverride) {
     Irufemi::Transform t;
     t.translate = center;
     t.scale = {scale, scale, scale};
     t.rotate = rotate;
     instances_.push_back(t);
     instanceColors_.push_back(color);
-    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f, 0.0f});
+    instanceEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f,
+                                EncodeInstanceSaturation(saturationOverride)});
     MarkInstanceDirty();
 }
 
 void BaseBatch::AddInstanceWorld(const Irufemi::Matrix4x4& world, const Irufemi::Vector4& color, int32_t effectType,
-                                 float effectParam, bool enableMask) {
+                                 float effectParam, bool enableMask, float saturationOverride) {
     instanceWorlds_.push_back(world);
     instanceWorldColors_.push_back(color);
-    instanceWorldEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f, 0.0f});
+    instanceWorldEffects_.push_back({static_cast<float>(effectType), effectParam, enableMask ? 1.0f : 0.0f,
+                                     EncodeInstanceSaturation(saturationOverride)});
     MarkInstanceDirty();
 }
 
