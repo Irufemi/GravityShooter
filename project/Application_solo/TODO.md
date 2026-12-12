@@ -319,9 +319,29 @@
 - [ ] **`se_shield_deflect.mp3`（シールド展開中の敵本体ダメージ弾き）**: `RailMechanics/RailShooterEnemyComponent.cpp`（硬質エネルギー防御リフレクト音）
 - [ ] **`se_player_hit.mp3`（自機通常被弾）**: `Player/PlayerDamageVisualizerComponent.cpp`（装甲被弾衝撃＋軽い警告音）
 - [ ] **`se_boss_warning.mp3`（ボス終盤出現警告）**: `Combat/Boss/BossComponent.cpp`（低音アラーム／重力異常警報サイレン）
+- [ ] **`se_gravity_shift.mp3`（グラビティ・シフト回避）**: `RailMechanics/RailShooterPlayerComponent.cpp`（0.25s前後のキレのある重力位相スライド音）
 
 ### 15.2 優先度中（既存UI/演出音の流用 → 将来的に専用音化）
 - [ ] **ボスコア露出専用SE**: `Combat/Boss/BossStateCoreExposed.cpp`（現在 `GameSE::HudSnap` を流用）
 - [ ] **チュートリアル完了専用SE**: `Level/TutorialDirectorComponent.cpp`（現在 `GameSE::RankStamp` を流用）
 - [ ] **自機撃破特異点収束専用SE**: `Player/PlayerDeathStates.cpp`（現在 `GameSE::LaunchCharge` を流用）
 - [ ] **ロックオン確定／解除専用SE**: `Player/PlayerTargetingComponent.cpp`（現在 `GameSE::HudSnap` / `GameSE::MenuCancel` を流用）
+
+---
+
+## 16. ボス戦ギミック・手触り強化の検討メモ（ゲームプレイ拡張候補）
+AutoReviewer（Iteration 14）および Game Juice 監査を踏まえた、ボス戦の遊び・緊張感を引き上げるための検討仕様メモ。ゲームバランス変更を伴うため、実装タイミングはプレイテストと合わせて判断する。
+
+- [ ] **コア露出フェーズの制限時間 ＆ 電磁シールド再展開ループ（`BossStateCoreExposed` / `BossComponent`）**
+  - **狙い**: 現在は一度シールドを全剥離すると撃破まで弱点が露出し続けるため、制限時間（例: `8〜10秒`、設定で `0` 以下なら無制限）を設けて「シールド強奪 → 弾薬供給 → コア集中攻撃 → 再展開」という本作固有の循環ループをボス戦中に複数回体験できるようにする。
+  - **演出・安全設計**:
+    - 制限時間終了の `2.5秒` 前からボスコアのゴールドアウトラインを高速点滅させて視覚的に予告（Game Juice）。
+    - 再展開時は初回より少ない比率（例: 60%）でシールドを再生成し、2周目以降のテンポ悪化を防止。
+    - `DebrisManagerComponent` のプール枯渇等で 0 枚しか確保できなかった場合は `BossStateIdle` へ戻さず無限ステート振動を防止する安全ガードを入れる。
+    - 衝撃波フィードバック（カメラシェイク＋中央バナー `SHIELD REGENERATED!`＋専用SE）を連動。
+- [ ] **高圧電磁ビームの水平スウィープ（薙ぎ払い）軌道バリエーション（`EnemyBeamComponent` / `EnemyBeamStates`）**
+  - **狙い**: 現在の直線固定照射に加え、State パターン（`BeamSweepingFiringState`）で左右交互の薙ぎ払い照射を追加し、本作の「人型滑空 × **グラビティ・シフト（重力位相スライド回避）**」による高圧電磁（マゼンタ）vs 重力（シアン）の駆け引きを際立たせる。
+  - **演出・設計仕様**:
+    - `BeamFireMode`（`Straight` / `HorizontalSweep`）を追加し、既存の `EnemyBeamComponent::Fire(startPos, targetPos)` はデフォルト引数で後方互換を維持。
+    - `BeamChargingState` で `HorizontalSweep` 時はスウィープ開始角（`-halfSweepAngle * sign`）へ予兆シリンダーを向け、初見でも薙ぎ払い方向を公正に視認可能にする。
+    - `BeamSweepingFiringState` では SmoothStep イージングで水平回転（例: 総角 `35°`、照射時間 `1.4秒`）しつつ毎フレーム `CheckBeamCollision()` を更新する。
