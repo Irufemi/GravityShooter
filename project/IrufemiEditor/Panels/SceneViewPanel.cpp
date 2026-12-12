@@ -28,6 +28,7 @@
 #include "Framework/Component/Collider/SphereColliderComponent.h"
 #include "Framework/Component/Camera/CameraComponent.h"
 #include "Framework/Component/Camera/TargetFollowComponent.h"
+#include "Framework/Component/Utility/SplineComponent.h"
 #include "Physics/Collision/Collision.h"
 #include "Platform/Input/InputManager.h"
 #include "Platform/Input/Mouse.h"
@@ -369,6 +370,37 @@ void SceneViewPanel::DrawImGuizmo(ImVec2 minPos, ImVec2 size) {
         if (auto camera = engine->GetCameraManager()->GetActiveCamera()) {
             Irufemi::Matrix4x4 view = camera->GetViewMatrix();
             Irufemi::Matrix4x4 proj = camera->GetPerspectiveFovMatrix();
+
+            // SplineComponent の CubicBezier ハンドルが選択されている場合は専用3Dハンドルギズモを優先表示
+            if (auto* spline = selectedObj->GetComponent<SplineComponent>()) {
+                const int32_t handleWpIdx = spline->GetEditingHandleWaypointIndex();
+                const auto& waypoints = spline->GetWaypoints();
+                if (spline->GetCurveType() == SplineCurveType::CubicBezier && handleWpIdx >= 0 &&
+                    static_cast<size_t>(handleWpIdx) < waypoints.size()) {
+                    const size_t idx = static_cast<size_t>(handleWpIdx);
+                    const bool isOut = spline->IsEditingHandleOut();
+                    const auto& wp = waypoints[idx];
+                    const auto& tangents = isOut ? spline->GetOutTangents() : spline->GetInTangents();
+                    Irufemi::Vector3 tangent =
+                        (idx < tangents.size()) ? tangents[idx] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
+                    Irufemi::Vector3 handleWorldPos = {wp.x + tangent.x, wp.y + tangent.y, wp.z + tangent.z};
+
+                    Irufemi::Matrix4x4 handleMat = Irufemi::Math::MakeTranslateMatrix(handleWorldPos);
+                    if (ImGuizmo::Manipulate(&view.m[0][0], &proj.m[0][0], ImGuizmo::TRANSLATE, ImGuizmo::WORLD,
+                                             &handleMat.m[0][0])) {
+                        Irufemi::Vector3 newHandlePos = {handleMat.m[3][0], handleMat.m[3][1], handleMat.m[3][2]};
+                        Irufemi::Vector3 newTangent = {newHandlePos.x - wp.x, newHandlePos.y - wp.y,
+                                                       newHandlePos.z - wp.z};
+                        const bool mirror = spline->GetMirrorBezierHandles();
+                        if (isOut) {
+                            spline->SetOutTangent(idx, newTangent, mirror);
+                        } else {
+                            spline->SetInTangent(idx, newTangent, mirror);
+                        }
+                    }
+                    return;
+                }
+            }
 
             if (auto transform = selectedObj->GetComponent<TransformComponent>()) {
                 Irufemi::Matrix4x4 world = transform->GetWorldMatrix();

@@ -483,6 +483,63 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
         if (componentName == "SplineComponent") {
             ImGui::Spacing();
             auto* spline = static_cast<SplineComponent*>(component);
+
+            // 曲線タイプ切替（Catmull-Rom / Cubic Bezier）
+            int curveType = static_cast<int>(spline->GetCurveType());
+            const char* curveTypes[] = {"Catmull-Rom", "Cubic Bezier"};
+            if (ImGui::Combo("Curve Mode", &curveType, curveTypes, 2)) {
+                spline->SetCurveType(static_cast<SplineCurveType>(curveType));
+            }
+
+            if (spline->GetCurveType() == SplineCurveType::CubicBezier) {
+                if (ImGui::Button("Auto-Generate Bezier Tangents", ImVec2(-1, 0))) {
+                    spline->GenerateAutoBezierTangents();
+                }
+
+                bool mirrorHandles = spline->GetMirrorBezierHandles();
+                if (ImGui::Checkbox("Mirror In/Out Handles", &mirrorHandles)) {
+                    spline->SetMirrorBezierHandles(mirrorHandles);
+                }
+
+                // SceneView 3D ギズモで直接ドラッグする対象ハンドルの選択
+                const auto& waypoints = spline->GetWaypoints();
+                int32_t editIdx = spline->GetEditingHandleWaypointIndex();
+                bool editIsOut = spline->IsEditingHandleOut();
+                if (editIdx >= static_cast<int32_t>(waypoints.size())) {
+                    editIdx = -1;
+                    spline->SetEditingHandleWaypointIndex(-1);
+                }
+
+                std::string previewLabel = "None (Object Transform)";
+                if (editIdx >= 0) {
+                    previewLabel = "WP #" + std::to_string(editIdx) + (editIsOut ? " Out" : " In");
+                }
+                if (ImGui::BeginCombo("3D Handle Gizmo", previewLabel.c_str())) {
+                    if (ImGui::Selectable("None (Object Transform)", editIdx == -1)) {
+                        spline->SetEditingHandleWaypointIndex(-1);
+                    }
+                    for (size_t i = 0; i < waypoints.size(); ++i) {
+                        if (i > 0) {
+                            std::string inLabel = "WP #" + std::to_string(i) + " In";
+                            bool sel = (editIdx == static_cast<int32_t>(i)) && !editIsOut;
+                            if (ImGui::Selectable(inLabel.c_str(), sel)) {
+                                spline->SetEditingHandleWaypointIndex(static_cast<int32_t>(i));
+                                spline->SetEditingHandleIsOut(false);
+                            }
+                        }
+                        if (i + 1 < waypoints.size()) {
+                            std::string outLabel = "WP #" + std::to_string(i) + " Out";
+                            bool sel = (editIdx == static_cast<int32_t>(i)) && editIsOut;
+                            if (ImGui::Selectable(outLabel.c_str(), sel)) {
+                                spline->SetEditingHandleWaypointIndex(static_cast<int32_t>(i));
+                                spline->SetEditingHandleIsOut(true);
+                            }
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+
             if (ImGui::Button("Add Waypoint at End", ImVec2(-1, 0))) {
                 auto waypoints = spline->GetWaypoints();
                 Irufemi::Vector3 newPos = {0.0f, 15.0f, 0.0f};

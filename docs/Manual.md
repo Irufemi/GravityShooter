@@ -1496,8 +1496,8 @@ BGMやSEを鳴らしたり、エフェクトを発生させるには、インス
 - **`LifetimeComponent`**: 指定した時間（秒）が経過すると、自動的にオブジェクトを破棄 (`Destroy`) または非アクティブ化 (`Disable`) します。弾やエフェクトの寿命管理に最適です。
   - `Life Time`: 寿命（秒）
   - `Timeout Action`: 0(Destroy), 1(Disable)
-- **`SplineComponent`**: 複数のウェイポイント（座標リスト）をセットし、Catmull-Rom スプライン補間による滑らかな曲線パスを作成します。
-  - C++コードから進行度ベース（`GetPointAt(t)`, `GetTangentAt(t)`）だけでなく、等速移動に不可欠な距離ベース（`GetPointAtDistance(distance)`, `GetTangentAtDistance(distance)`）や総延長距離（`GetTotalLength()`）を取得できます。エディタ上で子ノード（`SplineNodeComponent`）を配置するだけで視覚的にレールが生成されます。
+- **`SplineComponent`**: 複数のウェイポイント（座標リスト）をセットし、Catmull-Rom スプラインまたは接線ハンドル付き三次ベジェ曲線（`SplineCurveType::CubicBezier`）による滑らかな曲線パスを作成します。
+  - C++コードから進行度ベース（`GetPointAt(t)`, `GetTangentAt(t)`）だけでなく、等速移動に不可欠な距離ベース（`GetPointAtDistance(distance)`, `GetTangentAtDistance(distance)`）や総延長距離（`GetTotalLength()`）を取得できます。`CubicBezier` モードでは `GenerateAutoBezierTangents()` による自動接線生成およびエディタ SceneView での 3D ハンドル直接ドラッグ編集に対応しています。
 - **`VirtualEntityManagerComponent`**: 大量のオブジェクト（弾幕、草、群集など）の座標やスケールを「仮想データ」として超軽量な密配列で管理し、必要なときだけ実体の GameObject として生成（Promote）したり、プールに戻す（Demote）ことができる最適化コンポーネントです。
   - `Setup()` で最大数と実体化用のファクトリ関数（GameObjectの生成処理）を渡して初期化します。
   - `AddVirtualInstance()` で座標などを登録するとIDが返され、そのIDを使って `Promote(id)` を呼ぶことでプールから GameObject が貸し出されます。
@@ -1547,20 +1547,25 @@ BGMやSEを鳴らしたり、エフェクトを発生させるには、インス
   ```
 
 #### 3. CameraShakeComponent (高品位カメラシェイク)
-被弾時や大爆発、加速時などに、パーリンノイズとイージングを用いたAAA品質のカメラ揺れ演出を付与します。複数イベントの揺れが線形合成され、自然な減衰衰弱を行います。
+被弾時や大爆発、加速時などに、パーリンノイズとイージングを用いたAAA品質のカメラ揺れ演出（位置オフセット＋Z軸ロール主体の回転オフセット）を付与します。複数イベントの揺れが線形合成され、自然な減衰を行います。
 - **ヘッダー**: `#include "Framework/Component/Camera/CameraShakeComponent.h"`
+- **インスペクター設定プロパティ**:
+  - `Global Intensity Multiplier`: 位置シェイク全体の強度倍率（初期値 `1.0f`）
+  - `Global Rotation Intensity Multiplier`: 回転シェイク全体の強度倍率（初期値 `1.0f`）
+  - `Default Rotation Ratio`: 回転振幅を省略（負値）した場合に位置振幅へ掛ける自動比率（初期値 `0.025f` rad/unit）
 - **主なAPI**:
   ```cpp
   #include "Framework/Component/Camera/CameraShakeComponent.h"
 
-  // 1. フレーム数指定でシェイク再生 (強度, 持続フレーム数, 振動周波数)
+  // 1. フレーム数指定でシェイク再生 (位置強度, 持続フレーム数, 振動周波数, [回転強度rad])
   if (auto* shake = cameraObj->GetComponent<CameraShakeComponent>()) {
-      shake->PlayShake(1.5f, 30, 15.0f);
+      shake->PlayShake(1.5f, 30, 15.0f); // 回転強度は intensity * defaultRotationRatio_ を自動適用
   }
 
-  // 2. 秒数指定でシェイク再生 (強度, 持続秒数, 振動周波数)
+  // 2. 秒数指定でシェイク再生 (位置強度, 持続秒数, 振動周波数, [回転強度rad])
   if (auto* shake = cameraObj->GetComponent<CameraShakeComponent>()) {
-      shake->PlayShakeSeconds(2.0f, 0.5f, 20.0f);
+      shake->PlayShakeSeconds(2.0f, 0.5f, 20.0f);         // 自動ロール振動付き
+      shake->PlayShakeSeconds(2.0f, 0.5f, 20.0f, 0.08f);  // 回転振幅 (rad) を明示指定（0.0f で回転無効）
   }
 
   // 3. 再生状態の確認
@@ -1707,15 +1712,16 @@ IrufemiEngine は用途と計算負荷に合わせて3種類の3Dコライダー
 - **主な機能**: `SetLifeTime(float seconds)`, `SetTimeoutAction(TimeoutAction action)` (0: Destroy, 1: Disable) によるプール運用対応。
 
 #### 3. SplineComponent / SplineNodeComponent (レール移動・カメラパス)
-Catmull-Rom スプライン曲線を定義し、レールシューターの自機・敵編隊の飛行ルートやカメラレールを構築します。
+Catmull-Rom スプラインおよび接線ハンドル付き三次ベジェ曲線（`SplineCurveType::CubicBezier`）を定義し、レールシューターの自機・敵編隊の飛行ルートやカメラレールを構築します。
 - **ヘッダー**: 
   - `#include "Framework/Component/Utility/SplineComponent.h"`
   - `#include "Framework/Component/Utility/SplineNodeComponent.h"`
 - **エディタでの制作手順**:
   1. 親となる `GameObject`（例: "RailPath"）に `SplineComponent` をアタッチします。
-  2. その子要素として複数の空の `GameObject` を作成し、それぞれに `SplineNodeComponent`（または単なる `TransformComponent`）をアタッチします。
-  3. エディタの Scene View 上で各子ノードの座標をギズモで移動させると、自動的に滑らかなスプライン曲線が生成され、エディタ上でデバッグレールが視覚的にリアルタイム描画されます。
-- **C++ コードからのサンプリングAPI**:
+  2. インスペクターの `Waypoints`（または `Add Waypoint at End` ボタン）や子ノードで通過点を配置すると、デバッグレールがリアルタイム描画されます。
+  3. 急カーブや S 字の局所調整を行いたい場合は、インスペクターの `Curve Mode` を **`Cubic Bezier`** へ切り替えます（未初期化時は Catmull-Rom 相当の接線が自動生成され、曲線形状を保ったまま移行できます）。
+  4. `3D Handle Gizmo` ドロップダウンで対象ハンドル（例: `WP #1 Out`）を選択すると、Scene View 上でハンドル先端に `ImGuizmo` 移動ギズモが表示され、3D 空間上で直接ドラッグ編集できます（`Mirror In/Out Handles` が ON の場合は反対側ハンドルも対称追従）。
+- **C++ コードからのサンプリング＆ベジェ制御API**:
   ```cpp
   #include "Framework/Component/Utility/SplineComponent.h"
 
@@ -1725,10 +1731,15 @@ Catmull-Rom スプライン曲線を定義し、レールシューターの自�
   Vector3 pos = spline->GetPointAt(t);
   Vector3 forward = spline->GetTangentAt(t); // 正規化された進行方向
 
-  // 2. 走行距離（メートル）ベースでの高精度サンプリング（等速移動に最適）
+  // 2. 走行距離（メートル）ベースでの高精度サンプリング（等速移動に最適・Bezier対応）
   float totalLen = spline->GetTotalLength(); // スプライン全体の総延長距離(m)
   Vector3 posAtDist = spline->GetPointAtDistance(currentDistance);
   Vector3 forwardAtDist = spline->GetTangentAtDistance(currentDistance);
+
+  // 3. Cubic Bezier モードへの切替とハンドル操作
+  spline->SetCurveType(SplineCurveType::CubicBezier);
+  spline->GenerateAutoBezierTangents(); // Catmull-Rom 相当の滑らかな初期接線を自動生成
+  spline->SetOutTangent(1, {0.0f, 5.0f, 15.0f}, /*mirror=*/true);
   ```
 
 #### 4. BoneAttachmentComponent (特定ボーン追従)
@@ -4219,5 +4230,6 @@ cd project\Application_solo
 > - 2026/11: 統合入力基盤の業界標準Enhanced Input化。第8.1節に優先度付き入力コンテキストスタック（`InputManager::AddMappingContext` / `RemoveMappingContext` / `FindContext`）および `input_actions.json` の階層的SSOT仕様、コンテキスト別の動的切り替え・マスク評価コード例を追記。
 > - 2026/12: 第9.8節に体系化 CPU プロファイラ（`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE` / Perfetto 互換トレース・`profile_start`/`profile_stop` コマンド）および本番無汚染 A/B 自動ベンチマーク基盤（`BenchmarkRunner` / `IBenchmarkCase` / `RenderGraph::GetLastFrameStats` / `FrameRateController::SetEnabled`）の仕様・利用手順を追記。
 > - 2026/12: 第6.8.6節に既存パイプラインへのカスタムピクセルシェーダー上書き登録（`IrufemiEngine::SetShaderRegistrar` / `PSOManager::RegisterShaderWithPSOverride` / キャッシュ世代管理）および全レンダラーコンポーネント統一API（`SetCustomPSO` / `ClearCustomPSO` / `SetCustomCBVAddress`）の仕様・コード例を追記。
+> - 2026/12: 第5.3.3節に `CameraShakeComponent` の回転シェイク（Z軸ロール主体・`rotationIntensity` 引数・全体倍率プロパティ）仕様を追記。第5.1節および第5.5.3節に `SplineComponent` の Cubic Bezier ハンドル対応（`SplineCurveType::CubicBezier` / `GenerateAutoBezierTangents` / `SetInTangent` / `SetOutTangent`）および `IrufemiEditor` SceneView での 3D ハンドル直接ドラッグ編集手順を追記。
 
 
