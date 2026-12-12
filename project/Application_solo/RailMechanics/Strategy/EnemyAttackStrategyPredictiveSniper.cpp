@@ -32,22 +32,13 @@ void EnemyAttackStrategyPredictiveSniper::UpdateCombat(RailShooterEnemyComponent
     // スナイパー：予兆期間中の射線更新およびロック判定
     if (shootTimer_ <= telegraphDuration && shootTimer_ > 0.0f) {
         if (shootTimer_ > lockLeadTime) {
-            // [追従フェーズ] プレイヤーの未来位置をリアルタイム計算して射線を追従
+            // [追従フェーズ] 弾速適応＋スロットル傾向加味の未来位置をリアルタイム計算して射線を追従
             enemy->SetAimLocked(false);
             auto transform = enemy->GetTransform();
             if (transform) {
                 Irufemi::Vector3 myPos = transform->GetWorldPosition();
-                float dx = currentPlayerPos.x - myPos.x;
-                float dy = currentPlayerPos.y - myPos.y;
-                float dz = currentPlayerPos.z - myPos.z;
-                float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-                float travelTime = dist / (std::max)(enemy->GetBulletSpeed(), 1.0f);
-                travelTime = std::clamp(travelTime, 0.0f, 1.2f); // 過剰な未来予測の暴走を防止
-
-                const auto& playerVel = enemy->GetPlayerVelocity();
-                Irufemi::Vector3 lockedTarget = {currentPlayerPos.x + playerVel.x * travelTime,
-                                                 currentPlayerPos.y + playerVel.y * travelTime,
-                                                 currentPlayerPos.z + playerVel.z * travelTime};
+                Irufemi::Vector3 lockedTarget =
+                    enemy->ComputePredictiveTargetPos(myPos, currentPlayerPos, enemy->GetPlayerVelocity());
                 enemy->SetLockedTargetPos(lockedTarget);
 
                 Irufemi::Vector3 aimDiff = {lockedTarget.x - myPos.x, lockedTarget.y - myPos.y,

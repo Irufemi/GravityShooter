@@ -75,13 +75,48 @@ public:
         return isLooping_;
     }
 
+    /**
+     * @brief カーブ時の自動ロール（Banking on Curve）を有効/無効にする
+     * @param[in] enabled 有効にする場合は true
+     */
+    void SetCurveBankingEnabled(bool enabled) {
+        enableCurveBanking_ = enabled;
+    }
+
+    /**
+     * @brief カーブ時の自動ロール（Banking on Curve）が有効かどうかを取得する
+     * @return 有効なら true
+     */
+    bool IsCurveBankingEnabled() const {
+        return enableCurveBanking_;
+    }
+
+    /**
+     * @brief 現在のカーブ・ロール角（ラジアン）を取得する
+     * @return 現在のZ軸ロール角 (rad)
+     */
+    float GetCurrentBankAngle() const {
+        return currentBankRoll_;
+    }
+
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
 private:
+    /// @brief 指定距離の水平曲率から目標ロール角（ラジアン）を算出する
+    float ComputeTargetBankRoll(float dist) const;
+
+    /// @brief 指定距離へ位置・姿勢を更新する（immediate == true でロール補間を即時反映）
+    void UpdatePoseAtDistance(float dist, float dt, bool immediate);
+
     float currentDistance_ = 0.0f;                   ///< ルート（軌道）上の進み具合 (m)
     float speed_ = 10.0f;                            ///< 自動前進するスピード (m/s)
     float speedMultiplier_ = 1.0f;                   ///< 演出用の一時的スピード倍率（標準: 1.0）
     bool isLooping_ = false;                         ///< 終端到達時に始点へループするか
+    bool enableCurveBanking_ = true;                 ///< カーブ曲率に応じたロール（Banking on Curve）を有効にするか
+    float bankingStrength_ = 4.0f;                   ///< 水平曲率に対するロール倍率
+    float maxBankAngleDeg_ = 20.0f;                  ///< 最大バンク角（度・カメラ酔い防止クランプ）
+    float bankingSmoothSpeed_ = 6.0f;                ///< バンク角の指数平滑化追従速度
+    float currentBankRoll_ = 0.0f;                   ///< 現在のロール角 (rad)
     uint64_t targetPathID_ = 0;                      ///< 追従対象のオブジェクトID
     Irufemi::SplineComponent* cachedPath_ = nullptr; ///< キャッシュされた対象のパス
 };

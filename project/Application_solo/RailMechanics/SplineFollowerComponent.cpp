@@ -8,9 +8,31 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+constexpr float kPi = 3.14159265359f;
+constexpr float kTwoPi = 6.28318530718f;
+constexpr float kDegToRad = kPi / 180.0f;
+constexpr float kBankLookAheadDistance = 2.0f;
+constexpr float kMinBankSampleDistance = 0.1f;
+
+float WrapAngleRadians(float angle) {
+    while (angle > kPi) {
+        angle -= kTwoPi;
+    }
+    while (angle < -kPi) {
+        angle += kTwoPi;
+    }
+    return angle;
+}
+} // namespace
+
 void SplineFollowerComponent::OnRegisterProperties() {
     RegisterProperty("Speed", &speed_);
     RegisterProperty("Is Looping", &isLooping_);
+    RegisterProperty("Enable Curve Banking", &enableCurveBanking_);
+    RegisterProperty("Banking Strength", &bankingStrength_);
+    RegisterProperty("Max Bank Angle (Deg)", &maxBankAngleDeg_);
+    RegisterProperty("Banking Smooth Speed", &bankingSmoothSpeed_);
     RegisterGameObjectRef("Target Path", &targetPathID_);
 }
 
@@ -18,6 +40,7 @@ void SplineFollowerComponent::Initialize() {
     cachedPath_ = nullptr;
     currentDistance_ = 0.0f;
     speedMultiplier_ = 1.0f;
+    currentBankRoll_ = 0.0f;
 }
 
 void SplineFollowerComponent::OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) {
@@ -44,7 +67,50 @@ void SplineFollowerComponent::Start() {
     SnapToDistance(currentDistance_);
 }
 
-void SplineFollowerComponent::SnapToDistance(float dist) {
+float SplineFollowerComponent::ComputeTargetBankRoll(float dist) const {
+    if (!enableCurveBanking_ || !cachedPath_ || cachedPath_->GetWaypoints().empty()) {
+        return 0.0f;
+    }
+
+    const float totalLength = cachedPath_->GetTotalLength();
+    if (totalLength <= kMinBankSampleDistance) {
+        return 0.0f;
+    }
+
+    // イントロ助走用の負の距離区間では無理な曲率評価を避け、水平を維持する
+    if (dist < 0.0f) {
+        return 0.0f;
+    }
+
+    float nextDist = dist + kBankLookAheadDistance;
+    float sampleDist = kBankLookAheadDistance;
+    if (isLooping_) {
+        nextDist = std::fmod(nextDist, totalLength);
+    } else {
+        if (nextDist > totalLength) {
+            nextDist = totalLength;
+            sampleDist = nextDist - dist;
+        }
+    }
+
+    if (sampleDist < kMinBankSampleDistance) {
+        return 0.0f;
+    }
+
+    const Irufemi::Vector3 tangentNow = cachedPath_->GetTangentAtDistance(dist);
+    const Irufemi::Vector3 tangentAhead = cachedPath_->GetTangentAtDistance(nextDist);
+
+    const float yawNow = std::atan2(tangentNow.x, tangentNow.z);
+    const float yawAhead = std::atan2(tangentAhead.x, tangentAhead.z);
+    const float deltaYaw = WrapAngleRadians(yawAhead - yawNow);
+    const float curvature = deltaYaw / sampleDist; // rad/m
+
+    const float maxBankRad = (std::max)(0.0f, maxBankAngleDeg_) * kDegToRad;
+    // 左手座標系（+Z前方・+X右）で右カーブ（deltaYaw > 0）時に右翼を下げる（負のZ回転）
+    return std::clamp(-curvature * bankingStrength_, -maxBankRad, maxBankRad);
+}
+
+void SplineFollowerComponent::UpdatePoseAtDistance(float dist, float dt, bool immediate) {
     currentDistance_ = dist;
     if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
         float totalLength = cachedPath_->GetTotalLength();
@@ -62,16 +128,28 @@ void SplineFollowerComponent::SnapToDistance(float dist) {
         Irufemi::Vector3 basePos = cachedPath_->GetPointAtDistance(currentDistance_);
         Irufemi::Vector3 tangent = cachedPath_->GetTangentAtDistance(currentDistance_);
 
+        const float targetBankRoll = ComputeTargetBankRoll(currentDistance_);
+        if (immediate || dt <= 0.0f || bankingSmoothSpeed_ <= 0.0f) {
+            currentBankRoll_ = targetBankRoll;
+        } else {
+            const float smoothAlpha = 1.0f - std::exp(-bankingSmoothSpeed_ * dt);
+            currentBankRoll_ += (targetBankRoll - currentBankRoll_) * smoothAlpha;
+        }
+
         auto transform = GetTransform();
         if (transform) {
             transform->SetWorldPosition(basePos);
 
-            // 進行方向に向くように回転を設定 (Z前方)
+            // 進行方向に向くように回転を設定 (Z前方 + カーブ曲率バンク角)
             float yaw = std::atan2(tangent.x, tangent.z);
             float pitch = std::asin(std::clamp(-tangent.y, -1.0f, 1.0f));
-            transform->SetWorldRotation({pitch, yaw, 0.0f});
+            transform->SetWorldRotation({pitch, yaw, currentBankRoll_});
         }
     }
+}
+
+void SplineFollowerComponent::SnapToDistance(float dist) {
+    UpdatePoseAtDistance(dist, 0.0f, true);
 }
 
 void SplineFollowerComponent::Update() {
@@ -92,6 +170,6 @@ void SplineFollowerComponent::Update() {
     if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
         // 進行度を前進させる (m/s) : 演出用速度倍率を適用
         float effectiveSpeed = speed_ * speedMultiplier_;
-        SnapToDistance(currentDistance_ + effectiveSpeed * deltaTime);
+        UpdatePoseAtDistance(currentDistance_ + effectiveSpeed * deltaTime, deltaTime, false);
     }
 }

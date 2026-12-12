@@ -10,6 +10,7 @@
 #include "Framework/Component/Collider/ColliderComponent.h"
 #include "Framework/Component/Utility/SplineComponent.h"
 #include "RailMechanics/SplineFollowerComponent.h"
+#include "RailMechanics/RailShooterPlayerComponent.h"
 #include "Player/TargetableComponent.h"
 #include "Player/PlayerHealthComponent.h"
 #include "Combat/EnemyBulletComponent.h"
@@ -41,6 +42,8 @@ constexpr float kShootWarningPulseFreq = 55.0f;
 const Irufemi::Vector4 kTelegraphFlashRedColor = {1.0f, 0.15f, 0.15f, 0.95f};
 const Irufemi::Vector4 kTelegraphFlashWhiteColor = {1.0f, 0.95f, 0.95f, 1.0f};
 constexpr float kMaxLeadPredictionTime = 1.2f;
+constexpr float kMaxPlayerAccelMagnitude = 60.0f;
+constexpr float kPlayerAccelSmoothRate = 8.0f;
 constexpr int32_t kSniperBulletDamage = 15;
 constexpr int32_t kNormalBulletDamage = 10;
 const Irufemi::Vector4 kShieldDeflectFlashColor = {0.35f, 1.8f, 2.5f, 1.0f};
@@ -87,6 +90,11 @@ void RailShooterEnemyComponent::Initialize() {
     ChangeState(std::make_unique<RailShooterEnemyStateApproach>());
     diveRollAngle_ = 0.0f;
     hasLastPlayerPos_ = false;
+    hasLastPlayerVelocity_ = false;
+    playerVelocity_ = {0.0f, 0.0f, 0.0f};
+    lastPlayerVelocity_ = {0.0f, 0.0f, 0.0f};
+    playerAcceleration_ = {0.0f, 0.0f, 0.0f};
+    cachedPlayerFlightState_ = static_cast<int32_t>(PlayerFlightState::Cruise);
     playerFollower_ = nullptr;
     cachedSpline_ = nullptr;
     baseFormationOffset_ = {0.0f, 0.0f};
@@ -211,7 +219,7 @@ void RailShooterEnemyComponent::Update() {
         return;
     }
 
-    // プレイヤーの実効移動速度を計測
+    // プレイヤーの実効移動速度・平滑化加速度およびスロットル状態を計測
     Irufemi::Vector3 currentPlayerPos = {0.0f, 0.0f, 0.0f};
     auto playerObj = GetPlayerObject();
     if (playerObj && playerObj->GetTransform()) {
@@ -220,11 +228,39 @@ void RailShooterEnemyComponent::Update() {
             playerVelocity_ = {(currentPlayerPos.x - lastPlayerPos_.x) / dt,
                                (currentPlayerPos.y - lastPlayerPos_.y) / dt,
                                (currentPlayerPos.z - lastPlayerPos_.z) / dt};
+
+            if (hasLastPlayerVelocity_) {
+                Irufemi::Vector3 rawAccel = {(playerVelocity_.x - lastPlayerVelocity_.x) / dt,
+                                             (playerVelocity_.y - lastPlayerVelocity_.y) / dt,
+                                             (playerVelocity_.z - lastPlayerVelocity_.z) / dt};
+                const float accelMag =
+                    std::sqrt(rawAccel.x * rawAccel.x + rawAccel.y * rawAccel.y + rawAccel.z * rawAccel.z);
+                if (accelMag > kMaxPlayerAccelMagnitude && accelMag > kEpsilon) {
+                    const float scale = kMaxPlayerAccelMagnitude / accelMag;
+                    rawAccel.x *= scale;
+                    rawAccel.y *= scale;
+                    rawAccel.z *= scale;
+                }
+                const float smoothAlpha = 1.0f - std::exp(-kPlayerAccelSmoothRate * dt);
+                playerAcceleration_.x += (rawAccel.x - playerAcceleration_.x) * smoothAlpha;
+                playerAcceleration_.y += (rawAccel.y - playerAcceleration_.y) * smoothAlpha;
+                playerAcceleration_.z += (rawAccel.z - playerAcceleration_.z) * smoothAlpha;
+            } else {
+                playerAcceleration_ = {0.0f, 0.0f, 0.0f};
+            }
+            lastPlayerVelocity_ = playerVelocity_;
+            hasLastPlayerVelocity_ = true;
         } else {
             playerVelocity_ = {0.0f, 0.0f, 0.0f};
+            playerAcceleration_ = {0.0f, 0.0f, 0.0f};
+            hasLastPlayerVelocity_ = false;
         }
         lastPlayerPos_ = currentPlayerPos;
         hasLastPlayerPos_ = true;
+
+        if (auto* railPlayer = playerObj->GetComponentInChildren<RailShooterPlayerComponent>()) {
+            cachedPlayerFlightState_ = static_cast<int32_t>(railPlayer->GetCurrentFlightState());
+        }
     }
 
     float playerDist = playerFollower_->GetCurrentDistance();
@@ -499,6 +535,53 @@ void RailShooterEnemyComponent::Draw() {
     telegraphCylinder_->Draw();
 }
 
+Irufemi::Vector3 RailShooterEnemyComponent::ComputePredictiveTargetPos(const Irufemi::Vector3& myPos,
+                                                                       const Irufemi::Vector3& playerPos,
+                                                                       const Irufemi::Vector3& playerVel) const {
+    const float safeBulletSpeed = (std::max)(bulletSpeed_, 1.0f);
+
+    // プレイヤーのスロットル状態（Boost / Brake / GravityShift）に応じた予測重み付け
+    float velocityWeight = 1.0f;
+    float accelWeight = 0.20f;
+    switch (static_cast<PlayerFlightState>(cachedPlayerFlightState_)) {
+    case PlayerFlightState::Boost:
+        velocityWeight = 1.10f;
+        accelWeight = 0.35f;
+        break;
+    case PlayerFlightState::Brake:
+        velocityWeight = 0.85f;
+        accelWeight = 0.25f;
+        break;
+    case PlayerFlightState::GravityShift:
+        velocityWeight = 0.90f;
+        accelWeight = 0.0f; // 急回避機動中の過剰予測暴走を防止
+        break;
+    default:
+        break;
+    }
+
+    auto evaluatePosition = [&](float t) -> Irufemi::Vector3 {
+        const float halfT2 = 0.5f * t * t * accelWeight;
+        return {playerPos.x + playerVel.x * (t * velocityWeight) + playerAcceleration_.x * halfT2,
+                playerPos.y + playerVel.y * (t * velocityWeight) + playerAcceleration_.y * halfT2,
+                playerPos.z + playerVel.z * (t * velocityWeight) + playerAcceleration_.z * halfT2};
+    };
+
+    // 弾速適応の2回反復収束（Iterative Intercept Time）
+    float dx = playerPos.x - myPos.x;
+    float dy = playerPos.y - myPos.y;
+    float dz = playerPos.z - myPos.z;
+    float travelTime = std::clamp(std::sqrt(dx * dx + dy * dy + dz * dz) / safeBulletSpeed, 0.0f, kMaxLeadPredictionTime);
+
+    Irufemi::Vector3 predictedPos = evaluatePosition(travelTime);
+    dx = predictedPos.x - myPos.x;
+    dy = predictedPos.y - myPos.y;
+    dz = predictedPos.z - myPos.z;
+    travelTime = std::clamp(std::sqrt(dx * dx + dy * dy + dz * dz) / safeBulletSpeed, 0.0f, kMaxLeadPredictionTime);
+
+    return evaluatePosition(travelTime);
+}
+
 void RailShooterEnemyComponent::ShootPredictiveAtPlayer(const Irufemi::Vector3& playerPos,
                                                         const Irufemi::Vector3& playerVel) {
     if (!gameObject_) {
@@ -516,20 +599,9 @@ void RailShooterEnemyComponent::ShootPredictiveAtPlayer(const Irufemi::Vector3& 
     Irufemi::Vector3 myPos = transform->GetWorldPosition();
     Irufemi::Vector3 dir = lockedAimDir_;
 
-    // 射線ロック固定中でない場合はプレイヤーの移動ベクトルから未来予測射線を算出
+    // 射線ロック固定中でない場合は弾速適応・スロットル傾向加味の未来予測射線を算出
     if (!isAimLocked_) {
-        float dx = playerPos.x - myPos.x;
-        float dy = playerPos.y - myPos.y;
-        float dz = playerPos.z - myPos.z;
-        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-        float travelTime = dist / (std::max)(bulletSpeed_, 1.0f);
-        travelTime = std::clamp(travelTime, 0.0f, kMaxLeadPredictionTime); // 過剰な未来予測の暴走を防止
-
-        // 自機の未来予測座標
-        Irufemi::Vector3 predictedTarget = {playerPos.x + playerVel.x * travelTime,
-                                            playerPos.y + playerVel.y * travelTime,
-                                            playerPos.z + playerVel.z * travelTime};
-
+        Irufemi::Vector3 predictedTarget = ComputePredictiveTargetPos(myPos, playerPos, playerVel);
         Irufemi::Vector3 diff = {predictedTarget.x - myPos.x, predictedTarget.y - myPos.y, predictedTarget.z - myPos.z};
         float len = std::sqrt(diff.x * diff.x + diff.y * diff.y + diff.z * diff.z);
         if (len > kEpsilon) {

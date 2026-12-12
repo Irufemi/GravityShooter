@@ -42,6 +42,7 @@ class SplineComponent;
 }
 class SplineFollowerComponent;
 class IEnemyAttackStrategy;
+enum class PlayerFlightState;
 
 /// @brief 敵退場通知リスナー（オブジェクト、退場理由）
 using EnemyDespawnListener = std::function<void(Irufemi::GameObject*, DespawnReason)>;
@@ -334,6 +335,16 @@ public:
     }
 
     /**
+     * @brief 弾速適応（反復収束）およびスロットル状態・加速度傾向を加味した未来予測目標座標を算出する
+     * @param[in] myPos 敵の現在ワールド座標
+     * @param[in] playerPos プレイヤーの現在ワールド座標
+     * @param[in] playerVel プレイヤーの現在推定速度
+     * @return 予測目標ワールド座標
+     */
+    Irufemi::Vector3 ComputePredictiveTargetPos(const Irufemi::Vector3& myPos, const Irufemi::Vector3& playerPos,
+                                                const Irufemi::Vector3& playerVel) const;
+
+    /**
      * @brief プレイヤー現在位置へ向けて通常射撃を行う
      * @param playerPos プレイヤー座標
      */
@@ -398,10 +409,14 @@ private:
     float bulletScale_ = 0.3f;                                       //!< 敵弾のスケール・コライダー半径
     float bulletSpeed_ = 32.0f;                                      //!< 敵弾の飛翔速度
 
-    Irufemi::Vector3 lastPlayerPos_ = {0.0f, 0.0f, 0.0f};  //!< 前フレームのプレイヤー座標
-    Irufemi::Vector3 playerVelocity_ = {0.0f, 0.0f, 0.0f}; //!< プレイヤーの推定実効移動速度
-    bool hasLastPlayerPos_ = false;                        //!< 前フレーム座標の有効フラグ
-    float diveRollAngle_ = 0.0f;                           //!< 特攻急降下時のロール角
+    Irufemi::Vector3 lastPlayerPos_ = {0.0f, 0.0f, 0.0f};      //!< 前フレームのプレイヤー座標
+    Irufemi::Vector3 playerVelocity_ = {0.0f, 0.0f, 0.0f};     //!< プレイヤーの推定実効移動速度
+    Irufemi::Vector3 lastPlayerVelocity_ = {0.0f, 0.0f, 0.0f}; //!< 前フレームのプレイヤー推定速度
+    Irufemi::Vector3 playerAcceleration_ = {0.0f, 0.0f, 0.0f}; //!< プレイヤーの平滑化推定加速度
+    bool hasLastPlayerPos_ = false;                            //!< 前フレーム座標の有効フラグ
+    bool hasLastPlayerVelocity_ = false;                       //!< 前フレーム速度の有効フラグ
+    int32_t cachedPlayerFlightState_ = 2;                      //!< キャッシュされたプレイヤー飛行ステート (Cruise=2)
+    float diveRollAngle_ = 0.0f;                               //!< 特攻急降下時のロール角
 
     float spawnProgress_ = 0.5f; //!< プレイヤーがどの進行度に達したらアクティブになるか (0.0 ~ 1.0)
     bool isActive_ = false;      //!< 現在活動中かどうか
