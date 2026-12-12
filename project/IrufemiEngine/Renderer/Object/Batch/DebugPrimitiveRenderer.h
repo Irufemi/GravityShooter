@@ -78,9 +78,7 @@ public:
     /**
      * @brief 表示対象カテゴリのビットマスクを設定する
      */
-    void SetCategoryMask(uint32_t mask) {
-        categoryMask_ = mask;
-    }
+    void SetCategoryMask(uint32_t mask);
 
     /**
      * @brief 表示対象カテゴリのビットマスクを取得する
@@ -92,13 +90,7 @@ public:
     /**
      * @brief 指定したカテゴリの表示/非表示を設定する
      */
-    void SetCategoryEnabled(DebugCategory category, bool enabled) {
-        if (enabled) {
-            categoryMask_ |= static_cast<uint32_t>(category);
-        } else {
-            categoryMask_ &= ~static_cast<uint32_t>(category);
-        }
-    }
+    void SetCategoryEnabled(DebugCategory category, bool enabled);
 
     /**
      * @brief 指定したカテゴリが表示対象かどうかを取得する
@@ -106,6 +98,11 @@ public:
     bool IsCategoryEnabled(DebugCategory category) const {
         return (categoryMask_ & static_cast<uint32_t>(category)) != 0;
     }
+
+    /**
+     * @brief CVar（d.DrawPath 等）の変更を ShowFlag カテゴリマスクへ反映する
+     */
+    void SyncCVars();
 
     /**
      * @brief AddSphere を実行する。
@@ -235,6 +232,7 @@ private:
 
     bool isEnabled_ = true;
     uint32_t categoryMask_ = static_cast<uint32_t>(DebugCategory::All);
+    bool lastDrawPathCvar_ = true;
     bool isSimulating_ = false;
 
     std::mutex mutex_;

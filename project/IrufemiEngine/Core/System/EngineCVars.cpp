@@ -22,6 +22,11 @@ DEFINE_CVAR_FLOAT("i.CursorSpeed", 650.0f, "Gamepad virtual cursor speed in pixe
 
 // --- Developer / Debug Settings ---
 DEFINE_CVAR_BOOL("d.ShowFPS", false, "Show FPS counter on screen");
+#ifdef EditorMode
+DEFINE_CVAR_BOOL("d.DrawPath", true, "Draw spline debug rails, handles, and nodes");
+#else
+DEFINE_CVAR_BOOL("d.DrawPath", false, "Draw spline debug rails, handles, and nodes");
+#endif
 
 // 静的ライブラリのリンク最適化によるシンボル脱落を防止する参照用関数
 namespace Irufemi {

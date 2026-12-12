@@ -7,8 +7,13 @@
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "Core/Math/Math.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Framework/Utility/CVar.h"
 
 namespace Irufemi {
+
+namespace {
+AutoCVarRef<bool> gDrawPathCvar("d.DrawPath");
+} // namespace
 
 DebugPrimitiveRenderer::~DebugPrimitiveRenderer() {
     if (srvAllocator_ && dx_) {
@@ -56,6 +61,50 @@ void DebugPrimitiveRenderer::Initialize(DirectXCommon* dx, Irufemi::DrawManager*
 
     CreateSphereResource();
     CreateCubeResource();
+
+    // 初期 ShowFlag を CVar（EditorMode: true, 非Editor: false）と同期
+    lastDrawPathCvar_ = gDrawPathCvar.Get();
+    if (lastDrawPathCvar_) {
+        categoryMask_ |= static_cast<uint32_t>(DebugCategory::Path);
+    } else {
+        categoryMask_ &= ~static_cast<uint32_t>(DebugCategory::Path);
+    }
+}
+
+void DebugPrimitiveRenderer::SetCategoryMask(uint32_t mask) {
+    categoryMask_ = mask;
+    const bool pathEnabled = (categoryMask_ & static_cast<uint32_t>(DebugCategory::Path)) != 0;
+    if (pathEnabled != lastDrawPathCvar_) {
+        lastDrawPathCvar_ = pathEnabled;
+        gDrawPathCvar.Set(pathEnabled);
+    }
+}
+
+void DebugPrimitiveRenderer::SetCategoryEnabled(DebugCategory category, bool enabled) {
+    if (enabled) {
+        categoryMask_ |= static_cast<uint32_t>(category);
+    } else {
+        categoryMask_ &= ~static_cast<uint32_t>(category);
+    }
+    if ((static_cast<uint32_t>(category) & static_cast<uint32_t>(DebugCategory::Path)) != 0) {
+        const bool pathEnabled = (categoryMask_ & static_cast<uint32_t>(DebugCategory::Path)) != 0;
+        if (pathEnabled != lastDrawPathCvar_) {
+            lastDrawPathCvar_ = pathEnabled;
+            gDrawPathCvar.Set(pathEnabled);
+        }
+    }
+}
+
+void DebugPrimitiveRenderer::SyncCVars() {
+    const bool currentDrawPath = gDrawPathCvar.Get();
+    if (currentDrawPath != lastDrawPathCvar_) {
+        lastDrawPathCvar_ = currentDrawPath;
+        if (currentDrawPath) {
+            categoryMask_ |= static_cast<uint32_t>(DebugCategory::Path);
+        } else {
+            categoryMask_ &= ~static_cast<uint32_t>(DebugCategory::Path);
+        }
+    }
 }
 
 void DebugPrimitiveRenderer::CreateSphereResource() {
@@ -394,6 +443,7 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
 }
 
 void DebugPrimitiveRenderer::Draw() {
+    SyncCVars();
     if (!isEnabled_) {
         return;
     }

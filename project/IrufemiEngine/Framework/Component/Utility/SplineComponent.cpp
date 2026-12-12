@@ -149,6 +149,23 @@ void SplineComponent::Update() {
 
 void SplineComponent::Draw() {
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
+    // ShowFlag (DebugPrimitiveRenderer) を単一真実源（SSOT）として参照し、
+    // Editor UI・CVar (d.DrawPath)・全体デバッグ表示トグルとレール線/ハンドル/ノードを完全連動させる
+    DebugPrimitiveRenderer* debugRenderer = nullptr;
+    if (gameObject_) {
+        if (auto scene = gameObject_->GetScene()) {
+            if (auto engine = scene->GetEngine()) {
+                debugRenderer = engine->GetDebugPrimitiveRenderer();
+            }
+        }
+    }
+    if (debugRenderer) {
+        debugRenderer->SyncCVars();
+    }
+    if (!debugRenderer || !debugRenderer->IsEnabled() || !debugRenderer->IsCategoryEnabled(DebugCategory::Path)) {
+        return;
+    }
+
     if (drawDebugRail_ && debugLineBatch_ && waypoints_.size() >= 2) {
         debugLineBatch_->ClearInstances();
         const int32_t segments = 100;
@@ -189,45 +206,36 @@ void SplineComponent::Draw() {
     }
 
     // ウェイポイント球体ギズモ（およびベジェハンドル先端ギズモ）の一括描画
-    if (drawDebugNodes_ && gameObject_ && !waypoints_.empty()) {
-        if (auto scene = gameObject_->GetScene()) {
-            if (auto engine = scene->GetEngine()) {
-                if (auto debugRenderer = engine->GetDebugPrimitiveRenderer()) {
-                    const Irufemi::Vector4 normalColor = {1.0f, 1.0f, 0.0f, 1.0f};   // 黄色 (中間点)
-                    const Irufemi::Vector4 startColor = {0.0f, 0.8f, 1.0f, 1.0f};    // シアン (始点)
-                    const Irufemi::Vector4 endColor = {1.0f, 0.2f, 0.2f, 1.0f};      // 赤 (終点)
-                    const Irufemi::Vector4 inHandleColor = {1.0f, 0.3f, 0.9f, 1.0f}; // マゼンタ (In)
-                    const Irufemi::Vector4 outHandleColor = {1.0f, 0.6f, 0.1f, 1.0f}; // オレンジ (Out)
-                    const Irufemi::Vector4 activeHandleColor = {0.2f, 1.0f, 1.0f, 1.0f}; // 選択中ハイライト
-                    const float handleRadius = nodeRadius_ * 0.6f;
+    if (drawDebugNodes_ && !waypoints_.empty()) {
+        const Irufemi::Vector4 normalColor = {1.0f, 1.0f, 0.0f, 1.0f};       // 黄色 (中間点)
+        const Irufemi::Vector4 startColor = {0.0f, 0.8f, 1.0f, 1.0f};        // シアン (始点)
+        const Irufemi::Vector4 endColor = {1.0f, 0.2f, 0.2f, 1.0f};          // 赤 (終点)
+        const Irufemi::Vector4 inHandleColor = {1.0f, 0.3f, 0.9f, 1.0f};     // マゼンタ (In)
+        const Irufemi::Vector4 outHandleColor = {1.0f, 0.6f, 0.1f, 1.0f};    // オレンジ (Out)
+        const Irufemi::Vector4 activeHandleColor = {0.2f, 1.0f, 1.0f, 1.0f}; // 選択中ハイライト
+        const float handleRadius = nodeRadius_ * 0.6f;
 
-                    for (size_t i = 0; i < waypoints_.size(); ++i) {
-                        Irufemi::Vector4 c =
-                            (i == 0) ? startColor : ((i == waypoints_.size() - 1) ? endColor : normalColor);
-                        debugRenderer->AddSphere(waypoints_[i], nodeRadius_, c, DebugCategory::Path);
+        for (size_t i = 0; i < waypoints_.size(); ++i) {
+            Irufemi::Vector4 c = (i == 0) ? startColor : ((i == waypoints_.size() - 1) ? endColor : normalColor);
+            debugRenderer->AddSphere(waypoints_[i], nodeRadius_, c, DebugCategory::Path);
 
-                        if (GetCurveType() == SplineCurveType::CubicBezier && drawBezierHandles_) {
-                            const auto& wp = waypoints_[i];
-                            if (i > 0 && i < inTangents_.size()) {
-                                const bool isSelected =
-                                    (editingHandleWaypointIndex_ == static_cast<int32_t>(i)) && !editingHandleIsOut_;
-                                Irufemi::Vector3 handlePos = {wp.x + inTangents_[i].x, wp.y + inTangents_[i].y,
-                                                              wp.z + inTangents_[i].z};
-                                debugRenderer->AddSphere(handlePos, isSelected ? nodeRadius_ * 0.85f : handleRadius,
-                                                         isSelected ? activeHandleColor : inHandleColor,
-                                                         DebugCategory::Path);
-                            }
-                            if (i + 1 < waypoints_.size() && i < outTangents_.size()) {
-                                const bool isSelected =
-                                    (editingHandleWaypointIndex_ == static_cast<int32_t>(i)) && editingHandleIsOut_;
-                                Irufemi::Vector3 handlePos = {wp.x + outTangents_[i].x, wp.y + outTangents_[i].y,
-                                                              wp.z + outTangents_[i].z};
-                                debugRenderer->AddSphere(handlePos, isSelected ? nodeRadius_ * 0.85f : handleRadius,
-                                                         isSelected ? activeHandleColor : outHandleColor,
-                                                         DebugCategory::Path);
-                            }
-                        }
-                    }
+            if (GetCurveType() == SplineCurveType::CubicBezier && drawBezierHandles_) {
+                const auto& wp = waypoints_[i];
+                if (i > 0 && i < inTangents_.size()) {
+                    const bool isSelected =
+                        (editingHandleWaypointIndex_ == static_cast<int32_t>(i)) && !editingHandleIsOut_;
+                    Irufemi::Vector3 handlePos = {wp.x + inTangents_[i].x, wp.y + inTangents_[i].y,
+                                                  wp.z + inTangents_[i].z};
+                    debugRenderer->AddSphere(handlePos, isSelected ? nodeRadius_ * 0.85f : handleRadius,
+                                             isSelected ? activeHandleColor : inHandleColor, DebugCategory::Path);
+                }
+                if (i + 1 < waypoints_.size() && i < outTangents_.size()) {
+                    const bool isSelected =
+                        (editingHandleWaypointIndex_ == static_cast<int32_t>(i)) && editingHandleIsOut_;
+                    Irufemi::Vector3 handlePos = {wp.x + outTangents_[i].x, wp.y + outTangents_[i].y,
+                                                  wp.z + outTangents_[i].z};
+                    debugRenderer->AddSphere(handlePos, isSelected ? nodeRadius_ * 0.85f : handleRadius,
+                                             isSelected ? activeHandleColor : outHandleColor, DebugCategory::Path);
                 }
             }
         }

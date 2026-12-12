@@ -25,6 +25,10 @@
         },
         {
           "data": {
+            "Bezier In Tangents": [],
+            "Bezier Out Tangents": [],
+            "Curve Type (0:CatmullRom 1:Bezier)": 0,
+            "Draw Bezier Handles": true,
             "Draw Debug Nodes": true,
             "Draw Debug Rail": true,
             "Node Radius": 0.5,
@@ -398,6 +402,13 @@
                   -1.0,
                   0.0
                 ],
+                "Shift Cooldown": 0.6499999761581421,
+                "Shift Duration": 0.1599999964237213,
+                "Shift Invincibility": 0.2199999988079071,
+                "Shift Max Roll Bonus": 0.15000000596046448,
+                "Shift Speed Multiplier": 2.200000047683716,
+                "Slide Brake Duration": 0.2199999988079071,
+                "Slide Brake Friction": 5.199999809265137,
                 "XYSpeed": 8.0
               },
               "type": "RailShooterPlayerComponent"
@@ -557,7 +568,11 @@
         },
         {
           "data": {
+            "Banking Smooth Speed": 6.0,
+            "Banking Strength": 4.0,
+            "Enable Curve Banking": true,
             "Is Looping": false,
+            "Max Bank Angle (Deg)": 20.0,
             "Speed": 15.0,
             "Target Path": 8865338349013935913
           },
@@ -633,6 +648,7 @@
         },
         {
           "data": {
+            "Active Debris Saturation": 1.0,
             "Auto Supply Enabled": true,
             "Boss Aura Color": [
               0.800000011920929,
@@ -671,6 +687,7 @@
               1.0,
               0.4000000059604645
             ],
+            "Idle Debris Saturation": 1.0,
             "Max Throw Distance": 1500.0,
             "Orbit Aura Scale Ratio": 0.5799999833106995,
             "Orbit Back Z Scale": 0.550000011920929,
@@ -2555,7 +2572,9 @@
         },
         {
           "data": {
-            "Global Intensity Multiplier": 1.0
+            "Default Rotation Ratio": 0.02500000037252903,
+            "Global Intensity Multiplier": 1.0,
+            "Global Rotation Intensity Multiplier": 1.0
           },
           "type": "CameraShakeComponent"
         },

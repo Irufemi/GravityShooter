@@ -1721,6 +1721,9 @@ Catmull-Rom スプラインおよび接線ハンドル付き三次ベジェ曲�
   2. インスペクターの `Waypoints`（または `Add Waypoint at End` ボタン）や子ノードで通過点を配置すると、デバッグレールがリアルタイム描画されます。
   3. 急カーブや S 字の局所調整を行いたい場合は、インスペクターの `Curve Mode` を **`Cubic Bezier`** へ切り替えます（未初期化時は Catmull-Rom 相当の接線が自動生成され、曲線形状を保ったまま移行できます）。
   4. `3D Handle Gizmo` ドロップダウンで対象ハンドル（例: `WP #1 Out`）を選択すると、Scene View 上でハンドル先端に `ImGuizmo` 移動ギズモが表示され、3D 空間上で直接ドラッグ編集できます（`Mirror In/Out Handles` が ON の場合は反対側ハンドルも対称追従）。
+- **デバッグ表示の制御（ShowFlag ＆ CVar 統合）**:
+  - レール線・ベジェハンドル補助線・ノード球体はすべて `DebugPrimitiveRenderer`（`DebugCategory::Path`）を単一真実源として参照します。
+  - `EditorMode` では初期値 ON（Editor の `Path (Spline Rails)` トグルで切替）、非 Editor（Debug / Development）ビルドでは初期値 OFF となっており、実行中に F1 コンソールから `d.DrawPath 1` / `0` でいつでも切り替え可能です。
 - **C++ コードからのサンプリング＆ベジェ制御API**:
   ```cpp
   #include "Framework/Component/Utility/SplineComponent.h"
