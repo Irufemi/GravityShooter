@@ -33,11 +33,34 @@ void TransformComponent::SetScale(const Irufemi::Vector3& scale) {
     }
 }
 
+// Dirty Propagation
+void TransformComponent::MarkWorldDirty() {
+    if (isWorldDirty_) {
+        return; // 不変条件（親が dirty なら子孫も dirty）により再帰を O(1) で打ち切り
+    }
+    isWorldDirty_ = true;
+    isWorldTransformExtracted_ = false;
+    if (gameObject_) {
+        for (const auto& child : gameObject_->GetChildren()) {
+            if (child) {
+                if (auto* childT = child->GetTransform()) {
+                    childT->MarkWorldDirty();
+                }
+            }
+        }
+    }
+}
+
+void TransformComponent::MarkLocalDirty() {
+    isLocalDirty_ = true;
+    MarkWorldDirty();
+}
+
 // --- GetParentMatrixForChild ---
 Irufemi::Matrix4x4 TransformComponent::GetParentMatrixForChild() const {
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 if (!inheritScale_) {
                     // スケールを除去し、回転と位置だけで再構築（せん断・マイナススケール破綻防止）
                     // 負のスケール時の回転抽出バグを防ぐため、安全に抽出されたWorldRotationQuat等を使用する
@@ -57,7 +80,7 @@ Irufemi::Matrix4x4 TransformComponent::GetParentMatrixForChild() const {
 void TransformComponent::SetWorldPosition(const Irufemi::Vector3& worldPosition) {
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 Irufemi::Vector3 pScale = parentT->GetWorldScale();
                 if (std::abs(pScale.x) < 1e-6f || std::abs(pScale.y) < 1e-6f || std::abs(pScale.z) < 1e-6f) {
                     SetPosition(worldPosition);
@@ -80,7 +103,7 @@ void TransformComponent::SetWorldRotation(const Irufemi::Vector3& worldRotation)
 void TransformComponent::SetWorldRotationQuat(const Irufemi::Quaternion& worldRotation) {
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 Irufemi::Vector3 pScale = parentT->GetWorldScale();
                 if (std::abs(pScale.x) < 1e-6f || std::abs(pScale.y) < 1e-6f || std::abs(pScale.z) < 1e-6f) {
                     SetRotationQuat(worldRotation);
@@ -106,7 +129,7 @@ void TransformComponent::SetWorldRotationQuat(const Irufemi::Quaternion& worldRo
 void TransformComponent::SetWorldScale(const Irufemi::Vector3& worldScale) {
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 Irufemi::Vector3 pScale = parentT->GetWorldScale();
                 if (std::abs(pScale.x) < 1e-6f || std::abs(pScale.y) < 1e-6f || std::abs(pScale.z) < 1e-6f) {
                     SetScale(worldScale);
@@ -151,7 +174,7 @@ void TransformComponent::SetWorldMatrix(const Irufemi::Matrix4x4& worldMatrix) {
     Irufemi::Matrix4x4 localMat = worldMatrix;
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 Irufemi::Vector3 pScale = parentT->GetWorldScale();
                 if (std::abs(pScale.x) < 1e-6f || std::abs(pScale.y) < 1e-6f || std::abs(pScale.z) < 1e-6f) {
                     // 親がゼロスケールの場合は逆算不能なため、worldMatrixをそのままローカル行列として扱う
@@ -181,7 +204,7 @@ void TransformComponent::ExtractWorldTransform() const {
     Irufemi::Vector3 worldSign = scale_;
     if (gameObject_) {
         if (auto parent = gameObject_->GetParent()) {
-            if (auto parentT = parent->GetComponent<TransformComponent>()) {
+            if (auto* parentT = parent->GetTransform()) {
                 if (inheritScale_) {
                     Irufemi::Vector3 pScale = parentT->GetWorldScale();
                     // 浮動小数点のオーバーフロー/アンダーフローを防ぐため、符号のみを伝播させる
@@ -236,10 +259,16 @@ Irufemi::Vector3 TransformComponent::GetWorldForward() const {
 }
 
 void TransformComponent::ComputeMatrix(bool force) const {
+    // Push型ダーティ伝播（親が dirty なら全子孫も必ず dirty）の不変条件により、
+    // 静止オブジェクトは GetParent() の atomic lock すら行わず O(1) で即リターンできる
+    if (!force && !isLocalDirty_ && !isWorldDirty_) {
+        return;
+    }
+
     bool parentChanged = false;
 
-    GameObject* currentParent = gameObject_ ? gameObject_->GetParent().get() : nullptr;
-    TransformComponent* parentT = currentParent ? currentParent->GetComponent<TransformComponent>() : nullptr;
+    auto currentParent = gameObject_ ? gameObject_->GetParent() : nullptr;
+    TransformComponent* parentT = currentParent ? currentParent->GetTransform() : nullptr;
 
     if (parentT) {
         // 親がDirtyなら計算させる（再帰的）

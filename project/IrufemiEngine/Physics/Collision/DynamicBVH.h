@@ -63,10 +63,50 @@ public:
     /// @brief ツリーを空にする
     void Clear();
 
+    /**
+     * @brief 葉ノードのID（インデックス）を一切変更せずに、内部ノードのみを再構築してツリーを最適化する
+     * @details 最長軸中央値分割（O(N log N)）により完全バランスに近い二分木を再構成します。
+     *          既存の葉ノードIDを不変に保つため、外部（ColliderComponent等）が保持するノードIDの再登録は不要です。
+     */
+    void Rebuild();
+
+    /**
+     * @brief ツリーの最大高さ（深さ）を取得する（診断・ベンチマーク用）
+     * @return ツリーの高さ（空の場合は 0、ルートのみの場合は 1）
+     */
+    int32_t GetHeight() const;
+
+    /**
+     * @brief 全内部ノードのAABB表面積合計（SAH品質指標）を取得する
+     * @return 内部ノードの総表面積（小さいほど空間分割効率が高い）
+     */
+    float GetTotalSurfaceArea() const;
+
+    /**
+     * @brief 前回 Rebuild() 以降に Update() で発生した葉の再挿入回数を取得する
+     * @return 累積再挿入回数
+     */
+    uint32_t GetReinsertionCount() const {
+        return reinsertionCount_;
+    }
+
+    /**
+     * @brief 累積再挿入回数をリセットする
+     */
+    void ResetReinsertionCount() {
+        reinsertionCount_ = 0;
+    }
+
 private:
+    struct LeafEntry {
+        int32_t nodeId = -1;
+        Vector3 center{};
+    };
+
     std::vector<BVHNode> nodes_;
     int32_t rootIndex_ = -1;
     int32_t freeListFirst_ = -1;
+    uint32_t reinsertionCount_ = 0;
 
     // --- 内部ヘルパー関数 ---
 
@@ -101,6 +141,9 @@ private:
 
     /// @brief AABB同士の交差判定
     bool Intersects(const AABB& a, const AABB& b) const;
+
+    /// @brief 最長軸中央値分割により既存葉ノード群から部分木を再帰構築する
+    int32_t BuildSubtree(LeafEntry* entries, size_t count, int32_t parentIndex);
 };
 
 } // namespace Irufemi

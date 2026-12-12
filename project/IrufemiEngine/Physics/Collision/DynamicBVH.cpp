@@ -7,9 +7,7 @@
 namespace Irufemi {
 namespace {
 // AABBのマージン（オブジェクトが少し動いてもRebuildを避けるための「太らせる」余白）
-const float kAabbMargin = 0.5f;
-// 実際にAABBがこの倍率以上外にはみ出したらRebuild（Remove -> Insert）する
-const float kAabbBoundsMultiplier = 1.2f;
+constexpr float kAabbMargin = 0.5f;
 } // namespace
 
 DynamicBVH::DynamicBVH() {
@@ -21,6 +19,7 @@ void DynamicBVH::Clear() {
     nodes_.clear();
     rootIndex_ = -1;
     freeListFirst_ = -1;
+    reinsertionCount_ = 0;
 }
 
 int32_t DynamicBVH::AllocateNode() {
@@ -147,6 +146,7 @@ void DynamicBVH::Update(int32_t nodeId, const AABB& newAABB) {
     nodes_[nodeId].collider = collider;
 
     InsertLeaf(nodeId);
+    ++reinsertionCount_;
 }
 
 void DynamicBVH::InsertLeaf(int32_t leafIndex) {
@@ -385,6 +385,180 @@ void DynamicBVH::RaycastQuery(const Ray& ray, float maxDistance, std::vector<Col
             }
         }
     }
+}
+
+void DynamicBVH::Rebuild() {
+    if (rootIndex_ == -1 || nodes_[rootIndex_].IsLeaf()) {
+        reinsertionCount_ = 0;
+        return;
+    }
+
+    // 偏ったツリーでも取りこぼさないよう可変長スタックで全ノードを走査し、
+    // 葉ノード（ID不変）と解放対象の内部ノードを分離収集する
+    std::vector<int32_t> traversalStack;
+    std::vector<LeafEntry> leaves;
+    std::vector<int32_t> internalNodes;
+    traversalStack.reserve(256);
+    leaves.reserve(nodes_.size() / 2 + 1);
+    internalNodes.reserve(nodes_.size() / 2 + 1);
+
+    traversalStack.push_back(rootIndex_);
+    while (!traversalStack.empty()) {
+        const int32_t idx = traversalStack.back();
+        traversalStack.pop_back();
+        if (idx < 0 || static_cast<size_t>(idx) >= nodes_.size()) {
+            continue;
+        }
+
+        const BVHNode& node = nodes_[idx];
+        if (node.IsLeaf()) {
+            LeafEntry entry{};
+            entry.nodeId = idx;
+            entry.center.x = (node.aabb.min.x + node.aabb.max.x) * 0.5f;
+            entry.center.y = (node.aabb.min.y + node.aabb.max.y) * 0.5f;
+            entry.center.z = (node.aabb.min.z + node.aabb.max.z) * 0.5f;
+            leaves.push_back(entry);
+        } else {
+            internalNodes.push_back(idx);
+            if (node.leftChildIndex != -1) {
+                traversalStack.push_back(node.leftChildIndex);
+            }
+            if (node.rightChildIndex != -1) {
+                traversalStack.push_back(node.rightChildIndex);
+            }
+        }
+    }
+
+    // 既存の内部ノードのみをフリーリストへ返却（BuildSubtree で同数がゼロアロケーション再利用される）
+    for (int32_t internalId : internalNodes) {
+        FreeNode(internalId);
+    }
+
+    if (leaves.empty()) {
+        rootIndex_ = -1;
+        reinsertionCount_ = 0;
+        return;
+    }
+
+    rootIndex_ = BuildSubtree(leaves.data(), leaves.size(), -1);
+    reinsertionCount_ = 0;
+}
+
+int32_t DynamicBVH::BuildSubtree(LeafEntry* entries, size_t count, int32_t parentIndex) {
+    if (count == 1) {
+        const int32_t leafId = entries[0].nodeId;
+        nodes_[leafId].parentIndex = parentIndex;
+        nodes_[leafId].leftChildIndex = -1;
+        nodes_[leafId].rightChildIndex = -1;
+        return leafId;
+    }
+
+    // 葉の中心点群の広がりが最も大きい軸を選択
+    Vector3 minCenter = entries[0].center;
+    Vector3 maxCenter = entries[0].center;
+    for (size_t i = 1; i < count; ++i) {
+        minCenter.x = (std::min)(minCenter.x, entries[i].center.x);
+        minCenter.y = (std::min)(minCenter.y, entries[i].center.y);
+        minCenter.z = (std::min)(minCenter.z, entries[i].center.z);
+        maxCenter.x = (std::max)(maxCenter.x, entries[i].center.x);
+        maxCenter.y = (std::max)(maxCenter.y, entries[i].center.y);
+        maxCenter.z = (std::max)(maxCenter.z, entries[i].center.z);
+    }
+
+    const float extentX = maxCenter.x - minCenter.x;
+    const float extentY = maxCenter.y - minCenter.y;
+    const float extentZ = maxCenter.z - minCenter.z;
+
+    int axis = 0;
+    if (extentY > extentX && extentY >= extentZ) {
+        axis = 1;
+    } else if (extentZ > extentX && extentZ > extentY) {
+        axis = 2;
+    }
+
+    const size_t mid = count / 2;
+    std::nth_element(entries, entries + mid, entries + count, [axis](const LeafEntry& a, const LeafEntry& b) {
+        if (axis == 0) {
+            return a.center.x < b.center.x;
+        }
+        if (axis == 1) {
+            return a.center.y < b.center.y;
+        }
+        return a.center.z < b.center.z;
+    });
+
+    const int32_t internalId = AllocateNode();
+    const int32_t leftId = BuildSubtree(entries, mid, internalId);
+    const int32_t rightId = BuildSubtree(entries + mid, count - mid, internalId);
+
+    nodes_[internalId].parentIndex = parentIndex;
+    nodes_[internalId].leftChildIndex = leftId;
+    nodes_[internalId].rightChildIndex = rightId;
+    nodes_[internalId].collider = nullptr;
+    nodes_[internalId].aabb = MergeAABB(nodes_[leftId].aabb, nodes_[rightId].aabb);
+    return internalId;
+}
+
+int32_t DynamicBVH::GetHeight() const {
+    if (rootIndex_ == -1) {
+        return 0;
+    }
+
+    int32_t maxHeight = 0;
+    std::vector<std::pair<int32_t, int32_t>> stack;
+    stack.reserve(128);
+    stack.push_back({rootIndex_, 1});
+
+    while (!stack.empty()) {
+        const auto [idx, depth] = stack.back();
+        stack.pop_back();
+        if (idx < 0 || static_cast<size_t>(idx) >= nodes_.size()) {
+            continue;
+        }
+
+        maxHeight = (std::max)(maxHeight, depth);
+        const BVHNode& node = nodes_[idx];
+        if (!node.IsLeaf()) {
+            if (node.leftChildIndex != -1) {
+                stack.push_back({node.leftChildIndex, depth + 1});
+            }
+            if (node.rightChildIndex != -1) {
+                stack.push_back({node.rightChildIndex, depth + 1});
+            }
+        }
+    }
+    return maxHeight;
+}
+
+float DynamicBVH::GetTotalSurfaceArea() const {
+    if (rootIndex_ == -1) {
+        return 0.0f;
+    }
+
+    float totalArea = 0.0f;
+    std::vector<int32_t> stack;
+    stack.reserve(128);
+    stack.push_back(rootIndex_);
+
+    while (!stack.empty()) {
+        const int32_t idx = stack.back();
+        stack.pop_back();
+        if (idx < 0 || static_cast<size_t>(idx) >= nodes_.size()) {
+            continue;
+        }
+
+        const BVHNode& node = nodes_[idx];
+        if (!node.IsLeaf()) {
+            totalArea += SurfaceArea(node.aabb);
+            if (node.leftChildIndex != -1) {
+                stack.push_back(node.leftChildIndex);
+            }
+            if (node.rightChildIndex != -1) {
+                stack.push_back(node.rightChildIndex);
+            }
+        }
+    }
+    return totalArea;
 }
 
 } // namespace Irufemi

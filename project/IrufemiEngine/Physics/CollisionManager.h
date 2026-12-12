@@ -70,6 +70,12 @@ public:
     /// @brief 毎フレーム呼ばれ、登録された全ペアの判定を行う
     void CheckAllCollisions();
 
+    /**
+     * @brief 空間分割ツリー（DynamicBVH）を再構築してバランスを最適化する
+     * @details シーンロード完了直後や大量オブジェクト配置後などに明示的に呼び出すことも可能です。
+     */
+    void RebuildBVH();
+
     /// @brief 全コライダーのデバッグ線を描画する
     void DrawDebug(Irufemi::GameObject* selectedObject = nullptr);
 

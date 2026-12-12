@@ -183,18 +183,15 @@ public:
     void UpdateMatrixImmediate();
 
     /**
-     * @brief ワールド行列の再計算を強制する（親が変更された時などに使用）
+     * @brief ワールド行列の再計算フラグを立て、全子孫へ伝播させる（親が変更された時や親子付け替え時に使用）
+     * @details 既に dirty の場合は子孫も dirty 済みであるため即座に打ち切ります（O(1) 枝刈り）。
      */
-    void MarkWorldDirty() {
-        isWorldDirty_ = true;
-    }
+    void MarkWorldDirty();
 
     /**
-     * @brief ローカル行列の再計算をフラグ立てする（位置・回転・スケール変更時に使用）
+     * @brief ローカル行列の再計算フラグを立て、自身および全子孫のワールド行列を無効化する
      */
-    void MarkLocalDirty() {
-        isLocalDirty_ = true;
-    }
+    void MarkLocalDirty();
 
     /**
      * @brief 現在のトランスフォームのバージョン番号を取得する（親が子の更新要否を判定するために使用）

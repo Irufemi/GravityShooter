@@ -213,6 +213,11 @@ void CollisionManager::ResolveKinematicCollision(ColliderComponent* colA, Collid
     }
 }
 
+void CollisionManager::RebuildBVH() {
+    std::unique_lock<std::shared_mutex> lock(collidersMutex_);
+    dynamicBVH_.Rebuild();
+}
+
 void CollisionManager::CheckAllCollisions() {
     FlushPendingCommands();
 
@@ -231,6 +236,14 @@ void CollisionManager::CheckAllCollisions() {
                 continue;
             }
             dynamicBVH_.Update(collider->GetBvhNodeId(), collider->GetBoundingBox());
+        }
+
+        // 大量移動による再挿入が閾値を超えた場合、ツリー劣化を防ぐため自動で再構築する
+        constexpr uint32_t kMinReinsertionsForRebuild = 64;
+        const uint32_t rebuildThreshold =
+            (std::max)(kMinReinsertionsForRebuild, static_cast<uint32_t>(colliders_.size() * 2));
+        if (dynamicBVH_.GetReinsertionCount() >= rebuildThreshold) {
+            dynamicBVH_.Rebuild();
         }
     }
 
