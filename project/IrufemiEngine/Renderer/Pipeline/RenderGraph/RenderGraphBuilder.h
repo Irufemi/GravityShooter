@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <algorithm>
 #include <vector>
 #include <string>
 
@@ -146,12 +147,33 @@ public:
     }
 
     /**
+     * @brief 現在のパスを副作用あり（カリング禁止 / NeverCull）としてマークする
+     * @details TransientResource の出力が後続パスから直接参照されない場合でも、
+     *          このパスを Dead Pass Elimination の対象から除外します。
+     */
+    void MarkSideEffect() {
+        if (!IsSideEffectPass(currentPassIndex_)) {
+            sideEffectPasses_.push_back(currentPassIndex_);
+        }
+    }
+
+    /**
+     * @brief 指定されたパスが明示的に副作用あり（カリング禁止）としてマークされているか判定する
+     * @param[in] passIndex 判定対象のパスインデックス
+     * @return カリング禁止であれば true
+     */
+    bool IsSideEffectPass(size_t passIndex) const {
+        return std::find(sideEffectPasses_.begin(), sideEffectPasses_.end(), passIndex) != sideEffectPasses_.end();
+    }
+
+    /**
      * @brief Clear を実行する。
      */
     void Clear() {
         usages_.clear();
         transientDescs_.clear();
         transientUsages_.clear();
+        sideEffectPasses_.clear();
         currentPassIndex_ = 0;
     }
 
@@ -159,6 +181,7 @@ private:
     std::vector<ResourceUsage> usages_;
     std::vector<TransientResourceDesc> transientDescs_;
     std::vector<TransientResourceUsage> transientUsages_;
+    std::vector<size_t> sideEffectPasses_;
     size_t currentPassIndex_ = 0;
 };
 

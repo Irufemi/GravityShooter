@@ -359,6 +359,22 @@
 - [x] **自動バリア解決のコンパイル機構の実装/修正**
   - `RenderGraph::Execute` 時（またはコンパイルフェーズ）に、各パスが宣言したリソースの利用ステートを解析し、パス間でステートが変わるタイミングでのみ `TransitionBarrier` を自動的に発行するロジックを実装・強化する。
   - 実行後に元のステートに戻す処理も、手動ではなく「最終ステートから期待される初期ステートに戻す」機能として `RenderGraph` 内部にカプセル化する。
+- [x] **パスの自動カリング（Dead Pass Elimination）の実装**
+  - `RenderGraphBuilder::MarkSideEffect()` および保守的 Root 判定＋後方到達可能性解析により、出力がどの生存パスからも参照されない純粋な中間 `TransientResource` 生成パスを自動スキップし、専用 VRAM 確保とバリア発行も連鎖的に省略する機構を実装済み。
+- [ ] **非同期コンピュート（Async Compute）パスの連携基盤（中長期・プロファイリング前提）**
+  - **目的**: `ShadowPass` や `MainOpaquePass` 等のグラフィックス処理で生じる GPU 演算ユニットの空き時間（GPU バブル）を利用し、GPU パーティクル更新・フラスタムカリング等の Compute Shader を独立した `D3D12_COMMAND_LIST_TYPE_COMPUTE` キューで並列実行する。
+  - **実装要件とアーキテクチャ仕様**:
+    1. **RHI 層（`DXCommandManager` / `DirectXCommon`）のマルチキュー化**:
+       - `D3D12_COMMAND_LIST_TYPE_COMPUTE` 用の `ID3D12CommandQueue`、フレーム数分の `ID3D12CommandAllocator`、`ID3D12GraphicsCommandList` を追加。
+       - キュー間 GPU 同期用 `ID3D12Fence`（Direct→Compute 用、Compute→Direct 用）を管理。
+    2. **パス種別宣言とクロス・キュー依存解析（`IRenderPass` / `RenderGraph`）**:
+       - パスに実行キュー種別（`Graphics` / `AsyncCompute`）を持たせ、Compile Phase でキューを跨ぐ Read/Write 依存（Cross-Queue Dependency）を自動検出する。
+    3. **コマンドリスト分割と `Signal` / `Wait` 自動挿入**:
+       - キュー間依存の境界でコマンドリストを分割提出（`Close` → `ExecuteCommandLists`）し、書き手キューの `Signal(fence, val)` と読み手キューの `Wait(fence, val)` を CPU ブロックなしで自動挿入する。
+    4. **D3D12 リソースステート＆エイリアシング制約の厳守**:
+       - `COMPUTE` キュー上では `RENDER_TARGET` や `PIXEL_SHADER_RESOURCE` 等のグラフィックス専用ステートへの遷移が仕様上禁止されているため、許可ステート（`COMMON`, `UNORDERED_ACCESS`, `NON_PIXEL_SHADER_RESOURCE`, `COPY_*`）のみで管理し、グラフィックス専用ステート遷移は必ず `DIRECT` キュー側で実施する。
+       - 異キュー間で `TransientResource` をエイリアシングする場合は、パス番号だけでなくフェンス同期完了を保証するタイムラインベース寿命判定へ拡張する。
+  - **導入判断基準**: コマンドリスト分割による CPU オーバーヘッド増を避けるため、PIX 等の GPU プロファイラで `ShadowPass` / `MainOpaquePass` とオーバーラップ可能な重い Compute 負荷が実測ボトルネックになってから本格着手する。
 
 ## 将来の拡張: 可変解像度方式（ウィンドウサイズ完全同期）への対応
 現在エンジンは内部解像度を1280x720に固定し、最終出力時にレターボックス化を行う「アスペクト比維持・解像度分離」アーキテクチャを採用している。

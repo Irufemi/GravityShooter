@@ -9,7 +9,28 @@
 #include <string>
 #include "Core/Utility/StringUtility.h"
 
+#ifdef USE_IMGUI
+#include <imgui.h>
+#endif
+
 namespace Irufemi {
+
+namespace {
+
+constexpr D3D12_RESOURCE_STATES kWriteResourceStateMask =
+    D3D12_RESOURCE_STATE_RENDER_TARGET | D3D12_RESOURCE_STATE_UNORDERED_ACCESS | D3D12_RESOURCE_STATE_DEPTH_WRITE |
+    D3D12_RESOURCE_STATE_STREAM_OUT | D3D12_RESOURCE_STATE_COPY_DEST | D3D12_RESOURCE_STATE_RESOLVE_DEST;
+
+bool IsWriteResourceState(D3D12_RESOURCE_STATES state) {
+    return (state & kWriteResourceStateMask) != 0;
+}
+
+bool IsReadResourceState(D3D12_RESOURCE_STATES state) {
+    // UNORDERED_ACCESS は Read-Modify-Write の両面を持つため安全側として Read にも含める
+    return ((state & ~kWriteResourceStateMask) != 0) || ((state & D3D12_RESOURCE_STATE_UNORDERED_ACCESS) != 0);
+}
+
+} // namespace
 
 void RenderGraph::AddPass(std::unique_ptr<IRenderPass> pass) {
     if (pass) {
@@ -94,6 +115,72 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
         passes_[i]->Setup(builder_, rc);
     }
 
+    const auto& transientDescs = builder_.GetTransientDescs();
+    const auto& transientUsages = builder_.GetTransientUsages();
+
+    // 1.5 Pass Culling Phase (Dead Pass Elimination)
+    //     最終出力・外部リソースへ寄与しない純粋な中間 TransientResource 生成パスを後方到達可能性解析で特定し、
+    //     不要な実行・バリア発行・物理VRAM確保を連鎖的にスキップする。
+    std::vector<bool> passAlive(passes_.size(), true);
+    if (enablePassCulling_ && !passes_.empty()) {
+        std::vector<bool> writesExternal(passes_.size(), false);
+        std::vector<bool> writesTransient(passes_.size(), false);
+        std::vector<std::vector<size_t>> passTransientUsageIndices(passes_.size());
+
+        for (const auto& usage : builder_.GetUsages()) {
+            if (usage.passIndex < passes_.size() && usage.resource && IsWriteResourceState(usage.state)) {
+                writesExternal[usage.passIndex] = true;
+            }
+        }
+
+        for (size_t idx = 0; idx < transientUsages.size(); ++idx) {
+            const auto& usage = transientUsages[idx];
+            if (usage.passIndex < passes_.size()) {
+                passTransientUsageIndices[usage.passIndex].push_back(idx);
+                if (IsWriteResourceState(usage.state)) {
+                    writesTransient[usage.passIndex] = true;
+                }
+            }
+        }
+
+        // 保守的 Root 判定:
+        // 1) 明示的に MarkSideEffect() されたパス
+        // 2) 外部・永続リソースへ書き込むパス
+        // 3) TransientResource への書き込みを行わないパス（直接バックバッファへ描くUIパス等の暗黙副作用を保護）
+        std::fill(passAlive.begin(), passAlive.end(), false);
+        for (size_t i = 0; i < passes_.size(); ++i) {
+            if (builder_.IsSideEffectPass(i) || writesExternal[i] || !writesTransient[i]) {
+                passAlive[i] = true;
+            }
+        }
+
+        // 後方到達可能性解析（線形実行順のため後ろから前への1パス走査で厳密に解決可能）
+        std::vector<bool> transientNeeded(transientDescs.size(), false);
+        for (size_t rev = passes_.size(); rev > 0; --rev) {
+            const size_t passIdx = rev - 1;
+
+            if (!passAlive[passIdx]) {
+                for (size_t usageIdx : passTransientUsageIndices[passIdx]) {
+                    const auto& usage = transientUsages[usageIdx];
+                    if (usage.handle < transientNeeded.size() && IsWriteResourceState(usage.state) &&
+                        transientNeeded[usage.handle]) {
+                        passAlive[passIdx] = true;
+                        break;
+                    }
+                }
+            }
+
+            if (passAlive[passIdx]) {
+                for (size_t usageIdx : passTransientUsageIndices[passIdx]) {
+                    const auto& usage = transientUsages[usageIdx];
+                    if (usage.handle < transientNeeded.size() && IsReadResourceState(usage.state)) {
+                        transientNeeded[usage.handle] = true;
+                    }
+                }
+            }
+        }
+    }
+
     // 2. Resource Allocation Phase (Transient Resource の寿命計算とメモリエイリアシング)
     //    各一時リソースが「最初の使用パス〜最後の使用パス」までしか生存しないことを利用し、
     //    寿命が重ならないリソース同士を同一ヒープオフセットへ重ねて配置することで VRAM ピークを削減する。
@@ -106,8 +193,6 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
         ID3D12Resource* physicalResource = nullptr;
     };
 
-    const auto& transientDescs = builder_.GetTransientDescs();
-    const auto& transientUsages = builder_.GetTransientUsages();
     std::vector<TransientResourceLifetime> lifetimes(transientDescs.size());
 
     for (size_t i = 0; i < transientDescs.size(); ++i) {
@@ -118,6 +203,9 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
     for (const auto& usage : transientUsages) {
         IRUFEMI_ASSERT_MSG(usage.handle < lifetimes.size(), "RenderGraph: TransientResource handle is out of range.");
+        if (usage.passIndex >= passAlive.size() || !passAlive[usage.passIndex]) {
+            continue; // カリングされたパスの使用履歴は寿命計算から除外し、専用VRAM確保もスキップする
+        }
         auto& lf = lifetimes[usage.handle];
         if (lf.firstPass == static_cast<size_t>(-1)) {
             lf.firstPass = usage.passIndex;
@@ -201,9 +289,15 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
     // 3. Execution Phase (自動バリア発行と各パスの描画コマンド積み込み)
     //    直前ステート（resourceStates_）とパス要求ステートの差分から最小限のバリアのみを1回へまとめて発行する。
+    uint32_t frameExecutedPasses = 0;
     uint32_t frameTransitionBarriers = 0;
     uint32_t frameAliasingBarriers = 0;
     for (size_t passIdx = 0; passIdx < passes_.size(); ++passIdx) {
+        if (!passAlive[passIdx]) {
+            continue; // Dead Pass Elimination により不要と判定されたパスをスキップ
+        }
+        ++frameExecutedPasses;
+
         auto& pass = passes_[passIdx];
         std::vector<D3D12_RESOURCE_BARRIER> barriers;
 
@@ -322,7 +416,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
     }
 
     // 読み取り専用フレーム統計スナップショットを更新
-    lastFrameStats_.executedPassCount = static_cast<uint32_t>(passes_.size());
+    lastFrameStats_.executedPassCount = frameExecutedPasses;
+    lastFrameStats_.culledPassCount = static_cast<uint32_t>(passes_.size()) - frameExecutedPasses;
     lastFrameStats_.transitionBarrierCount = frameTransitionBarriers;
     lastFrameStats_.aliasingBarrierCount = frameAliasingBarriers;
     lastFrameStats_.memoryStats =
@@ -394,6 +489,14 @@ void RenderGraph::SetFinalResourceState(ID3D12Resource* resource, D3D12_RESOURCE
 
 #ifdef USE_IMGUI
 void RenderGraph::DebugUI() {
+    if (ImGui::CollapsingHeader("RenderGraph Execution & Culling", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::Checkbox("Enable Pass Culling (Dead Pass Elimination)", &enablePassCulling_);
+        ImGui::Text("Passes: Executed %u | Culled %u (Total %u)", lastFrameStats_.executedPassCount,
+                    lastFrameStats_.culledPassCount,
+                    lastFrameStats_.executedPassCount + lastFrameStats_.culledPassCount);
+        ImGui::Text("Barriers: Transition %u | Aliasing %u", lastFrameStats_.transitionBarrierCount,
+                    lastFrameStats_.aliasingBarrierCount);
+    }
     if (transientResourceManager_) {
         transientResourceManager_->DebugUI();
     }

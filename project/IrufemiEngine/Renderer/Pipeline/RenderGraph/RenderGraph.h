@@ -22,6 +22,7 @@ class RenderTexture;
  */
 struct RenderGraphFrameStats {
     uint32_t executedPassCount = 0;      ///< 実行されたレンダーパス数
+    uint32_t culledPassCount = 0;        ///< Dead Pass Elimination によりカリングされたパス数
     uint32_t transitionBarrierCount = 0; ///< 自動発行された TransitionBarrier の総数
     uint32_t aliasingBarrierCount = 0;   ///< 自動発行された AliasingBarrier の総数
     TransientMemoryStats memoryStats{};  ///< 一時リソースヒープのエイリアシングメモリ統計
@@ -178,6 +179,22 @@ public:
     }
 
     /**
+     * @brief パスの自動カリング（Dead Pass Elimination）の有効・無効を設定する
+     * @param[in] enabled true で有効化（デフォルト）、false で全パスを強制実行
+     */
+    void SetPassCullingEnabled(bool enabled) {
+        enablePassCulling_ = enabled;
+    }
+
+    /**
+     * @brief パスの自動カリング（Dead Pass Elimination）が有効かどうかを取得する
+     * @return 有効であれば true
+     */
+    bool IsPassCullingEnabled() const {
+        return enablePassCulling_;
+    }
+
+    /**
      * @brief 直近フレームの RenderGraph 実行・メモリエイリアシング統計を取得する（読み取り専用）
      * @return 直近フレーム統計
      */
@@ -195,6 +212,7 @@ private:
     std::vector<ID3D12Resource*> transientPhysicalResources_;
     std::vector<std::unique_ptr<Irufemi::RenderTexture>> transientRenderTextures_;
     RenderGraphFrameStats lastFrameStats_{};
+    bool enablePassCulling_ = true;
 };
 
 } // namespace Irufemi
