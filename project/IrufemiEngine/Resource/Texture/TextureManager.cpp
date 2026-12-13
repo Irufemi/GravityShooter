@@ -82,6 +82,31 @@ void TextureManager::LoadAllFromFolder(const std::string& folderPath) {
     }
 }
 
+void TextureManager::RefreshAvailableTextures(const std::string& folderPath) {
+    IRUFEMI_PROFILE_CATEGORY("Load", "TextureManager::RefreshAvailableTextures");
+    std::vector<std::string> scanned;
+    if (std::filesystem::exists(folderPath)) {
+        try {
+            for (const auto& entry : std::filesystem::recursive_directory_iterator(folderPath)) {
+                if (!entry.is_regular_file()) {
+                    continue;
+                }
+                const auto p = entry.path();
+                if (!IsImageExtImpl(p.extension().string())) {
+                    continue;
+                }
+                scanned.push_back(p.generic_string());
+            }
+        } catch (...) {
+        }
+    }
+    std::sort(scanned.begin(), scanned.end());
+    scanned.erase(std::unique(scanned.begin(), scanned.end()), scanned.end());
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    availableTexturePaths_ = std::move(scanned);
+}
+
 ResourceHandle TextureManager::LoadTexture(const std::string& name) {
     if (name.empty()) {
         return ResourceHandle(); // 無効なハンドル（白テクスチャ扱い）
@@ -290,6 +315,7 @@ std::vector<std::string> TextureManager::GetTextureNames() const {
 std::vector<std::string> TextureManager::GetTextureNamesForDebug() const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::string> names;
+    names.reserve(nameToHandleMap_.size() + availableTexturePaths_.size());
     for (const auto& pair : nameToHandleMap_) {
         if (texturePool_.IsValid(pair.second)) {
             uint32_t id = pair.second.index;
@@ -298,7 +324,11 @@ std::vector<std::string> TextureManager::GetTextureNamesForDebug() const {
             }
         }
     }
+    for (const auto& path : availableTexturePaths_) {
+        names.push_back(path);
+    }
     std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
     return names;
 }
 

@@ -78,6 +78,34 @@ void SceneViewPanel::Draw() {
         ImVec2 minPos = ImGui::GetItemRectMin(); // ImGui::Image() の左上
         ImVec2 maxPos = ImGui::GetItemRectMax(); // ImGui::Image() の右下
 
+        // --- Edit モード中の非同期シーン読み込みオーバーレイ（エディタ標準UI） ---
+        if (auto* sm = engine->GetSceneManager(); sm && sm->IsLoading() && !engine->IsPlayMode()) {
+            ImDrawList* drawList = ImGui::GetWindowDrawList();
+            drawList->PushClipRect(minPos, maxPos, true);
+
+            // ビューポート全体を控えめなダークベールで覆う
+            drawList->AddRectFilled(minPos, maxPos, IM_COL32(18, 20, 26, 200));
+
+            const ImVec2 center((minPos.x + maxPos.x) * 0.5f, (minPos.y + maxPos.y) * 0.5f);
+            const float radius = 18.0f;
+            const float time = static_cast<float>(ImGui::GetTime());
+            const float startAngle = time * 5.0f;
+            const float endAngle = startAngle + 4.2f;
+
+            // スピナー下地リング＆回転アーク
+            drawList->AddCircle(ImVec2(center.x, center.y - 16.0f), radius, IM_COL32(55, 62, 74, 255), 32, 3.0f);
+            drawList->PathClear();
+            drawList->PathArcTo(ImVec2(center.x, center.y - 16.0f), radius, startAngle, endAngle, 24);
+            drawList->PathStroke(IM_COL32(78, 141, 245, 255), 0, 3.0f);
+
+            const char* label = "Loading Scene...";
+            ImVec2 textSize = ImGui::CalcTextSize(label);
+            drawList->AddText(ImVec2(center.x - textSize.x * 0.5f, center.y + 16.0f), IM_COL32(220, 224, 232, 255),
+                              label);
+
+            drawList->PopClipRect();
+        }
+
         // --- 選択中のSpriteに対するアウトライン（強調枠）描画 ---
         if (auto selectedObj = editorManager_->GetSelectedObject()) {
             // ビューポート領域でクリッピングを行い、アウトラインが画面外（他のパネル等）にはみ出さないようにする

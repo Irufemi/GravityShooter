@@ -586,6 +586,10 @@ struct RenderContext {
   - `EditorMode` はエンジン標準のニュートラルダーク進捗スプラッシュをデフォルト ON、Standalone はデフォルト OFF（`BootSplashConfig` で任意画像スプラッシュへ切替可能）、`-nosplash` / `--nosplash` 引数で強制スキップに対応。
 - [x] **起動処理の非同期並列化 (`IrufemiEngine`)**
   - `AudioManager::LoadAllSoundsFromFolder` を `std::async` 経由でバックグラウンド並列実行し、メインスレッドの DirectX12 初期化・PSO プリウォームとオーバーラップ化。`WaitForBootAsyncTasks()` により初期シーン遷移前および `Finalize()` 時の安全な同期完了を保証。
+- [x] **Editor 起動時のメインスレッド・ノンブロッキング化 (`TextureManager` / `IrufemiEngine` / `IrufemiEditor`)**
+  - `TextureManager::RefreshAvailableTextures()` を新設し、エディタ／デバッグ時の起動およびファイル監視再スキャンから不要な全テクスチャ一括 GPU ロードを撤廃（パス一覧のみ軽量スキャン＋オンデマンド GPU ロードへ統一）。
+  - `EditorMode` の初期シーン起動を同期 `ChangeTo` から非同期 `Request` へ移行し、Edit モード中はアプリ固有 `LoadingScreen` を抑止した上で `SceneViewPanel` にエディタ標準のローディングオーバーレイを表示。
+  - `ProjectBrowserPanel` のディレクトリツリー構築を非同期化（`RequestAsyncRefresh` / `PollAsyncRefresh`）し、`.git` / `generated` / `externals` 等の非アセットフォルダを走査対象から除外。
 
 
 

@@ -3,6 +3,7 @@
 #ifdef EditorMode
 #include "Core/IEditorPanel.h"
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -52,14 +53,21 @@ public:
     }
 
     /**
-     * @brief ファイルシステムをスキャンし、キャッシュを最新状態に更新する
+     * @brief ファイルシステムを同期スキャンし、キャッシュを最新状態に更新する
      */
     void RefreshCache();
 
+    /**
+     * @brief バックグラウンドスレッドでファイルシステムを非同期スキャンする
+     */
+    void RequestAsyncRefresh();
+
 private:
+    void PollAsyncRefresh();
     void DrawProjectBrowserTree(const DirectoryNode* node);
     const DirectoryNode* FindNode(const DirectoryNode* node, const std::filesystem::path& targetPath) const;
-    void BuildDirectoryTree(DirectoryNode* node);
+    static void BuildDirectoryTree(DirectoryNode* node);
+    static bool ShouldIgnoreDirectory(const std::string& folderName);
 
     EditorManager* editorManager_ = nullptr;
 
@@ -82,6 +90,7 @@ private:
     // 自動ファイル監視
     std::unique_ptr<Irufemi::DirectoryWatcher> directoryWatcher_;
     std::atomic<bool> isCacheDirty_ = false;
+    std::future<std::unique_ptr<DirectoryNode>> pendingRefreshFuture_;
 };
 
 #endif // EditorMode

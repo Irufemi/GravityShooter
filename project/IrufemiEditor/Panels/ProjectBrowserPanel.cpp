@@ -10,6 +10,8 @@
 #include "UI/EditorDragDrop.h"
 #include "Core/System/DirectoryWatcher.h"
 #include <algorithm>
+#include <chrono>
+#include <string_view>
 
 using namespace Irufemi;
 
@@ -17,7 +19,12 @@ ProjectBrowserPanel::ProjectBrowserPanel() {
     projectBrowserFilter_ = std::make_unique<ImGuiTextFilter>();
 }
 
-ProjectBrowserPanel::~ProjectBrowserPanel() = default;
+ProjectBrowserPanel::~ProjectBrowserPanel() {
+    directoryWatcher_.reset();
+    if (pendingRefreshFuture_.valid()) {
+        pendingRefreshFuture_.wait();
+    }
+}
 
 void ProjectBrowserPanel::Initialize(EditorManager* editorManager) {
     editorManager_ = editorManager;
@@ -26,11 +33,23 @@ void ProjectBrowserPanel::Initialize(EditorManager* editorManager) {
     projectRootPath_ = std::filesystem::current_path();
     currentProjectBrowserPath_ = projectRootPath_;
 
-    RefreshCache();
+    // メインスレッドをブロックしないよう、初回スキャンはバックグラウンドで非同期実行
+    RequestAsyncRefresh();
 
     // バックグラウンドでの自動監視を開始
     directoryWatcher_ =
         std::make_unique<Irufemi::DirectoryWatcher>(projectRootPath_, [this]() { isCacheDirty_ = true; });
+}
+
+bool ProjectBrowserPanel::ShouldIgnoreDirectory(const std::string& folderName) {
+    static constexpr std::string_view kIgnoredDirs[] = {
+        ".git", ".vs", ".vscode", "generated", "obj", "x64", "externals", "packages", "node_modules", "Logs", "Dump"};
+    for (std::string_view ignored : kIgnoredDirs) {
+        if (folderName == ignored) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void ProjectBrowserPanel::BuildDirectoryTree(DirectoryNode* node) {
@@ -41,9 +60,13 @@ void ProjectBrowserPanel::BuildDirectoryTree(DirectoryNode* node) {
     try {
         for (const auto& entry : std::filesystem::directory_iterator(node->path)) {
             if (entry.is_directory()) {
+                const std::string childName = entry.path().filename().string();
+                if (ShouldIgnoreDirectory(childName)) {
+                    continue;
+                }
                 auto childNode = std::make_unique<DirectoryNode>();
                 childNode->path = entry.path();
-                childNode->folderName = entry.path().filename().string();
+                childNode->folderName = childName;
                 BuildDirectoryTree(childNode.get());
                 node->subDirectories.push_back(std::move(childNode));
             } else if (entry.is_regular_file()) {
@@ -57,6 +80,42 @@ void ProjectBrowserPanel::BuildDirectoryTree(DirectoryNode* node) {
             }
         }
     } catch (...) {
+    }
+}
+
+void ProjectBrowserPanel::RequestAsyncRefresh() {
+    if (pendingRefreshFuture_.valid()) {
+        // すでに非同期スキャン中なら完了後に再トリガーさせる
+        if (pendingRefreshFuture_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+            isCacheDirty_ = true;
+            return;
+        }
+        PollAsyncRefresh();
+    }
+
+    const std::filesystem::path rootPath = projectRootPath_;
+    pendingRefreshFuture_ = std::async(std::launch::async, [rootPath]() {
+        auto newRoot = std::make_unique<DirectoryNode>();
+        newRoot->path = rootPath;
+        std::string folderName = rootPath.filename().string();
+        if (folderName.empty()) {
+            folderName = "Root";
+        }
+        newRoot->folderName = folderName;
+        BuildDirectoryTree(newRoot.get());
+        return newRoot;
+    });
+}
+
+void ProjectBrowserPanel::PollAsyncRefresh() {
+    if (!pendingRefreshFuture_.valid()) {
+        return;
+    }
+    if (pendingRefreshFuture_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        rootNode_ = pendingRefreshFuture_.get();
+        if (!std::filesystem::exists(currentProjectBrowserPath_)) {
+            currentProjectBrowserPath_ = projectRootPath_;
+        }
     }
 }
 
@@ -138,17 +197,20 @@ void ProjectBrowserPanel::Draw() {
         return;
     }
 
-    // 監視スレッドからの通知があれば自動リフレッシュ
-    if (isCacheDirty_.exchange(false)) {
-        RefreshCache();
+    // 非同期スキャンが完了していればキャッシュを安全に反映
+    PollAsyncRefresh();
 
-        // エンジンの各マネージャへの再スキャン通知をメインスレッド上で安全に実行
+    // 監視スレッドからの通知があれば非同期リフレッシュ
+    if (isCacheDirty_.exchange(false)) {
+        RequestAsyncRefresh();
+
+        // エンジンの各マネージャへの軽量パス再スキャン通知（GPUロードはオンデマンド維持）
         if (auto* engine = editorManager_->GetEngine()) {
             if (auto* mm = engine->GetObjModelManager()) {
                 mm->RefreshAvailableModels();
             }
             if (auto* tm = engine->GetTextureManager()) {
-                tm->LoadAllFromFolder("resources/");
+                tm->RefreshAvailableTextures("resources/");
             }
         }
     }

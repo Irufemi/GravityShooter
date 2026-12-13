@@ -60,6 +60,12 @@ public:
     void LoadAllFromFolder(const std::string& folderPath);
 
     /**
+     * @brief 指定フォルダ内の利用可能なテクスチャパス一覧のみを軽量スキャンして更新する（GPUロードは行わない）
+     * @param[in] folderPath スキャン対象のフォルダパス
+     */
+    void RefreshAvailableTextures(const std::string& folderPath = "resources/");
+
+    /**
      * @brief テクスチャ名からテクスチャをロードし、リソースハンドルを取得する
      * @details コンポーネントの初期化時などに呼び出し、返されたハンドルを保持してください。
      * @param[in] name ファイルパスまたは識別名
@@ -240,6 +246,7 @@ private:
     ResourceCachePool texturePool_;
     mutable std::unordered_map<std::string, ResourceHandle> nameToHandleMap_;
     std::vector<std::shared_ptr<Texture>> textureResources_;
+    std::vector<std::string> availableTexturePaths_; ///< ディスクスキャン済みの利用可能テクスチャパス一覧（オンデマンド用）
 
     std::unique_ptr<ThreadPool> threadPool_;
     std::shared_ptr<TaskGroup> taskGroup_;           ///< 重要タスク用

@@ -1335,7 +1335,7 @@ bool success = Irufemi::ConsoleCommandSystem::ExecuteCommand("spawn_debris 500",
 #### 4.6.2 ビルド構成・起動引数別のデフォルト挙動
 | ビルド構成 / 起動引数 | ネイティブスプラッシュ (`PlatformSplash`) | 初期表示の流れ |
 | :--- | :---: | :--- |
-| **`Editor` (`EditorMode`)** | **デフォルト ON**（ニュートラルダークUI＋進捗バー） | スプラッシュ（進捗更新）→ 初回フレーム完了で即エディタ本画面へ（ゲーム側 `LoadingScreen` は起動時に使用しない） |
+| **`Editor` (`EditorMode`)** | **デフォルト ON**（ニュートラルダークUI＋進捗バー） | エンジン初期化完了後即座にエディタ本画面を表示し、初期シーンは非同期ロード（`SceneViewPanel` にエディタ標準のローディングオーバーレイ表示。ゲーム側 `LoadingScreen` は Play モード時のみ使用） |
 | **`Release` (Standalone)** | **デフォルト OFF**（`BootSplashConfig` で ON 可） | 白画面 0ms → アプリ登録の `ILoadingScreen` → 初期シーンへシームレス遷移 |
 | **`Debug` / `Development`** | **デフォルト OFF** | 白画面 0ms＋並列高速化のみ（開発テンポ最優先） |
 | **`-nosplash` / `--nosplash` / `--benchmark`** | **強制 OFF** | ビルド構成に関わらずスプラッシュを完全スキップ |

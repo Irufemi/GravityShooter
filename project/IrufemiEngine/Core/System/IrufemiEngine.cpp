@@ -236,7 +236,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         textureManager_->Initialize(dxCommon_.get());
 
 #if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
-        textureManager_->LoadAllFromFolder("resources/");
+        // エディタ／デバッグUIのコンボボックス表示用にファイルパス一覧のみ軽量スキャン（GPUロードはオンデマンド）
+        textureManager_->RefreshAvailableTextures("resources/");
 #endif
     }
 
@@ -908,10 +909,11 @@ void IrufemiEngine::Execute() {
 
     // 初期シーンが指定されていれば遷移
     if (!initialSceneName_.empty()) {
-        UpdateBootSplashStatus(L"Loading Initial Scene...", 0.92f);
+        UpdateBootSplashStatus(L"Starting Initial Scene...", 0.92f);
 #ifdef EditorMode
-        // エディタ起動時は開発テンポ優先で同期バリア付き即時切替（ChangeTo）を使用
-        sceneManager_->ChangeTo(initialSceneName_);
+        // エディタ起動時も非同期ロード（Request）を使用し、メインスレッドを止めずにエディタUIを即座に表示する
+        // （Editモード中はアプリ固有の LoadingScreen は描画せず、SceneViewPanel 側でエディタ標準の読込表示を行う）
+        sceneManager_->Request(initialSceneName_);
 #else
         // 通常実行時は非同期ロード画面（Request -> Initializing -> LoadingWait -> Opening）経由でブートし、
         // 起動直後のOS応答なしと未ロードモデルのポップインを同時に防ぐ。
@@ -1043,7 +1045,12 @@ void IrufemiEngine::Execute() {
         sceneManager_->Draw();
 
         // ロード画面UIを最前面パス（TopMostPass）としてキューに登録（遅延なく同一フレームで描画確定）
-        if (sceneManager_ && sceneManager_->ShouldDrawLoadingScreen() && loadingScreen_) {
+        // Editor の Edit モード中はアプリ固有UIの浸食を防ぐため、ゲーム側ローディング画面は Play モード時のみ描画する
+        bool allowAppLoadingScreen = true;
+#ifdef EditorMode
+        allowAppLoadingScreen = isPlayMode_;
+#endif
+        if (allowAppLoadingScreen && sceneManager_ && sceneManager_->ShouldDrawLoadingScreen() && loadingScreen_) {
             loadingScreen_->SetFadeAlpha(sceneManager_->GetLoadingFadeAlpha());
             loadingScreen_->OnDrawLoadingScreen(this, deltaTime_);
         }
