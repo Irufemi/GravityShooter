@@ -350,7 +350,8 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets / -nosplash）による起動モード上書き
+    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets /
+    // -nosplash）による起動モード上書き
     bool isBenchmarkLaunch = false;
     bool enableLoadProfiling = false;
     bool disableSplashByArg = false;

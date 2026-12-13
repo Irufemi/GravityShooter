@@ -16,17 +16,17 @@ namespace Irufemi {
  *          ゲーム固有のテーマカラーやロゴ画像をエンジン側にハードコードせず、外部から注入するための構造体です。
  */
 struct BootSplashConfig {
-    bool enabled = false;                               ///< スプラッシュを表示するか
-    std::wstring title = L"IrufemiEngine";              ///< メインタイトル文字列
-    std::wstring subtitle = L"Initializing Engine...";  ///< サブタイトル文字列
-    std::string imagePath;                              ///< 任意背景画像パス（.png/.jpg/.bmp、空ならプロシージャル描画）
-    int32_t width = 640;                                ///< スプラッシュウィンドウ横幅 (px)
-    int32_t height = 360;                               ///< スプラッシュウィンドウ縦幅 (px)
-    uint32_t backgroundColorRgb = 0x181A1F;             ///< 背景色 (0xRRGGBB、既定: ニュートラルダーク)
-    uint32_t accentColorRgb = 0x4E8DF5;                 ///< アクセント／プログレスバー色 (0xRRGGBB)
-    uint32_t textColorRgb = 0xE6E8EC;                   ///< メインテキスト色 (0xRRGGBB)
-    uint32_t subTextColorRgb = 0x949AA8;                ///< サブテキスト／進捗文字色 (0xRRGGBB)
-    bool showProgressBar = true;                        ///< 下部プログレスバーおよび進捗ステータスを表示するか
+    bool enabled = false;                              ///< スプラッシュを表示するか
+    std::wstring title = L"IrufemiEngine";             ///< メインタイトル文字列
+    std::wstring subtitle = L"Initializing Engine..."; ///< サブタイトル文字列
+    std::string imagePath;                             ///< 任意背景画像パス（.png/.jpg/.bmp、空ならプロシージャル描画）
+    int32_t width = 640;                               ///< スプラッシュウィンドウ横幅 (px)
+    int32_t height = 360;                              ///< スプラッシュウィンドウ縦幅 (px)
+    uint32_t backgroundColorRgb = 0x181A1F;            ///< 背景色 (0xRRGGBB、既定: ニュートラルダーク)
+    uint32_t accentColorRgb = 0x4E8DF5;                ///< アクセント／プログレスバー色 (0xRRGGBB)
+    uint32_t textColorRgb = 0xE6E8EC;                  ///< メインテキスト色 (0xRRGGBB)
+    uint32_t subTextColorRgb = 0x949AA8;               ///< サブテキスト／進捗文字色 (0xRRGGBB)
+    bool showProgressBar = true;                       ///< 下部プログレスバーおよび進捗ステータスを表示するか
 };
 
 /**

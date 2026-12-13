@@ -246,7 +246,8 @@ private:
     ResourceCachePool texturePool_;
     mutable std::unordered_map<std::string, ResourceHandle> nameToHandleMap_;
     std::vector<std::shared_ptr<Texture>> textureResources_;
-    std::vector<std::string> availableTexturePaths_; ///< ディスクスキャン済みの利用可能テクスチャパス一覧（オンデマンド用）
+    std::vector<std::string>
+        availableTexturePaths_; ///< ディスクスキャン済みの利用可能テクスチャパス一覧（オンデマンド用）
 
     std::unique_ptr<ThreadPool> threadPool_;
     std::shared_ptr<TaskGroup> taskGroup_;           ///< 重要タスク用
