@@ -271,7 +271,8 @@ Irufemi::Vector3 SplineComponent::GetPointAt(float t) const {
         const size_t i1 = static_cast<size_t>(index + 1);
         const Irufemi::Vector3& p0 = waypoints_[i0];
         const Irufemi::Vector3& p3 = waypoints_[i1];
-        const Irufemi::Vector3 outT = (i0 < outTangents_.size()) ? outTangents_[i0] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
+        const Irufemi::Vector3 outT =
+            (i0 < outTangents_.size()) ? outTangents_[i0] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
         const Irufemi::Vector3 inT = (i1 < inTangents_.size()) ? inTangents_[i1] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
         const Irufemi::Vector3 c1 = {p0.x + outT.x, p0.y + outT.y, p0.z + outT.z};
         const Irufemi::Vector3 c2 = {p3.x + inT.x, p3.y + inT.y, p3.z + inT.z};
@@ -331,7 +332,8 @@ Irufemi::Vector3 SplineComponent::GetTangentAt(float t) const {
         const size_t i1 = static_cast<size_t>(index + 1);
         const Irufemi::Vector3& p0 = waypoints_[i0];
         const Irufemi::Vector3& p3 = waypoints_[i1];
-        const Irufemi::Vector3 outT = (i0 < outTangents_.size()) ? outTangents_[i0] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
+        const Irufemi::Vector3 outT =
+            (i0 < outTangents_.size()) ? outTangents_[i0] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
         const Irufemi::Vector3 inT = (i1 < inTangents_.size()) ? inTangents_[i1] : Irufemi::Vector3{0.0f, 0.0f, 0.0f};
         const Irufemi::Vector3 c1 = {p0.x + outT.x, p0.y + outT.y, p0.z + outT.z};
         const Irufemi::Vector3 c2 = {p3.x + inT.x, p3.y + inT.y, p3.z + inT.z};

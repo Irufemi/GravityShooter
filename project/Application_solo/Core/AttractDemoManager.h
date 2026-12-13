@@ -183,11 +183,11 @@ private:
     bool hasSubmitted_ = false;                        ///< GAME STARTクリック決定済みフラグ
     bool hasTriggeredReturn_ = false;                  ///< InGameからTitleへの遷移開始フラグ
 
-    bool wasF8Down_ = false;                             ///< 前フレームのF8キー押下状態（エッジ検知）
-    bool wasF7Down_ = false;                             ///< 前フレームのF7キー押下状態（エッジ検知）
-    bool wasF6Down_ = false;                             ///< 前フレームのF6キー押下状態（デバッグ用即時撃破）
-    bool wasF5Down_ = false;                             ///< 前フレームのF5キー押下状態（即時パーティクルデモテスト）
-    float f8CooldownTimer_ = 0.0f; ///< 多重発火防止用クールダウンタイマー（秒）
+    bool wasF8Down_ = false;           ///< 前フレームのF8キー押下状態（エッジ検知）
+    bool wasF7Down_ = false;           ///< 前フレームのF7キー押下状態（エッジ検知）
+    bool wasF6Down_ = false;           ///< 前フレームのF6キー押下状態（デバッグ用即時撃破）
+    bool wasF5Down_ = false;           ///< 前フレームのF5キー押下状態（即時パーティクルデモテスト）
+    float f8CooldownTimer_ = 0.0f;     ///< 多重発火防止用クールダウンタイマー（秒）
     float f8CooldownDuration_ = 0.30f; ///< クールダウン時間（300ms・外部JSONで上書き可能）
 
     float idleTimer_ = 0.0f;    ///< Titleでの無操作タイマー
@@ -198,9 +198,9 @@ private:
     bool particleShowcaseTargetIsClear_ =
         true; ///< ParticleShowcase時の実演ターゲット（true: ボス撃破クリア実演 / false: 自機撃墜ゲームオーバー実演）
 
-    float idleThreshold_ = 8.0f;               ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
-    float inGameDuration_ = 9.00f;             ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
-    float bossCombatShowcaseDuration_ = 5.00f; ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
+    float idleThreshold_ = 8.0f;                 ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
+    float inGameDuration_ = 9.00f;               ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
+    float bossCombatShowcaseDuration_ = 5.00f;   ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
     static constexpr uint8_t kToggleKey = VK_F8; ///< キオスク固定展示トグルキー (F8)
 
     // タイムライン用ターゲット座標キャッシュ

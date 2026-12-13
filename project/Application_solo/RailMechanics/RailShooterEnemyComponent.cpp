@@ -571,7 +571,8 @@ Irufemi::Vector3 RailShooterEnemyComponent::ComputePredictiveTargetPos(const Iru
     float dx = playerPos.x - myPos.x;
     float dy = playerPos.y - myPos.y;
     float dz = playerPos.z - myPos.z;
-    float travelTime = std::clamp(std::sqrt(dx * dx + dy * dy + dz * dz) / safeBulletSpeed, 0.0f, kMaxLeadPredictionTime);
+    float travelTime =
+        std::clamp(std::sqrt(dx * dx + dy * dy + dz * dz) / safeBulletSpeed, 0.0f, kMaxLeadPredictionTime);
 
     Irufemi::Vector3 predictedPos = evaluatePosition(travelTime);
     dx = predictedPos.x - myPos.x;

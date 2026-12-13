@@ -223,12 +223,12 @@ private:
     float totalLength_ = 0.0f;                  ///< スプラインの総距離
     int32_t lastChildCount_ = -1;               ///< 子オブジェクト数のキャッシュ
     bool drawDebugRail_ = true;                 ///< エディタやデバッグ時にレール曲線を描画するかどうか
-    bool drawDebugNodes_ = true;                ///< エディタやデバッグ時に各ウェイポイントの球体ギズモを描画するかどうか
-    bool drawBezierHandles_ = true;             ///< CubicBezier時に接線ハンドル補助線・球体を描画するかどうか
-    float nodeRadius_ = 0.5f;                   ///< ウェイポイント球体ギズモの描画半径
-    int32_t editingHandleWaypointIndex_ = -1;   ///< エディタで3Dギズモ編集中のウェイポイント番号 (-1: 無効)
-    bool editingHandleIsOut_ = true;            ///< エディタで3Dギズモ編集中のハンドル側 (true: Out, false: In)
-    bool mirrorBezierHandles_ = true;           ///< エディタ編集時にIn/Outハンドルを対称ミラー連動するか
+    bool drawDebugNodes_ = true;              ///< エディタやデバッグ時に各ウェイポイントの球体ギズモを描画するかどうか
+    bool drawBezierHandles_ = true;           ///< CubicBezier時に接線ハンドル補助線・球体を描画するかどうか
+    float nodeRadius_ = 0.5f;                 ///< ウェイポイント球体ギズモの描画半径
+    int32_t editingHandleWaypointIndex_ = -1; ///< エディタで3Dギズモ編集中のウェイポイント番号 (-1: 無効)
+    bool editingHandleIsOut_ = true;          ///< エディタで3Dギズモ編集中のハンドル側 (true: Out, false: In)
+    bool mirrorBezierHandles_ = true;         ///< エディタ編集時にIn/Outハンドルを対称ミラー連動するか
     std::unique_ptr<Irufemi::Line3DBatch> debugLineBatch_; ///< デバッグ描画用のラインバッチ
 };
 

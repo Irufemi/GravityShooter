@@ -211,7 +211,8 @@ void InspectorPanel::Draw() {
 
 void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<GameObject>>& selectedObjects) {
     auto* actionManager = editorManager_->GetActionManager();
-    BaseScene* activeScene = (!selectedObjects.empty() && selectedObjects[0]) ? selectedObjects[0]->GetScene() : nullptr;
+    BaseScene* activeScene =
+        (!selectedObjects.empty() && selectedObjects[0]) ? selectedObjects[0]->GetScene() : nullptr;
 
     // --- ヘッダーバナー & 一括削除 ---
     ImGui::TextColored(ImVec4(0.4f, 0.85f, 1.0f, 1.0f), "%zu Objects Selected (Multi-Object Editing)",
@@ -261,8 +262,8 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                     }
                     bool oldVal = obj->GetIsActive();
                     if (oldVal != activeVal) {
-                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(
-                            oldVal, activeVal, [obj](bool v) { obj->SetIsActive(v); }));
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(oldVal, activeVal,
+                                                                              [obj](bool v) { obj->SetIsActive(v); }));
                     }
                 }
                 if (!batch->IsEmpty()) {
@@ -282,8 +283,8 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                     }
                     bool oldVal = obj->GetIsLocked();
                     if (oldVal != lockedVal) {
-                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(
-                            oldVal, lockedVal, [obj](bool v) { obj->SetIsLocked(v); }));
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(oldVal, lockedVal,
+                                                                              [obj](bool v) { obj->SetIsLocked(v); }));
                     }
                 }
                 if (!batch->IsEmpty()) {
