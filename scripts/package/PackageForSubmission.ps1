@@ -110,11 +110,15 @@ function Resolve-BuiltExePath {
     param(
         [string]$Configuration # "Release" or "Editor"
     )
-    $primary = Join-Path $RootDir "generated\outputs\$Configuration\GravityShooter.exe"
-    if (Test-Path $primary) {
-        return $primary
+    $candidates = @(
+        (Join-Path $RootDir "generated\outputs\$Configuration\Application_solo.exe"),
+        (Join-Path $RootDir "generated\outputs\$Configuration\GravityShooter.exe")
+    )
+    $existing = $candidates | Where-Object { Test-Path $_ } | ForEach-Object { Get-Item $_ } | Sort-Object LastWriteTime -Descending
+    if ($existing) {
+        return $existing[0].FullName
     }
-    return Join-Path $RootDir "generated\outputs\$Configuration\Application_solo.exe"
+    return $candidates[0]
 }
 
 function Invoke-RobocopySafe {
@@ -559,7 +563,8 @@ function Create-SourcePackage {
         "_Submission",
         "logs",
         "scratch",
-        "backup"
+        "backup",
+        "asset_src"
     )
 
     # project 配下等で除外する中間・作業ディレクトリ名
@@ -567,6 +572,8 @@ function Create-SourcePackage {
         ".vs",
         ".vscode",
         "generated",
+        "Generated",
+        "TestLocalWork",
         "Binaries",
         "obj",
         "bin",
@@ -583,7 +590,7 @@ function Create-SourcePackage {
     )
 
     # 除外ファイル拡張子
-    # （※ 3Dモデル *.obj は保護、DCC編集元データ *.blend や中間ファイルを除外）
+    # （※ 3Dモデル *.obj は保護、DCC編集元データ *.blend や中間ファイル・機密ファイルを除外）
     $ExcludeExtensions = @(
         "*.exe",                            # 実行ファイルを確実に除外
         "*.dll",                            # バイナリDLLを除外
@@ -606,6 +613,8 @@ function Create-SourcePackage {
         "*.blend1",
         "*.xcf",
         "*.aseprite",
+        "credentials.json",                 # Google Drive等のOAuth機密情報を除外
+        "token.json",                       # 認証トークンを除外
         "build_error.log",
         "shader_error.txt",
         "files.txt",
@@ -633,7 +642,7 @@ function Create-SourcePackage {
                 "/XF"
             ) + $ExcludeExtensions + @("/XD") + $ExcludeDirs
 
-            & robocopy @rcParams | Out-Null
+            Invoke-RobocopySafe -Arguments $rcParams -ContextName "SourceCode/$($item.Name)"
         } else {
             Copy-Item -Path $srcPath -Destination $destPath -Force
         }
@@ -910,14 +919,14 @@ GravityShooter_Editor.exe をダブルクリックして起動してください
 }
 
 # -----------------------------------------------------------------------------
-# 5. SEGAカレッジ提出用 一式パッケージ生成（Playable + Editor + Source + 資料 + 動画むき出しZIP化）
+# 5. SEGA 1day 提出用パッケージ生成（movie/ + source/ + 資料PDF / .exe完全除外）
 # -----------------------------------------------------------------------------
 function Create-SegaSubmissionPackage {
     param(
         [string]$ApplicantId = "S28000478",
         [string]$ApplicantName = "末廣航一"
     )
-    Write-Header "SEGAカレッジ提出用 一括パッケージの作成を開始します"
+    Write-Header "SEGA 1day 提出用パッケージの作成を開始します（規定準拠: movie/ + source/ + 資料PDF）"
 
     $pkgName = "${ApplicantId}_${ApplicantName}"
     $targetDir = Join-Path $OutputDir $pkgName
@@ -927,28 +936,42 @@ function Create-SegaSubmissionPackage {
     Remove-DirectorySafe -Path $stagingDir
     New-Item -ItemType Directory -Path $stagingDir | Out-Null
 
-    # 1. 01_PlayableBuild (最新Releaseビルド＆スマートクック: 製品版)
-    Write-Info "【1/5】01_PlayableBuild（製品版ゲーム本体）を生成中..."
-    Create-PlayablePackage -SkipBuild:$false -CustomOutputDir (Join-Path $stagingDir "01_PlayableBuild")
+    # 1. source/ (クリーンソースコード一式: .exe・ビルド中間ファイル・.git・機密ファイル完全除外)
+    Write-Info "【1/3】source/（クリーンソースコード一式）を生成中..."
+    Create-SourcePackage -CustomOutputDir (Join-Path $stagingDir "source")
 
-    # 2. 02_EditorBuild (自作エディタ体験パッケージ: エディタ版)
-    Write-Info "【2/5】02_EditorBuild（自作エディタ環境・Prefab編集）を生成中..."
-    Create-EditorPackage -SkipBuild:$false -CustomOutputDir (Join-Path $stagingDir "02_EditorBuild")
+    # 2. movie/ (作品の動作紹介動画 .mp4)
+    Write-Info "【2/3】movie/（作品の動作紹介動画）を配置中..."
+    $movieDir = Join-Path $stagingDir "movie"
+    New-Item -ItemType Directory -Path $movieDir -Force | Out-Null
 
-    # 3. 03_SourceCode (バイナリ完全除外クリーンソースコード)
-    Write-Info "【3/5】03_SourceCode（クリーンソースコード）を生成中..."
-    Create-SourcePackage -CustomOutputDir (Join-Path $stagingDir "03_SourceCode")
+    $foundMovie = Get-ChildItem -Path $RootDir -Recurse -Filter "*.mp4" -Force -ErrorAction SilentlyContinue | 
+        Where-Object { $_.FullName -notmatch '\\_Submission\\' -and $_.FullName -notmatch '\\\.git\\' -and $_.FullName -notmatch '\\Generated\\' } | 
+        Select-Object -First 1
 
-    # 4. 提出資料PDFの直下むき出し配置
-    Write-Info "【4/5】提出資料PDFを直下配置中..."
+    if ($foundMovie) {
+        $destMovieName = "${pkgName}_作品紹介動画.mp4"
+        Copy-Item -Path $foundMovie.FullName -Destination (Join-Path $movieDir $destMovieName) -Force
+        Write-Success "動画ファイルを検出・movie/ に配置しました: movie/$destMovieName"
+    } else {
+        $destMoviePlaceholder = Join-Path $movieDir "${pkgName}_作品紹介動画_ここに配置.txt"
+        Set-Content -Path $destMoviePlaceholder -Value "※提出用の作品紹介動画 (mp4) をこの movie フォルダ内に配置してください。`nファイル名例: ${pkgName}_作品紹介動画.mp4" -Encoding UTF8
+        Write-Warn "動画ファイル (*.mp4) が自動検出されなかったため、案内ファイルを配置しました: movie/$(Split-Path -Leaf $destMoviePlaceholder)"
+    }
+
+    # 3. 提出資料PDFの直下配置（ポートフォリオ & プログラム説明資料）
+    Write-Info "【3/3】提出資料PDF（ポートフォリオ・プログラム説明資料）を配置中..."
     $docPortfolio = Join-Path $RootDir "docs\Portfolio_Koichi_Suehiro.pdf"
     if (-not (Test-Path $docPortfolio)) {
         $foundP = Get-ChildItem -Path (Join-Path $RootDir "docs") -Filter "*Portfolio*.pdf" -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($foundP) { $docPortfolio = $foundP.FullName }
     }
     if ($docPortfolio -and (Test-Path $docPortfolio)) {
-        Copy-Item -Path $docPortfolio -Destination (Join-Path $stagingDir (Split-Path -Leaf $docPortfolio)) -Force
-        Write-Success "ポートフォリオPDFを配置しました: $(Split-Path -Leaf $docPortfolio)"
+        $destPortfolioName = "${pkgName}_ポートフォリオ.pdf"
+        Copy-Item -Path $docPortfolio -Destination (Join-Path $stagingDir $destPortfolioName) -Force
+        Write-Success "ポートフォリオPDFを配置しました: $destPortfolioName"
+    } else {
+        Write-Warn "ポートフォリオPDFが見つかりませんでした。"
     }
 
     $docManual = Join-Path $RootDir "docs\ProgramSpec_Koichi_Suehiro.pdf"
@@ -957,37 +980,31 @@ function Create-SegaSubmissionPackage {
         if ($foundM) { $docManual = $foundM.FullName }
     }
     if ($docManual -and (Test-Path $docManual)) {
-        Copy-Item -Path $docManual -Destination (Join-Path $stagingDir (Split-Path -Leaf $docManual)) -Force
-        Write-Success "プログラム説明書PDFを配置しました: $(Split-Path -Leaf $docManual)"
-    }
-
-    # 5. 動画ファイル (mp4) の直下むき出し配置
-    Write-Info "【5/5】動画ファイル (mp4) の確認と直下配置..."
-    $foundMovie = Get-ChildItem -Path $RootDir -Recurse -Filter "*.mp4" -Force -ErrorAction SilentlyContinue | 
-        Where-Object { $_.FullName -notmatch '\\_Submission\\' -and $_.FullName -notmatch '\\\.git\\' } | 
-        Select-Object -First 1
-
-    if ($foundMovie) {
-        $destMovieName = "${pkgName}_プレイ動画.mp4"
-        Copy-Item -Path $foundMovie.FullName -Destination (Join-Path $stagingDir $destMovieName) -Force
-        Write-Success "動画ファイルを検出・直下配置しました: $destMovieName"
+        $destManualName = "${pkgName}_プログラム説明資料.pdf"
+        Copy-Item -Path $docManual -Destination (Join-Path $stagingDir $destManualName) -Force
+        Write-Success "プログラム説明資料PDFを配置しました: $destManualName"
     } else {
-        $destMoviePlaceholder = Join-Path $stagingDir "${pkgName}_プレイ動画_ここに配置.txt"
-        Set-Content -Path $destMoviePlaceholder -Value "※提出用の mp4 動画ファイルをこの直下に配置してください。`nファイル名例: ${pkgName}_プレイ動画.mp4" -Encoding UTF8
-        Write-Warn "動画ファイル (*.mp4) が自動検出されなかったため、案内ファイルを配置しました: $(Split-Path -Leaf $destMoviePlaceholder)"
+        Write-Warn "プログラム説明資料PDFが見つかりませんでした。"
     }
 
-    # 6. アトミック置換（安全スワップ）
+    # 4. セガ規定セキュリティ検証（.exe / .git / 機密ファイルの混入ゼロを保証）
+    $exeHits = Get-ChildItem -Path $stagingDir -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq ".exe" }
+    if ($exeHits) {
+        throw ("セガ提出規定違反エラー: .exe ファイルが混入しています ({0} 件)" -f @($exeHits).Count)
+    }
+    Write-Success "セガ提出セキュリティ検証OK: .exe ファイル混入 0 件を確認しました。"
+
+    # 5. アトミック置換（安全スワップ）
     Remove-DirectorySafe -Path $targetDir
     Move-DirectorySafe -Source $stagingDir -Destination $targetDir
 
-    # 7. 提出用一括 ZIP 圧縮（完全に完成した本番フォルダから圧縮）
+    # 6. 提出用一括 ZIP 圧縮（完全に完成した本番フォルダから圧縮）
     Write-Info "提出用ZIPファイルを作成中: $zipPath..."
     if (Test-Path $zipPath) { Remove-Item -Path $zipPath -Force }
     Compress-Archive -Path "$targetDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
 
     $zipSizeMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
-    Write-Header "SEGAカレッジ提出用パッケージ生成完了! (完全アトミック検証済み)"
+    Write-Header "SEGA 1day 提出用パッケージ生成完了! (規定準拠・検証済み)"
     Write-Success "完成ZIP: $zipPath"
     Write-Host "   ZIPサイズ: $zipSizeMB MB" -ForegroundColor Green
     Write-Host "   解凍後フォルダ: $targetDir`n" -ForegroundColor White
@@ -1003,7 +1020,7 @@ if ($Mode -eq "Menu") {
     Write-Host "  [2] プレイ用パッケージ（既存 Exe を使用 ＋ スマートクック生成）" -ForegroundColor Cyan
     Write-Host "  [3] ソースコード提出用パッケージ (クリーン開発モード・完全整合版)" -ForegroundColor Cyan
     Write-Host "  [4] 両方一括生成（Release ビルド後に両パッケージを作成）" -ForegroundColor Cyan
-    Write-Host "  [5] SEGAカレッジ提出用 一式パッケージ生成（Playable + Source + 資料/動画むき出しZIP化） ★SEGA推奨" -ForegroundColor Green
+    Write-Host "  [5] SEGA 1day 提出用パッケージ生成（movie/ + source/ + 資料PDF / .exe完全除外） ★SEGA規定準拠" -ForegroundColor Green
     Write-Host "  [Q] 終了`n" -ForegroundColor Gray
 
     $choice = Read-Host "選択 (1/2/3/4/5/Q)"
