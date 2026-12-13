@@ -32,6 +32,7 @@
   - [4.3 GameObject と親子階層構造](#43-gameobject-と親子階層構造)
   - [4.4 TransformComponent と階層構造](#44-transformcomponent-と階層構造)
   - [4.5 設定管理 (CVar & Settings Management)](#45-設定管理-cvar--settings-management)
+  - [4.6 ブートシーケンスとネイティブスプラッシュ (BootSplashConfig / PlatformSplash)](#46-ブートシーケンスとネイティブスプラッシュ-bootsplashconfig--platformsplash)
 - [5. コンポーネント完全リファレンス (Component System & All Components)](#5-コンポーネント完全リファレンス-component-system--all-components)
   - [5.1 コンポーネントシステムの基礎と新規作成ルール](#51-コンポーネントシステムの基礎と新規作成ルール)
   - [5.2 描画系コンポーネント](#52-描画系コンポーネント)
@@ -1320,6 +1321,44 @@ bool success = Irufemi::ConsoleCommandSystem::ExecuteCommand("spawn_debris 500",
   - `ConsoleCommandSystem` に登録されたコマンドをキーボード入力から直接実行可能。
   - コマンドの入力履歴（Up/Downキーでの履歴呼び出し）や、実行結果ログのリアルタイム表示に対応。
   - エディタ外（Release/Development単体起動時）でも、即座にデバッグパラメータの書き換えやコマンド実行が可能です。
+
+---
+
+### 4.6 ブートシーケンスとネイティブスプラッシュ (BootSplashConfig / PlatformSplash)
+
+`IrufemiEngine` は、起動直後の「白い無応答ウィンドウ（ホワイトフラッシュ）」を完全に防ぎ、ビルド構成ごとに最適な起動体験を提供するための多段階ブート基盤を備えています。
+
+#### 4.6.1 起動時のホワイトフラッシュ防止と並列ブート
+- **非表示生成＋ダーク化（`WinApp`）**: `IrufemiEngine::Initialize()` ではウィンドウを非表示（`WS_VISIBLE` なし）・ダーク背景ブラシ・`DWMWA_USE_IMMERSIVE_DARK_MODE` 適用済みで生成し、**初回フレームの `Present()` 完了直後に `WinApp::Show()` で表示**します。これにより、未描画の白い画面が視界に入る時間を物理的に 0ms に抑えています。
+- **非同期オーディオ一括ロード**: `AudioManager::LoadAllSoundsFromFolder` をバックグラウンドで並列実行し、メインスレッドの DirectX12 初期化・PSO プリウォームとオーバーラップさせることで起動時間を短縮しています（完了待機は `engine->WaitForBootAsyncTasks()` および `Execute()` 開始時に自動保証）。
+
+#### 4.6.2 ビルド構成・起動引数別のデフォルト挙動
+| ビルド構成 / 起動引数 | ネイティブスプラッシュ (`PlatformSplash`) | 初期表示の流れ |
+| :--- | :---: | :--- |
+| **`Editor` (`EditorMode`)** | **デフォルト ON**（ニュートラルダークUI＋進捗バー） | スプラッシュ（進捗更新）→ 初回フレーム完了で即エディタ本画面へ（ゲーム側 `LoadingScreen` は起動時に使用しない） |
+| **`Release` (Standalone)** | **デフォルト OFF**（`BootSplashConfig` で ON 可） | 白画面 0ms → アプリ登録の `ILoadingScreen` → 初期シーンへシームレス遷移 |
+| **`Debug` / `Development`** | **デフォルト OFF** | 白画面 0ms＋並列高速化のみ（開発テンポ最優先） |
+| **`-nosplash` / `--nosplash` / `--benchmark`** | **強制 OFF** | ビルド構成に関わらずスプラッシュを完全スキップ |
+
+#### 4.6.3 `BootSplashConfig` のカスタマイズ方法（アプリ層からの注入）
+ゲーム固有のキーアートやタイトルロゴをネイティブスプラッシュとして出したい場合は、`engine->Initialize()` の**前**に `SetBootSplashConfig()` を呼び出します（`.png` / `.jpg` / `.bmp` は DirectX 初期化前でも WIC により読み込み可能）。
+
+```cpp
+#include "Platform/WindowsAPI/PlatformSplash.h"
+
+Irufemi::BootSplashConfig splash{};
+splash.enabled = true;
+splash.title = L"MY GAME TITLE";
+splash.subtitle = L"Initializing...";
+splash.imagePath = "resources/texture/splash.png"; // 空文字ならプロシージャル描画
+splash.showProgressBar = false;                    // 進捗バーの有無
+engine->SetBootSplashConfig(splash);
+
+engine->Initialize(title, clientWidth, clientHeight, clearColor);
+```
+
+> [!TIP]
+> `EditorMode` ビルドではエンジン／エディタ層の責務分離を守るため、アプリ側から `SetBootSplashConfig()` を上書きしない（`#ifndef EditorMode` で囲む）構成を推奨します。
 
 ---
 

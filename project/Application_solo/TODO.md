@@ -345,3 +345,12 @@ AutoReviewer（Iteration 14）および Game Juice 監査を踏まえた、ボ�
     - `BeamFireMode`（`Straight` / `HorizontalSweep`）を追加し、既存の `EnemyBeamComponent::Fire(startPos, targetPos)` はデフォルト引数で後方互換を維持。
     - `BeamChargingState` で `HorizontalSweep` 時はスウィープ開始角（`-halfSweepAngle * sign`）へ予兆シリンダーを向け、初見でも薙ぎ払い方向を公正に視認可能にする。
     - `BeamSweepingFiringState` では SmoothStep イージングで水平回転（例: 総角 `35°`、照射時間 `1.4秒`）しつつ毎フレーム `CheckBeamCollision()` を更新する。
+
+---
+
+## 17. 起動体験改善（ホワイトフラッシュ撲滅・ブート連携）
+- [x] **起動時ブートシーケンス連携 (`GameApplication`)**
+  - エンジン側の遅延ダーク表示＆オーディオ並列ブートを適用し、Release ビルド起動時に白い無応答ウィンドウを一切出さず即座に重力水面膜（`LoadingScreen`）→ `TitleScene` へ遷移するよう最適化。
+  - `-nosplash` / `--nosplash` および `--benchmark` 起動時のスプラッシュ抑止、ならびに将来のキーアート導入時に `app_config.json` の `"splash"` セクションから即座にネイティブスプラッシュを有効化できるハイブリッド口を整備（`EditorMode` 時はアプリ層からの浸食を防止）。
+  - `UISound::Preload()` / `SoundHelper::PreloadAll()` 実行前に `engine->WaitForBootAsyncTasks()` を配置し、バックグラウンド音声ロードとの二重デコードを防止。
+

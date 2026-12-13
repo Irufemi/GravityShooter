@@ -507,6 +507,9 @@
     <ClCompile Include="Platform\WindowsAPI\WinApp.cpp">
       <Filter>Platform\WindowsAPI</Filter>
     </ClCompile>
+    <ClCompile Include="Platform\WindowsAPI\PlatformSplash.cpp">
+      <Filter>Platform\WindowsAPI</Filter>
+    </ClCompile>
     <ClCompile Include="Framework\Scene\BaseScene.cpp">
       <Filter>Framework\Scene</Filter>
     </ClCompile>
@@ -1200,6 +1203,9 @@
       <Filter>Platform\Input</Filter>
     </ClInclude>
     <ClInclude Include="Platform\WindowsAPI\WinApp.h">
+      <Filter>Platform\WindowsAPI</Filter>
+    </ClInclude>
+    <ClInclude Include="Platform\WindowsAPI\PlatformSplash.h">
       <Filter>Platform\WindowsAPI</Filter>
     </ClInclude>
     <ClInclude Include="EngineResources\FontAwesome\IconsFontAwesome6.h">

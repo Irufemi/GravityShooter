@@ -316,6 +316,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Platform\Input\Keyboard.cpp" />
     <ClCompile Include="Platform\Input\Mouse.cpp" />
     <ClCompile Include="Platform\WindowsAPI\WinApp.cpp" />
+    <ClCompile Include="Platform\WindowsAPI\PlatformSplash.cpp" />
     <ClCompile Include="Framework\Scene\BaseScene.cpp" />
     <ClCompile Include="Framework\Scene\SceneObjectRegistry.cpp" />
     <ClCompile Include="Framework\Scene\DebugScene.cpp" />
@@ -545,6 +546,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Platform\Input\Keyboard.h" />
     <ClInclude Include="Platform\Input\Mouse.h" />
     <ClInclude Include="Platform\WindowsAPI\WinApp.h" />
+    <ClInclude Include="Platform\WindowsAPI\PlatformSplash.h" />
     <ClInclude Include="EngineResources\FontAwesome\IconsFontAwesome6.h" />
     <ClInclude Include="Framework\Scene\BaseScene.h" />
     <ClInclude Include="Framework\Scene\SceneObjectRegistry.h" />

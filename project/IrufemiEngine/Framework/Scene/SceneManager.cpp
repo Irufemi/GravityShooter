@@ -295,10 +295,19 @@ bool SceneManager::UpdateLoadStatus() {
 
 void SceneManager::ProcessImmediateTransition() {
     if (!pending_.empty()) {
+        // 起動直後（前のシーンが存在しない初回ブート）は、初回フレームから 100% 不透明で
+        // ローディング画面を提示する（First-Frame Atomicity: 真っ黒・フェードイン待ちラグの排除）
+        const bool isColdBoot = sceneStack_.empty();
+
         pendingTransition_ = pending_;
         StartAsyncInitialize(pending_); // 即時切替の場合も非同期初期化を開始する
         transitionPhase_ = TransitionPhase::Initializing;
         pending_.clear();
+
+        if (isColdBoot) {
+            loadingTimer_ = loadingFadeInDuration_;
+            loadingFadeAlpha_ = 1.0f;
+        }
     }
 }
 

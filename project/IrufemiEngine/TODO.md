@@ -575,6 +575,19 @@ struct RenderContext {
 - [ ] **Inspector 一括編集の対応プロパティ型拡充 (`InspectorPanel` / `PropertyDrawer`)**
   - 共通コンポーネントの一括編集において、現在の `Bool` / `Float` / `Int` に加え、`Float2` / `Float3` / `Float4 (Color)` / `String` / `Enum` プロパティの `[Mixed]` 表示および `CompositeCommand` 一括適用へ対応する。
 
+---
+
+### 🚀 起動シーケンス最適化 ＆ ネイティブブートスプラッシュ基盤 (`WinApp` / `PlatformSplash`)
+
+- [x] **Win32 ホワイトフラッシュの完全撲滅 (`WinApp`)**
+  - `WNDCLASSW::hbrBackground` へのダーク背景ブラシ設定、`DWMWA_USE_IMMERSIVE_DARK_MODE` によるタイトルバーのダーク化、および非表示生成 → 初回 `Present()` 後の `WinApp::Show()` 遅延表示を実装（Borderless 起動時の `WS_VISIBLE` 早期露出もガード）。
+- [x] **軽量ネイティブ OS スプラッシュ基盤の新設 (`PlatformSplash` / `BootSplashConfig`)**
+  - 専用UIスレッド駆動の Win32 スプラッシュウィンドウ（WIC による `.png`/`.jpg`/`.bmp` 読み込み＋未指定時のニュートラルダーク・プロシージャル描画＋スレッドセーフ進捗バー）を実装。
+  - `EditorMode` はエンジン標準のニュートラルダーク進捗スプラッシュをデフォルト ON、Standalone はデフォルト OFF（`BootSplashConfig` で任意画像スプラッシュへ切替可能）、`-nosplash` / `--nosplash` 引数で強制スキップに対応。
+- [x] **起動処理の非同期並列化 (`IrufemiEngine`)**
+  - `AudioManager::LoadAllSoundsFromFolder` を `std::async` 経由でバックグラウンド並列実行し、メインスレッドの DirectX12 初期化・PSO プリウォームとオーバーラップ化。`WaitForBootAsyncTasks()` により初期シーン遷移前および `Finalize()` 時の安全な同期完了を保証。
+
+
 
 
 

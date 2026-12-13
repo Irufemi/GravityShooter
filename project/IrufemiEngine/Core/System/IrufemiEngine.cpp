@@ -110,6 +110,27 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // パス解決機能の初期化 (一番最初に呼ぶ)
     FileSystem::Initialize();
 
+    // 起動時ネイティブスプラッシュの設定解決（-nosplash / --nosplash で強制抑止）
+    if (!hasCustomBootSplashConfig_) {
+#ifdef EditorMode
+        bootSplashConfig_.enabled = true;
+        bootSplashConfig_.title = L"IrufemiEngine Editor";
+        bootSplashConfig_.subtitle = L"Initializing Editor Environment...";
+#else
+        bootSplashConfig_.enabled = false;
+#endif
+    }
+    if (const wchar_t* cmdLine = GetCommandLineW()) {
+        if (wcsstr(cmdLine, L"-nosplash") || wcsstr(cmdLine, L"--nosplash")) {
+            bootSplashConfig_.enabled = false;
+        }
+    }
+    if (bootSplashConfig_.enabled) {
+        platformSplash_ = std::make_unique<PlatformSplash>();
+        platformSplash_->Show(bootSplashConfig_);
+        UpdateBootSplashStatus(L"Initializing Platform & Audio...", 0.05f);
+    }
+
     // OSタイマー精度を1ミリ秒に引き上げる（フレームペーシングの安定化）
     timeBeginPeriod(1);
 
@@ -123,9 +144,9 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     startTime_ = std::chrono::steady_clock::now();
     lastFrameTime_ = startTime_;
 
-    // WinApp をエンジン内で生成・初期化(COM 初期化もここで実施される)
+    // WinApp をエンジン内で生成・初期化（初回描画完了まで非表示とし、ホワイトフラッシュを完全に防止）
     winApp_ = std::make_unique<WinApp>();
-    if (!winApp_->Initialize(GetModuleHandle(nullptr), clientWidth, clientHeight, title.c_str())) {
+    if (!winApp_->Initialize(GetModuleHandle(nullptr), clientWidth, clientHeight, title.c_str(), false)) {
         IRUFEMI_ASSERT(false && "WinApp::Initialize failed");
         return;
     }
@@ -154,13 +175,18 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // 乱数エンジンのシードを設定
     Irufemi::Random::SeedEngine();
 
-    // AudioManagerの生成と初期化(Media Foundation含む)
+    // AudioManagerの生成と初期化（コア初期化のみメインスレッドで行い、フォルダ一括ロードは DirectX 初期化と並列実行）
     {
-        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AudioInitAndLoad");
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AudioInit");
         audioManager_ = std::make_unique<Irufemi::AudioManager>();
         audioManager_->Initialize();
-        audioManager_->LoadAllSoundsFromFolder("resources/audio", threadPool_.get());
+        bootAudioFuture_ = std::async(std::launch::async, [this]() {
+            IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AudioAsyncLoad");
+            audioManager_->LoadAllSoundsFromFolder("resources/audio", threadPool_.get());
+        });
     }
+
+    UpdateBootSplashStatus(L"Initializing DirectX 12...", 0.20f);
 
     // DirectX 基盤
     {
@@ -200,6 +226,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         SpriteBatch::SetSrvAllocator(srvPool);
         Line3DBatch::SetSrvAllocator(srvPool);
     }
+
+    UpdateBootSplashStatus(L"Loading Textures & Fonts...", 0.45f);
 
     // テクスチャ管理
     {
@@ -368,6 +396,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Line3DBatch::SetEngine(this);
     Primitive3DObject::SetEngine(this);
 
+    UpdateBootSplashStatus(L"Initializing Rendering Pipeline...", 0.60f);
+
     // --- 全画面用 RenderTexture の初期化 ---
     mainRenderTexture_ = std::make_unique<RenderTexture>();
     mainRenderTexture_->Initialize(dxCommon_.get(), GetGameResolutionWidth(), GetGameResolutionHeight(),
@@ -438,6 +468,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // WinAppに自身(Engine)のポインタを設定
     winApp_->SetEngine(this);
 
+    UpdateBootSplashStatus(L"Compiling Pipeline States (PSOs)...", 0.72f);
+
     // アプリケーション固有シェーダーの登録（PSOプリウォーム前に実行してマニフェスト駆動に統合）
     if (shaderRegistrar_) {
         IRUFEMI_PROFILE_CATEGORY("Load", "Boot::AppShaderRegistrar");
@@ -455,6 +487,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         IRUFEMI_PROFILE_CATEGORY("Load", "Boot::DirectXCommon::PreWarmJITCompile");
         dxCommon_->PreWarmJITCompile();
     }
+
+    UpdateBootSplashStatus(L"Finalizing Engine Subsystems...", 0.85f);
 
     // CameraManager設定
     cameraManager_ = std::make_unique<CameraManager>();
@@ -563,9 +597,29 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Initialize(title, clientWidth, clientHeight);
 }
 
+void IrufemiEngine::UpdateBootSplashStatus(const std::wstring& statusText, float progress) {
+    if (platformSplash_) {
+        platformSplash_->SetStatusText(statusText, progress);
+    }
+}
+
+void IrufemiEngine::WaitForBootAsyncTasks() {
+    if (bootAudioFuture_.valid()) {
+        IRUFEMI_PROFILE_CATEGORY("Load", "Boot::WaitAudioAsyncLoad");
+        bootAudioFuture_.wait();
+    }
+}
+
 void IrufemiEngine::Finalize() {
     if (isFinalized_) {
         return;
+    }
+
+    // バックグラウンド起動タスクとネイティブスプラッシュを安全に終了
+    WaitForBootAsyncTasks();
+    if (platformSplash_) {
+        platformSplash_->Hide();
+        platformSplash_.reset();
     }
 
     // 未終了のCPUプロファイルセッションがあれば安全にフラッシュ・書き出しを行う
@@ -849,8 +903,12 @@ void IrufemiEngine::Execute() {
         sceneRegistrar_(*sceneManager_);
     }
 
+    // バックグラウンド音声ロードの完了を保証してから初期シーンへ遷移
+    WaitForBootAsyncTasks();
+
     // 初期シーンが指定されていれば遷移
     if (!initialSceneName_.empty()) {
+        UpdateBootSplashStatus(L"Loading Initial Scene...", 0.92f);
 #ifdef EditorMode
         // エディタ起動時は開発テンポ優先で同期バリア付き即時切替（ChangeTo）を使用
         sceneManager_->ChangeTo(initialSceneName_);
@@ -1008,6 +1066,15 @@ void IrufemiEngine::Execute() {
 
         // 終了処理
         EndFrame();
+
+        // 初回フレーム Present 完了直後にスプラッシュを閉じてメインウィンドウを表示（白画面 0ms を保証）
+        if (winApp_ && !winApp_->IsShown()) {
+            if (platformSplash_) {
+                platformSplash_->Hide();
+                platformSplash_.reset();
+            }
+            winApp_->Show();
+        }
     }
 }
 

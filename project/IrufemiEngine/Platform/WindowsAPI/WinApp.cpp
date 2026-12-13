@@ -13,6 +13,7 @@
 #include "Core/Utility/StringUtility.h"
 
 #include <Windows.h>
+#include <dwmapi.h>
 #include <DbgHelp.h>
 #include <strsafe.h>
 #include <shellapi.h>
@@ -21,6 +22,11 @@
 
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "Dbghelp.lib")
+#pragma comment(lib, "dwmapi.lib")
+
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
 
 namespace Irufemi {
 
@@ -28,15 +34,22 @@ WinApp::~WinApp() {
     Finalize();
 }
 
-bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, const std::wstring& title) {
+bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, const std::wstring& title,
+                        bool showImmediately) {
 
     hInstance_ = hInstance;
     clientWidth_ = width;
     clientHeight_ = height;
     windowTitle_ = title;
+    isShown_ = false;
 
     // システムタイマーの分解能を上げる
     timeBeginPeriod(1);
+
+    // 起動時ホワイトフラッシュ防止用のダーク背景ブラシを生成
+    if (!backgroundBrush_) {
+        backgroundBrush_ = CreateSolidBrush(RGB(12, 13, 18));
+    }
 
     // WNDCLASS 登録およびウィンドウ生成
     WNDCLASSW wc{};
@@ -48,6 +61,8 @@ bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, cons
     wc.hInstance = hInstance;
     // カーソル
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    // 背景ブラシ（OSデフォルト白背景の露出を防止）
+    wc.hbrBackground = backgroundBrush_;
 
     // ウィンドウクラスを登録する
     ATOM atom = RegisterClassW(&wc);
@@ -59,7 +74,7 @@ bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, cons
     // クライアント領域をもとに実際のサイズにwrcを変更してもらう
     AdjustWindowRect(&wrc, WS_OVERLAPPEDWINDOW, false);
 
-    // ウィンドウの生成
+    // ウィンドウの生成（WS_VISIBLE は付与せず、Show() で明示的に表示する）
     hwnd_ = CreateWindowW(wc.lpszClassName,     // 利用するクラス名
                           windowTitle_.c_str(), // タイトルバーの文字列
                           WS_OVERLAPPEDWINDOW,  // 標準的なオーバーラップウィンドウスタイル
@@ -76,9 +91,15 @@ bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, cons
         return false;
     }
 
-    // ウィンドウを表示する
-    ShowWindow(hwnd_, SW_SHOW);
+    // ShowWindow 前に DWM ダークタイトルバーを適用し、タイトルバーの白フラッシュを防止
+    BOOL useDarkMode = TRUE;
+    DwmSetWindowAttribute(hwnd_, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDarkMode, sizeof(useDarkMode));
+
     SetWindowTextW(hwnd_, windowTitle_.c_str());
+
+    if (showImmediately) {
+        Show();
+    }
 
     // 実クライアントサイズ
     RECT cr{};
@@ -100,6 +121,16 @@ bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, cons
     return true;
 }
 
+void WinApp::Show() {
+    if (!hwnd_ || isShown_) {
+        return;
+    }
+    ShowWindow(hwnd_, SW_SHOW);
+    UpdateWindow(hwnd_);
+    SetForegroundWindow(hwnd_);
+    isShown_ = true;
+}
+
 void WinApp::Finalize() {
     SetWindowsKeyLock(false);
     if (hwnd_) {
@@ -110,6 +141,11 @@ void WinApp::Finalize() {
         UnregisterClassW(className_.c_str(), hInstance_);
         didRegisterClass_ = false;
     }
+    if (backgroundBrush_) {
+        DeleteObject(backgroundBrush_);
+        backgroundBrush_ = nullptr;
+    }
+    isShown_ = false;
 }
 
 void WinApp::SetCursorLocked(bool lock) {
@@ -262,7 +298,7 @@ LRESULT WinApp::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (wParam != SIZE_MINIMIZED && engine_) {
             int32_t width = LOWORD(lParam);
             int32_t height = HIWORD(lParam);
-            if (width > 0 && height > 0) {
+            if (width > 0 && height > 0 && (width != clientWidth_ || height != clientHeight_)) {
                 clientWidth_ = width;
                 clientHeight_ = height;
                 engine_->OnResize(width, height);
@@ -333,8 +369,12 @@ void WinApp::SetDisplayMode(DisplayMode mode) {
         // Save current windowed rect
         GetWindowRect(hwnd_, &windowedRect_);
 
-        // Change style to WS_POPUP
-        SetWindowLongW(hwnd_, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        // Change style to WS_POPUP (未表示状態なら WS_VISIBLE は Show() まで遅延)
+        LONG style = WS_POPUP;
+        if (isShown_) {
+            style |= WS_VISIBLE;
+        }
+        SetWindowLongW(hwnd_, GWL_STYLE, style);
 
         // Get monitor info
         HMONITOR monitor = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
@@ -345,8 +385,12 @@ void WinApp::SetDisplayMode(DisplayMode mode) {
         SetWindowPos(hwnd_, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
                      mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
     } else if (mode == DisplayMode::Windowed) {
-        // Change style back to WS_OVERLAPPEDWINDOW
-        SetWindowLongW(hwnd_, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+        // Change style back to WS_OVERLAPPEDWINDOW (未表示状態なら WS_VISIBLE は Show() まで遅延)
+        LONG style = WS_OVERLAPPEDWINDOW;
+        if (isShown_) {
+            style |= WS_VISIBLE;
+        }
+        SetWindowLongW(hwnd_, GWL_STYLE, style);
 
         // 規定のゲーム解像度（16:9）をクライアント領域として正確に復元
         int32_t targetClientW = 1280;
@@ -376,8 +420,11 @@ void WinApp::SetDisplayMode(DisplayMode mode) {
             winY = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - winH) / 2;
         }
 
-        SetWindowPos(hwnd_, HWND_NOTOPMOST, winX, winY, winW, winH,
-                     SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        UINT swpFlags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER;
+        if (isShown_) {
+            swpFlags |= SWP_SHOWWINDOW;
+        }
+        SetWindowPos(hwnd_, HWND_NOTOPMOST, winX, winY, winW, winH, swpFlags);
     }
 
     displayMode_ = mode;

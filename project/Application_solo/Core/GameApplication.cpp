@@ -350,15 +350,19 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets）による起動モード上書き
+    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets / -nosplash）による起動モード上書き
     bool isBenchmarkLaunch = false;
     bool enableLoadProfiling = false;
+    bool disableSplashByArg = false;
     if (const wchar_t* cmdLine = GetCommandLineW()) {
         if (wcsstr(cmdLine, L"--cook-assets") || wcsstr(cmdLine, L"-cook-assets")) {
             Irufemi::FileSystem::Initialize();
             const bool forceRecook = (wcsstr(cmdLine, L"--force") != nullptr);
             Irufemi::AssetCooker::CookTextures("resources/", forceRecook);
             return;
+        }
+        if (wcsstr(cmdLine, L"-nosplash") || wcsstr(cmdLine, L"--nosplash")) {
+            disableSplashByArg = true;
         }
         if (wcsstr(cmdLine, L"-demo") || wcsstr(cmdLine, L"--demo") || wcsstr(cmdLine, L"-kiosk") ||
             wcsstr(cmdLine, L"--kiosk")) {
@@ -379,6 +383,29 @@ void GameApplication::Run() {
             isBenchmarkLaunch = true;
         }
     }
+
+    // 起動時ネイティブスプラッシュ設定
+    // - EditorMode: エンジン標準のニュートラルダーク Editor スプラッシュを維持（アプリ層からの浸食を防止）
+    // - Benchmark / -nosplash: 計測ノイズ・待機排除のため明示的に無効化
+    // - Standalone (Release等): デフォルトは無効（パターンA: 白画面0msで即 LoadingScreen へ）。
+    //   app_config.json の "splash" セクションで将来キーアート指定時にパターンBへ切替可能。
+    if (isBenchmarkLaunch || disableSplashByArg) {
+        Irufemi::BootSplashConfig splashConfig{};
+        splashConfig.enabled = false;
+        engine->SetBootSplashConfig(splashConfig);
+    }
+#ifndef EditorMode
+    else if (!appConfigJson.is_null() && appConfigJson.contains("splash") && appConfigJson["splash"].is_object()) {
+        const auto& spl = appConfigJson["splash"];
+        Irufemi::BootSplashConfig splashConfig{};
+        splashConfig.enabled = spl.value("enabled", false);
+        splashConfig.title = ConvertString(spl.value("title", std::string("GRAVITY SHOOTER")));
+        splashConfig.subtitle = ConvertString(spl.value("subtitle", std::string("Initializing...")));
+        splashConfig.imagePath = spl.value("imagePath", std::string());
+        splashConfig.showProgressBar = spl.value("showProgressBar", false);
+        engine->SetBootSplashConfig(splashConfig);
+    }
+#endif
 
     // アトラクトデモ＆キオスク固定展示マネージャを拡張として事前登録
     // （ベンチマーク起動時やデモ設定全OFF時は登録自体を省略し、放置遷移・計測ノイズを完全に排除）
@@ -425,6 +452,9 @@ void GameApplication::Run() {
     auto loadingScreen = std::make_shared<LoadingScreen>();
     loadingScreen->Initialize(engine.get());
     engine->SetLoadingScreen(loadingScreen);
+
+    // バックグラウンド音声一括ロードの完了を待機（UISound / SoundHelper での二重デコード防止）
+    engine->WaitForBootAsyncTasks();
 
     // UIサウンドシステムの初期化・アセット事前ロード
     {

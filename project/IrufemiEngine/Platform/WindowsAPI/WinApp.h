@@ -34,15 +34,28 @@ public:
 
     /**
      * @brief 初期化
-     * @details ウィンドウの生成および COM の初期化を行います。
+     * @details ウィンドウの生成および初期設定を行います。
      * @param[in] hInstance インスタンスハンドル
      * @param[in] width ウィンドウの横幅
      * @param[in] height ウィンドウの縦幅
      * @param[in] title ウィンドウタイトル
+     * @param[in] showImmediately 生成直後にウィンドウを表示するか（false時は初回描画後に Show() で表示）
      * @return 初期化成功なら true
      */
     bool Initialize(HINSTANCE hInstance, int32_t width = 1280, int32_t height = 720,
-                    const std::wstring& title = L"Window");
+                    const std::wstring& title = L"Window", bool showImmediately = true);
+
+    /**
+     * @brief 非表示生成されたウィンドウを表示し、前面フォーカスを与える
+     */
+    void Show();
+
+    /**
+     * @brief ウィンドウが表示済みかどうかを取得する
+     */
+    bool IsShown() const {
+        return isShown_;
+    }
 
     /**
      * @brief 終了処理
@@ -190,6 +203,8 @@ private:
     int32_t clientHeight_ = 0;
     bool comInitialized_ = false;
     bool didRegisterClass_ = false;
+    bool isShown_ = false;
+    HBRUSH backgroundBrush_ = nullptr;
     InputManager* inputManager_ = nullptr; // InputManagerへのポインタ
     IrufemiEngine* engine_ = nullptr;      // IrufemiEngineへのポインタ
 

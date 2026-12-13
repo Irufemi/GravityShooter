@@ -7,6 +7,7 @@
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Renderer/DrawManager.h"
+#include "Renderer/Font/FontManager.h"
 #include "Resource/Texture/TextureManager.h"
 #include "Core/AttractDemoManager.h"
 #include "Core/Math/Math.h"
@@ -147,7 +148,21 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     veilResource_->CreateResource();
     veilResource_->Map();
 
-    // 3. テキスト & UI
+    // 3. テキスト & UI（初回フレームからグリフ生成待ちラグゼロで描画するため、MSDF アトラスを事前同期キャッシュ）
+    if (auto* fontMgr = engine->GetFontManager()) {
+        fontMgr->PrecacheTextSync("toro_glitch", L"NOW LOADING");
+        fontMgr->PrecacheTextSync("toro_glitch", L"DEMO LOOP | PRESS F8 TO EXIT");
+        fontMgr->PrecacheTextSync("toro_glitch", L"AUTO DEMO | PRESS ANY KEY");
+    }
+
+    // 初回 Update() で頂点バッファ・ワールド行列を事前確定できるようカメラをフォールバック登録
+    if (auto* camMgr = engine->GetCameraManager()) {
+        if (!camMgr->GetActiveCamera()) {
+            camMgr->AddCamera("LoadingCamera", camera_);
+            camMgr->SetActiveCamera("LoadingCamera");
+        }
+    }
+
     demoText_ = std::make_unique<Irufemi::Text>();
     demoText_->SetFontManagerInstance(engine->GetFontManager());
     demoText_->SetDrawManagerInstance(engine->GetDrawManager());
@@ -168,8 +183,11 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
     nowLoadingText_->SetText(L"NOW LOADING");
     nowLoadingText_->SetColor(
         {kLoadingAccentColor.x, kLoadingAccentColor.y, kLoadingAccentColor.z, kLoadingTextInitAlpha});
+    nowLoadingText_->SetPosition(screenW - kDotDrawOffsetX - kLoadingTextOffsetXFromDots,
+                                 screenH - kDotOffsetY - kLoadingTextOffsetYFromDots);
     nowLoadingText_->SetLayer(Irufemi::UILayer::SystemOverlay);
     nowLoadingText_->SetSortingOrder(kLoadingUiSortingOrder);
+    nowLoadingText_->Update(); // 初回描画前に頂点・インデックスバッファを事前確定
 
     for (size_t i = 0; i < dots_.size(); ++i) {
         dots_[i] = std::make_unique<Irufemi::Primitive2DObject>();

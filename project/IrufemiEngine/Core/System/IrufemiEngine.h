@@ -22,8 +22,10 @@ namespace Irufemi {}
 #include "Core/Profiler/TelemetryReceiver.h"
 #include "Framework/UI/DebugConsole.h"
 #include "Core/System/ThreadPool.h"
+#include "Platform/WindowsAPI/PlatformSplash.h"
 #include "Renderer/ScreenCaptureManager.h"
 
+#include <future>
 #include <memory>
 #include <Windows.h>
 #include <d3d12.h>
@@ -135,6 +137,27 @@ public: // メンバ関数
      * @param[in] height 新しい縦幅
      */
     void OnResize(int32_t width, int32_t height);
+
+    /**
+     * @brief 起動時ネイティブOSスプラッシュの設定を注入する（Initialize() 前に呼び出すこと）
+     * @param[in] config スプラッシュ表示設定
+     */
+    void SetBootSplashConfig(const BootSplashConfig& config) {
+        bootSplashConfig_ = config;
+        hasCustomBootSplashConfig_ = true;
+    }
+
+    /**
+     * @brief 起動時スプラッシュの進捗ステータスを更新する
+     * @param[in] statusText ステータス文言
+     * @param[in] progress 進捗率 (0.0f〜1.0f)
+     */
+    void UpdateBootSplashStatus(const std::wstring& statusText, float progress);
+
+    /**
+     * @brief 起動時のバックグラウンド非同期タスク（音声一括ロード等）の完了を待機する
+     */
+    void WaitForBootAsyncTasks();
 
     // --- Application からの注入用コールバック型とセッター ---
     using SceneRegistrar = std::function<void(Irufemi::SceneManager&)>;
@@ -1024,6 +1047,12 @@ private: // メンバ変数
 
     // ThreadPool
     std::unique_ptr<Irufemi::ThreadPool> threadPool_ = nullptr;
+
+    // 起動時ネイティブスプラッシュおよび非同期ブートタスク
+    BootSplashConfig bootSplashConfig_{};
+    bool hasCustomBootSplashConfig_ = false;
+    std::unique_ptr<Irufemi::PlatformSplash> platformSplash_ = nullptr;
+    std::future<void> bootAudioFuture_;
 
     // 画面の色
     std::array<float, 4> clearColor_{0.1f, 0.25f, 0.5f, 1.0f};
