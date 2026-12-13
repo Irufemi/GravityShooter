@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gravity Shooter - 3D Rail Shooter & Custom C++ / DX12 Engine | Koichi Suehiro</title>
-  <meta name="description" content="DirectX 12 / C++ スクラッチ自作エンジン製 3D重力レールシューティングゲーム『Gravity Shooter』の就活向け技術ポートフォリオ。ゲームプレイの深さ、最大1万個負荷耐性、UDPテレメトリツール、自作エディタを解説。">
-  
+  <title>Gravity Shooter / Irufemi Engine - C++20 & DirectX 12 Portfolio | Koichi Suehiro</title>
+  <meta name="description" content="自作DirectX 12エンジン『Irufemi Engine』で追求する重力表現と、60FPSで支える描画・メモリ基盤の技術ポートフォリオ。10,000体GPU駆動カリング（CPU -96.4%）、宣言型RenderGraph（VRAM -50.0% / GPU -77.3%）、遅延ObjectPool、内製エディタ・プロファイラを定量検証データとともに解説。">
+
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  
+
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,287 +24,413 @@
         GRAVITY SHOOTER
       </a>
       <ul class="nav-links">
-        <li><a href="#gameplay" class="active">Gameplay</a></li>
-        <li><a href="#architecture">Architecture</a></li>
-        <li><a href="#engine">Engine & DX12</a></li>
-        <li><a href="#tools">Tools</a></li>
+        <li><a href="#gravity-tech" class="active">Gravity Tech</a></li>
+        <li><a href="#dx12-core">DX12 &amp; Benchmarks</a></li>
+        <li><a href="#ecosystem">Ecosystem</a></li>
         <li><a href="#track-record">Projects</a></li>
-        <li><a href="doxygen/index.html" class="btn-nav-doc" target="_blank">API Docs ↗</a></li>
+        <li><a href="doxygen/index.html" class="btn-nav-doc" target="_blank" rel="noopener">API Docs ↗</a></li>
       </ul>
     </div>
   </nav>
 
   <!-- Hero Section -->
   <header id="hero" class="hero">
-    <div class="container hero-grid">
-      <div class="hero-content">
-        <div class="hero-tag">
-          <span class="pulse-dot"></span>
-          C++20 / DirectX 12 Scratch Engine
-        </div>
-        <h1 class="hero-title">
-          重力を操り、<br>
-          <span class="text-gradient">無数の瓦礫を兵器へ。</span>
-        </h1>
-        <p class="hero-subtitle">
-          自作3Dゲームエンジン「IrufemiEngine」でゼロから開発された本格3Dレールシューティング。
-          スプライン相対追従ドッグファイト、3Dマルチロックオン、そして視認性を極めたガレキの物理循環バトル。
-        </p>
+    <div class="container">
+      <div class="hero-grid">
+        <div class="hero-content">
+          <div class="hero-tag">
+            <span class="pulse-dot"></span>
+            C++20 / DirectX 12 (SM 6.0) Scratch Engine
+          </div>
+          <h1 class="hero-title">
+            自作 DirectX 12 で追求する<br>
+            <span class="text-gradient">「重力表現」と 60FPS 基盤。</span>
+          </h1>
+          <p class="hero-subtitle">
+            『GRAVITY DAZE』の重力体験を起点に、移動軸を <strong>3Dレールシューティング</strong> へ戦略的に絞り込み、
+            <strong>「① 課題から逆算した重力表現の設計」</strong> と <strong>「② 60FPSで支える自作 DirectX 12 描画・メモリ基盤」</strong> に一点集中したエンジニアリング・ポートフォリオです。
+          </p>
+          <p class="hero-author">
+            制作：<strong>末廣 航一</strong>（日本工学院専門学校 ゲームクリエイター科4年制 プログラマーコース 2028年卒業予定） / 担当：プログラム全般（エンジン・描画・ゲームロジック・内製エディタ・計測ツール）
+          </p>
 
-        <div class="hero-actions">
-          <a href="https://github.com/Irufemi/GravityShooter/releases" class="btn btn-primary" target="_blank">
-            🎮 プレイ用パッケージ (exe)
-          </a>
-          <a href="https://github.com/Irufemi/GravityShooter" class="btn btn-secondary" target="_blank">
-            📂 GitHub リポジトリ
-          </a>
-          <a href="docs/Portfolio_Koichi_Suehiro.pdf" class="btn btn-secondary" target="_blank">
-            📄 ポートフォリオ (PDF)
-          </a>
-          <a href="docs/ProgramSpec_Koichi_Suehiro.pdf" class="btn btn-secondary" target="_blank">
-            📋 プログラム説明書 (PDF)
-          </a>
+          <div class="hero-actions">
+            <a href="docs/ProgramSpec_Koichi_Suehiro.pdf" class="btn btn-primary" target="_blank" rel="noopener">
+              📋 プログラム説明書 (PDF)
+            </a>
+            <a href="docs/Portfolio_Koichi_Suehiro.pdf" class="btn btn-secondary" target="_blank" rel="noopener">
+              📄 ポートフォリオ (PDF)
+            </a>
+            <a href="https://github.com/Irufemi/GravityShooter" class="btn btn-secondary" target="_blank" rel="noopener">
+              📂 GitHub リポジトリ
+            </a>
+            <a href="https://github.com/Irufemi/GravityShooter/releases" class="btn btn-secondary" target="_blank" rel="noopener">
+              🎮 プレイ用パッケージ
+            </a>
+          </div>
         </div>
 
+        <div class="hero-media">
+          <div class="video-frame">
+            <img src="docs/images/gameplay_hero.gif" alt="Gravity Shooter 実機ゲームプレイ（ガレキ吸引・2段Halo旋回・マルチロックオン一斉射出・ボクセル破砕）">
+            <div class="video-overlay">
+              <span class="media-tag">Real-Time Capture / Irufemi Engine (DirectX 12)</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="hero-media">
-        <div class="video-frame">
-          <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" alt="Gravity Shooter Concept Visual">
-          <div class="video-overlay">
-            <span class="media-tag">3D Rail Shooter / Real-Time Physics</span>
-          </div>
+      <!-- 4 Key Quantitative KPIs -->
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <span class="kpi-label">10,000体 GPU駆動カリング</span>
+          <strong class="kpi-value">CPU -96.4%</strong>
+          <span class="kpi-sub">OOP 20.95ms → 0.76ms（約27.6倍高速化）</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">RenderGraph メモリエイリアシング</span>
+          <strong class="kpi-value">VRAM -50.0%</strong>
+          <span class="kpi-sub">一時RT 6枚：22.50MB → 11.25MB</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">RenderGraph 動的パスカリング</span>
+          <strong class="kpi-value">GPU -77.3%</strong>
+          <span class="kpi-sub">PP OFF時：3.96ms → 0.90ms（16バリア削減）</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">遅延プール＋4.0ms タイムスライス</span>
+          <strong class="kpi-value">Load 60 FPS</strong>
+          <span class="kpi-sub">Start() 19.40ms → 0.05ms / 25〜30→60FPS</span>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- Section 1: Gameplay Showcase (Application重視) -->
-  <section id="gameplay" class="section">
+  <!-- Chapter 1: Gravity Expression Engineering -->
+  <section id="gravity-tech" class="section">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">Application Highlights</div>
-        <h2 class="section-title">洗練された3Dゲームプレイ＆戦闘ロジック</h2>
+        <div class="section-tag">Chapter 01 — Gravity Expression</div>
+        <h2 class="section-title">重力表現を成立させる設計判断と破綻対策</h2>
         <p class="section-desc">
-          エンジン機能の誇示に終わらない、プレイヤーの手触りと視認性を最優先した商用レベルのゲームメカニクス。
+          汎用手法をそのまま使うと生じる高速移動下の破綻・誤ロック・視認性低下・薄板メッシュ破砕失敗に対し、課題から逆算した4つの設計と割り切りを実装しています。
         </p>
       </div>
 
       <div class="cards-grid cards-grid-4">
         <!-- Card 1 -->
-        <div class="card" data-modal="rail-mechanics">
-          <span class="card-badge">Rail Mechanics</span>
-          <div class="card-icon">🚀</div>
-          <h3>レール座標系 相対追従ドッグファイト</h3>
+        <div class="card" data-modal="gravity-feel">
+          <span class="card-badge">01. 手触り / FSM</span>
+          <div class="card-icon">🌀</div>
+          <h3>5状態FSM＋疑似物理と高速移動下の破綻対策</h3>
           <p>
-            スプライン曲線に沿って前進しつつ、プレイヤーの前方を一定距離保ちながら左右上下に旋回・逃走するボスのチェイス戦闘を実現。
+            剛体物理の接触反発破綻を排し、<strong>5状態FSM</strong>（＋ボスシールド強奪）へ刷新。秒速15m前進下での取り残しを自機相対の<strong>2段階タイムド軌道（計0.30s確定着地）</strong>と背面 <code>-Z</code> 扁平圧縮の<strong>2段Haloリング</strong>で解消。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/RailMechanics/RailRelativeFollowerComponent.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">RailRelativeFollowerComponent.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Environment/DebrisComponent.cpp" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">DebrisComponent.cpp ↗</a>
+            <span class="card-link-text">設計判断・割り切りを見る →</span>
           </div>
         </div>
 
         <!-- Card 2 -->
         <div class="card" data-modal="targeting">
-          <span class="card-badge">Targeting & Combat</span>
+          <span class="card-badge">02. 照準 / 非同期遮蔽</span>
           <div class="card-icon">🎯</div>
-          <h3>3Dマルチロックオン＆遮蔽判定</h3>
+          <h3>2D/3Dハイブリッド選定と非同期Raycast遮蔽</h3>
           <p>
-            レティクルホバーと深度スコアリングによるキュー登録。レイキャスト（Line of Sight）により遮蔽物の裏にいる敵への誤ロックを完全遮断。
+            重み付けスコア式（<code>w2D=1.0, w3D=10.0</code>）で誤吸着を防止。<code>Environment</code> レイヤー限定で<strong>初回同期・以降0.1s非同期Raycast</strong>に負荷分散し、破棄後UAF不具合を <code>weak_ptr</code> 化で根絶。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Player/PlayerTargetingComponent.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">PlayerTargetingComponent.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Player/PlayerTargetingComponent.cpp" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">PlayerTargetingComponent.cpp ↗</a>
+            <span class="card-link-text">詳細・UAF修正を見る →</span>
           </div>
         </div>
 
         <!-- Card 3 -->
-        <div class="card" data-modal="debris-loop">
-          <span class="card-badge">Core Game Loop</span>
-          <div class="card-icon">🌀</div>
-          <h3>ガレキ物理循環ゲームループ</h3>
+        <div class="card" data-modal="gravity-visual">
+          <span class="card-badge">03. 視覚化 / 屈折 &amp; UI保護</span>
+          <div class="card-icon">✨</div>
+          <h3>3D局所空間屈折とPre-UIレイヤー分離</h3>
           <p>
-            「引き寄せ ➔ 旋回防御 ➔ 射出攻撃 ➔ 敵撃破でドロップ」という流れるようなリサイクル循環。視認性を第一に数十〜100個の最適密度で制御。
+            勾配符号による分光光彩（スペクトルフリンジ）と2系統の3D局所屈折を実装。3D世界のみ歪ませアップスケールした後、<strong>実機ネイティブ解像度バックバッファへ直接MSDF UIを描画</strong>し照準の歪みとボケを完全解消。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Environment/DebrisManagerComponent.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">DebrisManagerComponent.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/resources/shaders/RefractionDistortion.PS.hlsl" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">RefractionDistortion.PS.hlsl ↗</a>
+            <span class="card-link-text">数式・パス分離を見る →</span>
           </div>
         </div>
 
         <!-- Card 4 -->
-        <div class="card" data-modal="multi-boss">
-          <span class="card-badge">Boss Battle</span>
-          <div class="card-icon">👾</div>
-          <h3>ステートマシン式 マルチフェーズボス</h3>
+        <div class="card" data-modal="voxel-fracture">
+          <span class="card-badge">04. 破壊感 / ボクセル破砕</span>
+          <div class="card-icon">💥</div>
+          <h3>非水密・薄型メッシュ対応ボクセル破砕</h3>
           <p>
-            Stateパターンによる行動制御。外装装甲の破壊によって内部弱点コアが露出し、激化する弾幕フェーズへシームレスに移行。被弾マテリアル点滅も完備。
+            薄板装甲での奇偶判定失敗（0個生成）と未ロードテクスチャのゼロ除算クラッシュを解決。<strong>3軸レイキャスト多数決 ➔ 表面重心21bit×3ハッシュ重複排除 ➔ AABB中心保証</strong>の3段階フォールバックで堅牢化。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Combat/Boss/BossComponent.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">BossComponent.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Resource/Model/ModelManager.cpp" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">ModelManager.cpp ↗</a>
+            <span class="card-link-text">3段階フォールバックを見る →</span>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Section 2: Reality Check & Architecture -->
-  <section id="architecture" class="section">
+  <!-- Chapter 2: DirectX 12 Foundation & Quantitative Benchmarks -->
+  <section id="dx12-core" class="section section-alt">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">Engineering Balance</div>
-        <h2 class="section-title">スペック限界値と実機ゲーム運用の誠実な分離</h2>
+        <div class="section-tag">Chapter 02 — DirectX 12 Core &amp; Benchmarks</div>
+        <h2 class="section-title">60FPS で支える自作 DirectX 12 基盤と定量検証</h2>
         <p class="section-desc">
-          商用プログラマーとして不可欠な「大量処理に耐えうる技術力」と「遊びやすさを最優先するゲームデザイン感覚」の両立。
+          最適化の成果を主観で終わらせず、本番コードを汚さない隔離ベンチマーク基盤（<code>BenchmarkRunner</code>）と外部無負荷プロファイラにより、代償・制約まで含めて客観データで検証しています。
         </p>
       </div>
 
-      <div class="comparison-box">
-        <div class="comparison-grid">
-          <div class="comp-col spec">
-            <h4>⚡ 技術的スケーラビリティ（限界値）</h4>
-            <p>
-              <strong>最大10,000オブジェクトの大量追尾ストレステストでCPU負荷わずか 0.066ms を達成。</strong><br>
-              ポインタを廃した密配列（Sparse Set / Virtual Entity）と保守的GPUカリングにより、将来的な大規模戦や無数の破片演算に耐えうる極限のスケーラビリティを証明しています。
+      <!-- Benchmark Visual Panel -->
+      <div class="benchmark-panel">
+        <div class="benchmark-grid">
+          <!-- Bar Chart: 10,000 Objects A/B Comparison -->
+          <div class="bench-block">
+            <div class="bench-header">
+              <h3>10,000体 3段階 A/B 比較（純粋 CPU 処理時間）</h3>
+              <span class="bench-badge">Release / 1280×720 / Uncapped / 300f Avg</span>
+            </div>
+            <div class="bar-chart">
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>旧実装A：OOP 個別描画</span>
+                  <strong>20.95 ms <small>(P99: 30.66ms / 46.4 FPS)</small></strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-danger" style="width: 100%;"></div>
+                </div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>旧実装B：Batch + CPUカリング</span>
+                  <strong>1.45 ms <small>(-93.1% / 155.3 FPS)</small></strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-mid" style="width: 7%;"></div>
+                </div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>現行実装：SparseSet + GPU駆動 (ExecuteIndirect)</span>
+                  <strong class="text-cyan">0.76 ms <small>(-96.4%・約27.6倍 / 152.83 FPS)</small></strong>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-best" style="width: 3.6%;"></div>
+                </div>
+              </div>
+            </div>
+            <p class="bench-note">
+              ※代償の客観確認：10,000体時は Compute カリングと1.1倍マージン過剰描画により GPU 時間が <code>+0.10ms</code>（6.42 → 6.52ms）増加し、全体が GPU バウンドへ移行することも実測確認済み。
             </p>
           </div>
-          <div class="comp-col gameplay">
-            <h4>🎮 ゲーム本編の実機運用（最適密度）</h4>
-            <p>
-              <strong>画面の視認性・敵弾把握・ゲームテンポを最優先し、数十〜100個にチューニング。</strong><br>
-              1万個出せる性能を持ちながら、画面が埋まって弾幕が見えなくなるのを避けるため適正数に抑制。余剰リソースをGPUボクセル破砕やAAAポストプロセスへ配分し、完全60FPSを担保しています。
+
+          <!-- Scaling & Environment Table -->
+          <div class="bench-block">
+            <div class="bench-header">
+              <h3>現行実装スケーリング実測 ＆ 再現条件</h3>
+              <span class="bench-badge purple">i7-12650H / RTX 4060 Laptop</span>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ガレキ数</th>
+                  <th>Avg FPS</th>
+                  <th>1% Low</th>
+                  <th>CPU Avg</th>
+                  <th>GPU Avg</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>実ゲーム標準（100体）</td>
+                  <td>654.32</td>
+                  <td>217.87</td>
+                  <td>0.49 ms</td>
+                  <td>0.22 ms</td>
+                </tr>
+                <tr>
+                  <td>中負荷（1,000体）</td>
+                  <td>622.11</td>
+                  <td>214.54</td>
+                  <td>0.20 ms</td>
+                  <td>0.90 ms</td>
+                </tr>
+                <tr class="highlight-row">
+                  <td>高負荷（10,000体）</td>
+                  <td><strong>152.83</strong></td>
+                  <td><strong>139.53</strong></td>
+                  <td><strong>0.76 ms</strong></td>
+                  <td>6.52 ms</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="cli-box">
+              <code>Application_solo.exe --benchmark --benchmark-uncapped --benchmark-exit</code>
+            </div>
+            <p class="bench-note">
+              本編稼働下（敵・重力演出・HUD稼働）でも <code>TelemetryMonitor</code> の <code>[10,000 Debris]</code> で <strong>10,014体 / 60.01 FPS / CPU 1.17ms / GPU 3.32ms</strong> を追試可能。本編では視認性優先で数十〜100個規模にデータ駆動制御。
             </p>
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Section 3: Custom Engine & Rendering (IrufemiEngine) -->
-  <section id="engine" class="section">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-tag">Custom Engine Core</div>
-        <h2 class="section-title">DirectX 12 レンダリング＆コアアーキテクチャ</h2>
-        <p class="section-desc">
-          低レイヤAPIを限界まで活用した、モダンなDirectX 12パイプラインとデータ指向設計。
-        </p>
-      </div>
-
+      <!-- 4 DX12 Core Cards -->
       <div class="cards-grid cards-grid-4">
         <!-- Card 1 -->
         <div class="card" data-modal="virtual-entity">
-          <span class="card-badge purple">Data-Oriented</span>
+          <span class="card-badge purple">Memory / Loading</span>
           <div class="card-icon">⚡</div>
-          <h3>Virtual Entity & Sparse Set</h3>
+          <h3>Sparse Set × 遅延 ObjectPool への方針転換</h3>
           <p>
-            連続した密配列でTransformを管理し、描画時のみPromote（実体化）するハイブリッドECS設計。キャッシュミスを根絶し0.066msのディスパッチを実現。
+            一括事前確保（1,200体）によるロードフリーズ（25〜30FPS）の失敗から、<strong>オンデマンド遅延生成＋4.0msタイムスライス</strong>へ転換。上限400実体（仮想10,000枠）と枯渇時強制降格でロード中 <strong>60 FPS</strong> を達成。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">VirtualEntityManagerComponent.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">VirtualEntityManagerComponent.h ↗</a>
+            <span class="card-link-text">失敗と改善の実測を見る →</span>
           </div>
         </div>
 
         <!-- Card 2 -->
-        <div class="card" data-modal="render-graph">
-          <span class="card-badge purple">DirectX 12</span>
-          <div class="card-icon">📊</div>
-          <h3>RenderGraph＆一時リソース再利用</h3>
+        <div class="card" data-modal="gpu-culling">
+          <span class="card-badge purple">GPU-Driven</span>
+          <div class="card-icon">🚀</div>
+          <h3>ExecuteIndirect 完全 GPU 駆動カリング</h3>
           <p>
-            描画パスの依存関係を有向非巡回グラフ（DAG）化。パス間で寿命の重ならない一時テクスチャを自動エイリアシングし、VRAM消費量を大幅削減。
+            軽量な <code>TransformData</code>（80B/体）のみを転送し、行列生成・視錐台6平面球判定・<code>InterlockedAdd</code> 描画引数生成までを Compute Shader で完結。グローバルUAVバリアを1回へ集約。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/Pipeline/RenderGraph/RenderGraph.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">RenderGraph.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/EngineResources/shaders/GPUCulling.CS.hlsl" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">GPUCulling.CS.hlsl ↗</a>
+            <span class="card-link-text">パイプラインと制約を見る →</span>
           </div>
         </div>
 
         <!-- Card 3 -->
-        <div class="card" data-modal="gpu-voxel">
-          <span class="card-badge purple">Compute Shader</span>
-          <div class="card-icon">💥</div>
-          <h3>GPUボクセル破砕＆GPUパーティクル物理</h3>
+        <div class="card" data-modal="render-graph">
+          <span class="card-badge purple">RenderGraph</span>
+          <div class="card-icon">📊</div>
+          <h3>宣言型 RenderGraph と実バグ解決プロセス</h3>
           <p>
-            3Dモデルを実行時ボクセル化しCompute ShaderでOBB衝突物理をシミュレーション。さらにGPUParticleSystemではBitonic Sortによる深度前後ソートを完備。
+            512MBヒープ <code>PlacedResource</code> 貪欲エイリアシングで一時VRAM <strong>-50.00%</strong>、動的パスカリングでGPU <strong>-77.3%</strong> を実証。再利用時DebugLayerエラーやアクセス違反の解決経緯も詳述。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/System/VoxelParticle/VoxelParticleSystem.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">VoxelParticleSystem.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/Pipeline/RenderGraph/RenderGraph.h" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">RenderGraph.h ↗</a>
+            <span class="card-link-text">定量結果・制約を見る →</span>
           </div>
         </div>
 
         <!-- Card 4 -->
-        <div class="card" data-modal="post-process">
-          <span class="card-badge purple">Graphics Pipeline</span>
-          <div class="card-icon">✨</div>
-          <h3>AAA級ポストプロセス（実機Bloom＆色調補正）</h3>
+        <div class="card" data-modal="bindless-bvh">
+          <span class="card-badge purple">SM6.0 Bindless / BVH</span>
+          <div class="card-icon">🧩</div>
+          <h3>SM6.0 Unbounded Bindless ＆ Dynamic BVH</h3>
           <p>
-            実機本編では高輝度抽出＋2パス分離Bloom、ACES色調補正、周辺減光を完全60FPSで常時適用。エンジン基盤にはDual Kawase Blurやゴッドレイ等も完備。
+            単一グローバルSRVヒープ（16,384スロット・<code>FreeAfterFence</code> 遅延解放）でディスクリプタ切替負荷を排除。配列プール版 <strong>Dynamic BVH</strong>（<code>O(N log N)</code>）とデータ駆動で高保守性・高速化を両立。
           </p>
           <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/PostProcess/PostProcessManager.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">PostProcessManager.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Physics/Collision/DynamicBVH.cpp" target="_blank" rel="noopener" class="card-file-link" onclick="event.stopPropagation();">DynamicBVH.cpp ↗</a>
+            <span class="card-link-text">設計と割り切りを見る →</span>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Section 4: Production Tools & Ecosystem -->
-  <section id="tools" class="section">
+  <!-- Chapter 3: Ecosystem & Tools (Alternating Wide Media Showcase) -->
+  <section id="ecosystem" class="section">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">Production Tools</div>
-        <h2 class="section-title">開発効率化を支える自作ツール・エコシステム</h2>
+        <div class="section-tag">Chapter 03 — Development Ecosystem</div>
+        <h2 class="section-title">調整速度と客観検証を支える自作ツール群</h2>
         <p class="section-desc">
-          ゲームエンジン本体にとどまらず、プロファイリングと制作イテレーションを加速させる外部ツール群。
+          エンジン本体にとどまらず、再ビルド不要のイテレーション環境、メインループ無負荷の外部監視、Perfetto互換プロファイラ、4,200行超の開発マニュアルまで一貫して整備しています。
         </p>
       </div>
 
-      <div class="cards-grid cards-grid-2">
-        <!-- Card 1 -->
-        <div class="card" data-modal="telemetry-monitor">
-          <span class="card-badge">C# / WPF / UDP</span>
-          <div class="card-icon">📈</div>
-          <h3>リアルタイム・テレメトリ監視ツール</h3>
-          <p>
-            <strong>【UDP採用の理由】</strong> 再送待ちによるゲームループ阻害を避けるためUDP:8888を採用。独立スレッドから非同期送信し、GPUパーティクル数やCPU負荷をゲーム負荷ゼロでリアルタイム監視。
-          </p>
-          <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/tools/TelemetryMonitor/MainWindow.xaml.cs" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">TelemetryMonitor/MainWindow.xaml.cs ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+      <div class="feature-rows">
+        <!-- Row 1: TelemetryMonitor & BenchmarkRunner -->
+        <div class="feature-row">
+          <div class="feature-media">
+            <img src="docs/images/benchmark_10k_debris.png" alt="TelemetryMonitor と Release版ゲームによる10,000体負荷検証">
+          </div>
+          <div class="feature-body">
+            <span class="card-badge">C# / WPF (.NET 10) / UDP &amp; TCP</span>
+            <h3>双方向テレメトリ監視 ＆ 本番無汚染ベンチマーク</h3>
+            <p>
+              高頻度メトリクスは専用スレッドから <strong>UDP (8888)</strong> で非同期送信しゲーム本体のフレームレート負荷をゼロ化。リモート操作コマンド（<code>spawn_debris 10000</code> 等）は <strong>TCP (8889)</strong> で到達保証とログ返信を分離しています。
+            </p>
+            <ul class="feature-list">
+              <li><code>Run_Benchmark.bat</code> で Release ビルドと外部監視ツールをワンクリック連動起動</li>
+              <li><code>BenchmarkRunner</code>（<code>--benchmark</code> CLI）で決定論的 A/B 比較・CSV/MD 自動出力</li>
+            </ul>
+            <div class="feature-actions">
+              <button class="btn btn-secondary btn-sm" data-modal="telemetry-monitor">通信設計の詳細を見る →</button>
+              <a href="https://github.com/Irufemi/GravityShooter/blob/master/tools/TelemetryMonitor/MainWindow.xaml.cs" target="_blank" rel="noopener" class="card-file-link">MainWindow.xaml.cs ↗</a>
+            </div>
           </div>
         </div>
 
-        <!-- Card 2 -->
-        <div class="card" data-modal="irufemi-editor">
-          <span class="card-badge">C++ / DX12 / ImGui</span>
-          <div class="card-icon">🛠️</div>
-          <h3>インハウスエディタ (IrufemiEditor)</h3>
-          <p>
-            Commandパターンによる完全なUndo/Redo、ドラッグ＆ドロップ、3Dシーンビュー、およびゲームバランスを直感的に調整できるコンポーネントインスペクター拡張基盤を完備。
-          </p>
-          <div class="card-meta">
-            <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEditor/Core/EditorManager.h" target="_blank" class="card-file-link" onclick="event.stopPropagation();" title="GitHubでコード原本を開く">IrufemiEditor/Core/EditorManager.h ↗</a>
-            <span class="card-link-text">詳細を見る →</span>
+        <!-- Row 2: IrufemiEditor & Prefab-Linking -->
+        <div class="feature-row reverse">
+          <div class="feature-media">
+            <img src="docs/images/editor_interface.png" alt="IrufemiEditor 自作エディタ操作画面">
+          </div>
+          <div class="feature-body">
+            <span class="card-badge purple">C++20 / DirectX 12 / ImGui</span>
+            <h3>内製エディタ (IrufemiEditor) ＆ Prefab-Linking</h3>
+            <p>
+              C++ 変数を登録するだけで ImGui インスペクタと JSON 保存を自動生成するリフレクション基盤を構築。シーンから隔離された空間で単体アセットを安全編集できる <strong>Prefab 分離編集モード</strong> と、コンポーネント単位の差分シリアライズ（<strong>Prefab-Linking</strong>）を実装しています。
+            </p>
+            <ul class="feature-list">
+              <li>Command パターンによる Undo/Redo、D&amp;D階層移動、カスタムインスペクタ拡張</li>
+              <li>Blender レール編集アドオン（<code>tools/BlenderLevelEditor/</code>）とのデータ駆動連携</li>
+            </ul>
+            <div class="feature-actions">
+              <button class="btn btn-secondary btn-sm" data-modal="irufemi-editor">エディタ機能の詳細を見る →</button>
+              <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEditor/Core/EditorManager.h" target="_blank" rel="noopener" class="card-file-link">EditorManager.h ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: In-Game Console, CpuProfiler & Engineering Quality -->
+        <div class="feature-row">
+          <div class="feature-media">
+            <img src="docs/images/debug_console_f1.png" alt="インゲーム開発者コンソール（F1キー）とリアルタイム検証">
+          </div>
+          <div class="feature-body">
+            <span class="card-badge">Profiler / Safety / Docs</span>
+            <h3>階層 CPU プロファイラ ＆ チーム運用を支える堅牢性</h3>
+            <p>
+              RAII マクロ（<code>IRUFEMI_PROFILE_SCOPE</code>）とスレッドローカルバッファを用いた <strong><code>CpuProfiler</code></strong> は、非計測時 atomic 参照1回で即リターン。スパイク調査時に <strong>Perfetto 互換 JSON</strong> と降順サマリーを出力します。
+            </p>
+            <ul class="feature-list">
+              <li>C++20 <code>[[nodiscard]]</code> 付き DX12 エラー検査マクロ（<code>IRUFEMI_CHECK_HR</code>）と4構成別フェイルセーフ</li>
+              <li>エンジンコアとゲーム固有ロジックの厳格分離 ＆ <strong>4,200行超の開発マニュアル（Manual.md）</strong></li>
+            </ul>
+            <div class="feature-actions">
+              <button class="btn btn-secondary btn-sm" data-modal="profiler-safety">プロファイラ・安全設計を見る →</button>
+              <a href="https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Core/Profiler/CpuProfiler.h" target="_blank" rel="noopener" class="card-file-link">CpuProfiler.h ↗</a>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Section 5: Track Records -->
-  <section id="track-record" class="section">
+  <!-- Chapter 4: Track Record & Team Proven Engine -->
+  <section id="track-record" class="section section-alt">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">Track Record & Experience</div>
-        <h2 class="section-title">累計14タイトルの開発経験と自作エンジンの実用性</h2>
+        <div class="section-tag">Chapter 04 — Track Record</div>
+        <h2 class="section-title">累計14作品の制作経験とチーム開発での実戦運用</h2>
         <p class="section-desc">
-          本作 Gravity Shooter（個人制作・鋭意開発中）を含め、これまで個人制作4作品・チーム制作10作品に携わり、過去13作品をすべて提出・完遂。
-          単体の技術デモに終わらず、自作エンジン「IrufemiEngine」はプログラマー同士のチーム開発の現場で実際に共有基盤として稼働し、他の開発者が迷わず機能実装できるクリーンなAPI設計と実用性を証明しています。
+          本作『Gravity Shooter』（個人制作・継続開発中）を含め、個人制作4作品・チーム制作10作品の計14作品を経験（過去13作品はすべて提出・完遂）。自作エンジン『Irufemi Engine』は複数回のチーム制作の共通基盤として稼働し、他エンジニアが迷わず扱える API 設計と実用性を実証しています。
         </p>
       </div>
 
@@ -326,33 +452,42 @@
         </div>
       </div>
 
-      <div class="cards-grid cards-grid-3">
-        <div class="card">
-          <span class="card-badge">個人制作 (鋭意開発中)</span>
+      <div class="cards-grid cards-grid-4">
+        <div class="card card-static">
+          <span class="card-badge">個人制作（2026年5月〜）</span>
           <h3>Gravity Shooter</h3>
-          <p>奥スクロール重力シューティング。最大1万体ベンチマーク耐性、スプライン相対追従、マルチロックオン、RenderGraph。</p>
-          <div class="card-meta"><span>1人開発</span><span>DirectX 12</span></div>
+          <p>3D奥スクロール重力レールシューティング。重力表現4本柱、10,000体GPU駆動カリング、宣言型RenderGraph、SM6.0 Bindless、内製エディタ・プロファイラを集大成。</p>
+          <div class="card-meta"><span>1人開発</span><span>C++20 / DirectX 12</span></div>
         </div>
-        <div class="card">
-          <span class="card-badge purple">チーム制作 (4ヶ月)</span>
+        <div class="card card-static">
+          <span class="card-badge purple">チーム制作（約4ヶ月）</span>
           <h3>七転び八転び</h3>
-          <p>3Dアクションゲーム。Compute Shaderによる数十万ボクセル破壊表現、非同期アセットローダー、シーン遷移管理を提供。</p>
-          <div class="card-meta"><span>4人チーム</span><span>DirectX 12</span></div>
+          <p>3Dアクション。Compute Shader 数十万ボクセル破壊（CPU 0.066ms）、自作スレッドプール非同期ローダー（4100ms→51ms）、レイマーチング爆煙、Facade API・開発支援を担当。</p>
+          <div class="card-meta"><span>4人チーム</span><span>Irufemi Engine</span></div>
         </div>
-        <div class="card">
-          <span class="card-badge purple">チーム制作 (1ヶ月)</span>
+        <div class="card card-static">
+          <span class="card-badge purple">チーム制作（約1ヶ月）</span>
           <h3>血管壊回</h3>
-          <p>見下ろし型 疑似3Dアクション。GPUパーティクルによるリアルタイム血流表現、2D/3D融合コリジョンシステムを提供。</p>
-          <div class="card-meta"><span>3人チーム</span><span>DirectX 12</span></div>
+          <p>見下ろし型 疑似3Dアクション。自作 DirectX 12 エンジンへの統合・移植、シーン管理基盤、XY平面ベースの厳密な2D/3D融合コリジョン、血流3Dパーティクルを担当。</p>
+          <div class="card-meta"><span>3人チーム</span><span>Irufemi Engine</span></div>
+        </div>
+        <div class="card card-static">
+          <span class="card-badge purple">チーム制作（約1ヶ月）</span>
+          <h3>纏当て</h3>
+          <p>3Dボスバトルアクション。自作 DirectX 12 描画パイプライン、パーティクル、デバッグUI環境、シーン管理基盤を構築し、他メンバーがロジックに集中できる開発基盤を提供。</p>
+          <div class="card-meta"><span>4人チーム</span><span>Irufemi Engine</span></div>
         </div>
       </div>
+      <p class="track-note">
+        ※その他、1年次チーム制作『モノクション』（2Dパズルアクション：鎖ターザン物理挙動・レベルデザイン担当）をはじめ、計14作品の詳細は <a href="docs/Portfolio_Koichi_Suehiro.pdf" target="_blank" rel="noopener">ポートフォリオ (PDF)</a> をご覧ください。
+      </p>
     </div>
   </section>
 
   <!-- Interactive Modal Container -->
-  <div id="infoModal" class="modal">
+  <div id="infoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-content">
-      <button id="modalClose" class="modal-close">&times;</button>
+      <button id="modalClose" class="modal-close" aria-label="閉じる">&times;</button>
       <div class="modal-header">
         <h3 id="modalTitle">Modal Title</h3>
         <div id="modalSubtitle" class="modal-subtitle">Sub Information</div>
@@ -367,14 +502,14 @@
   <footer class="footer">
     <div class="container footer-content">
       <div>
-        <p style="font-weight: 700; color: #fff; margin-bottom: 4px;">Gravity Shooter / Irufemi Engine</p>
-        <p style="font-size: 0.85rem; color: var(--text-dim);">Developed by Koichi Suehiro. Powered by C++20 & DirectX 12.</p>
+        <p class="footer-brand">Gravity Shooter / Irufemi Engine</p>
+        <p class="footer-copy">Developed by Koichi Suehiro — C++20 / DirectX 12 (SM 6.0) / Visual Studio 2026</p>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/Irufemi/GravityShooter" target="_blank">GitHub</a>
-        <a href="docs/Portfolio_Koichi_Suehiro.pdf" target="_blank">Portfolio (PDF)</a>
-        <a href="docs/ProgramSpec_Koichi_Suehiro.pdf" target="_blank">Program Spec (PDF)</a>
-        <a href="doxygen/index.html" target="_blank">Online Doxygen Manual ↗</a>
+        <a href="https://github.com/Irufemi/GravityShooter" target="_blank" rel="noopener">GitHub</a>
+        <a href="docs/Portfolio_Koichi_Suehiro.pdf" target="_blank" rel="noopener">Portfolio (PDF)</a>
+        <a href="docs/ProgramSpec_Koichi_Suehiro.pdf" target="_blank" rel="noopener">Program Spec (PDF)</a>
+        <a href="doxygen/index.html" target="_blank" rel="noopener">Online API Docs ↗</a>
       </div>
     </div>
   </footer>

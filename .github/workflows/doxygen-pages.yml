@@ -29,10 +29,11 @@ jobs:
 
       - name: Prepare Combined Pages Directory
         run: |
-          mkdir -p public/doxygen public/docs
+          mkdir -p public/doxygen public/docs/images
           touch public/.nojekyll
           cp -r web/* public/
           cp docs/*.pdf public/docs/
+          cp -r docs/images/* public/docs/images/
           cp -r docs/html/* public/doxygen/
 
       - name: Setup Pages

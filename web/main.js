@@ -1,208 +1,200 @@
 /**
- * Gravity Shooter - Portfolio Main Script
- * Handles modal popups, smooth scrolling, and dynamic interactions
+ * Gravity Shooter / Irufemi Engine - Portfolio Main Script
+ * Handles technical deep-dive modals and scroll-spy navigation.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Modal Data Dictionary
   const modalData = {
-    'rail-mechanics': {
-      title: 'スプライン曲線＆レール座標系 相対追従ドッグファイト',
-      subtitle: 'Application_solo/RailMechanics/RailRelativeFollowerComponent.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/RailMechanics/RailRelativeFollowerComponent.h',
+    'gravity-feel': {
+      title: '重力の「手触り」― 5状態FSM＋疑似物理と高速移動下の破綻対策',
+      subtitle: 'Application_solo/Environment/DebrisComponent.cpp',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Environment/DebrisComponent.cpp',
       content: `
-        <p>単に見えないレール上を前進するだけでなく、<strong>「ボスがプレイヤーの前方を一定距離保ちつつ、レール座標系基準のローカルオフセットで左右上下に逃走・旋回する」</strong>という本格的な3Dレールシューターのチェイス戦闘を実現しています。</p>
-        <h4>設計のポイント</h4>
+        <p>汎用剛体物理でガレキを拘束・旋回させると計算負荷が高く、高速移動中の接触反発で意図しない方向へ弾き飛ぶ破綻が生じました。そこで厳密な剛体反発を捨て、<strong>「思い通りに纏い、狙って撃ち出せる手触り」</strong>を最優先した <strong>5状態FSM＋疑似物理</strong> を採用しています。</p>
+        <h4>秒速15mのレール前進で直面した破綻と対策</h4>
         <ul>
-          <li><strong>座標系の完全分離:</strong> スプライン進行（Z深度）と、プレイヤー・ボスの自立回避（XY平面）を直交する座標系として分離することで、地形貫通バグを物理的に防止。</li>
-          <li><strong>動的ドッグファイト:</strong> プレイヤーが右へロール回避すると、ボスもそれに呼応して姿勢制御（バンキング）を行いながら旋回。</li>
+          <li><strong>5状態FSM＋状態連動コリジョンマスク:</strong> <code>Idle → Pulled → Orbiting → Thrown → Pool返却</code>（＋ボスシールド強奪 <code>BossOrbiting</code>）へ状態分離し、状態遷移に応じて衝突マスクを自動切替。</li>
+          <li><strong>吸引の取り残しと軌道段差の解消:</strong> ワールド空間での単純追従をやめ、自機相対座標での <strong>2段階タイムド軌道（0.06s 初動ため浮上 → 0.24s 予約済み2段Haloスロットへ急加速カーブ吸引＋重力圧縮、計0.30s確定着地）</strong> へ刷新。</li>
+          <li><strong>高速前進と無重力感の両立:</strong> 自機バンク傾きを遮断した水平基底の <strong>2段Haloリング（背面 -Z 扁平圧縮で視界保護）</strong> を構築し、レール前進分（<code>cartDelta</code>）は即時同期しつつ左右上下移動には Spring Lag を付与。</li>
+          <li><strong>弾切れ停止の防止:</strong> 周囲にガレキがなく所持弾ゼロの時は、前方18mに緊急1個を生成して即吸引。</li>
         </ul>
-        <h4>主要コードスニペット</h4>
-        <pre class="code-snippet"><code>// RailRelativeFollowerComponent.cpp (抜粋)
-void RailRelativeFollowerComponent::Update() {
-    if (!targetFollower_ || !cachedPath_) return;
-
-    // プレイヤーのレール進捗にオフセットを加算
-    float targetDistance = std::clamp(targetFollower_->GetCurrentDistance() + distanceOffset_,
-                                      0.0f, cachedPath_->GetTotalLength());
-
-    // スプライン座標と接線（進行方向ベクトル）を取得
-    Vector3 basePos = cachedPath_->GetPointAtDistance(targetDistance);
-    Vector3 tangent = cachedPath_->GetTangentAtDistance(targetDistance);
-
-    // 進行方向から姿勢を算出し、レール直交平面のXYローカルオフセットを合成
-    float yaw = std::atan2(tangent.x, tangent.z);
-    float pitch = std::asin(std::clamp(-tangent.y, -1.0f, 1.0f));
-    Matrix4x4 rotMat = Math::MakeRotateXYZMatrix({pitch, yaw, 0.0f});
-    Vector3 offsetWorld = Math::TransformNormal(localOffset_, rotMat);
-
-    gameObject_->SetWorldPosition(basePos + offsetWorld);
-    gameObject_->SetWorldRotation({pitch, yaw, 0.0f});
-}</code></pre>
+        <h4>設計上の割り切り</h4>
+        <p>ガレキ同士の厳密な剛体反発は割り切り、投擲軌跡（<code>DebrisTrail</code>）のみ演出の柔軟性を優先して動的生成としています（同時投擲数が数個に限られるため許容）。</p>
       `
     },
     'targeting': {
-      title: '3Dマルチロックオン＆非同期レイキャスト遮蔽判定（Dynamic BVH連携）',
-      subtitle: 'Application_solo/Player/PlayerTargetingComponent.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Player/PlayerTargetingComponent.h',
+      title: '重力の「照準」― 2D/3Dハイブリッド選定と非同期遮蔽判定',
+      subtitle: 'Application_solo/Player/PlayerTargetingComponent.cpp',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Player/PlayerTargetingComponent.cpp',
       content: `
-        <p>画面内の敵をレティクルでホバー検知し、距離・画角スコアリングで複数ターゲットをキュー登録。さらに、自作エンジンの空間分割（<strong>Dynamic BVH</strong>）と連携したレイキャスト遮蔽判定（Line of Sight）を行い、壁裏の敵に対する誤ロックを完全遮断します。</p>
-        <h4>技術的特徴</h4>
+        <p>仮想カーソルからの2D距離だけでは画面奥の遠方敵を誤認識し、3D距離だけでは画面端の敵を不自然に吸着します。また遮蔽物裏の見えない敵への透過ロックオンも操作の納得感を損ねます。</p>
+        <h4>解決策：重み付けスコアと Amortization（初回同期・以降非同期）</h4>
         <ul>
-          <li><strong>非同期レイキャスト (Amortization):</strong> 初回は同期判定で即座に遮蔽を確定。2回目以降はフレームレート低下を防ぐため、<code>ThreadPool</code> を介した <code>RaycastAsync</code> で非同期に視線キャッシュを更新。</li>
-          <li><strong>サテライトUI連携:</strong> 同一敵への重複ロックオン数を検知し、マーカー周囲にサテライト状にサブマーカーを展開。</li>
+          <li><strong>ハイブリッド選定式:</strong> <code>score = sqrt(dist2DSq) * w2D + dist3D * w3D</code>（<code>w2D=1.0, w3D=10.0</code>）により照準近傍かつ手前の敵を最優先。</li>
+          <li><strong>遮蔽判定の負荷分散とレイヤー限定:</strong> 遮蔽レイを <code>Environment</code> レイヤーのみに限定して保持ガレキによる誤遮蔽を防止。初回検出時は同期 Raycast、追尾継続中は <strong>0.1秒間隔の非同期 Raycast（ThreadPool）</strong> へ切り替えて毎フレーム負荷を分散。</li>
+          <li><strong>開発中に直面した UAF 不具合の修正:</strong> ターゲット破棄後に可視キャッシュがダングリング参照となる問題に対し、格納型を <code>std::weak_ptr&lt;GameObject&gt;</code> 化、非同期結果も <code>std::unique_ptr&lt;std::future&gt;</code> へ改修して安全性を確保。</li>
         </ul>
-        <h4>主要コードスニペット</h4>
-        <pre class="code-snippet"><code>// PlayerTargetingComponent.cpp (抜粋: 非同期遮蔽判定)
-if (!cache.hasCheckedOnce) {
-    // 初回: 即時レイキャストで壁裏敵の一瞬の透過ロックを完全防止
-    RaycastHit hitInfo{};
-    bool hit = engine->GetCollisionManager()->Raycast(ray, hitInfo, dist, mask, player);
-    cache.canSee = (!hit || hitInfo.hitObject == obj);
-    cache.hasCheckedOnce = true;
-} else if (currentTime - cache.lastCheckTime > 0.1f && !cache.pendingTask) {
-    // 2回目以降: ThreadPoolで非同期分散実行し、メインスレッド負荷をゼロ化
-    cache.pendingTask = std::make_shared<std::future<std::pair<bool, RaycastHit>>>(
-        engine->GetCollisionManager()->RaycastAsync(engine->GetThreadPool(), ray, dist, mask, player)
-    );
-}</code></pre>
+        <h4>許容した遅延と判断</h4>
+        <p>追尾中の遮蔽更新を0.1秒（約6フレーム）間隔としたことで最大約100msの遮蔽反映遅延（Stale Visibility）が生じますが、初回同期で誤ロック初動を潰しているためプレイ上の違和感はなく、CPU負荷分散のメリットを優先しました。</p>
       `
     },
-    'debris-loop': {
-      title: 'ガレキ物理循環ゲームループ（最適密度チューニング）',
-      subtitle: 'Application_solo/Environment/DebrisManagerComponent.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Environment/DebrisManagerComponent.h',
+    'gravity-visual': {
+      title: '重力の「視覚化」― 3D局所空間屈折と描画レイヤー分離',
+      subtitle: 'Application_solo/resources/shaders/RefractionDistortion.PS.hlsl',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/resources/shaders/RefractionDistortion.PS.hlsl',
       content: `
-        <p>最大10,000個の生成に耐えうるアーキテクチャを持ちながら、<strong>「実際のゲームプレイでは画面の視認性と弾幕認識を最優先」</strong>し、あえて数十〜100個程度のガレキが高密度に循環するよう調整しています。</p>
-        <h4>循環サイクルの4フェーズ</h4>
+        <p>「暗い背景で歪みが見えない」「全画面歪みで視認性が破綻する」「一括ポストプロセスやアップスケールで照準レティクルと文字が歪み・ボケる」という3つの視覚課題を段階的に解決しました。</p>
+        <h4>① 空間屈折の数式と 2系統の3D局所屈折</h4>
+        <ul>
+          <li><strong>スペクトルフリンジ（<code>GravityWarp.hlsli</code>）:</strong> 変位 <code>disp</code> の勾配符号に応じ、外側（<code>disp &gt; 0</code>）に赤／内側（<code>disp &lt; 0</code>）にシアンの分光光彩を加算。</li>
+          <li><strong>ガレキ回収（<code>EvaluateLocalGravityRipple</code>）:</strong> 3Dビルボード Plane 上で2系統 Simplex ノイズ・極座標スワール・収束→脈動の2拍モーションを評価し、内接円外を即バイパス。</li>
+          <li><strong>ボス撃破（<code>RefractionDistortion.PS.hlsl</code>）:</strong> SM6.0 Bindless（<code>gTextures[sceneTextureIndex]</code>）で背景を直接参照し、クアッド内のみでピンチ屈折と色収差を完結（外周 <code>quadMask &lt;= 0.001</code> は即 <code>discard</code>）。</li>
+        </ul>
+        <h4>② 照準を守る描画レイヤー分離（<code>DrawManager::BuildRenderGraph()</code>）</h4>
         <ol>
-          <li><strong>引き寄せ (Pull):</strong> 周囲のガレキを重力で自機周辺へ吸着（Fake PhysicsによりCPU負荷ゼロ）。</li>
-          <li><strong>旋回防御 (Orbit):</strong> 自機周囲を回転し、敵の弾幕を相殺するシールドとして機能。</li>
-          <li><strong>射出 (Fire):</strong> ロックオン対象へ時間差で一斉掃射。着弾時に大爆発。</li>
-          <li><strong>ドロップ＆回収 (Drop):</strong> 敵撃破時にスケールに応じた破片がバースト散乱し、次の攻撃リソースへ瞬時に還元。</li>
+          <li><strong>Opaque / Transparent Pass</strong>（内部 1280×720）</li>
+          <li><strong>Pre-UI PostProcess Pass</strong>（重力歪み / DoF / Bloom — G-Buffer <code>EffectMask</code> で自機保護）</li>
+          <li><strong>アップスケール転送（<code>PP_SceneBlitSrc</code>）</strong>（3Dシーンのみ実機ネイティブ解像度へ転送）</li>
+          <li><strong>UIPass（バックバッファ直接描画）</strong>（実機ネイティブ解像度へ鮮明な照準レティクル・64px MSDFフォントを直接ラスタライズ）</li>
+          <li><strong>PostUIPass（画面遷移 Fade 専用）</strong>（フル解像度帯域節約のためアルファブレンド1パス完結と割り切り）</li>
         </ol>
       `
     },
-    'multi-boss': {
-      title: 'ステートマシン式マルチフェーズボスバトル',
-      subtitle: 'Application_solo/Combat/Boss/BossComponent.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/Application_solo/Combat/Boss/BossComponent.h',
+    'voxel-fracture': {
+      title: '重力の「破壊感」― 非水密・薄型メッシュ対応ボクセル破砕',
+      subtitle: 'IrufemiEngine/Resource/Model/ModelManager.cpp',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Resource/Model/ModelManager.cpp',
       content: `
-        <p>Stateパターンを用いて実装された本格ボス戦。外装装甲の破壊によって内部の弱点コアが露出し、より激化する弾幕フェーズへとドラマチックに移行します。</p>
-        <h4>フェーズ遷移構造</h4>
-        <ul>
-          <li><strong>Phase 1 [BossStateIdle]:</strong> 重厚な外装シールドを旋回させ、ドローンと通常弾幕で迎撃。</li>
-          <li><strong>Phase 2 [BossStateCoreExposed]:</strong> プレイヤーが一斉掃射で装甲を剥がすと弱点コアが露出。被弾シェーダー（Damage Visualizer）が激しく点滅し、強力なビーム・広範囲AOE攻撃を発動。</li>
-          <li><strong>Phase 3 [BossStateDestroyed]:</strong> 撃破シーケンスへ移行し、スローモーション演出とボクセル爆散物理で壮絶に崩壊。</li>
-        </ul>
+        <p>羽や薄板装甲を持つ敵モデルで従来の3軸レイキャスト奇偶判定が失敗（<code>Voxelization FAILED / 0個</code>）し、さらに未ロードテクスチャ（幅・高さ0）に対する <code>% width</code> で整数ゼロ除算クラッシュ（<code>0xc0000094</code>）が発生しました。</p>
+        <h4>解決策：アセット側に依存しない 3段階フォールバック</h4>
+        <ol>
+          <li><strong>Step 1 — 3軸レイキャスト多数決:</strong> X / Y / Z 軸の奇偶判定で 2/3 以上なら内部ボクセルとして採用。</li>
+          <li><strong>Step 2 — 表面重心フォールバック:</strong> 生成数0個時のみ各三角形重心 <code>(p0+p1+p2)/3</code> をグリッドへ配置し、<strong>3軸各21bit結合の <code>uint64_t</code> ハッシュ</strong> で重複を排除。</li>
+          <li><strong>Step 3 — 最終安全ガード:</strong> ポリゴン0個でも AABB 中心へ1個保証し、テクスチャ寸法の正数ガードでゼロ除算を根本防止。</li>
+        </ol>
+        <h4>計算コストの吸収と割り切り</h4>
+        <p>初回生成コスト <code>O(ResX×ResY×ResZ×NumFaces)</code> はバイナリキャッシュとロード中の非同期並列実行で吸収し、インゲーム中のフレーム落ちを防いでいます。圧縮DDSテクスチャはマテリアルカラー参照へ割り切ることで実装を簡潔に保っています。</p>
       `
     },
     'virtual-entity': {
-      title: 'Virtual Entity & Sparse Set キャッシュ最適化',
+      title: '仮想エンティティ (Sparse Set) と遅延 ObjectPool への方針転換',
       subtitle: 'IrufemiEngine/Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h',
       githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h',
       content: `
-        <p>ポインタベースのGameObjectを大量生成するとキャッシュミスでCPUが飽和します。本システムでは、連続した密配列（Dense Array）に座標データを保持し、<strong>描画・干渉時のみPromote（実体化）</strong>するハイブリッド設計を採用。</p>
-        <h4>定量的成果</h4>
+        <p>全ガレキを常時 <code>GameObject</code> 化するとメモリと走査コストが破綻するため、通常時は座標・姿勢のみを密配列（<strong>Sparse Set</strong>、削除 O(1)）で管理し、重力吸引・衝突時のみ <code>Promote()</code> で世代付きHandle管理の <code>ObjectPool</code> から実体化、不要時に <code>Demote()</code> で返却する2層構造を採用しました。</p>
+        <h4>失敗からの方針転換</h4>
         <ul>
-          <li><strong>10,000個ストレステスト:</strong> CPUディスパッチ時間 <strong>0.066ms</strong> を達成。</li>
-          <li><strong>本編実運用:</strong> 高い余力（ヘッドルーム）を維持することで、激しいボス戦中も常時完全60FPSを担保。</li>
+          <li><strong>失敗:</strong> 当初はインゲーム中の確保ゼロを狙い <code>300 × 4種 = 1,200体</code> を初期化時に一括生成＋ボクセル完了 <code>wait()</code> を実行した結果、シーン遷移で数秒フリーズしローディングが <strong>25〜30 FPS</strong> へ低下。</li>
+          <li><strong>改善①（遅延生成＋4.0msタイムスライス）:</strong> <code>ObjectPool</code> を <code>initialPrewarm = 0</code> のオンデマンド遅延生成へ転換し、<code>4.0ms</code> 予算のタイムスライス初期化（<code>StepPriming</code>）、ダミー実体化撤廃、Prefab キャッシュ維持を導入。</li>
+          <li><strong>改善②（上限適正化と枯渇対策）:</strong> 上限50ではボス戦シールド100個要求で枯渇したため、<strong><code>100 × 4種 = 400実体</code>（仮想10,000枠）</strong> へ適正化。枯渇時は最遠の未干渉実体を強制降格（<code>DemoteFarthestIdleDebris</code>）。</li>
         </ul>
-        <pre class="code-snippet"><code>// VirtualEntityManagerComponent.h (抜粋)
-struct VirtualInstance {
-    int id;
-    Vector3 position;
-    Vector3 rotation;
-    Vector3 scale;
-    bool isPromoted = false;
-    bool isDestroyed = false;
-    ObjectPool<GameObject>::Handle promotedHandle;
-};
-
-std::vector<VirtualInstance> dense_; // 密配列: 連続メモリ配置でCPUキャッシュミスを根絶
-std::vector<int> sparse_;             // 疎配列: 仮想IDから密配列インデックスへのO(1)即時逆引き</code></pre>
+        <h4>ロード最適化の実測結果（SceneManager 区間計測）</h4>
+        <ul>
+          <li><strong><code>EffectManagerComponent::Start()</code>:</strong> 19.40 ms → <strong>0.05 ms</strong>（ダミー実体化撤廃）</li>
+          <li><strong>シーン再読込の Prefab 読込:</strong> 毎回再読込 → <strong>0.00 ms</strong>（キャッシュ維持）</li>
+          <li><strong>ローディング中フレームレート:</strong> 25〜30 FPS → <strong>60 FPS</strong>（遅延生成＋4.0ms分割）</li>
+        </ul>
+      `
+    },
+    'gpu-culling': {
+      title: '10,000ガレキを GPU 完結させる ExecuteIndirect 駆動カリング',
+      subtitle: 'IrufemiEngine/EngineResources/shaders/GPUCulling.CS.hlsl',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/EngineResources/shaders/GPUCulling.CS.hlsl',
+      content: `
+        <p>通常のインスタンシング（Batch）だけでは毎フレームの行列計算・視錐台判定・<code>InstanceData</code>（約224B/体）の転送がCPUを圧迫します。CPU並列化では転送量自体を減らせないため、軽量な <strong><code>TransformData</code>（80B/体）</strong> のみを GPU へ渡し、行列生成・視錐台6平面球判定（1.1倍保守マージン）・<code>InterlockedAdd</code> による描画引数生成までを GPU 完結させました。</p>
+        <h4>最適化ポイントと実測値</h4>
+        <ul>
+          <li><strong>グローバル UAV バリアの1回集約:</strong> 全バッチ Dispatch 完了後に一括同期し、パイプラインバブルを抑制。</li>
+          <li><strong>CPU 負荷 -96.4%（約27.6倍高速化）:</strong> OOP <code>20.95ms</code> → Batch <code>1.45ms</code> → GPU駆動 <strong><code>0.76ms</code></strong>（P99: 1.12ms / Avg 152.83 FPS / 1% Low 139.53 FPS）。</li>
+        </ul>
+        <h4>GPU駆動化で生じたコストと現実の制約</h4>
+        <ul>
+          <li><strong>VRAM 増加:</strong> 3フレームインフライト分の入力 Upload / 出力 UAV / Command バッファを最大インスタンス数分確保。</li>
+          <li><strong>過剰描画（False Positive）:</strong> 球判定＋1.1倍マージンにより細長いガレキは視錐台外でも一部描画されるが、急旋回時のチラつき防止を優先（GPU時間は 6.42 → 6.52ms / +0.10ms）。</li>
+          <li><strong>単一メッシュ制約 ＆ アトミック競合判断:</strong> <code>ModelBatch</code> は先頭1メッシュ限定。10,000体規模では GPU 全体 6.52ms に収まるため <code>InterlockedAdd</code> の簡潔さを優先し、数万体超では <code>WavePrefixSum</code> 化へ移行可能な設計。</li>
+        </ul>
       `
     },
     'render-graph': {
-      title: 'DirectX 12 RenderGraph＆一時リソース再利用',
+      title: '宣言型 RenderGraph（エイリアシング・動的パスカリング・実バグ解決）',
       subtitle: 'IrufemiEngine/Renderer/Pipeline/RenderGraph/RenderGraph.h',
       githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/Pipeline/RenderGraph/RenderGraph.h',
       content: `
-        <p>描画パス（Opaque, Transparent, Shadow, Fog, PostProcess, TopMost, UI）の依存関係を有向非巡回グラフ（DAG）として構築。パス間で寿命の重ならない一時レンダーターゲット（Transient Resource）を自動でエイリアシング（別名再利用）し、<strong>VRAM使用量を劇的に圧縮</strong>します。</p>
-      `
-    },
-    'gpu-voxel': {
-      title: 'GPUボクセル破砕物理 ＆ GPUパーティクル（Bitonic Sort）',
-      subtitle: 'IrufemiEngine/Renderer/System/VoxelParticle/VoxelParticleSystem.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/System/VoxelParticle/VoxelParticleSystem.h',
-      content: `
-        <p>自作DirectX 12エンジンの看板機能である、Compute Shaderを活用した2つの高度な並列GPU物理パイプラインです。</p>
-        <h4>💥 実行時ボクセル破砕物理 (VoxelParticleSystem)</h4>
+        <p>重力歪み・Bloom・DoF・輪郭抽出など十数パスが連携する環境で、DirectX 12 の手動 <code>ResourceBarrier</code> 破綻と一時レンダーターゲットによる VRAM 圧迫を解決するために構築しました。</p>
+        <h4>3つの中核実装と定量検証（Release / 1280×720 / 1,000体 / 300f平均）</h4>
         <ul>
-          <li><strong>メッシュの実行時ボクセル化:</strong> 3Dモデルからリアルタイムに立体キューブ破片群を生成（<code>VoxelizedModel</code>）。</li>
-          <li><strong>GPU OBB衝突・分散シミュレーション:</strong> Compute Shaderで数千〜数万のボクセル破片に対し、爆風・重力・地形OBB衝突判定を完全GPU駆動で並列演算。</li>
+          <li><strong>512MBヒープ <code>PlacedResource</code> 貪欲エイリアシング:</strong> 生存期間が重複しない一時RT6枚（単純合計 22.50MB）を同一ヒープオフセットへ重ね配置し、実ピーク <strong>11.25 MB（VRAM -50.00%）</strong> へ半減（稼働時 Avg 247.99 FPS / 1% Low 182.74 FPS）。</li>
+          <li><strong>動的パスカリング ＆ 自動バリア:</strong> PP OFF 時は <code>19 → 11 パス</code>（8パス除外）、<code>36 → 20 TransitionBarrier</code>（16回削減）、一時リソース <code>6 → 1 枚</code> へ自動縮退し、GPU 時間を <code>3.96ms → 0.90ms</code>（<strong>-77.3%</strong>）へ削減。</li>
+          <li><strong>D3D12 バッファ自動ディケイ対策:</strong> <code>ExecuteCommandLists</code> 境界で自動ディケイするバッファのみ追跡マップから消去し、テクスチャ状態は次フレームへ正確に継承。</li>
         </ul>
-        <h4>✨ 超大規模半透明ソート (GPUParticleSystem)</h4>
+        <h4>開発中に直面した2つのクラッシュ解決 ＆ 設計上の割り切り</h4>
         <ul>
-          <li><strong>Bitonic Sort並列深度ソート:</strong> 最大数十万個の半透明パーティクルに対し、<code>BitonicSort.CS.hlsl</code> によりGPU上で並列ソーティングを実行。半透明オブジェクトの深度前後関係破綻（Zファイティング・描画順逆転）を完全解消。</li>
+          <li><strong>PlacedResource 再利用時の DebugLayer エラー:</strong> キャッシュ再利用時に初期ステートを COMMON と誤仮定していた原因を特定し、<code>TransientResourceManager</code> に Last Known State を保持させて解消。</li>
+          <li><strong>フレーム末のアクセス違反クラッシュ:</strong> 破棄済み <code>ID3D12Resource*</code> への <code>GetDesc()</code> 呼び出しを、登録時に <code>isBuffer</code> をキャッシュする <code>TrackedResource</code> 構造体へ改めて解消。</li>
+          <li><strong>割り切り:</strong> 起動時の512MB専用 DEFAULT ヒープ常時確保と、毎フレームの構築コストを抑えるための<strong>登録順線形実行（DAGトポロジカルソート未導入）</strong>を採用。</li>
         </ul>
       `
     },
-    'post-process': {
-      title: 'AAA級ポストプロセスパイプライン（実機運用 ＆ 拡張エフェクト群）',
-      subtitle: 'IrufemiEngine/Renderer/PostProcess/PostProcessManager.h',
-      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Renderer/PostProcess/PostProcessManager.h',
+    'bindless-bvh': {
+      title: 'SM6.0 Unbounded Bindless ＆ 配列プール版 Dynamic BVH',
+      subtitle: 'IrufemiEngine/Physics/Collision/DynamicBVH.cpp',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Physics/Collision/DynamicBVH.cpp',
       content: `
-        <p>ゲームのグラフィックス品質を決定づけるポストプロセス基盤。本編のリアルタイム運用（完全60FPS）と、エンジンとしての多彩な拡張性を両立しています。</p>
-        <h4>🎮 ゲーム本編（InGame）での常時稼働パイプライン</h4>
+        <h4>SM6.0 Unbounded Bindless（Descriptor Indexing）</h4>
+        <p>テクスチャアトラスの解像度・ミップマップ滲み制約を避け、Shader Model 6.0 の Unbounded Descriptor Table（<code>space1〜space6</code>）を採用。単一のグローバル SRV ヒープをルートシグネチャへ1度だけバインドし、<code>Object3d.PS.hlsl</code> や <code>RefractionDistortion.PS.hlsl</code> から整数 ID だけで任意テクスチャを直接サンプリングします。</p>
         <ul>
-          <li><strong>高輝度抽出＋2パス分離Bloom:</strong> 閾値（Threshold）以上の輝度を抽出し、水平（H）/垂直（V）の2パスガウシアンブラーを経て加算合成。レーザーや敵弾・ネオン発光の美しい光の滲みを低負荷で実現。</li>
-          <li><strong>ACES Color Grading:</strong> ACES（Academy Color Encoding System）トーンマッピングおよびHSV彩度・露出補正により、黒潰れ・白飛びを防ぎ映画的なコントラストを生成。</li>
-          <li><strong>Vignette（周辺減光）:</strong> 画面外周を緩やかに減光し、プレイヤーの視線を画面中央のレティクル・敵機へ自然に集中。</li>
-          <li><strong>GlobalPostProcessVolume:</strong> シーン単位で動的にポストプロセスパラメータを制御・シリアライズするVolume Framework設計。</li>
+          <li><strong>SRV ヒープ上限（16,384 スロット）管理:</strong> フェンス連動遅延解放（<code>FreeAfterFence</code>）により GPU 参照中の破壊と枯渇を防止。</li>
+          <li><strong>Uniform 参照の割り切り:</strong> <code>NonUniformResourceIndex</code> 未使用（定数バッファ単位）のため、ガレキ4種はバリエーション別に <code>ModelBatch</code>（計4回の <code>ExecuteIndirect</code>）へ分割する堅実な設計。</li>
         </ul>
-        <h4>⚡ エンジン基盤に搭載された高度な拡張エフェクト群</h4>
-        <ul>
-          <li><strong>Dual Kawase Blur:</strong> <code>DualKawaseDownsample.PS.hlsl</code> / <code>DualKawaseUpsample.PS.hlsl</code> を用いたピラミッド型ダウン/アップサンプリングにより、極小パスで画面全体への超広範囲ブラーを提供。</li>
-          <li><strong>ゴッドレイ（LightShafts）:</strong> 深度バッファからオクルージョン（遮蔽）を判定し、放射状ラジアルブラーによって太陽や高エネルギー光源から漏れる光条を合成。</li>
-          <li><strong>演出用シェーダー:</strong> 敵撃破時のディゾルブ（Dissolve）、被弾時のグリッチ（Glitch）、被写界深度（DoF）などを完備。</li>
-        </ul>
+        <h4>配列プール版 Dynamic BVH ＆ データ駆動設計</h4>
+        <p>総当たり衝突判定（O(N²)）を O(N log N) へ落とす動的 AABB ツリーを独自実装。ツリーノードをポインタではなく<strong>インデックスベースの配列プール</strong>で管理しキャッシュミスを排除しています。ウェーブ・環境配置は JSON/CSV 外部定義と <code>EnvironmentManagerComponent</code> の自動プーリングでハードコードを排除しました。</p>
       `
     },
     'telemetry-monitor': {
-      title: 'C# WPF リアルタイム・テレメトリ監視ツール (UDP:8888)',
-      subtitle: 'Tools/TelemetryMonitor/MainWindow.xaml.cs',
+      title: '双方向テレメトリ監視 (TelemetryMonitor) ＆ 隔離ベンチマーク基盤',
+      subtitle: 'tools/TelemetryMonitor/MainWindow.xaml.cs',
       githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/tools/TelemetryMonitor/MainWindow.xaml.cs',
       content: `
-        <p>C# / WPF (.NET 10) で開発された外部プロファイリングGUIツール。ゲームエンジン側のGPUパーティクル数、CPUディスパッチ時間、FPSをリアルタイムにグラフ監視します。</p>
-        <h4>なぜTCPではなく「UDP」なのか？</h4>
+        <p>C# / WPF (.NET 10) で構築した外部プロファイリング＆リモート司令塔ツール。計測自体がゲームの動作を重くしないよう、役割に応じて <strong>UDP と TCP を明確に分離</strong> しています。</p>
+        <h4>ハイブリッド通信アーキテクチャ</h4>
         <ul>
-          <li><strong>ゲームループ無負荷設計:</strong> プロファイリング自体がゲームの動作を重くしては本末転倒。TCPの再送待ちによるブロッキングを避け、<strong>低オーバーヘッドなUDP通信</strong>を採用。</li>
-          <li><strong>独立ワーカースレッド送信:</strong> C++エンジン側はメインループを一切止めず、専用スレッド（<code>std::thread</code> + <code>std::condition_variable</code>）からバックグラウンドで非同期送信。</li>
+          <li><strong>UDP (Port: 8888) — メインループ無負荷メトリクス受信:</strong> C++ エンジン側は独立ワーカースレッドから非同期送信し、フレームレートへの干渉をゼロ化（Releaseビルド対応）。</li>
+          <li><strong>TCP (Port: 8889) — 到達保証コマンド送信 ＆ ログ返信:</strong> <code>[10,000 Debris]</code>（<code>spawn_debris 10000</code>）などの命令を確実に届け、実行結果ログ（<code>[Success]</code> / <code>[Error]</code>）を双方向ストリーミング。</li>
         </ul>
-        <pre class="code-snippet"><code>// TelemetrySender.h (抜粋)
-void Initialize(const std::string& targetIp = "127.0.0.1", uint16_t targetPort = 8888);
-void SetMetric(const std::string& key, const nlohmann::json& value);
-// 毎フレーム末尾にバックグラウンドスレッドへデータをキック</code></pre>
+        <h4>本番無汚染の隔離ベンチマーク (<code>BenchmarkRunner</code>)</h4>
+        <p><code>Application_solo.exe --benchmark --benchmark-uncapped --benchmark-exit</code> により、本番 <code>GameScene</code> へ計測用 <code>if</code> 分岐を混ぜることなく隔離 <code>BenchmarkScene</code> で固定カメラ・固定シード 42 の A/B 比較と CSV/MD レポート出力を自動化しています。</p>
       `
     },
     'irufemi-editor': {
-      title: 'インハウス・ゲームエンジンエディタ (IrufemiEditor)',
-      subtitle: 'IrufemiEditor/Core/EditorManager.h',
+      title: '内製ゲームエンジンエディタ (IrufemiEditor) ＆ Prefab-Linking',
+      subtitle: 'project/IrufemiEditor/Core/EditorManager.h',
       githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEditor/Core/EditorManager.h',
       content: `
-        <p>ImGuiとDirectX 12を統合した本格的な自作エディタフレームワーク。UnityやUnreal Engineのような快適な制作環境を提供します。</p>
-        <h4>主要な搭載機能</h4>
+        <p>ImGui と DirectX 12 を統合した自作エディタ環境。再ビルドなしで重力パラメータやウェーブ・アセットを調整し、制作イテレーション速度を高めています。</p>
+        <h4>主要機能</h4>
         <ul>
-          <li><strong>Commandパターン Undo/Redo:</strong> 全てのオブジェクト移動やパラメータ変更をスタック管理し、Ctrl+Z / Ctrl+Y で完全に巻き戻し可能。</li>
-          <li><strong>マルチビュー構成:</strong> 3Dシーンビュー、ヒエラルキーパネル、インスペクター、プロジェクトブラウザ、ログコンソールを統合。</li>
-          <li><strong>ゲーム専用インスペクター拡張:</strong> <code>BossComponentEditor</code> や <code>WaveManagerComponentEditor</code> により、他の開発メンバーが直感的にゲームバランスを調整可能。</li>
+          <li><strong>リフレクション UI 自動生成:</strong> C++ 側で <code>RegisterProperty()</code> を呼ぶだけで ImGui インスペクタと JSON シリアライズが自動連動。</li>
+          <li><strong>Prefab 分離編集モード (Isolation Stage):</strong> シーンから隔離された空間で原点グリッド・パンくずリストを参照しながら単体アセットを安全編集（編集中 Play 移行防止・Undo履歴分離）。</li>
+          <li><strong>Prefab-Linking:</strong> コンポーネント単位の差分シリアライズにより、シーンファイルの肥大化を防ぎつつマスターアセット更新を反映。</li>
+          <li><strong>Command パターン Undo/Redo ＆ Blender 連携:</strong> 全操作の Undo/Redo、D&amp;D 階層移動、<code>tools/BlenderLevelEditor/</code> からのスプライン・敵配置 JSON インポートに対応。</li>
         </ul>
+      `
+    },
+    'profiler-safety': {
+      title: '階層 CPU プロファイラ・DX12 エラー耐性・4,200行超マニュアル',
+      subtitle: 'IrufemiEngine/Core/Profiler/CpuProfiler.h',
+      githubUrl: 'https://github.com/Irufemi/GravityShooter/blob/master/project/IrufemiEngine/Core/Profiler/CpuProfiler.h',
+      content: `
+        <h4>階層 CPU プロファイラ (<code>CpuProfiler</code>)</h4>
+        <p>RAII マクロ（<code>IRUFEMI_PROFILE_SCOPE</code>）とスレッドローカルバッファにより、非計測時は atomic 参照1回で即リターンする低オーバーヘッド設計。読み込み遅延やスパイク調査時に <strong>Perfetto 互換 JSON</strong> と降順サマリーを出力します。</p>
+        <h4>C++20 <code>[[nodiscard]]</code> 付き DirectX 12 エラーハンドリング</h4>
+        <p>回復可能エラー用の <code>IRUFEMI_CHECK_HR</code>（<code>[[nodiscard]]</code> 付与による静的検査）と致命的エラー用の <code>IRUFEMI_ASSERT_HR</code> に二分し、4つのビルド構成（Debug / Editor / Development / Release）ごとに即時ブレーク・エディタ未保存データ保護・ログ記録・製品版クリーン終了を切り替えています。</p>
+        <h4>チーム運用を見据えた資産化</h4>
+        <p>エンジンコアとゲーム固有ロジックの厳格な分離に加え、2万文字超（4,200行以上）の開発マニュアル <code>Manual.md</code> を整備・維持しています。</p>
       `
     }
   };
 
-  // Modal Event Listeners
   const modal = document.getElementById('infoModal');
   const modalTitle = document.getElementById('modalTitle');
   const modalSubtitle = document.getElementById('modalSubtitle');
@@ -214,21 +206,18 @@ void SetMetric(const std::string& key, const nlohmann::json& value);
     if (!data) return;
 
     modalTitle.textContent = data.title;
-    
-    // Header Subtitle + Direct GitHub Link Button
     modalSubtitle.innerHTML = `
       <div class="modal-sub-row">
         <span>${data.subtitle}</span>
-        ${data.githubUrl ? `<a href="${data.githubUrl}" target="_blank" class="modal-github-btn">📂 GitHubでコード原本を開く ↗</a>` : ''}
+        ${data.githubUrl ? `<a href="${data.githubUrl}" target="_blank" rel="noopener" class="modal-github-btn">📂 GitHubでコード原本を開く ↗</a>` : ''}
       </div>
     `;
 
-    // Modal Content + Bottom Link Button
     modalBody.innerHTML = `
       ${data.content}
       ${data.githubUrl ? `
         <div class="modal-footer-action">
-          <a href="${data.githubUrl}" target="_blank" class="btn btn-secondary">
+          <a href="${data.githubUrl}" target="_blank" rel="noopener" class="btn btn-secondary">
             📂 GitHubで該当ファイル全体を閲覧する (${data.subtitle.split('/').pop()}) ↗
           </a>
         </div>
@@ -244,9 +233,9 @@ void SetMetric(const std::string& key, const nlohmann::json& value);
     document.body.style.overflow = '';
   }
 
-  document.querySelectorAll('[data-modal]').forEach(card => {
-    card.addEventListener('click', () => {
-      const key = card.getAttribute('data-modal');
+  document.querySelectorAll('[data-modal]').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.getAttribute('data-modal');
       openModal(key);
     });
   });
@@ -267,14 +256,14 @@ void SetMetric(const std::string& key, const nlohmann::json& value);
     }
   });
 
-  // Active Link on Scroll
-  const navLinks = document.querySelectorAll('.nav-links a');
-  const sections = document.querySelectorAll('section');
+  // Scroll-spy for top navigation
+  const navLinks = document.querySelectorAll('.nav-links a[href^="#"]');
+  const sections = document.querySelectorAll('section[id]');
 
   window.addEventListener('scroll', () => {
     let current = '';
     sections.forEach(section => {
-      const sectionTop = section.offsetTop - 100;
+      const sectionTop = section.offsetTop - 120;
       if (window.pageYOffset >= sectionTop) {
         current = section.getAttribute('id');
       }
