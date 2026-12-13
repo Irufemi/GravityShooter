@@ -25,6 +25,7 @@ public:
 
     void OnAwake() override;
     void Initialize() override;
+    void OnEnable() override;
     void Update() override;
 
     std::string GetComponentName() const override {
@@ -49,6 +50,7 @@ private:
     Irufemi::UIAnimator animator_;
 
     bool isTransitionPending_ = false;
+    bool isTransitionCommitted_ = false; ///< LoadScene発行済みロック（フェード中の二重押下防止）
     float transitionTimer_ = 0.0f;
     Irufemi::Vector3 originalScale_ = {1.0f, 1.0f, 1.0f};
 

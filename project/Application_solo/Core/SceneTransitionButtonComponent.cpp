@@ -29,6 +29,19 @@ void SceneTransitionButtonComponent::OnAwake() {
 
 void SceneTransitionButtonComponent::Initialize() {
     OnAwake();
+    isTransitionPending_ = false;
+    isTransitionCommitted_ = false;
+    if (button_) {
+        button_->SetInteractable(true);
+    }
+}
+
+void SceneTransitionButtonComponent::OnEnable() {
+    isTransitionPending_ = false;
+    isTransitionCommitted_ = false;
+    if (button_) {
+        button_->SetInteractable(true);
+    }
 }
 
 void SceneTransitionButtonComponent::Update() {
@@ -47,6 +60,10 @@ void SceneTransitionButtonComponent::Update() {
 
     float dt = engine->GetDeltaTime();
     animator_.Update(dt);
+
+    if (isTransitionCommitted_) {
+        return; // シーン遷移発行済みのため以降の連打・再発火を完全遮断
+    }
 
     if (isTransitionPending_) {
         transitionTimer_ -= dt;
@@ -75,6 +92,7 @@ void SceneTransitionButtonComponent::Update() {
         // 待機時間が終了したらシーン遷移を実行
         if (transitionTimer_ <= 0.0f) {
             isTransitionPending_ = false;
+            isTransitionCommitted_ = true;
 
             if (!onClickLoadScene_.empty()) {
                 Irufemi::SceneTransition::Type type = Irufemi::SceneTransition::Type::Fade;
@@ -101,6 +119,8 @@ void SceneTransitionButtonComponent::Update() {
     if (button_->IsClicked() && !onClickLoadScene_.empty()) {
         isTransitionPending_ = true;
         transitionTimer_ = transitionDelay_;
+        // 二重押下・連打による多重遷移を防ぐため親ボタンの入力受付を即座にロック
+        button_->SetInteractable(false);
         if (GetTransform()) {
             originalScale_ = GetTransform()->GetScale();
         }

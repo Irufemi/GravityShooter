@@ -68,6 +68,27 @@ public:
     }
 
     /**
+     * @brief ボタンの入力受付（操作可否）を設定する
+     * @param[in] interactable true で入力受付有効、false でホバー・クリックを完全遮断（二重押下防止等）
+     */
+    void SetInteractable(bool interactable) {
+        isInteractable_ = interactable;
+        if (!isInteractable_) {
+            isHovered_ = false;
+            isClicked_ = false;
+            isPressedOnButton_ = false;
+        }
+    }
+
+    /**
+     * @brief ボタンが入力受付可能かどうかを取得する
+     * @return 入力受付可能なら true
+     */
+    bool IsInteractable() const {
+        return isInteractable_;
+    }
+
+    /**
      * @brief クリック完了時に呼び出されるコールバック関数を設定する
      * @param[in] callback 実行するコールバック関数
      */
@@ -87,6 +108,7 @@ private:
 
     bool enableHoverPulse_ = true; // ホバー時にサイン波で明滅するかどうか
     bool enableIdlePulse_ = true;  // 待機中（ホバーしていない時）も明滅するかどうか
+    bool isInteractable_ = true;   // 入力受付が有効かどうか（false でホバー・クリックを遮断）
 
     // 当たり判定のスケール調整（画像自体の余白などを省くため）
     Irufemi::Vector2 hitboxScale_{1.0f, 1.0f};

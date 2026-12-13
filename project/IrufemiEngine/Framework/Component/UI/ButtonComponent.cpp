@@ -20,6 +20,7 @@ void ButtonComponent::OnRegisterProperties() {
     RegisterProperty("Click Color", &clickColor_);
     RegisterProperty("Enable Hover Pulse", &enableHoverPulse_);
     RegisterProperty("Enable Idle Pulse", &enableIdlePulse_);
+    RegisterProperty("Interactable", &isInteractable_);
     RegisterProperty("Hitbox Scale", &hitboxScale_);
 }
 
@@ -85,6 +86,13 @@ bool ButtonComponent::CheckBounds(const Irufemi::Vector2& cursorPos) {
 
 void ButtonComponent::Update() {
     if (!gameObject_) {
+        return;
+    }
+
+    if (!isInteractable_) {
+        isHovered_ = false;
+        isClicked_ = false;
+        isPressedOnButton_ = false;
         return;
     }
 

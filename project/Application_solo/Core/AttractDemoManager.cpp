@@ -1,6 +1,7 @@
 #include "Core/AttractDemoManager.h"
 #include <string_view>
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/JsonUtility.h"
 #include "Framework/Scene/SceneManager.h"
 #include "Framework/Scene/IScene.h"
 #include "Framework/Scene/BaseScene.h"
@@ -107,8 +108,28 @@ inline float SmoothStep(float t) {
 AttractDemoManager::AttractDemoManager(const Config& config)
     : config_(config), isKioskLoopMode_(config.enabledOnStart), demoMode_(config.defaultMode) {}
 
+void AttractDemoManager::LoadConfigFromJson(const std::string& path) {
+    nlohmann::json j;
+    if (!Irufemi::JsonUtility::LoadFromFile(path, j)) {
+        return; // ファイル未配置時はデフォルト値を安全に維持
+    }
+    if (j.contains("idleThreshold") && j["idleThreshold"].is_number()) {
+        idleThreshold_ = (std::max)(0.5f, j["idleThreshold"].get<float>());
+    }
+    if (j.contains("inGameDuration") && j["inGameDuration"].is_number()) {
+        inGameDuration_ = (std::max)(1.0f, j["inGameDuration"].get<float>());
+    }
+    if (j.contains("bossCombatShowcaseDuration") && j["bossCombatShowcaseDuration"].is_number()) {
+        bossCombatShowcaseDuration_ = (std::max)(1.0f, j["bossCombatShowcaseDuration"].get<float>());
+    }
+    if (j.contains("f8CooldownDuration") && j["f8CooldownDuration"].is_number()) {
+        f8CooldownDuration_ = (std::max)(0.05f, j["f8CooldownDuration"].get<float>());
+    }
+}
+
 void AttractDemoManager::OnInitialize(IrufemiEngine* engine) {
     engine_ = engine;
+    LoadConfigFromJson();
     previousScene_ = "";
     isKioskLoopMode_ = config_.enabledOnStart;
     isKioskModeActive_ = config_.enabledOnStart;
@@ -343,7 +364,7 @@ void AttractDemoManager::UpdateF8Input(float deltaTime) {
     }
 
     // 多重発火ガード開始（300ms）
-    f8CooldownTimer_ = kF8CooldownDuration_;
+    f8CooldownTimer_ = f8CooldownDuration_;
 
     // すでにデモ中（放置デモ・出撃中・InGame中含む）またはキオスクループ中の場合は【完全停止】
     if (isKioskLoopMode_ || isDemoPlaying_ || isDemoInGame_) {
@@ -622,7 +643,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
             combatTimer_ += deltaTime;
         }
 
-        if (combatTimer_ >= kBossCombatShowcaseDuration_ && !hasTriggeredReturn_) {
+        if (combatTimer_ >= bossCombatShowcaseDuration_ && !hasTriggeredReturn_) {
             if (currentScene) {
                 BossComponent* bossComp = nullptr;
                 if (auto bossObj = currentScene->FindGameObject("Boss")) {
@@ -671,7 +692,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
     }
 
     // タイムアウト判定（画面が明るくなってから実機映像を魅せて自動フェード帰還）
-    if (inGameTimer_ >= kInGameDuration_) {
+    if (inGameTimer_ >= inGameDuration_) {
         hasTriggeredReturn_ = true;
         isDemoInGame_ = false;
 

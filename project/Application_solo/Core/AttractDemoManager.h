@@ -60,6 +60,12 @@ public:
     void OnFinalize() override;
 
     /**
+     * @brief 外部JSONファイルから展示・デモタイマー設定を読み込む（未配置時はデフォルト値を維持）
+     * @param[in] path 設定JSONファイルパス
+     */
+    void LoadConfigFromJson(const std::string& path = "resources/config/AttractConfig.json");
+
+    /**
      * @brief 起動構成設定を取得する
      */
     const Config& GetConfig() const {
@@ -181,8 +187,8 @@ private:
     bool wasF7Down_ = false;                             ///< 前フレームのF7キー押下状態（エッジ検知）
     bool wasF6Down_ = false;                             ///< 前フレームのF6キー押下状態（デバッグ用即時撃破）
     bool wasF5Down_ = false;                             ///< 前フレームのF5キー押下状態（即時パーティクルデモテスト）
-    float f8CooldownTimer_ = 0.0f;                       ///< 多重発火防止用クールダウンタイマー（秒）
-    static constexpr float kF8CooldownDuration_ = 0.30f; ///< クールダウン時間（300ms）
+    float f8CooldownTimer_ = 0.0f; ///< 多重発火防止用クールダウンタイマー（秒）
+    float f8CooldownDuration_ = 0.30f; ///< クールダウン時間（300ms・外部JSONで上書き可能）
 
     float idleTimer_ = 0.0f;    ///< Titleでの無操作タイマー
     float demoTimeline_ = 0.0f; ///< Titleデモタイムライン（秒）
@@ -192,10 +198,10 @@ private:
     bool particleShowcaseTargetIsClear_ =
         true; ///< ParticleShowcase時の実演ターゲット（true: ボス撃破クリア実演 / false: 自機撃墜ゲームオーバー実演）
 
-    static constexpr float kIdleThreshold_ = 8.0f;               ///< 自動デモ開始までの無操作秒数
-    static constexpr float kInGameDuration_ = 9.00f;             ///< 本編デモ映像の表示秒数（じっくり魅せる9.0秒）
-    static constexpr float kBossCombatShowcaseDuration_ = 5.00f; ///< ボス対峙・通常交戦の展示秒数（5.0秒）
-    static constexpr uint8_t kToggleKey = VK_F8;                 ///< キオスク固定展示トグルキー (F8)
+    float idleThreshold_ = 8.0f;               ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
+    float inGameDuration_ = 9.00f;             ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
+    float bossCombatShowcaseDuration_ = 5.00f; ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
+    static constexpr uint8_t kToggleKey = VK_F8; ///< キオスク固定展示トグルキー (F8)
 
     // タイムライン用ターゲット座標キャッシュ
     Irufemi::Vector2 posSweepStart_{640.0f, 650.0f};
