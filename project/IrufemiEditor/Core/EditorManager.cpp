@@ -113,15 +113,121 @@ std::shared_ptr<GameObject> EditorManager::GetSelectedObject() const {
 }
 
 void EditorManager::SetSelectedObject(std::shared_ptr<GameObject> obj) {
+    selectedObjects_.clear();
+    if (obj) {
+        selectedObjects_.push_back(obj);
+    }
     if (engine_) {
         engine_->SetSelectedObject(obj);
     }
 }
 
 void EditorManager::ClearSelectedObject() {
+    selectedObjects_.clear();
     if (engine_) {
         engine_->SetSelectedObject(nullptr);
     }
+}
+
+std::vector<std::shared_ptr<GameObject>> EditorManager::GetSelectedObjects() const {
+    std::vector<std::shared_ptr<GameObject>> result;
+    result.reserve(selectedObjects_.size());
+
+    // expired() な弱参照を掃除しつつ有効なリストを構築
+    auto it = selectedObjects_.begin();
+    while (it != selectedObjects_.end()) {
+        if (auto sp = it->lock()) {
+            if (!sp->IsDestroyed()) {
+                result.push_back(sp);
+                ++it;
+                continue;
+            }
+        }
+        it = selectedObjects_.erase(it);
+    }
+
+    // 外部から engine_->SetSelectedObject() が直接呼ばれた場合のフォールバック同期
+    if (result.empty()) {
+        if (auto primary = GetSelectedObject()) {
+            selectedObjects_.push_back(primary);
+            result.push_back(primary);
+        }
+    }
+    return result;
+}
+
+void EditorManager::AddSelectedObject(std::shared_ptr<GameObject> obj) {
+    if (!obj) {
+        return;
+    }
+    // すでに選択中なら重複追加しない
+    if (!IsObjectSelected(obj)) {
+        // 初回追加前に engine 側の単一選択があれば取り込んでおく
+        if (selectedObjects_.empty()) {
+            if (auto existing = GetSelectedObject()) {
+                if (existing != obj) {
+                    selectedObjects_.push_back(existing);
+                }
+            }
+        }
+        selectedObjects_.push_back(obj);
+    }
+    if (engine_) {
+        engine_->SetSelectedObject(obj);
+    }
+}
+
+void EditorManager::RemoveSelectedObject(const std::shared_ptr<GameObject>& obj) {
+    if (!obj) {
+        return;
+    }
+    selectedObjects_.erase(std::remove_if(selectedObjects_.begin(), selectedObjects_.end(),
+                                          [&obj](const std::weak_ptr<GameObject>& w) {
+                                              auto sp = w.lock();
+                                              return !sp || sp == obj;
+                                          }),
+                           selectedObjects_.end());
+
+    // プライマリ選択が外された場合は末尾の残存選択へ切り替え
+    if (engine_ && engine_->GetSelectedObject() == obj) {
+        std::shared_ptr<GameObject> nextPrimary = nullptr;
+        for (auto it = selectedObjects_.rbegin(); it != selectedObjects_.rend(); ++it) {
+            if (auto sp = it->lock()) {
+                nextPrimary = sp;
+                break;
+            }
+        }
+        engine_->SetSelectedObject(nextPrimary);
+    }
+}
+
+void EditorManager::ToggleSelectedObject(std::shared_ptr<GameObject> obj) {
+    if (!obj) {
+        return;
+    }
+    if (IsObjectSelected(obj)) {
+        RemoveSelectedObject(obj);
+    } else {
+        AddSelectedObject(obj);
+    }
+}
+
+bool EditorManager::IsObjectSelected(const std::shared_ptr<GameObject>& obj) const {
+    if (!obj) {
+        return false;
+    }
+    for (const auto& w : selectedObjects_) {
+        if (auto sp = w.lock()) {
+            if (sp == obj) {
+                return true;
+            }
+        }
+    }
+    return selectedObjects_.empty() && (GetSelectedObject() == obj);
+}
+
+size_t EditorManager::GetSelectedObjectCount() const {
+    return GetSelectedObjects().size();
 }
 
 void EditorManager::OnUpdate(float deltaTime) {

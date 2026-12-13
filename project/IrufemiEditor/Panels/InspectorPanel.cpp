@@ -12,9 +12,12 @@
 #include "Commands/EditorActionManager.h"
 #include "Commands/EditorCommands.h"
 #include "Framework/Component/ComponentFactory.h"
+#include "Framework/Component/TransformComponent.h"
 #include "UI/ComponentUIHelpers.h"
 #include <unordered_set>
+#include <unordered_map>
 #include <map>
+#include <cmath>
 #include <cstring>
 
 using namespace Irufemi;
@@ -29,6 +32,13 @@ void InspectorPanel::Draw() {
     }
 
     ImGui::Begin(GetName(), &isOpen_);
+
+    auto selectedObjects = editorManager_->GetSelectedObjects();
+    if (selectedObjects.size() > 1) {
+        DrawMultiObjectInspector(selectedObjects);
+        ImGui::End();
+        return;
+    }
 
     if (auto selected = editorManager_->GetSelectedObject()) {
         bool isLocked = selected->GetIsLocked();
@@ -197,5 +207,407 @@ void InspectorPanel::Draw() {
     }
 
     ImGui::End();
+}
+
+void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<GameObject>>& selectedObjects) {
+    auto* actionManager = editorManager_->GetActionManager();
+    BaseScene* activeScene = (!selectedObjects.empty() && selectedObjects[0]) ? selectedObjects[0]->GetScene() : nullptr;
+
+    // --- ヘッダーバナー & 一括削除 ---
+    ImGui::TextColored(ImVec4(0.4f, 0.85f, 1.0f, 1.0f), "%zu Objects Selected (Multi-Object Editing)",
+                       selectedObjects.size());
+    ImGui::SameLine(ImGui::GetWindowWidth() - 95);
+    {
+        EditorTheme::ScopedDangerButton dangerStyle;
+        if (ImGui::Button("Delete All", ImVec2(85, 0)) && actionManager && activeScene) {
+            auto batch = std::make_unique<CompositeCommand>();
+            for (const auto& obj : selectedObjects) {
+                if (obj && !obj->GetIsLocked()) {
+                    batch->Add(std::make_unique<DeleteObjectCommand>(activeScene, obj));
+                }
+            }
+            if (!batch->IsEmpty()) {
+                actionManager->PushAndExecute(std::move(batch));
+                editorManager_->ClearSelectedObject();
+                return;
+            }
+        }
+    }
+
+    ImGui::Separator();
+
+    // --- Active / Locked の一括トグル（Mixed Value 表示対応） ---
+    {
+        bool firstActive = selectedObjects[0]->GetIsActive();
+        bool activeMixed = false;
+        bool firstLocked = selectedObjects[0]->GetIsLocked();
+        bool lockedMixed = false;
+        for (size_t i = 1; i < selectedObjects.size(); ++i) {
+            if (selectedObjects[i]->GetIsActive() != firstActive) {
+                activeMixed = true;
+            }
+            if (selectedObjects[i]->GetIsLocked() != firstLocked) {
+                lockedMixed = true;
+            }
+        }
+
+        bool activeVal = activeMixed ? false : firstActive;
+        if (ImGui::Checkbox(activeMixed ? "Active [Mixed]##MultiActive" : "Active##MultiActive", &activeVal)) {
+            if (actionManager) {
+                auto batch = std::make_unique<CompositeCommand>();
+                for (const auto& obj : selectedObjects) {
+                    if (!obj) {
+                        continue;
+                    }
+                    bool oldVal = obj->GetIsActive();
+                    if (oldVal != activeVal) {
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(
+                            oldVal, activeVal, [obj](bool v) { obj->SetIsActive(v); }));
+                    }
+                }
+                if (!batch->IsEmpty()) {
+                    actionManager->PushAndExecute(std::move(batch));
+                }
+            }
+        }
+
+        ImGui::SameLine();
+        bool lockedVal = lockedMixed ? false : firstLocked;
+        if (ImGui::Checkbox(lockedMixed ? "Locked [Mixed]##MultiLocked" : "Locked##MultiLocked", &lockedVal)) {
+            if (actionManager) {
+                auto batch = std::make_unique<CompositeCommand>();
+                for (const auto& obj : selectedObjects) {
+                    if (!obj) {
+                        continue;
+                    }
+                    bool oldVal = obj->GetIsLocked();
+                    if (oldVal != lockedVal) {
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(
+                            oldVal, lockedVal, [obj](bool v) { obj->SetIsLocked(v); }));
+                    }
+                }
+                if (!batch->IsEmpty()) {
+                    actionManager->PushAndExecute(std::move(batch));
+                }
+            }
+        }
+    }
+
+    ImGui::Separator();
+
+    // --- 共通 TransformComponent の一括編集（Mixed 検出 & CompositeCommand Undo） ---
+    if (ImGui::CollapsingHeader("TransformComponent (Shared)", ImGuiTreeNodeFlags_DefaultOpen)) {
+        auto approxEq = [](float a, float b) { return std::abs(a - b) <= 1e-4f; };
+        auto vec3Mixed = [&](auto getter, Vector3& outFirst) {
+            outFirst = getter(selectedObjects[0]->GetTransform());
+            for (size_t i = 1; i < selectedObjects.size(); ++i) {
+                Vector3 v = getter(selectedObjects[i]->GetTransform());
+                if (!approxEq(v.x, outFirst.x) || !approxEq(v.y, outFirst.y) || !approxEq(v.z, outFirst.z)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        auto drawMultiVec3 = [&](const char* label, const char* id, auto getter, auto setter, float speed) {
+            Vector3 val{};
+            bool isMixed = vec3Mixed(getter, val);
+            std::string displayLabel = isMixed ? (std::string(label) + " [Mixed]" + id) : (std::string(label) + id);
+            static std::unordered_map<ImGuiID, std::vector<Vector3>> sStartVec3Sessions;
+            const ImGuiID itemId = ImGui::GetID(displayLabel.c_str());
+
+            if (ImGui::DragFloat3(displayLabel.c_str(), &val.x, speed)) {
+                for (const auto& obj : selectedObjects) {
+                    if (obj && !obj->GetIsLocked()) {
+                        if (auto* t = obj->GetTransform()) {
+                            setter(t, val);
+                        }
+                    }
+                }
+            }
+            if (ImGui::IsItemActivated()) {
+                std::vector<Vector3> starts;
+                starts.reserve(selectedObjects.size());
+                for (const auto& obj : selectedObjects) {
+                    starts.push_back((obj && obj->GetTransform()) ? getter(obj->GetTransform()) : Vector3{});
+                }
+                sStartVec3Sessions[itemId] = std::move(starts);
+            }
+            if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
+                auto it = sStartVec3Sessions.find(itemId);
+                if (it != sStartVec3Sessions.end()) {
+                    auto batch = std::make_unique<CompositeCommand>();
+                    for (size_t i = 0; i < selectedObjects.size() && i < it->second.size(); ++i) {
+                        auto obj = selectedObjects[i];
+                        if (!obj || obj->GetIsLocked() || !obj->GetTransform()) {
+                            continue;
+                        }
+                        Vector3 oldV = it->second[i];
+                        Vector3 newV = getter(obj->GetTransform());
+                        if (!approxEq(oldV.x, newV.x) || !approxEq(oldV.y, newV.y) || !approxEq(oldV.z, newV.z)) {
+                            batch->Add(std::make_unique<ChangeValueCommand<Vector3>>(
+                                oldV, newV, [obj, setter](const Vector3& v) {
+                                    if (auto* t = obj->GetTransform()) {
+                                        setter(t, v);
+                                    }
+                                }));
+                        }
+                    }
+                    if (!batch->IsEmpty()) {
+                        actionManager->PushAndExecute(std::move(batch));
+                    }
+                    sStartVec3Sessions.erase(it);
+                }
+            } else if (ImGui::IsItemDeactivated()) {
+                sStartVec3Sessions.erase(itemId);
+            }
+        };
+
+        drawMultiVec3(
+            "Position", "##MultiPos", [](TransformComponent* t) { return t->GetPosition(); },
+            [](TransformComponent* t, const Vector3& v) { t->SetPosition(v); }, 0.1f);
+        drawMultiVec3(
+            "Rotation", "##MultiRot", [](TransformComponent* t) { return t->GetRotation(); },
+            [](TransformComponent* t, const Vector3& v) { t->SetRotation(v); }, 0.01f);
+        drawMultiVec3(
+            "Scale", "##MultiScale", [](TransformComponent* t) { return t->GetScale(); },
+            [](TransformComponent* t, const Vector3& v) { t->SetScale(v); }, 0.05f);
+    }
+
+    // --- 共通コンポーネント（積集合）のプロパティ一括編集 ---
+    const auto& firstComps = selectedObjects[0]->GetComponents();
+    for (const auto& firstComp : firstComps) {
+        if (!firstComp) {
+            continue;
+        }
+        const std::string compName = firstComp->GetComponentName();
+        if (compName == "TransformComponent") {
+            continue; // 上部専用セクションで描画済み
+        }
+
+        // 全選択オブジェクトに同一コンポーネントが存在するか収集
+        std::vector<Component*> matchedComps;
+        matchedComps.reserve(selectedObjects.size());
+        matchedComps.push_back(firstComp.get());
+        bool allHaveComp = true;
+        for (size_t i = 1; i < selectedObjects.size(); ++i) {
+            Component* found = nullptr;
+            for (const auto& c : selectedObjects[i]->GetComponents()) {
+                if (c && c->GetComponentName() == compName) {
+                    found = c.get();
+                    break;
+                }
+            }
+            if (!found) {
+                allHaveComp = false;
+                break;
+            }
+            matchedComps.push_back(found);
+        }
+        if (!allHaveComp) {
+            continue;
+        }
+
+        std::string headerTitle = compName + " (Shared)##Multi_" + compName;
+        if (!ImGui::CollapsingHeader(headerTitle.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+            continue;
+        }
+
+        auto& firstProps = firstComp->GetProperties();
+        if (firstProps.empty()) {
+            ImGui::TextDisabled("No editable shared properties.");
+            continue;
+        }
+
+        ImGui::PushID(compName.c_str());
+        for (size_t propIdx = 0; propIdx < firstProps.size(); ++propIdx) {
+            const auto& baseProp = firstProps[propIdx];
+            // 全コンポーネントから同名・同型のプロパティを収集
+            std::vector<const ComponentProperty*> targetProps;
+            targetProps.reserve(matchedComps.size());
+            for (auto* c : matchedComps) {
+                auto& props = c->GetProperties();
+                for (const auto& p : props) {
+                    if (p.name == baseProp.name && p.type == baseProp.type) {
+                        targetProps.push_back(&p);
+                        break;
+                    }
+                }
+            }
+            if (targetProps.size() != matchedComps.size()) {
+                continue;
+            }
+
+            if (baseProp.type == ComponentPropertyType::Bool) {
+                bool* firstPtr = targetProps[0]->GetData<bool>();
+                if (!firstPtr) {
+                    continue;
+                }
+                bool val = *firstPtr;
+                bool isMixed = false;
+                for (size_t i = 1; i < targetProps.size(); ++i) {
+                    bool* p = targetProps[i]->GetData<bool>();
+                    if (!p || *p != val) {
+                        isMixed = true;
+                        break;
+                    }
+                }
+                std::string label = isMixed ? (baseProp.name + " [Mixed]") : baseProp.name;
+                if (ImGui::Checkbox(label.c_str(), &val) && actionManager) {
+                    auto batch = std::make_unique<CompositeCommand>();
+                    for (const auto* tp : targetProps) {
+                        bool* p = tp->GetData<bool>();
+                        if (!p) {
+                            continue;
+                        }
+                        bool oldV = *p;
+                        auto cb = tp->onChanged;
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(oldV, val, [p, cb](bool v) {
+                            *p = v;
+                            if (cb) {
+                                cb();
+                            }
+                        }));
+                    }
+                    if (!batch->IsEmpty()) {
+                        actionManager->PushAndExecute(std::move(batch));
+                    }
+                }
+            } else if (baseProp.type == ComponentPropertyType::Float) {
+                float* firstPtr = targetProps[0]->GetData<float>();
+                if (!firstPtr) {
+                    continue;
+                }
+                float val = *firstPtr;
+                bool isMixed = false;
+                for (size_t i = 1; i < targetProps.size(); ++i) {
+                    float* p = targetProps[i]->GetData<float>();
+                    if (!p || std::abs(*p - val) > 1e-4f) {
+                        isMixed = true;
+                        break;
+                    }
+                }
+                std::string label = isMixed ? (baseProp.name + " [Mixed]") : baseProp.name;
+                static std::unordered_map<ImGuiID, std::vector<float>> sStartFloats;
+                const ImGuiID itemId = ImGui::GetID(label.c_str());
+
+                if (ImGui::DragFloat(label.c_str(), &val, 0.05f, baseProp.minVal, baseProp.maxVal)) {
+                    for (const auto* tp : targetProps) {
+                        if (float* p = tp->GetData<float>()) {
+                            *p = val;
+                            if (tp->onChanged) {
+                                tp->onChanged();
+                            }
+                        }
+                    }
+                }
+                if (ImGui::IsItemActivated()) {
+                    std::vector<float> starts;
+                    for (const auto* tp : targetProps) {
+                        float* p = tp->GetData<float>();
+                        starts.push_back(p ? *p : 0.0f);
+                    }
+                    sStartFloats[itemId] = std::move(starts);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
+                    auto it = sStartFloats.find(itemId);
+                    if (it != sStartFloats.end()) {
+                        auto batch = std::make_unique<CompositeCommand>();
+                        for (size_t i = 0; i < targetProps.size() && i < it->second.size(); ++i) {
+                            float* p = targetProps[i]->GetData<float>();
+                            if (!p) {
+                                continue;
+                            }
+                            float oldV = it->second[i];
+                            float newV = *p;
+                            if (std::abs(oldV - newV) > 1e-5f) {
+                                auto cb = targetProps[i]->onChanged;
+                                batch->Add(std::make_unique<ChangeValueCommand<float>>(oldV, newV, [p, cb](float v) {
+                                    *p = v;
+                                    if (cb) {
+                                        cb();
+                                    }
+                                }));
+                            }
+                        }
+                        if (!batch->IsEmpty()) {
+                            actionManager->PushAndExecute(std::move(batch));
+                        }
+                        sStartFloats.erase(it);
+                    }
+                } else if (ImGui::IsItemDeactivated()) {
+                    sStartFloats.erase(itemId);
+                }
+            } else if (baseProp.type == ComponentPropertyType::Int) {
+                int32_t* firstPtr = targetProps[0]->GetData<int32_t>();
+                if (!firstPtr) {
+                    continue;
+                }
+                int32_t val = *firstPtr;
+                bool isMixed = false;
+                for (size_t i = 1; i < targetProps.size(); ++i) {
+                    int32_t* p = targetProps[i]->GetData<int32_t>();
+                    if (!p || *p != val) {
+                        isMixed = true;
+                        break;
+                    }
+                }
+                std::string label = isMixed ? (baseProp.name + " [Mixed]") : baseProp.name;
+                static std::unordered_map<ImGuiID, std::vector<int32_t>> sStartInts;
+                const ImGuiID itemId = ImGui::GetID(label.c_str());
+
+                if (ImGui::DragInt(label.c_str(), &val, 1.0f, static_cast<int>(baseProp.minVal),
+                                   static_cast<int>(baseProp.maxVal))) {
+                    for (const auto* tp : targetProps) {
+                        if (int32_t* p = tp->GetData<int32_t>()) {
+                            *p = val;
+                            if (tp->onChanged) {
+                                tp->onChanged();
+                            }
+                        }
+                    }
+                }
+                if (ImGui::IsItemActivated()) {
+                    std::vector<int32_t> starts;
+                    for (const auto* tp : targetProps) {
+                        int32_t* p = tp->GetData<int32_t>();
+                        starts.push_back(p ? *p : 0);
+                    }
+                    sStartInts[itemId] = std::move(starts);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
+                    auto it = sStartInts.find(itemId);
+                    if (it != sStartInts.end()) {
+                        auto batch = std::make_unique<CompositeCommand>();
+                        for (size_t i = 0; i < targetProps.size() && i < it->second.size(); ++i) {
+                            int32_t* p = targetProps[i]->GetData<int32_t>();
+                            if (!p) {
+                                continue;
+                            }
+                            int32_t oldV = it->second[i];
+                            int32_t newV = *p;
+                            if (oldV != newV) {
+                                auto cb = targetProps[i]->onChanged;
+                                batch->Add(
+                                    std::make_unique<ChangeValueCommand<int32_t>>(oldV, newV, [p, cb](int32_t v) {
+                                        *p = v;
+                                        if (cb) {
+                                            cb();
+                                        }
+                                    }));
+                            }
+                        }
+                        if (!batch->IsEmpty()) {
+                            actionManager->PushAndExecute(std::move(batch));
+                        }
+                        sStartInts.erase(it);
+                    }
+                } else if (ImGui::IsItemDeactivated()) {
+                    sStartInts.erase(itemId);
+                }
+            }
+        }
+        ImGui::PopID();
+    }
 }
 #endif // EditorMode

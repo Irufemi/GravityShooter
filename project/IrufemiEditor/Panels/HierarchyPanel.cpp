@@ -70,10 +70,7 @@ void HierarchyPanel::Draw() {
                     return;
                 }
 
-                bool isSelected = false;
-                if (auto selected = editorManager_->GetSelectedObject()) {
-                    isSelected = (selected == obj);
-                }
+                bool isSelected = editorManager_->IsObjectSelected(obj);
 
                 // 描画開始時点での子の有無を保存（途中で子が追加されても不整合を起こさないため）
                 bool hasChildrenAtStart = !obj->GetChildren().empty();
@@ -127,9 +124,13 @@ void HierarchyPanel::Draw() {
                     ImGui::EndPopup();
                 }
 
-                // クリックで選択 (TreeNodeExがクリックされたかを判定)
+                // クリックで選択 (Ctrl+クリックで複数選択トグル、通常クリックで単一選択)
                 if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-                    editorManager_->SetSelectedObject(obj);
+                    if (ImGui::GetIO().KeyCtrl) {
+                        editorManager_->ToggleSelectedObject(obj);
+                    } else {
+                        editorManager_->SetSelectedObject(obj);
+                    }
                 }
 
                 // ダブルクリックでリネームモードへ

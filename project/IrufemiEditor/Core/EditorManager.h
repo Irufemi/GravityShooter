@@ -71,6 +71,36 @@ public:
     void SetSelectedObject(std::shared_ptr<Irufemi::GameObject> obj);
     void ClearSelectedObject();
 
+    /**
+     * @brief 複数選択中の有効な全 GameObject リストを取得する
+     */
+    std::vector<std::shared_ptr<Irufemi::GameObject>> GetSelectedObjects() const;
+
+    /**
+     * @brief 現在の選択リストへオブジェクトを追加する（重複は無視し、プライマリ選択を更新）
+     */
+    void AddSelectedObject(std::shared_ptr<Irufemi::GameObject> obj);
+
+    /**
+     * @brief 現在の選択リストからオブジェクトを除外する
+     */
+    void RemoveSelectedObject(const std::shared_ptr<Irufemi::GameObject>& obj);
+
+    /**
+     * @brief 対象オブジェクトの選択状態をトグルする（Ctrl+クリック複数選択用）
+     */
+    void ToggleSelectedObject(std::shared_ptr<Irufemi::GameObject> obj);
+
+    /**
+     * @brief 指定オブジェクトが選択中かどうかを判定する
+     */
+    bool IsObjectSelected(const std::shared_ptr<Irufemi::GameObject>& obj) const;
+
+    /**
+     * @brief 選択中の有効なオブジェクト数を取得する
+     */
+    size_t GetSelectedObjectCount() const;
+
     PlayState GetPlayState() const {
         return playState_;
     }
@@ -233,6 +263,9 @@ private:
     std::unique_ptr<EditorActionManager> actionManager_;
     std::unique_ptr<EditorShortcutManager> shortcutManager_;
     std::unique_ptr<ComponentEditorRegistry> componentEditorRegistry_;
+
+    // 複数選択オブジェクトリスト（プライマリ選択は engine_->GetSelectedObject() と同期）
+    mutable std::vector<std::weak_ptr<Irufemi::GameObject>> selectedObjects_;
 
     // 各エディタパネル
     std::vector<std::unique_ptr<IEditorPanel>> panels_;

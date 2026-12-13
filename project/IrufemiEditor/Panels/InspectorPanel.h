@@ -2,7 +2,13 @@
 
 #ifdef EditorMode
 #include "Core/IEditorPanel.h"
+#include <memory>
 #include <string>
+#include <vector>
+
+namespace Irufemi {
+class GameObject;
+}
 
 /**
  * @class InspectorPanel
@@ -17,6 +23,8 @@ public:
     }
 
 private:
+    void DrawMultiObjectInspector(const std::vector<std::shared_ptr<Irufemi::GameObject>>& selectedObjects);
+
     EditorManager* editorManager_ = nullptr;
     std::string editingStartName_; ///< 名前変更Undo用キャッシュ
 };

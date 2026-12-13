@@ -9,6 +9,7 @@
 #include <memory>
 #include <limits>
 #include <type_traits>
+#include <vector>
 
 /**
  * @brief 64bit以下かつトリビアルコピー可能な型は値渡し、それ以外は const 参照渡しを選択する型特性
@@ -164,6 +165,44 @@ public:
 private:
     std::shared_ptr<Irufemi::GameObject> target_;
     std::shared_ptr<Irufemi::Component> component_;
+};
+
+/**
+ * @class CompositeCommand
+ * @brief 複数の ICommand を 1 回の Undo/Redo トランザクションへ束ねるバッチコマンド（マルチオブジェクト編集用）
+ */
+class CompositeCommand : public ICommand {
+public:
+    CompositeCommand() = default;
+
+    void Add(std::unique_ptr<ICommand> command) {
+        if (command) {
+            commands_.push_back(std::move(command));
+        }
+    }
+
+    bool IsEmpty() const {
+        return commands_.empty();
+    }
+
+    void Do() override {
+        for (auto& cmd : commands_) {
+            if (cmd) {
+                cmd->Do();
+            }
+        }
+    }
+
+    void Undo() override {
+        for (auto it = commands_.rbegin(); it != commands_.rend(); ++it) {
+            if (*it) {
+                (*it)->Undo();
+            }
+        }
+    }
+
+private:
+    std::vector<std::unique_ptr<ICommand>> commands_;
 };
 
 #endif // EditorMode

@@ -862,6 +862,14 @@ IrufemiEngine のエディタは、モダンなゲームエンジン（Unity等�
 | **`F`** | Scene View | 選択中オブジェクト（または原点）にカメラ視点を即座にフォーカス・フレーミング（Unityの FrameSelected 相当） |
 | **`P`** / **`Ctrl + Shift + F`** | Scene View | シーン内 `MainCamera` の現在視点・画角へ Scene View カメラを瞬時にスナップ同期 |
 | **`Esc`** | Prefab分離モード | プレハブ分離編集モード（Isolation Stage）から安全に通常シーンへ復帰（変更破棄・安全離脱） |
+| **`Ctrl + クリック`** | Hierarchy | 複数 GameObject の選択トグル（追加・解除）。2 個以上選択すると Inspector が Multi-Object Editing モードへ切替 |
+
+#### マルチオブジェクト選択 ＆ 一括編集（Multi-Object Editing）
+Hierarchy 上で `Ctrl + クリック` により複数の `GameObject` を同時選択すると、Inspector パネルが自動的に **Multi-Object Editing ビュー**（`N Objects Selected`）へ切り替わります。
+- **一括基本操作**: 選択中の全オブジェクトに対する `Active` / `Locked` の一括トグルおよび `Delete All`（ロック済みオブジェクトは保護）に対応します。
+- **共通コンポーネント＆Mixed Value 表示**: 選択された全オブジェクトに共通する `TransformComponent`（Position / Rotation / Scale）および共通コンポーネント（積集合）の `Bool` / `Float` / `Int` プロパティを一覧表示します。オブジェクト間で値が異なる項目には `[Mixed]` が表示され、値を変更すると全選択オブジェクトへ一括反映されます。
+- **一括 Undo / Redo（`CompositeCommand`）**: マルチオブジェクト編集での変更・削除はすべて 1 つの `CompositeCommand` トランザクションへ束ねられるため、`Ctrl + Z` / `Ctrl + Y` の 1 回の操作で全選択オブジェクトの状態を一括復元・再実行できます。
+- **Prefab ドロップダウンの自動同期（`DirectoryWatcher`）**: `PropertyDrawer` の Prefab 選択ドロップダウンはバックグラウンド監視（`Irufemi::DirectoryWatcher`）と連携しており、通常フレームの IO 負荷ゼロのまま `resources/prefabs/` の追加・削除・編集を自動反映します。
 
 #### メニューバーの便利機能
 画面最上部のメニューバーからも、様々なアクションにアクセスできます。
@@ -4234,5 +4242,6 @@ cd project\Application_solo
 > - 2026/12: 第9.8節に体系化 CPU プロファイラ（`CpuProfiler` / `IRUFEMI_PROFILE_SCOPE` / Perfetto 互換トレース・`profile_start`/`profile_stop` コマンド）および本番無汚染 A/B 自動ベンチマーク基盤（`BenchmarkRunner` / `IBenchmarkCase` / `RenderGraph::GetLastFrameStats` / `FrameRateController::SetEnabled`）の仕様・利用手順を追記。
 > - 2026/12: 第6.8.6節に既存パイプラインへのカスタムピクセルシェーダー上書き登録（`IrufemiEngine::SetShaderRegistrar` / `PSOManager::RegisterShaderWithPSOverride` / キャッシュ世代管理）および全レンダラーコンポーネント統一API（`SetCustomPSO` / `ClearCustomPSO` / `SetCustomCBVAddress`）の仕様・コード例を追記。
 > - 2026/12: 第5.3.3節に `CameraShakeComponent` の回転シェイク（Z軸ロール主体・`rotationIntensity` 引数・全体倍率プロパティ）仕様を追記。第5.1節および第5.5.3節に `SplineComponent` の Cubic Bezier ハンドル対応（`SplineCurveType::CubicBezier` / `GenerateAutoBezierTangents` / `SetInTangent` / `SetOutTangent`）および `IrufemiEditor` SceneView での 3D ハンドル直接ドラッグ編集手順を追記。
+> - 2026/12: 第3.4節に `IrufemiEditor` のマルチオブジェクト選択（`Ctrl+クリック`）＆一括編集（Mixed Value 表示・`CompositeCommand` による一括 Undo/Redo）および `PropertyDrawer` の `DirectoryWatcher` 連携仕様を追記。
 
 

@@ -558,6 +558,23 @@ struct RenderContext {
 - [x] ~~**Step 2: GPUParticleManager / VoxelParticleManager でのハンドル解決・検証 API の整備**~~ (完了: `idLookup_` による O(1) 解決、世代番号インクリメントによる Use-After-Free/二重解放防止、VoxelParticleManagerの線形探索撤廃)
 - [x] ~~**Step 3: 呼び出し元（`ParticleObject`, `DebugScene` 等）の移行と生ポインタ完全撤廃**~~ (完了: 100% 後方互換 API により呼び出し元無変更で生ポインタを完全排除)
 
+---
+
+### 🧩 エディタ：マルチオブジェクト編集（Multi-Object Editing）の拡張計画
+
+現在、`IrufemiEditor` では `CompositeCommand`、`EditorManager` の複数選択 API、`HierarchyPanel` の `Ctrl+クリック` トグル選択、および `InspectorPanel` の Multi-Object ビュー（一括削除・Active/Locked・共通 `TransformComponent`・共通コンポーネントの `Bool` / `Float` / `Int` プロパティ）が実装済み。
+さらなるレベルデザイン効率向上のため、以下の段階的拡張を計画する。
+
+- [ ] **Scene View での複数選択 ＆ 重心ギズモ一括移動 (`SceneViewPanel`)**
+  - `Ctrl + クリック` による 3D / 2D ピッキングでの複数追加・解除、およびドラッグ矩形選択（Box Selection）の実装。
+  - 複数選択時に選択オブジェクト群の重心（Pivot）へ `ImGuizmo` を表示し、移動・回転・スケール差分（Delta）を全選択オブジェクトへ `CompositeCommand` で一括適用する。
+- [ ] **ショートカットキー（`Delete` / `Ctrl + D` / `Shift + クリック`）の複数選択対応 (`EditorShortcutManager` / `HierarchyPanel`)**
+  - `Delete` キーによる全選択オブジェクトの一括削除（ロック済み保護・`CompositeCommand` Undo 対応）。
+  - `Ctrl + D` による全選択オブジェクトの一括複製＆複製後の新オブジェクト群への選択切り替え。
+  - `HierarchyPanel` での `Shift + クリック` による連続範囲選択（Range Selection）。
+- [ ] **Inspector 一括編集の対応プロパティ型拡充 (`InspectorPanel` / `PropertyDrawer`)**
+  - 共通コンポーネントの一括編集において、現在の `Bool` / `Float` / `Int` に加え、`Float2` / `Float3` / `Float4 (Color)` / `String` / `Enum` プロパティの `[Mixed]` 表示および `CompositeCommand` 一括適用へ対応する。
+
 
 
 

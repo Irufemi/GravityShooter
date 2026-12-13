@@ -13,16 +13,116 @@
 #include "Resource/Texture/TextureManager.h"
 #include "Core/Utility/FileSystem.h"
 #include "Core/Utility/JsonUtility.h"
+#include "Core/System/DirectoryWatcher.h"
 #include "Core/EditorManager.h"
 #include "EngineResources/FontAwesome/IconsFontAwesome6.h"
 #include "imgui/imgui.h"
 #include <filesystem>
 #include <algorithm>
+#include <atomic>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
 using namespace Irufemi;
 
 namespace {
+
+/**
+ * @class PrefabIndexCache
+ * @brief DirectoryWatcher を用いたイベント駆動の Prefab パス＆コンポーネント種別キャッシュ
+ * @details ファイル追加・削除・変更をバックグラウンド監視で検知し、通常フレームの UI スレッド IO 負荷をゼロにします。
+ */
+class PrefabIndexCache {
+public:
+    static PrefabIndexCache& GetInstance() {
+        static PrefabIndexCache instance;
+        return instance;
+    }
+
+    const std::vector<std::string>& GetPrefabs() {
+        EnsureInitializedAndRefresh();
+        return cachedPrefabs_;
+    }
+
+    bool HasComponent(const std::string& path, const std::string& requiredComp) {
+        if (requiredComp.empty()) {
+            return true;
+        }
+        EnsureInitializedAndRefresh();
+        auto it = componentCache_.find(path);
+        if (it == componentCache_.end()) {
+            std::vector<std::string> compNames;
+            nlohmann::json j;
+            if (Irufemi::JsonUtility::LoadFromFile(path, j)) {
+                if (j.contains("components") && j["components"].is_array()) {
+                    for (const auto& compObj : j["components"]) {
+                        if (compObj.contains("type") && compObj["type"].is_string()) {
+                            compNames.push_back(compObj["type"].get<std::string>());
+                        }
+                    }
+                }
+            }
+            it = componentCache_.emplace(path, std::move(compNames)).first;
+        }
+        return std::find(it->second.begin(), it->second.end(), requiredComp) != it->second.end();
+    }
+
+private:
+    PrefabIndexCache() = default;
+
+    void EnsureInitializedAndRefresh() {
+        if (!watcherInitialized_) {
+            watcherInitialized_ = true;
+            prefabDir_ = FileSystem::GetResourcePath("prefabs");
+            if (!std::filesystem::exists(prefabDir_)) {
+                prefabDir_ = "resources/prefabs";
+            }
+            if (std::filesystem::exists(prefabDir_)) {
+                watcher_ = std::make_unique<Irufemi::DirectoryWatcher>(prefabDir_, [this]() {
+                    // ワーカースレッドからは atomic フラグのみ立ててロック競合を回避
+                    isDirty_.store(true, std::memory_order_release);
+                });
+            }
+            isDirty_.store(true, std::memory_order_release);
+        }
+
+        if (!isDirty_.exchange(false, std::memory_order_acq_rel)) {
+            return;
+        }
+
+        cachedPrefabs_.clear();
+        componentCache_.clear();
+
+        if (!prefabDir_.empty() && std::filesystem::exists(prefabDir_)) {
+            std::error_code ec;
+            for (const auto& entry : std::filesystem::recursive_directory_iterator(prefabDir_, ec)) {
+                if (ec) {
+                    break;
+                }
+                if (entry.is_regular_file()) {
+                    const auto ext = entry.path().extension().string();
+                    if (ext == ".json" || ext == ".prefab") {
+                        auto relPath = std::filesystem::relative(entry.path(), prefabDir_, ec);
+                        if (!ec) {
+                            cachedPrefabs_.push_back("resources/prefabs/" + relPath.generic_string());
+                        } else {
+                            cachedPrefabs_.push_back("resources/prefabs/" + entry.path().filename().generic_string());
+                        }
+                    }
+                }
+            }
+        }
+        std::sort(cachedPrefabs_.begin(), cachedPrefabs_.end());
+    }
+
+    bool watcherInitialized_ = false;
+    std::string prefabDir_;
+    std::unique_ptr<Irufemi::DirectoryWatcher> watcher_;
+    std::atomic<bool> isDirty_{true};
+    std::vector<std::string> cachedPrefabs_;
+    std::unordered_map<std::string, std::vector<std::string>> componentCache_;
+};
 
 template <typename T> T* GetPropertyPtr(const ComponentProperty& prop) {
     T* ptr = prop.GetData<T>();
@@ -265,58 +365,15 @@ public:
                 ImGui::EndCombo();
             }
         } else if (isPrefabProp) {
-            static std::vector<std::string> cachedPrefabs;
-            static float lastCacheTime = -10.0f;
-            float curTime = static_cast<float>(ImGui::GetTime());
-            if (curTime - lastCacheTime > 2.0f || cachedPrefabs.empty()) {
-                cachedPrefabs.clear();
-                std::string prefabDir = FileSystem::GetResourcePath("prefabs");
-                if (!std::filesystem::exists(prefabDir)) {
-                    prefabDir = "resources/prefabs";
-                }
-                if (std::filesystem::exists(prefabDir)) {
-                    for (const auto& entry : std::filesystem::recursive_directory_iterator(prefabDir)) {
-                        if (entry.is_regular_file()) {
-                            auto ext = entry.path().extension().string();
-                            if (ext == ".json" || ext == ".prefab") {
-                                cachedPrefabs.push_back("resources/prefabs/" +
-                                                        entry.path().filename().generic_string());
-                            }
-                        }
-                    }
-                }
-                std::sort(cachedPrefabs.begin(), cachedPrefabs.end());
-                lastCacheTime = curTime;
-            }
+            auto& prefabCache = PrefabIndexCache::GetInstance();
+            const auto& cachedPrefabs = prefabCache.GetPrefabs();
 
             ImGui::SetNextItemWidth((std::max)(50.0f, ImGui::GetContentRegionAvail().x - 70.0f));
 
-            static std::unordered_map<std::string, std::vector<std::string>> prefabComponentCache;
-            auto PrefabHasComponent = [](const std::string& path, const std::string& requiredComp) -> bool {
-                if (requiredComp.empty()) {
-                    return true;
-                }
-                auto it = prefabComponentCache.find(path);
-                if (it == prefabComponentCache.end()) {
-                    std::vector<std::string> compNames;
-                    nlohmann::json j;
-                    if (Irufemi::JsonUtility::LoadFromFile(path, j)) {
-                        if (j.contains("components") && j["components"].is_array()) {
-                            for (const auto& compObj : j["components"]) {
-                                if (compObj.contains("type") && compObj["type"].is_string()) {
-                                    compNames.push_back(compObj["type"].get<std::string>());
-                                }
-                            }
-                        }
-                    }
-                    it = prefabComponentCache.emplace(path, std::move(compNames)).first;
-                }
-                return std::find(it->second.begin(), it->second.end(), requiredComp) != it->second.end();
-            };
-
             std::vector<std::string> displayPrefabs;
+            displayPrefabs.reserve(cachedPrefabs.size());
             for (const auto& p : cachedPrefabs) {
-                if (PrefabHasComponent(p, prop.prefabFilterComponent)) {
+                if (prefabCache.HasComponent(p, prop.prefabFilterComponent)) {
                     displayPrefabs.push_back(p);
                 }
             }
@@ -360,7 +417,11 @@ public:
             char buffer[256];
             strncpy_s(buffer, sizeof(buffer), str->c_str(), _TRUNCATE);
 
-            static std::unordered_map<const void*, std::string> activeStringSessions;
+            // 生ポインタ再利用によるアドレス衝突を防ぐため ImGuiID をセッションキーとして使用
+            static std::unordered_map<ImGuiID, std::string> activeStringSessions;
+            const ImGuiID itemId = ImGui::GetID(hiddenName.c_str());
+            const std::string prevStr = *str;
+
             if (ImGui::InputText(hiddenName.c_str(), buffer, sizeof(buffer))) {
                 *str = buffer;
                 if (prop.onChanged) {
@@ -368,23 +429,28 @@ public:
                 }
             }
             if (ImGui::IsItemActivated()) {
-                activeStringSessions[str] = *str;
+                activeStringSessions[itemId] = prevStr;
             }
             if (ImGui::IsItemDeactivatedAfterEdit()) {
-                auto it = activeStringSessions.find(str);
+                auto it = activeStringSessions.find(itemId);
                 if (it != activeStringSessions.end()) {
                     std::string startStr = it->second;
                     std::string endStr = *str;
                     activeStringSessions.erase(it);
-                    auto cb = prop.onChanged;
-                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                        startStr, endStr, [str, cb](const std::string& v) {
-                            *str = v;
-                            if (cb) {
-                                cb();
-                            }
-                        }));
+                    if (startStr != endStr) {
+                        auto cb = prop.onChanged;
+                        actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
+                            startStr, endStr, [str, cb](const std::string& v) {
+                                *str = v;
+                                if (cb) {
+                                    cb();
+                                }
+                            }));
+                    }
                 }
+            } else if (ImGui::IsItemDeactivated()) {
+                // Esc キャンセル等でもセッションエントリが残留しないよう確実に掃除
+                activeStringSessions.erase(itemId);
             }
 
             if (isPrefabPath) {
