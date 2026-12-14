@@ -294,14 +294,35 @@ LRESULT WinApp::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
         }
         return 0;
+    case WM_ENTERSIZEMOVE:
+        isResizing_ = true;
+        hasPendingResize_ = false;
+        return 0;
+    case WM_EXITSIZEMOVE:
+        isResizing_ = false;
+        if (hasPendingResize_ && engine_ && pendingWidth_ > 0 && pendingHeight_ > 0 &&
+            (pendingWidth_ != clientWidth_ || pendingHeight_ != clientHeight_)) {
+            clientWidth_ = pendingWidth_;
+            clientHeight_ = pendingHeight_;
+            engine_->OnResize(pendingWidth_, pendingHeight_);
+        }
+        hasPendingResize_ = false;
+        return 0;
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED && engine_) {
             int32_t width = LOWORD(lParam);
             int32_t height = HIWORD(lParam);
-            if (width > 0 && height > 0 && (width != clientWidth_ || height != clientHeight_)) {
-                clientWidth_ = width;
-                clientHeight_ = height;
-                engine_->OnResize(width, height);
+            if (width > 0 && height > 0) {
+                if (isResizing_) {
+                    // ドラッグ中の連続スワップチェーン再生成を抑止し、WM_EXITSIZEMOVE で一括適用する
+                    pendingWidth_ = width;
+                    pendingHeight_ = height;
+                    hasPendingResize_ = true;
+                } else if (width != clientWidth_ || height != clientHeight_) {
+                    clientWidth_ = width;
+                    clientHeight_ = height;
+                    engine_->OnResize(width, height);
+                }
             }
         }
         return 0;

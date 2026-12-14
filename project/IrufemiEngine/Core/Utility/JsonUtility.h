@@ -113,26 +113,42 @@ inline bool LoadFromFile(const std::string& filepath, nlohmann::json& outJson) {
  * @return 保存に成功した場合は true
  */
 inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, int32_t indent = 2) {
+    std::filesystem::path path(filepath);
+    std::filesystem::path tempPath = path;
+    tempPath += ".tmp";
+
     try {
-        std::filesystem::path path(filepath);
         std::filesystem::path dir = path.parent_path();
         if (!dir.empty() && !std::filesystem::exists(dir)) {
             std::filesystem::create_directories(dir);
         }
 
-        std::ofstream file(path);
-        if (!file.is_open()) {
-            return false;
+        // Safe Write: 一時ファイルへ完全書き出し後にアトミック置換し、途中クラッシュによるファイル破損を防止する
+        {
+            std::ofstream file(tempPath, std::ios::out | std::ios::trunc);
+            if (!file.is_open()) {
+                return false;
+            }
+
+            if (indent >= 0) {
+                file << json.dump(indent);
+            } else {
+                file << json.dump();
+            }
+            file.flush();
+            if (!file.good()) {
+                file.close();
+                std::error_code ec;
+                std::filesystem::remove(tempPath, ec);
+                return false;
+            }
         }
 
-        if (indent >= 0) {
-            file << json.dump(indent);
-        } else {
-            file << json.dump();
-        }
-        file.close();
+        std::filesystem::rename(tempPath, path);
         return true;
     } catch (const std::exception& e) {
+        std::error_code ec;
+        std::filesystem::remove(tempPath, ec);
         Log::OutPutLog(std::cerr,
                        "[JsonUtility] SaveToFile failed (" + filepath + "): " + std::string(e.what()) + "\n");
         return false;
