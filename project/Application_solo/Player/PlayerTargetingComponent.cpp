@@ -231,9 +231,10 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
     // 遮蔽判定は建造物（Environment）のみを対象とし、自機周囲の保持ガレキ等による誤遮蔽を防止
     uint32_t envMask = collisionManager ? collisionManager->GetLayerMask("Environment") : kAllCollisionLayersMask;
 
-    // 2. ターゲット候補のスコアリングと評価
+    // 2. ターゲット候補のスコアリングと評価（再利用バッファにより毎フレームの動的確保をゼロ化）
+    TargetableComponent::CopyTargetsTo(targetSnapshotBuffer_);
     uint32_t dispatchedAsyncRaycasts = 0;
-    for (auto targetComp : TargetableComponent::GetTargets()) {
+    for (auto targetComp : targetSnapshotBuffer_) {
         if (!targetComp || !targetComp->IsTargetable() || !IsTargetTypeAllowed(targetComp->GetTargetType())) {
             continue;
         }

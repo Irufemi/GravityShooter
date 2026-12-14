@@ -26,6 +26,11 @@ std::vector<TargetableComponent*> TargetableComponent::GetTargets() {
     return targets_;
 }
 
+void TargetableComponent::CopyTargetsTo(std::vector<TargetableComponent*>& outTargets) {
+    std::lock_guard<std::mutex> lock(targetsMutex_);
+    outTargets.assign(targets_.begin(), targets_.end());
+}
+
 void TargetableComponent::ClearAllTargets() {
     std::lock_guard<std::mutex> lock(targetsMutex_);
     targets_.clear();

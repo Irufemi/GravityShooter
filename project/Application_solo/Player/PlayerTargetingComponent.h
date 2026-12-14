@@ -153,6 +153,7 @@ private:
         std::unique_ptr<std::future<std::pair<bool, Irufemi::RaycastHit>>> pendingTask;
     };
     std::unordered_map<uint64_t, TargetVisibilityCache> visibilityCache_;
+    std::vector<TargetableComponent*> targetSnapshotBuffer_; ///< 毎フレームのヒープ確保を排除する再利用スナップショットバッファ
 
     void UpdateHoverTarget();
     void TryFindLockonMarkerUI();
