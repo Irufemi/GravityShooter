@@ -8,6 +8,7 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
 #include "Renderer/Data/RenderContext.h"
+#include <algorithm>
 
 namespace Irufemi {
 
@@ -45,13 +46,8 @@ void PostProcessPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderCo
     }
 
     if (!activeModes.empty()) {
-        bool usesDepthBuffer = false;
-        for (auto mode : activeModes) {
-            if (PostProcessManager::UsesDepthBuffer(mode)) {
-                usesDepthBuffer = true;
-                break;
-            }
-        }
+        const bool usesDepthBuffer = std::any_of(activeModes.begin(), activeModes.end(),
+                                                 [](auto mode) { return PostProcessManager::UsesDepthBuffer(mode); });
         if (usesDepthBuffer) {
             builder.RequireState(drawManager->GetDxCommon()->GetDepthStencilResource(),
                                  D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -83,13 +79,8 @@ void PostProcessPass::Execute(const Irufemi::RenderContext& rc) {
     }
 
     // 深度バッファを使用するエフェクトのための逆投影行列更新
-    bool needsProjectionInverse = false;
-    for (auto mode : activeModes) {
-        if (PostProcessManager::UsesDepthBuffer(mode)) {
-            needsProjectionInverse = true;
-            break;
-        }
-    }
+    const bool needsProjectionInverse = std::any_of(
+        activeModes.begin(), activeModes.end(), [](auto mode) { return PostProcessManager::UsesDepthBuffer(mode); });
     if (needsProjectionInverse) {
         if (auto* perFrameData = drawManager->GetPerFrameData()) {
             if (auto* combined = ppMgr->GetEffect<Irufemi::CombinedPostEffect>()) {

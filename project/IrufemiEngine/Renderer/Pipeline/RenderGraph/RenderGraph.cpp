@@ -3,6 +3,7 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Profiler/GpuProfiler.h"
 #include "Core/Math/MathFunction.h"
 #include "Renderer/Data/RenderContext.h"
 #include <algorithm>
@@ -379,8 +380,11 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
             cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
         }
 
-        // パスの実行
-        pass->Execute(rc);
+        // パスの実行（GpuProfiler セッション中はパス名で自動スコープ計測）
+        {
+            IRUFEMI_GPU_PROFILE_SCOPE(dxCommon ? dxCommon->GetGpuProfiler() : nullptr, cmdList, pass->GetPassName());
+            pass->Execute(rc);
+        }
     }
 
     // 全パス実行後、要求された最終ステートへの TransitionBarrier を発行

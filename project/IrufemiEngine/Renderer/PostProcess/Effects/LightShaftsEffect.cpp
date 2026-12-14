@@ -1,4 +1,5 @@
 #include "Renderer/PostProcess/Effects/LightShaftsEffect.h"
+#include "Renderer/PostProcess/Effects/PostProcessEffectUtils.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraph.h"
 #include "Renderer/Data/RenderContext.h"
 #include "Renderer/DrawManager.h"
@@ -127,7 +128,22 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
 
     const D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = GetConstantBufferAddress();
 
-    // 1. Light Shafts Extract Pass
+    auto SetTextureViewport = [&](RenderTexture* tex) {
+        D3D12_VIEWPORT vp{};
+        vp.Width = static_cast<FLOAT>(tex->GetWidth());
+        vp.Height = static_cast<FLOAT>(tex->GetHeight());
+        vp.MinDepth = 0.0f;
+        vp.MaxDepth = 1.0f;
+        commandList->RSSetViewports(1, &vp);
+
+        D3D12_RECT scissor{};
+        scissor.right = static_cast<LONG>(tex->GetWidth());
+        scissor.bottom = static_cast<LONG>(tex->GetHeight());
+        commandList->RSSetScissorRects(1, &scissor);
+    };
+
+    // 1. Light Shafts Extract Pass (Half Resolution)
+    SetTextureViewport(lsExtract);
     DirectXUtils::TransitionBarrier(commandList, lsExtract->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
     D3D12_CPU_DESCRIPTOR_HANDLE lsExtractRtv = lsExtract->GetRtvHandle();
@@ -150,7 +166,8 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, lsExtract->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 2. Radial Blur Pass
+    // 2. Radial Blur Pass (Half Resolution)
+    SetTextureViewport(lsBlur);
     DirectXUtils::TransitionBarrier(commandList, lsBlur->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
     D3D12_CPU_DESCRIPTOR_HANDLE lsBlurRtv = lsBlur->GetRtvHandle();
@@ -170,7 +187,16 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, lsBlur->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 3. Combine Pass
+    // 3. Combine Pass (Full / Output Resolution)
+    D3D12_VIEWPORT outViewport{};
+    D3D12_RECT outScissor{};
+    auto* dxCommon = manager->GetDxCommon();
+    auto* engine = dxCommon ? dxCommon->GetEngine() : nullptr;
+    SetupOutputViewport(engine, dxCommon, context.isBackBufferTarget, context.targetViewport, context.targetScissor,
+                        outViewport, outScissor);
+    commandList->RSSetViewports(1, &outViewport);
+    commandList->RSSetScissorRects(1, &outScissor);
+
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
     commandList->SetPipelineState(writeToScreen ? finalCombinePSO_.Get() : combinePSO_.Get());
@@ -198,6 +224,8 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
         desc = *d;
     }
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Width = (std::max<UINT64>)(1, desc.Width / 2);
+    desc.Height = (std::max<UINT>)(1, desc.Height / 2);
     lsExtractHandle_ = renderGraph->GetOrCreateTransientResource("LS_Extract", desc);
     lsBlurHandle_ = renderGraph->GetOrCreateTransientResource("LS_Blur", desc);
 
@@ -217,6 +245,18 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             if (!inputTex || !lsExtract) {
                 return;
             }
+
+            D3D12_VIEWPORT vp{};
+            vp.Width = static_cast<FLOAT>(lsExtract->GetWidth());
+            vp.Height = static_cast<FLOAT>(lsExtract->GetHeight());
+            vp.MinDepth = 0.0f;
+            vp.MaxDepth = 1.0f;
+            cmdList->RSSetViewports(1, &vp);
+
+            D3D12_RECT scissor{};
+            scissor.right = static_cast<LONG>(lsExtract->GetWidth());
+            scissor.bottom = static_cast<LONG>(lsExtract->GetHeight());
+            cmdList->RSSetScissorRects(1, &scissor);
 
             D3D12_CPU_DESCRIPTOR_HANDLE lsExtractRtv = lsExtract->GetRtvHandle();
             cmdList->OMSetRenderTargets(1, &lsExtractRtv, false, nullptr);
@@ -251,6 +291,18 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             if (!lsExtract || !lsBlur) {
                 return;
             }
+
+            D3D12_VIEWPORT vp{};
+            vp.Width = static_cast<FLOAT>(lsBlur->GetWidth());
+            vp.Height = static_cast<FLOAT>(lsBlur->GetHeight());
+            vp.MinDepth = 0.0f;
+            vp.MaxDepth = 1.0f;
+            cmdList->RSSetViewports(1, &vp);
+
+            D3D12_RECT scissor{};
+            scissor.right = static_cast<LONG>(lsBlur->GetWidth());
+            scissor.bottom = static_cast<LONG>(lsBlur->GetHeight());
+            cmdList->RSSetScissorRects(1, &scissor);
 
             D3D12_CPU_DESCRIPTOR_HANDLE lsBlurRtv = lsBlur->GetRtvHandle();
             cmdList->OMSetRenderTargets(1, &lsBlurRtv, false, nullptr);
@@ -293,16 +345,28 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             }
 
             D3D12_CPU_DESCRIPTOR_HANDLE targetRtv{};
+            D3D12_VIEWPORT outViewport{};
+            D3D12_RECT outScissor{};
             if (outputHandle != kInvalidHandle) {
                 auto* outTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(outputHandle);
                 if (!outTex) {
                     return;
                 }
                 targetRtv = outTex->GetRtvHandle();
+                outViewport.Width = static_cast<FLOAT>(outTex->GetWidth());
+                outViewport.Height = static_cast<FLOAT>(outTex->GetHeight());
+                outViewport.MinDepth = 0.0f;
+                outViewport.MaxDepth = 1.0f;
+                outScissor.right = static_cast<LONG>(outTex->GetWidth());
+                outScissor.bottom = static_cast<LONG>(outTex->GetHeight());
             } else {
                 targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
+                SetupOutputViewport(rc.engine, rc.drawManager->GetDxCommon(), writeToScreen, nullptr, nullptr,
+                                    outViewport, outScissor);
             }
 
+            cmdList->RSSetViewports(1, &outViewport);
+            cmdList->RSSetScissorRects(1, &outScissor);
             cmdList->OMSetRenderTargets(1, &targetRtv, false, nullptr);
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(targetRtv, clearColor, 0, nullptr);

@@ -29,6 +29,14 @@ public:
      * @details 実際の DrawCall（描画コマンドの積み込み）をこの中で行います。
      */
     virtual void Execute(const RenderContext& rc) = 0;
+
+    /**
+     * @brief プロファイラ・デバッグ表示用のパス名を取得する
+     * @return パス名（ヌル終端文字列）
+     */
+    virtual const char* GetPassName() const {
+        return "RenderPass";
+    }
 };
 
 } // namespace Irufemi

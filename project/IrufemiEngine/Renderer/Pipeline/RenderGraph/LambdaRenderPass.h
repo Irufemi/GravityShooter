@@ -38,6 +38,10 @@ public:
         return name_;
     }
 
+    const char* GetPassName() const override {
+        return name_.c_str();
+    }
+
 private:
     std::string name_;
     SetupFunc setup_;
