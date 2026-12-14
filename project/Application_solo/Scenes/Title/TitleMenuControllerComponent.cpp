@@ -549,8 +549,8 @@ void TitleMenuControllerComponent::UpdateButtonVisuals(float deltaTime) {
         return;
     }
 
-    // 初回実行時にエディタ設定の初期スケールを自動キャッシュ（遅延取得）
-    if (initialScales_.size() < buttonNames_.size()) {
+    // 初回実行時（およびボタン数不一致時）にエディタ設定の初期スケールを自動キャッシュ（遅延取得）
+    if (initialScales_.size() != buttonNames_.size()) {
         initialScales_.clear();
         for (size_t i = 0; i < buttonNames_.size(); ++i) {
             if (auto btnObj = GetButtonObject(i)) {

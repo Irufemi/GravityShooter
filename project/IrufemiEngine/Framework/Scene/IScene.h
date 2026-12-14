@@ -66,6 +66,14 @@ public:
     virtual const std::vector<std::shared_ptr<GameObject>>& GetGameObjects() const;
 
     /**
+     * @brief シーンが保持する GameObject リストのスレッドセーフなスナップショットを取得する
+     * @return GameObject の所有ポインタ配列コピー
+     */
+    virtual std::vector<std::shared_ptr<GameObject>> GetGameObjectsSnapshot() const {
+        return GetGameObjects();
+    }
+
+    /**
      * @brief エンジンのポインタを取得する
      */
     virtual IrufemiEngine* GetEngine() const {

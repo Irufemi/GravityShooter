@@ -99,6 +99,38 @@ public:
         return currentBankRoll_;
     }
 
+    /**
+     * @brief 接線回転（Pitch / Yaw）のスムージング追従を有効/無効にする
+     * @param[in] enabled 有効にする場合は true
+     */
+    void SetRotationSmoothingEnabled(bool enabled) {
+        enableRotationSmoothing_ = enabled;
+    }
+
+    /**
+     * @brief 接線回転（Pitch / Yaw）のスムージング追従が有効かどうかを取得する
+     * @return 有効なら true
+     */
+    bool IsRotationSmoothingEnabled() const {
+        return enableRotationSmoothing_;
+    }
+
+    /**
+     * @brief 接線回転（Pitch / Yaw）のスムージング追従速度を設定する
+     * @param[in] speed 指数平滑化の追従速度（大きいほど機敏）
+     */
+    void SetRotationSmoothSpeed(float speed) {
+        rotationSmoothSpeed_ = (std::max)(0.0f, speed);
+    }
+
+    /**
+     * @brief 接線回転（Pitch / Yaw）のスムージング追従速度を取得する
+     * @return 追従速度
+     */
+    float GetRotationSmoothSpeed() const {
+        return rotationSmoothSpeed_;
+    }
+
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
 private:
@@ -117,6 +149,10 @@ private:
     float maxBankAngleDeg_ = 20.0f;                  ///< 最大バンク角（度・カメラ酔い防止クランプ）
     float bankingSmoothSpeed_ = 6.0f;                ///< バンク角の指数平滑化追従速度
     float currentBankRoll_ = 0.0f;                   ///< 現在のロール角 (rad)
+    bool enableRotationSmoothing_ = false;           ///< 接線方向（Pitch/Yaw）の回転スムージングを有効にするか
+    float rotationSmoothSpeed_ = 12.0f;              ///< 回転スムージングの指数平滑化追従速度
+    float currentPitch_ = 0.0f;                      ///< 現在のピッチ角 (rad)
+    float currentYaw_ = 0.0f;                        ///< 現在のヨー角 (rad)
     uint64_t targetPathID_ = 0;                      ///< 追従対象のオブジェクトID
     Irufemi::SplineComponent* cachedPath_ = nullptr; ///< キャッシュされた対象のパス
 };

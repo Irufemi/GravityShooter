@@ -115,6 +115,15 @@ public:
     }
 
     /**
+     * @brief シーンが保持する GameObject リストのスレッドセーフなスナップショットを取得する
+     * @return sceneMutex_ で保護された GameObject 配列のコピー
+     */
+    std::vector<std::shared_ptr<GameObject>> GetGameObjectsSnapshot() const override {
+        std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
+        return gameObjects_;
+    }
+
+    /**
      * @brief オブジェクトの現在のインデックスを取得する (Undo用)
      */
     size_t GetGameObjectIndex(std::shared_ptr<GameObject> obj) const;

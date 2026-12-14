@@ -33,6 +33,8 @@ void SplineFollowerComponent::OnRegisterProperties() {
     RegisterProperty("Banking Strength", &bankingStrength_);
     RegisterProperty("Max Bank Angle (Deg)", &maxBankAngleDeg_);
     RegisterProperty("Banking Smooth Speed", &bankingSmoothSpeed_);
+    RegisterProperty("Enable Rotation Smoothing", &enableRotationSmoothing_);
+    RegisterProperty("Rotation Smooth Speed", &rotationSmoothSpeed_);
     RegisterGameObjectRef("Target Path", &targetPathID_);
 }
 
@@ -41,6 +43,8 @@ void SplineFollowerComponent::Initialize() {
     currentDistance_ = 0.0f;
     speedMultiplier_ = 1.0f;
     currentBankRoll_ = 0.0f;
+    currentPitch_ = 0.0f;
+    currentYaw_ = 0.0f;
 }
 
 void SplineFollowerComponent::OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) {
@@ -141,9 +145,17 @@ void SplineFollowerComponent::UpdatePoseAtDistance(float dist, float dt, bool im
             transform->SetWorldPosition(basePos);
 
             // 進行方向に向くように回転を設定 (Z前方 + カーブ曲率バンク角)
-            float yaw = std::atan2(tangent.x, tangent.z);
-            float pitch = std::asin(std::clamp(-tangent.y, -1.0f, 1.0f));
-            transform->SetWorldRotation({pitch, yaw, currentBankRoll_});
+            const float targetYaw = std::atan2(tangent.x, tangent.z);
+            const float targetPitch = std::asin(std::clamp(-tangent.y, -1.0f, 1.0f));
+            if (immediate || !enableRotationSmoothing_ || dt <= 0.0f || rotationSmoothSpeed_ <= 0.0f) {
+                currentPitch_ = targetPitch;
+                currentYaw_ = targetYaw;
+            } else {
+                const float rotAlpha = 1.0f - std::exp(-rotationSmoothSpeed_ * dt);
+                currentPitch_ += (targetPitch - currentPitch_) * rotAlpha;
+                currentYaw_ = WrapAngleRadians(currentYaw_ + WrapAngleRadians(targetYaw - currentYaw_) * rotAlpha);
+            }
+            transform->SetWorldRotation({currentPitch_, currentYaw_, currentBankRoll_});
         }
     }
 }

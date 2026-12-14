@@ -336,6 +336,16 @@ if (auto target = targetObject_.lock()) { // lock()で生存確認
 
 - **新規オブジェクトの生成**: 新しいオブジェクトをシーンにスポーンさせる場合、`scene->AddGameObject(obj)` は内部でスレッドセーフなキュー(`pendingAdds_`)に積まれるため、Update 中に呼んでも安全です。
 - **オブジェクトの破棄**: `gameObject_->Destroy()` も破棄フラグ (`isDestroyed_`) を立てるだけなので、Update 中に呼んでも安全です（次フレームの開始前に一括削除されます）。
+- **スレッドセーフなオブジェクト一覧の走査 (`GetGameObjectsSnapshot`)**: ワーカースレッドや更新ループ外からシーン内オブジェクトを安全に反復走査したい場合は、`scene->GetGameObjects()` の直接参照ではなく `scene->GetGameObjectsSnapshot()` を使用してください。内部で `sceneMutex_` により保護された配列コピーを返すため、別スレッドからの追加・削除と競合しません。
+  ```cpp
+  // 非同期タスクや安全な反復処理ではスナップショットを取得して走査する
+  auto objectsSnapshot = scene->GetGameObjectsSnapshot();
+  for (const auto& obj : objectsSnapshot) {
+      if (obj && obj->GetIsActive()) {
+          // 読み取り処理...
+      }
+  }
+  ```
 
 #### 6. ThreadPool と TaskGroup による並列タスク実行と待機
 重いアセットのデコードや大量の計算をマルチスレッドで並列実行し、すべてのタスクが完了するまで安全にブロック待機したい場合は、`ThreadPool` と `TaskGroup` を組み合わせて使用します。
@@ -2742,6 +2752,7 @@ myBatch.Draw();
 - **単一メッシュ専用バッチ (`ModelBatch`)**: `ModelBatch` は大量オブジェクト（弾、デブリ、コイン等）を同一マテリアル・同一メッシュで高速描画する専用クラスです。複数メッシュを内包するモデルを指定した場合は先頭メッシュのみが描画され、コンソールに警告ログ（`[ModelBatch] Warning`）が出力されます。
 - **マルチフレーム同期 (`BaseBatch`)**: インスタンシングバッファはトリプルバッファリング（`kMaxFramesInFlight`）されています。インスタンスの追加・変更・クリア時は内部で自動的に `MarkInstanceDirty()` が呼ばれ、全バックバッファ（3フレーム分）へ確実に反映されるまでカウントダウン同期されるため、静止オブジェクトでもチラつき（フリッカー）やインスタンス消失が発生しません。
 - **視錐台カリングの自動適用**: GPUカリング無効時（CPUカリングモード）でも、`AddInstance` に加えて `AddInstanceWorld`（ワールド行列指定）で追加されたインスタンスに対しても自動的に視錐台（`frustum`）衝突判定が行われ、画面外のオブジェクトはGPU転送が自動的にスキップされます。
+- **インスタンス配列の事前予約 (`ReserveInstances` / `ReserveWorldInstances`)**: 大量インスタンス（弾幕・ドローン群・デブリなど）を毎フレーム登録する際は、ループ前に `batchRenderer->ReserveInstances(count)`（またはワールド行列指定用の `ReserveWorldInstances(count)`）を呼ぶことで、内部の並列配列（Transform・色・エフェクト）を一括 `reserve()` でき、登録中の動的再確保スパイクを防げます。
 
 ---
 
