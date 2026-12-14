@@ -46,28 +46,24 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
                                     ? manager->GetSmoothingBlurPSO(writeToScreen)
                                     : manager->GetGaussianBlurPSO(writeToScreen);
 
-    // 1. Horizontal Blur Pass
-    if (mode_ == PostProcessManager::Mode::Smoothing) {
-        manager->UpdateSmoothingDirection({1.0f, 0.0f});
-    } else {
-        manager->UpdateGaussianDirection({1.0f, 0.0f});
-    }
-    manager->DrawSinglePass(commandList, mode_, currentSource, blurH->GetRtvHandle(), false, psoH);
+    // 1. Horizontal Blur Pass (Slot 0)
+    D3D12_GPU_VIRTUAL_ADDRESS cbvH = (mode_ == PostProcessManager::Mode::Smoothing)
+                                         ? manager->UploadSmoothingDirection({1.0f, 0.0f}, 0)
+                                         : manager->UploadGaussianDirection({1.0f, 0.0f}, 0);
+    manager->DrawSinglePass(commandList, mode_, currentSource, blurH->GetRtvHandle(), false, psoH, cbvH);
 
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 2. Vertical Blur Pass
-    if (mode_ == PostProcessManager::Mode::Smoothing) {
-        manager->UpdateSmoothingDirection({0.0f, 1.0f});
-    } else {
-        manager->UpdateGaussianDirection({0.0f, 1.0f});
-    }
+    // 2. Vertical Blur Pass (Slot 1)
+    D3D12_GPU_VIRTUAL_ADDRESS cbvV = (mode_ == PostProcessManager::Mode::Smoothing)
+                                         ? manager->UploadSmoothingDirection({0.0f, 1.0f}, 1)
+                                         : manager->UploadGaussianDirection({0.0f, 1.0f}, 1);
 
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
     float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
-    manager->DrawSinglePass(commandList, mode_, blurH, targetHandle, writeToScreen, psoV);
+    manager->DrawSinglePass(commandList, mode_, blurH, targetHandle, writeToScreen, psoV, cbvV);
 }
 
 void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager,
@@ -106,12 +102,10 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
                                             ? manager->GetSmoothingBlurPSO(false)
                                             : manager->GetGaussianBlurPSO(false);
 
-            if (mode_ == PostProcessManager::Mode::Smoothing) {
-                manager->UpdateSmoothingDirection({1.0f, 0.0f});
-            } else {
-                manager->UpdateGaussianDirection({1.0f, 0.0f});
-            }
-            manager->DrawSinglePass(cmdList, mode_, inputTex, blurIntermediateTex->GetRtvHandle(), false, psoH);
+            D3D12_GPU_VIRTUAL_ADDRESS cbvH = (mode_ == PostProcessManager::Mode::Smoothing)
+                                                 ? manager->UploadSmoothingDirection({1.0f, 0.0f}, 0)
+                                                 : manager->UploadGaussianDirection({1.0f, 0.0f}, 0);
+            manager->DrawSinglePass(cmdList, mode_, inputTex, blurIntermediateTex->GetRtvHandle(), false, psoH, cbvH);
         });
 
     // 2. Vertical Blur Pass
@@ -149,16 +143,14 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
                                             ? manager->GetSmoothingBlurPSO(writeToScreen)
                                             : manager->GetGaussianBlurPSO(writeToScreen);
 
-            if (mode_ == PostProcessManager::Mode::Smoothing) {
-                manager->UpdateSmoothingDirection({0.0f, 1.0f});
-            } else {
-                manager->UpdateGaussianDirection({0.0f, 1.0f});
-            }
+            D3D12_GPU_VIRTUAL_ADDRESS cbvV = (mode_ == PostProcessManager::Mode::Smoothing)
+                                                 ? manager->UploadSmoothingDirection({0.0f, 1.0f}, 1)
+                                                 : manager->UploadGaussianDirection({0.0f, 1.0f}, 1);
 
             cmdList->OMSetRenderTargets(1, &targetRtv, false, nullptr);
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
             cmdList->ClearRenderTargetView(targetRtv, clearColor, 0, nullptr);
-            manager->DrawSinglePass(cmdList, mode_, blurIntermediateTex, targetRtv, writeToScreen, psoV);
+            manager->DrawSinglePass(cmdList, mode_, blurIntermediateTex, targetRtv, writeToScreen, psoV, cbvV);
         });
 }
 

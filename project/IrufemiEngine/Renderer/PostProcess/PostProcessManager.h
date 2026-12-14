@@ -530,17 +530,43 @@ public:
     ID3D12PipelineState* GetGaussianBlurPSO(bool isFinal) const {
         return isFinal ? finalGaussianBlurPSO_.Get() : gaussianBlurPSO_.Get();
     }
-    void UpdateSmoothingDirection(const Irufemi::Vector2& direction) {
+    /**
+     * @brief 分離可能平滑化ブラーの方向パラメータを指定スロットへ書き込み、GPU仮想アドレスを返す
+     * @param direction ぼかし方向（水平: {1,0}, 垂直: {0,1}）
+     * @param slotIndex 書き込み先スロット（0: 水平パス, 1: 垂直パス）
+     * @return バインド可能な定数バッファGPU仮想アドレス
+     */
+    D3D12_GPU_VIRTUAL_ADDRESS UploadSmoothingDirection(const Irufemi::Vector2& direction, uint32_t slotIndex = 0) {
         smoothingParams_.direction = direction;
-        if (mappedSmoothing_) {
-            *mappedSmoothing_ = smoothingParams_;
+        if (!mappedSmoothing_ || !smoothingCB_) {
+            return 0;
         }
+        const uint32_t clampedSlot = (slotIndex < kSeparableBlurCBSlots) ? slotIndex : 0;
+        const size_t offset = static_cast<size_t>(clampedSlot) * kSeparableBlurCBStride;
+        *reinterpret_cast<SmoothingParams*>(mappedSmoothing_ + offset) = smoothingParams_;
+        return smoothingCB_->GetGPUVirtualAddress() + offset;
+    }
+    /**
+     * @brief 分離可能ガウスブラーの方向パラメータを指定スロットへ書き込み、GPU仮想アドレスを返す
+     * @param direction ぼかし方向（水平: {1,0}, 垂直: {0,1}）
+     * @param slotIndex 書き込み先スロット（0: 水平パス, 1: 垂直パス）
+     * @return バインド可能な定数バッファGPU仮想アドレス
+     */
+    D3D12_GPU_VIRTUAL_ADDRESS UploadGaussianDirection(const Irufemi::Vector2& direction, uint32_t slotIndex = 0) {
+        gaussianParams_.direction = direction;
+        if (!mappedGaussian_ || !gaussianCB_) {
+            return 0;
+        }
+        const uint32_t clampedSlot = (slotIndex < kSeparableBlurCBSlots) ? slotIndex : 0;
+        const size_t offset = static_cast<size_t>(clampedSlot) * kSeparableBlurCBStride;
+        *reinterpret_cast<GaussianParams*>(mappedGaussian_ + offset) = gaussianParams_;
+        return gaussianCB_->GetGPUVirtualAddress() + offset;
+    }
+    void UpdateSmoothingDirection(const Irufemi::Vector2& direction) {
+        UploadSmoothingDirection(direction, 0);
     }
     void UpdateGaussianDirection(const Irufemi::Vector2& direction) {
-        gaussianParams_.direction = direction;
-        if (mappedGaussian_) {
-            *mappedGaussian_ = gaussianParams_;
-        }
+        UploadGaussianDirection(direction, 0);
     }
     CombinedParams& EditCombinedParams() {
         return combinedParams_;
@@ -636,12 +662,15 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> gaussianBlurPSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> finalGaussianBlurPSO_;
 
+    static constexpr size_t kSeparableBlurCBStride = 256;
+    static constexpr uint32_t kSeparableBlurCBSlots = 2;
+
     Microsoft::WRL::ComPtr<ID3D12Resource> smoothingCB_;
-    SmoothingParams* mappedSmoothing_ = nullptr;
+    uint8_t* mappedSmoothing_ = nullptr;
     SmoothingParams smoothingParams_;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> gaussianCB_;
-    GaussianParams* mappedGaussian_ = nullptr;
+    uint8_t* mappedGaussian_ = nullptr;
     GaussianParams gaussianParams_;
 
     // アウトライン一括ミュートフラグ（シネマティック演出等で使用）

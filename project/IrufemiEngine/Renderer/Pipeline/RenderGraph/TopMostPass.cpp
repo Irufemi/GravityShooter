@@ -36,19 +36,24 @@ void TopMostPass::Execute(const Irufemi::RenderContext& rc) {
             [&](ID3D12PipelineState* pso) { drawManager->BindPSO(pso); }, drawFunc);
     };
 
+    // 出力先フォーマットに応じた PSO 名の決定
+    // エディタモード時は MainRenderTexture (UNORM)、スタンドアロン時はバックバッファ (SRGB) 用 PSO を使用
+    const char* spritePso = rc.isEditorMode ? "Sprite" : "SpriteForBackBuffer";
+    const char* spriteBatchPso = rc.isEditorMode ? "SpriteBatch" : "SpriteBatchForBackBuffer";
+    const char* textPso = rc.isEditorMode ? "Text" : "TextForBackBuffer";
+
     // 最前面スプライト
     DrawWithPSO(
-        drawManager->GetTopMostSpriteQueue(), [&](const auto& p) { drawManager->DrawSprite(p); },
-        "SpriteForBackBuffer");
+        drawManager->GetTopMostSpriteQueue(), [&](const auto& p) { drawManager->DrawSprite(p); }, spritePso);
 
     // 最前面スプライトバッチ
     DrawWithPSO(
         drawManager->GetTopMostSpriteBatchQueue(), [&](const auto& p) { drawManager->DrawTopMostSpriteBatch(p); },
-        "SpriteBatchForBackBuffer");
+        spriteBatchPso);
 
     // 最前面テキスト
     DrawWithPSO(
-        drawManager->GetTopMostTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, "TextForBackBuffer");
+        drawManager->GetTopMostTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, textPso);
 }
 
 } // namespace Irufemi

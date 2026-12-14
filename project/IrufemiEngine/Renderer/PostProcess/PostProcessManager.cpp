@@ -326,10 +326,10 @@ void PostProcessManager::CreateConstantBuffers() {
     combinedCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCombined_));
     customEffectParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCustomEffectParams_));
 
-    smoothingCB_ = CreateBuffer(sizeof(SmoothingParams));
+    smoothingCB_ = CreateBuffer(kSeparableBlurCBStride * kSeparableBlurCBSlots);
     smoothingCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedSmoothing_));
 
-    gaussianCB_ = CreateBuffer(sizeof(GaussianParams));
+    gaussianCB_ = CreateBuffer(kSeparableBlurCBStride * kSeparableBlurCBSlots);
     gaussianCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedGaussian_));
 }
 
