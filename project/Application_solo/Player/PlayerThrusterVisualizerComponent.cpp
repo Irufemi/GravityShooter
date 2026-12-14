@@ -67,7 +67,6 @@ void PlayerThrusterVisualizerComponent::Initialize() {
     currentScaleZ_ = minScaleZ_;
     targetScaleZ_ = minScaleZ_;
     isThrusterActive_ = false;
-    healthComp_ = nullptr;
     effectMaskComp_ = nullptr;
     currentThrottle_ = 0.0f;
     currentAuraGlowFactor_ = 0.0f;
@@ -96,8 +95,7 @@ void PlayerThrusterVisualizerComponent::Start() {
         return;
     }
 
-    // 自機ヘルス・EffectMaskをキャッシュ
-    healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
+    // 自機EffectMaskをキャッシュ
     effectMaskComp_ = gameObject_->GetComponent<Irufemi::EffectMaskComponent>();
     if (effectMaskComp_) {
         baseRimColor_ = effectMaskComp_->GetCustomParams().color1;
@@ -224,7 +222,8 @@ void PlayerThrusterVisualizerComponent::SetThrusterActive(bool active) {
             targetScaleZ_ = 0.0f;
 
             // 3. 自機撃破・死亡時は GameObject 自体を即座にシーンから破棄する
-            if (healthComp_ && healthComp_->IsDead()) {
+            auto* healthComp = ResolveHealthComponent();
+            if (healthComp && healthComp->IsDead()) {
                 thruster->Destroy();
                 thrusterObj_.reset();
             } else {
@@ -273,9 +272,10 @@ void PlayerThrusterVisualizerComponent::OnStateChanged(PlayerFlightState newStat
 
         // 進行方向へ引き伸ばした楕円スリット局所重力歪曲ボリュームを発動地点へ配置（gMaskTexture非侵略型）
         // ＆ 画面縁シアン重力ビネットをトリガー（画面中央の視認性は100%クリア維持）
-        if (!isWarpEntry_ && !(healthComp_ && healthComp_->IsDead())) {
+        auto* healthComp = ResolveHealthComponent();
+        if (!isWarpEntry_ && !(healthComp && healthComp->IsDead())) {
             TriggerShiftRiftDistortion();
-            if (!(healthComp_ && healthComp_->IsDamageInvincible())) {
+            if (!(healthComp && healthComp->IsDamageInvincible())) {
                 if (auto engine = GetEngine()) {
                     if (auto ppm = engine->GetPostProcessManager()) {
                         if (!hasCachedBaseVignette_) {
@@ -453,7 +453,8 @@ void PlayerThrusterVisualizerComponent::CleanupFlightCameraFeedback() {
 
 void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
     // 導入ワープ中や死亡中は StageIntroDirector / PlayerDeathStates がカメラを制御するため干渉しない
-    if (isWarpEntry_ || (healthComp_ && healthComp_->IsDead())) {
+    auto* healthComp = ResolveHealthComponent();
+    if (isWarpEntry_ || (healthComp && healthComp->IsDead())) {
         return;
     }
 
@@ -487,7 +488,7 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
 
     // 3. 回避時・画面縁シアン重力ビネットの減衰補間（被弾時は被弾演出を優先して即時終了）
     if (shiftVignetteTimer_ > 0.0f || hasCachedBaseVignette_) {
-        if (healthComp_ && healthComp_->IsDamageInvincible()) {
+        if (healthComp && healthComp->IsDamageInvincible()) {
             if (didEnableVignetteMode_) {
                 if (auto engine = GetEngine()) {
                     if (auto ppm = engine->GetPostProcessManager()) {
@@ -537,7 +538,7 @@ void PlayerThrusterVisualizerComponent::UpdateGravityAuraGlow(float dt) {
     }
 
     // 被弾無敵点滅中は PlayerHealthComponent の警告赤点滅を優先し、競合を回避（回避無敵時はシアン発光を許可）
-    if (healthComp_ && healthComp_->IsDamageInvincible()) {
+    if (auto* healthComp = ResolveHealthComponent(); healthComp && healthComp->IsDamageInvincible()) {
         return;
     }
 
@@ -574,7 +575,7 @@ void PlayerThrusterVisualizerComponent::Update() {
     }
 
     // 自機が死亡・撃破状態（PlayerHealthComponent::IsDead）なら自動的に完全消火
-    if (healthComp_ && healthComp_->IsDead()) {
+    if (auto* healthComp = ResolveHealthComponent(); healthComp && healthComp->IsDead()) {
         if (isThrusterActive_) {
             SetThrusterActive(false);
         }
@@ -606,4 +607,8 @@ void PlayerThrusterVisualizerComponent::Update() {
     // 全身重力リム発光・カメラFOV・3D重力裂け目・シアンビネットはスラスター状態から分離して独立更新
     UpdateGravityAuraGlow(dt);
     UpdateFlightCameraFeedback(dt);
+}
+
+PlayerHealthComponent* PlayerThrusterVisualizerComponent::ResolveHealthComponent() const {
+    return gameObject_ ? gameObject_->GetComponent<PlayerHealthComponent>() : nullptr;
 }

@@ -84,6 +84,9 @@ private:
     /// @brief シーン内のメインカメラコンポーネントを取得する
     Irufemi::CameraComponent* ResolveMainCameraComponent();
 
+    /// @brief 自機のヘルスコンポーネントを安全に取得する（ダングリング防止のため生ポインタをキャッシュしない）
+    PlayerHealthComponent* ResolveHealthComponent() const;
+
 private:
     std::weak_ptr<Irufemi::GameObject> thrusterObj_; ///< アタッチされたスラスター/重力オーラGameObject
     bool isDynamicallySpawnedThruster_ =
@@ -98,7 +101,6 @@ private:
 
     uint32_t throttleListenerId_ = 0;                        ///< スロットル変更リスナーID
     uint32_t stateListenerId_ = 0;                           ///< ステート変更リスナーID
-    PlayerHealthComponent* healthComp_ = nullptr;            ///< 自機ヘルスコンポーネント（生存・無敵監視用）
     Irufemi::EffectMaskComponent* effectMaskComp_ = nullptr; ///< 全身重力リム発光連動用
 
     // --- 重力オーラ輝度連動パラメータ ---

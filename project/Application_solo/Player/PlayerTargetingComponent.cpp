@@ -44,6 +44,13 @@ const Irufemi::Vector4 kLockonHighlightColor = {1.0f, 1.0f, 0.0f, 1.0f};
 } // namespace
 
 PlayerTargetingComponent::~PlayerTargetingComponent() {
+    // 破棄時に未完了の非同期レイキャストが残っている場合、シーン/CollisionManager 破棄との競合を防ぐため完了待機する
+    for (auto& [id, cache] : visibilityCache_) {
+        if (cache.pendingTask && cache.pendingTask->valid()) {
+            cache.pendingTask->wait();
+        }
+    }
+    visibilityCache_.clear();
     RestoreAllOutlineHighlights();
 }
 
