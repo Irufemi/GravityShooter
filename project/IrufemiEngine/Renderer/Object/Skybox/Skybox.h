@@ -101,39 +101,25 @@ public: // メンバ関数(セッター/ゲッター)
      * @return インデックスデータの総要素数
      */
     UINT GetIndexSize() const {
-        return static_cast<UINT>(indexDataList_.size());
+        return indexCount_;
     }
 
 private: // メンバ関数(内部ヘルパ)
     /**
-     * @brief 頂点バッファおよびインデックスバッファのリソースを生成する
+     * @brief 定数バッファリソースを生成する
      */
     void CreateResource();
 
     /**
-     * @brief リソースのメモリマップを行い、CPU側ポインタを取得する
+     * @brief 定数バッファの初期値を書き込む
      */
     void MapResource();
 
-    /**
-     * @brief リソースのメモリマップを解除する
-     */
-    void UnMapResource();
-
 private: // メンバ変数(resource)
-    /// vertex
-    std::vector<Irufemi::VertexData> vertexDataList_{};
-    Irufemi::VertexData* vertexData_ = nullptr;
-    // 頂点データバッファ
+    /// PrimitiveManager の共有 GPU バッファビュー（頂点・インデックス）
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
-    DeferredResource vertexResource_ = nullptr;
-
-    /// index
-    std::vector<uint32_t> indexDataList_{};
-    uint32_t* indexData_ = nullptr;
-    // 頂点インデックスバッファ
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
-    DeferredResource indexResource_ = nullptr;
+    UINT indexCount_ = 0;
 
     /// Irufemi::Transform
     // transform(scale,rotate,translate)

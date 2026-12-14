@@ -20,39 +20,21 @@ IrufemiEngine* Skybox::engine_ = nullptr;
 Skybox::Skybox() {}
 
 Skybox::~Skybox() {
-    UnMapResource();
     if (engine_ && engine_->GetTextureManager() && textureHandle_.IsValid()) {
         engine_->GetTextureManager()->ReleaseTexture(textureHandle_);
     }
 }
 
 void Skybox::Initialize(const std::string& textureName) {
-
-    // PrimitiveManager からスカイボックス用の形状（Cube）を取得
+    // PrimitiveManager からスカイボックス用の共有 GPU バッファ（VBV / IBV）を取得
     PrimitiveManager* primitiveManager = engine_->GetPrimitiveManager();
-    const PrimitiveData& primitiveData = primitiveManager->GetPrimitiveData(Irufemi::PrimitiveType::Skybox);
-
-    vertexDataList_ = primitiveData.vertices;
-    indexDataList_ = primitiveData.indices;
+    const PrimitiveResource& primitiveRes = primitiveManager->GetStandardResource(Irufemi::PrimitiveType::Skybox);
+    vertexBufferView_ = primitiveRes.vertexBufferView;
+    indexBufferView_ = primitiveRes.indexBufferView;
+    indexCount_ = primitiveRes.indexCount;
 
     CreateResource();
     MapResource();
-
-    // 頂点バッファの設定
-    vertexBufferView_ = {};
-    vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-    vertexBufferView_.StrideInBytes = sizeof(VertexData);
-    vertexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(VertexData) * vertexDataList_.size());
-
-    std::copy(vertexDataList_.begin(), vertexDataList_.end(), vertexData_);
-
-    // インデックスバッファの設定
-    indexBufferView_ = {};
-    indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
-    indexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(uint32_t) * indexDataList_.size());
-    indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
-
-    std::copy(indexDataList_.begin(), indexDataList_.end(), indexData_);
 
     // フラグ更新
     isDirty_ = false;
@@ -119,7 +101,7 @@ void Skybox::SyncBeforeDraw() {
 }
 
 void Skybox::Draw() {
-    if (!vertexResource_ || !indexResource_ || !engine_) {
+    if (indexCount_ == 0 || !engine_) {
         return;
     }
     Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera();
@@ -146,8 +128,7 @@ void Skybox::Draw() {
     // [Bindless] gpuHandle を渡さない
     drawManager->SubmitSkybox(vertexBufferView_, indexBufferView_,
                               materialBuffer_.GetResource(frameIndex)->GetGPUVirtualAddress(),
-                              transformationBuffer_.GetResource(frameIndex)->GetGPUVirtualAddress(),
-                              static_cast<UINT>(indexDataList_.size()));
+                              transformationBuffer_.GetResource(frameIndex)->GetGPUVirtualAddress(), indexCount_);
 }
 
 void Skybox::Debug() {
@@ -187,23 +168,7 @@ void Skybox::Debug() {
 }
 
 void Skybox::CreateResource() {
-
     DirectXCommon* dxCommon = engine_->GetDrawManager()->GetDxCommon();
-
-    // 頂点・インデックスの静的リソースは単一バッファのまま
-    if (!vertexResource_) {
-        vertexResource_ =
-            dxCommon->CreateBufferResource(sizeof(VertexData) * static_cast<size_t>(vertexDataList_.size()));
-        vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
-        vertexBufferView_.SizeInBytes = sizeof(VertexData) * static_cast<UINT>(vertexDataList_.size());
-        vertexBufferView_.StrideInBytes = sizeof(VertexData);
-    }
-    if (!indexResource_) {
-        indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * static_cast<size_t>(indexDataList_.size()));
-        indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
-        indexBufferView_.SizeInBytes = sizeof(uint32_t) * static_cast<UINT>(indexDataList_.size());
-        indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
-    }
 
     // マテリアルとワールド変換状態をマルチバッファで確保
     materialBuffer_.Initialize(dxCommon);
@@ -211,18 +176,6 @@ void Skybox::CreateResource() {
 }
 
 void Skybox::MapResource() {
-    if (vertexResource_) {
-        vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
-        for (size_t i = 0; i < vertexDataList_.size(); ++i) {
-            vertexData_[i] = vertexDataList_[i];
-        }
-    }
-    if (indexResource_) {
-        indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
-        for (size_t i = 0; i < indexDataList_.size(); ++i) {
-            indexData_[i] = indexDataList_[i];
-        }
-    }
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         if (materialBuffer_[i]) {
             // 初期値
@@ -235,17 +188,6 @@ void Skybox::MapResource() {
             transformationBuffer_[i]->World = Irufemi::Math::MakeIdentity4x4();
             transformationBuffer_[i]->WorldInverseTranspose = Irufemi::Math::MakeIdentity4x4();
         }
-    }
-}
-
-void Skybox::UnMapResource() {
-    if (vertexResource_ && vertexData_) {
-        vertexResource_->Unmap(0, nullptr);
-        vertexData_ = nullptr;
-    }
-    if (indexResource_ && indexData_) {
-        indexResource_->Unmap(0, nullptr);
-        indexData_ = nullptr;
     }
 }
 
