@@ -277,6 +277,18 @@ public:
     void ClearInstances();
 
     /**
+     * @brief Transform インスタンス配列群のキャパシティを事前確保する（動的再確保の排除）
+     * @param[in] capacity 事前確保するインスタンス数
+     */
+    void ReserveInstances(size_t capacity);
+
+    /**
+     * @brief World 行列インスタンス配列群のキャパシティを事前確保する（動的再確保の排除）
+     * @param[in] capacity 事前確保するインスタンス数
+     */
+    void ReserveWorldInstances(size_t capacity);
+
+    /**
      * @brief インスタンスデータが変更されたことをマークし、全フレームのバックバッファへ反映を予約する
      */
     void MarkInstanceDirty();

@@ -183,6 +183,18 @@ void ModelBatchRendererComponent::ClearInstances() {
     }
 }
 
+void ModelBatchRendererComponent::ReserveInstances(size_t capacity) {
+    if (batch_) {
+        batch_->ReserveInstances(capacity);
+    }
+}
+
+void ModelBatchRendererComponent::ReserveWorldInstances(size_t capacity) {
+    if (batch_) {
+        batch_->ReserveWorldInstances(capacity);
+    }
+}
+
 void ModelBatchRendererComponent::SetUseGPUCulling(bool use) {
     useGPUCulling_ = use;
     if (batch_) {

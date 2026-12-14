@@ -54,6 +54,7 @@ void DroneManagerComponent::Update() {
     if (activeDrones_.empty()) {
         return;
     }
+    batchRenderer_->ReserveInstances(activeDrones_.size());
 
     auto bossObj = boss_.lock();
     if (!bossObj) {

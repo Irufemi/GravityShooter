@@ -182,6 +182,18 @@ public:
     void ClearInstances();
 
     /**
+     * @brief Transform インスタンス配列群のキャパシティを事前確保する
+     * @param[in] capacity 事前確保するインスタンス数
+     */
+    void ReserveInstances(size_t capacity);
+
+    /**
+     * @brief World 行列インスタンス配列群のキャパシティを事前確保する
+     * @param[in] capacity 事前確保するインスタンス数
+     */
+    void ReserveWorldInstances(size_t capacity);
+
+    /**
      * @brief GPUフラスタムカリングを有効にするか設定します
      * @param[in] use 有効にする場合は true
      */

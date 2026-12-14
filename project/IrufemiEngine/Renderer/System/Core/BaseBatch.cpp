@@ -170,6 +170,18 @@ void BaseBatch::ClearInstances() {
     MarkInstanceDirty();
 }
 
+void BaseBatch::ReserveInstances(size_t capacity) {
+    instances_.reserve(capacity);
+    instanceColors_.reserve(capacity);
+    instanceEffects_.reserve(capacity);
+}
+
+void BaseBatch::ReserveWorldInstances(size_t capacity) {
+    instanceWorlds_.reserve(capacity);
+    instanceWorldColors_.reserve(capacity);
+    instanceWorldEffects_.reserve(capacity);
+}
+
 void BaseBatch::MarkInstanceDirty() {
     instanceDirty_ = true;
     dirtyFramesLeft_ = kMaxFramesInFlight;
