@@ -1051,8 +1051,8 @@ void DebrisComponent::PlayBreakEffect(const Irufemi::Vector3& hitPos) {
             burstScale.x = std::clamp(std::abs(worldScale.x), kMinExplosionScale, kMaxExplosionScale);
             burstScale.y = std::clamp(std::abs(worldScale.y), kMinExplosionScale, kMaxExplosionScale);
             burstScale.z = std::clamp(std::abs(worldScale.z), kMinExplosionScale, kMaxExplosionScale);
-            sizeFactor = std::clamp((burstScale.x + burstScale.y + burstScale.z) / 3.0f, kMinExplosionScale,
-                                    kMaxExplosionScale);
+            sizeFactor =
+                std::clamp((burstScale.x + burstScale.y + burstScale.z) / 3.0f, kMinExplosionScale, kMaxExplosionScale);
         }
 
         Irufemi::VoxelEmitter p{};

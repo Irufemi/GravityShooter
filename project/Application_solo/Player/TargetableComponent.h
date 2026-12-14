@@ -45,7 +45,8 @@ public:
     static std::vector<TargetableComponent*> GetTargets();
 
     /**
-     * @brief 登録されているすべての TargetableComponent を呼び出し元の再利用バッファへ書き出す（ゼロアロケーション・スレッドセーフ）
+     * @brief 登録されているすべての TargetableComponent
+     * を呼び出し元の再利用バッファへ書き出す（ゼロアロケーション・スレッドセーフ）
      * @param[out] outTargets 出力先バッファ（既存キャパシティを再利用）
      */
     static void CopyTargetsTo(std::vector<TargetableComponent*>& outTargets);

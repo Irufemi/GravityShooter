@@ -167,7 +167,8 @@ public:
 
     /**
      * @brief ステージ切替・破棄時に仮想ガレキ用メモリ配列・キュー・エフェクトプールを一括解放＆シュリンクする
-     * @param[in] clearVirtualInstances true の場合、VirtualEntityManager 上の未昇格インスタンスも除去する（OnDestroy 時は false）
+     * @param[in] clearVirtualInstances true の場合、VirtualEntityManager 上の未昇格インスタンスも除去する（OnDestroy
+     * 時は false）
      */
     void ReleasePooledMemory(bool clearVirtualInstances = true);
 

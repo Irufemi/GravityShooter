@@ -300,7 +300,9 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             cache.hasCheckedOnce = true;
                             cache.lastCheckTime = currentTime;
                         } else {
-                            // 2回目以降: 一定時間以上経過していれば、フレーム上限内で非同期レイキャストを発行（Amortization + Throttling）
+                            // 2回目以降:
+                            // 一定時間以上経過していれば、フレーム上限内で非同期レイキャストを発行（Amortization +
+                            // Throttling）
                             if (dispatchedAsyncRaycasts < kMaxAsyncRaycastsPerFrame &&
                                 currentTime - cache.lastCheckTime > kVisibilityCheckInterval && !cache.pendingTask &&
                                 collisionManager) {

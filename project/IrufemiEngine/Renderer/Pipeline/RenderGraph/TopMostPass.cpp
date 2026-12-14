@@ -43,8 +43,7 @@ void TopMostPass::Execute(const Irufemi::RenderContext& rc) {
     const char* textPso = rc.isEditorMode ? "Text" : "TextForBackBuffer";
 
     // 最前面スプライト
-    DrawWithPSO(
-        drawManager->GetTopMostSpriteQueue(), [&](const auto& p) { drawManager->DrawSprite(p); }, spritePso);
+    DrawWithPSO(drawManager->GetTopMostSpriteQueue(), [&](const auto& p) { drawManager->DrawSprite(p); }, spritePso);
 
     // 最前面スプライトバッチ
     DrawWithPSO(
@@ -52,8 +51,7 @@ void TopMostPass::Execute(const Irufemi::RenderContext& rc) {
         spriteBatchPso);
 
     // 最前面テキスト
-    DrawWithPSO(
-        drawManager->GetTopMostTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, textPso);
+    DrawWithPSO(drawManager->GetTopMostTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, textPso);
 }
 
 } // namespace Irufemi

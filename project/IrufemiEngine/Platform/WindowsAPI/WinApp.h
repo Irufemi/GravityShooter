@@ -201,10 +201,10 @@ private:
     std::wstring windowTitle_;
     int32_t clientWidth_ = 0;
     int32_t clientHeight_ = 0;
-    bool isResizing_ = false;        ///< ウィンドウドラッグによるリサイズ/移動中フラグ
-    bool hasPendingResize_ = false;  ///< ドラッグ完了後に適用すべきリサイズがあるか
-    int32_t pendingWidth_ = 0;       ///< ドラッグ中に保留されたクライアント幅
-    int32_t pendingHeight_ = 0;      ///< ドラッグ中に保留されたクライアント高さ
+    bool isResizing_ = false;       ///< ウィンドウドラッグによるリサイズ/移動中フラグ
+    bool hasPendingResize_ = false; ///< ドラッグ完了後に適用すべきリサイズがあるか
+    int32_t pendingWidth_ = 0;      ///< ドラッグ中に保留されたクライアント幅
+    int32_t pendingHeight_ = 0;     ///< ドラッグ中に保留されたクライアント高さ
     bool comInitialized_ = false;
     bool didRegisterClass_ = false;
     bool isShown_ = false;
