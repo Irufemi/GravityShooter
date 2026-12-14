@@ -1041,11 +1041,25 @@ void DebrisComponent::PlayBreakEffect(const Irufemi::Vector3& hitPos) {
 
     auto engine = GetEngine();
     if (auto voxelManager = engine ? engine->GetVoxelParticleManager() : nullptr) {
+        // ガレキ自身のワールドスケールに応じて破砕サイズと飛散速度を自然連動させる
+        Irufemi::Vector3 burstScale{1.0f, 1.0f, 1.0f};
+        float sizeFactor = 1.0f;
+        if (auto transform = GetTransform()) {
+            const Irufemi::Vector3 worldScale = transform->GetWorldScale();
+            constexpr float kMinExplosionScale = 0.6f;
+            constexpr float kMaxExplosionScale = 2.0f;
+            burstScale.x = std::clamp(std::abs(worldScale.x), kMinExplosionScale, kMaxExplosionScale);
+            burstScale.y = std::clamp(std::abs(worldScale.y), kMinExplosionScale, kMaxExplosionScale);
+            burstScale.z = std::clamp(std::abs(worldScale.z), kMinExplosionScale, kMaxExplosionScale);
+            sizeFactor = std::clamp((burstScale.x + burstScale.y + burstScale.z) / 3.0f, kMinExplosionScale,
+                                    kMaxExplosionScale);
+        }
+
         Irufemi::VoxelEmitter p{};
         p.particleType = kDebrisExplosiveParticleType; // DebrisExplosive
         p.lifeTime = kExplosionParticleLifeTime;
         p.gravity = kExplosionParticleGravity;
-        p.dispersion = kExplosionParticleDispersion;
+        p.dispersion = kExplosionParticleDispersion * sizeFactor;
         p.scale = kExplosionParticleScale;
 
         Irufemi::Vector4 aura = (state_ == DebrisState::BossOrbiting) ? GetBossAuraColor() : GetPlayerAuraColor();
@@ -1055,7 +1069,7 @@ void DebrisComponent::PlayBreakEffect(const Irufemi::Vector3& hitPos) {
         p.endColor = kExplosionEndColor;
         p.dissolveEdgeColor = aura;
 
-        voxelManager->PlayExplosion(explosionModelPath_, hitPos, {0, 0, 0}, {0, 0, 0}, {1, 1, 1}, p,
+        voxelManager->PlayExplosion(explosionModelPath_, hitPos, {0, 0, 0}, {0, 0, 0}, burstScale, p,
                                     kExplosionVoxelResolution);
     }
 }
