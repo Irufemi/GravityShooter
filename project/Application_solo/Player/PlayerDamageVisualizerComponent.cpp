@@ -90,7 +90,30 @@ constexpr float kSupernovaShakeFrequency = 38.0f;
 } // namespace
 
 PlayerDamageVisualizerComponent::PlayerDamageVisualizerComponent() = default;
-PlayerDamageVisualizerComponent::~PlayerDamageVisualizerComponent() = default;
+PlayerDamageVisualizerComponent::~PlayerDamageVisualizerComponent() {
+    UnregisterHealthListeners();
+}
+
+void PlayerDamageVisualizerComponent::OnDestroy() {
+    UnregisterHealthListeners();
+}
+
+PlayerHealthComponent* PlayerDamageVisualizerComponent::ResolveHealthComponent() const {
+    return gameObject_ ? gameObject_->GetComponent<PlayerHealthComponent>() : nullptr;
+}
+
+void PlayerDamageVisualizerComponent::UnregisterHealthListeners() {
+    if (auto* healthComp = ResolveHealthComponent()) {
+        if (damageTakenListenerId_ != 0) {
+            healthComp->RemoveOnDamageTakenListener(damageTakenListenerId_);
+        }
+        if (playerDiedListenerId_ != 0) {
+            healthComp->RemoveOnPlayerDiedListener(playerDiedListenerId_);
+        }
+    }
+    damageTakenListenerId_ = 0;
+    playerDiedListenerId_ = 0;
+}
 
 void PlayerDamageVisualizerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
@@ -150,7 +173,6 @@ void PlayerDamageVisualizerComponent::Start() {
         return;
     }
 
-    healthComp_ = gameObject_->GetComponent<PlayerHealthComponent>();
     screenEffectComp_ = gameObject_->GetComponent<Irufemi::ScreenEffectComponent>();
     animatorComp_ = gameObject_->GetComponent<Irufemi::AnimatorComponent>();
     cachedTargetModel_ = GetTargetModel();
@@ -172,9 +194,10 @@ void PlayerDamageVisualizerComponent::Start() {
         }
     }
 
-    if (healthComp_) {
+    UnregisterHealthListeners();
+    if (auto* healthComp = ResolveHealthComponent()) {
         // 被弾イベントリスナーを登録
-        healthComp_->AddOnDamageTakenListener([this](int32_t damage) {
+        damageTakenListenerId_ = healthComp->AddOnDamageTakenListener([this](int32_t damage) {
             (void)damage;
             // TODO: 自機通常被弾専用のSEアセット（se_player_hit.mp3 等）を用意して接続する
             TriggerDamageFlash();
@@ -184,7 +207,7 @@ void PlayerDamageVisualizerComponent::Start() {
         });
 
         // 死亡イベントリスナーを登録（ステートマシン起動）
-        healthComp_->AddOnPlayerDiedListener([this]() { TriggerDeathVisuals(); });
+        playerDiedListenerId_ = healthComp->AddOnPlayerDiedListener([this]() { TriggerDeathVisuals(); });
     }
 }
 
@@ -213,8 +236,8 @@ BaseModel* PlayerDamageVisualizerComponent::GetTargetModel() {
 }
 
 void PlayerDamageVisualizerComponent::TriggerDamageFlash() {
-    if (healthComp_) {
-        flashRemaining_ = healthComp_->GetMaxInvincibilityTime();
+    if (auto* healthComp = ResolveHealthComponent()) {
+        flashRemaining_ = healthComp->GetMaxInvincibilityTime();
     } else {
         flashRemaining_ = flashDuration_;
     }

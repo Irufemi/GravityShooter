@@ -30,14 +30,6 @@ class CombinedPostEffect;
 class ScopedEffectHandle;
 
 /**
- * @enum PostProcessMode
- * @brief ポストプロセスエフェクトの描画モード (Single Source of Truth から自動展開)
- */
-#define IRUFEMI_GEN_ENUM_ENTRY(ModeName, StructType, PassType, DefaultLayer, DisplayName) ModeName,
-enum class PostProcessMode { IRUFEMI_POSTPROCESS_EFFECT_LIST(IRUFEMI_GEN_ENUM_ENTRY) Count };
-#undef IRUFEMI_GEN_ENUM_ENTRY
-
-/**
  * @struct PostProcessModeInfo
  * @brief エフェクトのモードと優先順位の組
  */

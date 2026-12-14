@@ -187,9 +187,10 @@ void PlayerHealthComponent::TakeDamage(int32_t damage) {
         scoreMgr->NotifyPlayerDamaged();
     }
 
-    for (const auto& listener : onDamageTakenListeners_) {
-        if (listener) {
-            listener(damage);
+    auto listenersCopy = onDamageTakenListeners_;
+    for (const auto& entry : listenersCopy) {
+        if (entry.callback) {
+            entry.callback(damage);
         }
     }
 }
@@ -201,6 +202,16 @@ void PlayerHealthComponent::NotifyPlayerDied() {
             entry.callback();
         }
     }
+}
+
+bool PlayerHealthComponent::RemoveOnDamageTakenListener(ListenerId id) {
+    auto it = std::remove_if(onDamageTakenListeners_.begin(), onDamageTakenListeners_.end(),
+                             [id](const DamageTakenListenerEntry& entry) { return entry.id == id; });
+    if (it != onDamageTakenListeners_.end()) {
+        onDamageTakenListeners_.erase(it, onDamageTakenListeners_.end());
+        return true;
+    }
+    return false;
 }
 
 bool PlayerHealthComponent::RemoveOnPlayerDiedListener(ListenerId id) {

@@ -33,6 +33,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
     void OnRegisterProperties() override;
 
     std::string GetComponentName() const override {
@@ -221,7 +222,14 @@ private:
     void ClearHitReactionOffsets();
 
 private:
-    PlayerHealthComponent* healthComp_ = nullptr; ///< 監視対象の体力コンポーネント
+    /// @brief 自機のヘルスコンポーネントを安全に取得する（ダングリング防止のため生ポインタをキャッシュしない）
+    PlayerHealthComponent* ResolveHealthComponent() const;
+
+    /// @brief 登録済みの被弾・死亡イベントリスナーを安全に解除する
+    void UnregisterHealthListeners();
+
+    uint32_t damageTakenListenerId_ = 0; ///< 被弾イベントリスナー解除用ID
+    uint32_t playerDiedListenerId_ = 0;  ///< 死亡イベントリスナー解除用ID
 
     // 点滅演出パラメータ
     float flashTimer_ = 0.0f;

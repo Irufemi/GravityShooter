@@ -101,13 +101,11 @@ constexpr float kMinActiveFadeIntensity = 0.01f;
 } // namespace
 
 StageIntroDirectorComponent::~StageIntroDirectorComponent() {
-    CleanupWarpVisuals();
-    DestroyMembraneObject();
+    CleanupIntroResources();
 }
 
 void StageIntroDirectorComponent::OnDestroy() {
-    CleanupWarpVisuals();
-    DestroyMembraneObject();
+    CleanupIntroResources();
     if (auto cart = playerCartObj_.lock()) {
         if (auto follower = cart->GetComponent<SplineFollowerComponent>()) {
             follower->SetSpeedMultiplier(1.0f);
@@ -684,8 +682,7 @@ void StageIntroDirectorComponent::Update() {
     // 次のフェーズへ自動遷移
     if (progress >= 1.0f) {
         if (introState_ == StageIntroState::WarpIn) {
-            CleanupWarpVisuals();    // 到着時に確実に等倍復帰
-            DestroyMembraneObject(); // 到着時に物理膜オブジェクトを完全に解放
+            CleanupIntroResources(); // 到着時に確実に等倍復帰および物理膜オブジェクト解放
             // レール速度を確実に通常速度へリセット
             if (auto cart = playerCartObj_.lock()) {
                 if (auto follower = cart->GetComponent<SplineFollowerComponent>()) {
@@ -813,9 +810,8 @@ void StageIntroDirectorComponent::SkipIntroSequence() {
         return;
     }
 
-    // 視覚ワーピング（FOV/ラジアルブラー）を確実に基準状態へリセット
-    CleanupWarpVisuals();
-    DestroyMembraneObject();
+    // 視覚ワーピング（FOV/ラジアルブラー）および物理膜オブジェクトを確実に基準状態へリセット
+    CleanupIntroResources();
 
     // レール距離を厳密に 0.0m にスナップし、通常速度へ復帰
     if (auto cart = playerCartObj_.lock()) {
@@ -979,6 +975,11 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
             }
         }
     }
+}
+
+void StageIntroDirectorComponent::CleanupIntroResources() {
+    CleanupWarpVisuals();
+    DestroyMembraneObject();
 }
 
 void StageIntroDirectorComponent::CleanupWarpVisuals() {

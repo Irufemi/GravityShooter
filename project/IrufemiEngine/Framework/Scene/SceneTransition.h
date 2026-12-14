@@ -1,5 +1,5 @@
 #pragma once
-#include "Renderer/PostProcess/PostProcessManager.h"
+#include "Renderer/PostProcess/PostProcessDefinitions.h"
 #include "Core/Math/Vector4.h"
 #include <memory>
 #include <string>
@@ -9,6 +9,8 @@
 #include "Core/Utility/Ease.h"
 
 namespace Irufemi {
+
+class PostProcessManager;
 
 /**
  * @class SceneTransition

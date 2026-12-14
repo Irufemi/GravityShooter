@@ -51,9 +51,23 @@ public:
     /**
      * @brief 被弾時のイベントリスナーを追加する
      */
-    void AddOnDamageTakenListener(std::function<void(int32_t damage)> callback) {
-        onDamageTakenListeners_.push_back(std::move(callback));
+    /**
+     * @brief 被弾時に呼ばれるイベントリスナーを登録する
+     * @param[in] callback 呼び出される関数オブジェクト
+     * @return 登録解除用のリスナーID (ListenerId)
+     */
+    ListenerId AddOnDamageTakenListener(std::function<void(int32_t damage)> callback) {
+        ListenerId id = ++nextDamageTakenListenerId_;
+        onDamageTakenListeners_.push_back({id, std::move(callback)});
+        return id;
     }
+
+    /**
+     * @brief 登録済みの被弾リスナーをIDで解除する
+     * @param[in] id AddOnDamageTakenListener が返却した ListenerId
+     * @return 正常に解除できた場合 true
+     */
+    bool RemoveOnDamageTakenListener(ListenerId id);
 
     /**
      * @brief 体力変動（現在値/最大値）のイベントリスナーを追加する
@@ -171,6 +185,11 @@ private:
     float maxInvincibilityTime_ = 1.0f;
     float evasionInvincibilityTimer_ = 0.0f; ///< 能動回避（グラビティ・シフト等）による無敵時間
 
+    struct DamageTakenListenerEntry {
+        ListenerId id;
+        std::function<void(int32_t damage)> callback;
+    };
+
     struct PlayerDiedListenerEntry {
         ListenerId id;
         std::function<void()> callback;
@@ -178,7 +197,8 @@ private:
 
     Irufemi::ColliderComponent* GetCollider() const;
 
-    std::vector<std::function<void(int32_t damage)>> onDamageTakenListeners_;
+    std::vector<DamageTakenListenerEntry> onDamageTakenListeners_;
+    ListenerId nextDamageTakenListenerId_ = 0;
     std::vector<std::function<void(int32_t currentHp, int32_t maxHp)>> onHealthChangedListeners_;
     std::vector<PlayerDiedListenerEntry> onPlayerDiedListeners_;
     ListenerId nextPlayerDiedListenerId_ = 0;

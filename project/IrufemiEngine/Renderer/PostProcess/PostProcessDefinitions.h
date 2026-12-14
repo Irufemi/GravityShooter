@@ -55,3 +55,15 @@ enum class PostProcessPassType {
     V(BlackHoleSupernova, BlackHoleSupernovaParams, Separate, PreUI, "BlackHoleSupernova")                             \
     V(BandeDessineeOutline, BandeDessineeOutlineParams, Separate, PreUI, "BandeDessineeOutline")                       \
     V(LightningCataclysm, LightningCataclysmParams, Separate, PreUI, "LightningCataclysm")
+
+namespace Irufemi {
+
+/**
+ * @enum PostProcessMode
+ * @brief ポストプロセスエフェクトの描画モード (Single Source of Truth から自動展開)
+ */
+#define IRUFEMI_GEN_ENUM_ENTRY(ModeName, StructType, PassType, DefaultLayer, DisplayName) ModeName,
+enum class PostProcessMode { IRUFEMI_POSTPROCESS_EFFECT_LIST(IRUFEMI_GEN_ENUM_ENTRY) Count };
+#undef IRUFEMI_GEN_ENUM_ENTRY
+
+} // namespace Irufemi

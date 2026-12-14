@@ -92,6 +92,9 @@ private:
     void UpdateMembraneVisuals(float progress);
     void DestroyMembraneObject();
 
+    /// @brief ワープ演出ビジュアルおよび物理膜オブジェクトを一括で安全解放する
+    void CleanupIntroResources();
+
     // インスペクター調整可能プロパティ（完全データ駆動化・ハードコード排除）
     float warpInDuration_ =
         1.80f; ///< 重力の壁突破・急減速にかける時間（秒: 1.8秒でしっかりと水面膜の揺らぎと突破を視認可能に）
