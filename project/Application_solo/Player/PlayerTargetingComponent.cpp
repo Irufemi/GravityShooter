@@ -30,6 +30,7 @@ constexpr uint32_t kAllCollisionLayersMask = 0xFFFFFFFFu;
 constexpr float kOcclusionDistanceMargin = 1.0f;
 constexpr float kVisibilityRaycastPadding = 10.0f;
 constexpr float kVisibilityCheckInterval = 0.1f;
+constexpr uint32_t kMaxAsyncRaycastsPerFrame = 4; // 1フレームあたりの非同期レイキャスト発行上限（負荷平準化）
 
 constexpr float kLockonSeBasePitch = 1.0f;
 constexpr float kLockonSeMaxPitchSteps = 5.0f;
@@ -231,6 +232,7 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
     uint32_t envMask = collisionManager ? collisionManager->GetLayerMask("Environment") : kAllCollisionLayersMask;
 
     // 2. ターゲット候補のスコアリングと評価
+    uint32_t dispatchedAsyncRaycasts = 0;
     for (auto targetComp : TargetableComponent::GetTargets()) {
         if (!targetComp || !targetComp->IsTargetable() || !IsTargetTypeAllowed(targetComp->GetTargetType())) {
             continue;
@@ -290,9 +292,11 @@ void PlayerTargetingComponent::UpdateHoverTarget() {
                             cache.hasCheckedOnce = true;
                             cache.lastCheckTime = currentTime;
                         } else {
-                            // 2回目以降: 一定時間以上経過していれば、非同期レイキャストを発行（Amortization）
-                            if (currentTime - cache.lastCheckTime > kVisibilityCheckInterval && !cache.pendingTask &&
+                            // 2回目以降: 一定時間以上経過していれば、フレーム上限内で非同期レイキャストを発行（Amortization + Throttling）
+                            if (dispatchedAsyncRaycasts < kMaxAsyncRaycastsPerFrame &&
+                                currentTime - cache.lastCheckTime > kVisibilityCheckInterval && !cache.pendingTask &&
                                 collisionManager) {
+                                ++dispatchedAsyncRaycasts;
                                 cache.lastCheckTime = currentTime;
                                 Irufemi::Vector3 dir = Irufemi::Math::Normalize(toTarget);
                                 Irufemi::Ray ray;

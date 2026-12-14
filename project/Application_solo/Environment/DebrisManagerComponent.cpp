@@ -160,8 +160,7 @@ DebrisManagerComponent::~DebrisManagerComponent() {
 }
 
 void DebrisManagerComponent::OnDestroy() {
-    ResetAllCaptureRipples();
-    captureRipplePool_.clear();
+    ReleasePooledMemory(false);
     Irufemi::ConsoleCommandSystem::UnregisterCommand("spawn_debris");
     Irufemi::ConsoleCommandSystem::UnregisterCommand("clear_debris");
 }
@@ -450,6 +449,27 @@ void DebrisManagerComponent::ClearAllDebris() {
             }
         }
     }
+}
+
+void DebrisManagerComponent::ReleasePooledMemory(bool clearVirtualInstances) {
+    if (clearVirtualInstances) {
+        ClearAllDebris();
+    } else {
+        ResetAllCaptureRipples();
+        hasPrevCartWorldPos_ = false;
+        hasInitialClusterSpawned_ = false;
+        nextClusterSpawnDist_ = 0.0f;
+    }
+
+    for (auto& var : variations_) {
+        std::queue<int32_t> emptyQueue;
+        var.activeIds.swap(emptyQueue);
+        var.animDataList.clear();
+        var.animDataList.shrink_to_fit();
+    }
+
+    captureRipplePool_.clear();
+    captureRipplePool_.shrink_to_fit();
 }
 
 void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
