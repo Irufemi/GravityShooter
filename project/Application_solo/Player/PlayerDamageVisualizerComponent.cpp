@@ -32,6 +32,7 @@
 #include "RailMechanics/SplineFollowerComponent.h"
 #include "Player/PlayerTargetingComponent.h"
 #include "UI/LockonMarkerUIComponent.h"
+#include "Scenes/InGame/GameScene.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Framework/Component/Collider/ColliderComponent.h"
 #include "Physics/CollisionManager.h"
@@ -408,20 +409,17 @@ void PlayerDamageVisualizerComponent::HideInGameHUD() {
         return;
     }
     auto scene = gameObject_->GetScene();
-    if (auto reticle = scene->FindGameObject("Reticle")) {
-        reticle->SetIsActive(false);
-    }
+    GameScene::SetHUDActiveForScene(scene, false);
     if (auto lockon = scene->FindGameObject("LockonMarkerUI")) {
-        lockon->SetIsActive(false);
         if (auto markerComp = lockon->GetComponent<LockonMarkerUIComponent>()) {
             markerComp->SyncTargets({});
         }
     }
-    if (auto statusHud = scene->FindGameObject("PlayerStatusHUD")) {
-        statusHud->SetIsActive(false);
-    }
-    if (auto scoreHud = scene->FindGameObject("ScoreHUD")) {
-        scoreHud->SetIsActive(false);
+    const char* kHudManagerObjects[] = {"PlayerStatusHUD", "ScoreHUD", "BossStatusHUD"};
+    for (const char* name : kHudManagerObjects) {
+        if (auto mgrObj = scene->FindGameObject(name)) {
+            mgrObj->SetIsActive(false);
+        }
     }
 
     // 自機のターゲティングコンポーネントを即時無効化し、ハイライトを消去する（フェイルセーフ）
@@ -630,7 +628,7 @@ void PlayerDamageVisualizerComponent::TriggerSupernovaExplosion() {
                               originalScale_.z * localScale.z};
         }
 
-        voxelManager->PlayExplosion(voxelModelPath_, explosionPos, explosionRot, {0.0f, 0.0f, 0.0f}, explosionScale, p,
+        voxelManager->PlayExplosion(voxelModelPath_, explosionPos, {0.0f, 0.0f, 0.0f}, explosionRot, explosionScale, p,
                                     kVoxelGridResolution);
     }
 

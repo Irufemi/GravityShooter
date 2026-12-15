@@ -22,6 +22,13 @@ public: // メンバ関数(システム)
     void OnSuspend() override;
     void OnResume() override;
 
+    /**
+     * @brief 指定シーンに存在する全インゲームHUDの表示・非表示を一括切り替えする
+     * @param scene 対象シーン
+     * @param active true で表示、false で非表示
+     */
+    static void SetHUDActiveForScene(Irufemi::BaseScene* scene, bool active);
+
 private:
     void SetHUDActive(bool active);
 

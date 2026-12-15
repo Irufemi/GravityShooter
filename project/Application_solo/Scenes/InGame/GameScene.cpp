@@ -112,34 +112,42 @@ void GameScene::OnResume() {
 }
 
 void GameScene::SetHUDActive(bool active) {
+    SetHUDActiveForScene(this, active);
+}
+
+void GameScene::SetHUDActiveForScene(Irufemi::BaseScene* scene, bool active) {
+    if (!scene) {
+        return;
+    }
+
     // 親キャンバスが存在する場合は一括で切り替え（開放閉鎖原則 OCP）
-    if (auto hudCanvas = FindGameObject("HUDCanvas")) {
+    if (auto hudCanvas = scene->FindGameObject("HUDCanvas")) {
         hudCanvas->SetActive(active);
         return;
     }
-    if (auto hud = FindGameObject("HUD")) {
+    if (auto hud = scene->FindGameObject("HUD")) {
         hud->SetActive(active);
         return;
     }
 
     // フォールバック: 個別HUDオブジェクトの制御
-    if (auto reticle = FindGameObject("Reticle")) {
+    if (auto reticle = scene->FindGameObject("Reticle")) {
         reticle->SetActive(active);
     }
-    if (auto lockon = FindGameObject("LockonMarkerUI")) {
+    if (auto lockon = scene->FindGameObject("LockonMarkerUI")) {
         lockon->SetActive(active);
     }
-    const char* kScoreHudObjects[] = {"HUD_ScoreHeader",    "HUD_ScoreText",        "HUD_KillsText",
-                                      "HUD_HitPopText",     "HUD_HitPopScore",      "HUD_ControlGuideContainer",
-                                      "HUD_DebrisPullHint", "HUD_PlayerStatusRoot", "HUD_CenterBanner",
-                                      "HUD_CenterSubBanner"};
-    for (const char* name : kScoreHudObjects) {
-        if (auto obj = FindGameObject(name)) {
+    const char* kHudObjects[] = {"HUD_ScoreHeader",      "HUD_ScoreText",        "HUD_KillsText",
+                                 "HUD_HitPopText",       "HUD_HitPopScore",      "HUD_ControlGuideContainer",
+                                 "HUD_DebrisPullHint",   "HUD_PlayerStatusRoot", "HUD_CenterBanner",
+                                 "HUD_CenterSubBanner"};
+    for (const char* name : kHudObjects) {
+        if (auto obj = scene->FindGameObject(name)) {
             obj->SetActive(active);
         }
     }
     if (!active) {
-        if (auto bossHud = FindGameObject("HUD_BossStatusRoot")) {
+        if (auto bossHud = scene->FindGameObject("HUD_BossStatusRoot")) {
             bossHud->SetActive(false);
         }
     }

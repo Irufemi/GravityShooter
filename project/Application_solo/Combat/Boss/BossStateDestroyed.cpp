@@ -22,6 +22,7 @@
 #include "Renderer/Camera/CameraManager.h"
 #include "Framework/Scene/BaseScene.h"
 #include "UI/LockonMarkerUIComponent.h"
+#include "Scenes/InGame/GameScene.h"
 #include "Player/PlayerTargetingComponent.h"
 #include "Combat/EnemyBulletManagerComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
@@ -912,21 +913,18 @@ void IsolateCinematicScene(BossComponent* boss) {
         return;
     }
 
-    // 1. 戦闘用HUD（レティクル、ロックオン枠、HPバー、スコアHUD）の非表示化
-    if (auto reticle = scene->FindGameObject("Reticle")) {
-        reticle->SetIsActive(false);
-    }
+    // 1. 戦闘用HUD（レティクル、ロックオン枠、HPバー、スコアHUD等）の一括非表示化
+    GameScene::SetHUDActiveForScene(scene, false);
     if (auto lockon = scene->FindGameObject("LockonMarkerUI")) {
-        lockon->SetIsActive(false);
         if (auto markerComp = lockon->GetComponent<LockonMarkerUIComponent>()) {
             markerComp->SyncTargets({});
         }
     }
-    if (auto statusHud = scene->FindGameObject("PlayerStatusHUD")) {
-        statusHud->SetIsActive(false);
-    }
-    if (auto scoreHud = scene->FindGameObject("ScoreHUD")) {
-        scoreHud->SetIsActive(false);
+    const char* kHudManagerObjects[] = {"PlayerStatusHUD", "ScoreHUD", "BossStatusHUD"};
+    for (const char* name : kHudManagerObjects) {
+        if (auto mgrObj = scene->FindGameObject(name)) {
+            mgrObj->SetIsActive(false);
+        }
     }
 
     // 2. 自機ターゲティングの無効化

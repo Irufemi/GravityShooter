@@ -382,7 +382,7 @@ void DebrisComponent::OnCollisionEnter(Irufemi::GameObject* otherObj) {
             if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
                 if (auto mainCam = scene->FindGameObject("MainCamera")) {
                     if (auto shake = mainCam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                        shake->PlayShakeSeconds(kEnvironmentHitShakeDuration, kEnvironmentHitShakeIntensity,
+                        shake->PlayShakeSeconds(kEnvironmentHitShakeIntensity, kEnvironmentHitShakeDuration,
                                                 kEnvironmentHitShakeFrequency);
                     }
                 }

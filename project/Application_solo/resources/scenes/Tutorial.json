@@ -25,8 +25,8 @@
         },
         {
           "data": {
-            "Draw Debug Nodes": true,
-            "Draw Debug Rail": true,
+            "Draw Debug Nodes": false,
+            "Draw Debug Rail": false,
             "Node Radius": 0.5,
             "Waypoints": [
               [
@@ -2574,7 +2574,7 @@
               "texturePath": "resources/circle.png"
             },
             "Radius": 0.0,
-            "Show Debug Area": true,
+            "Show Debug Area": false,
             "Spread": 0.05000000074505806,
             "Start Scale": [
               0.05999999865889549,

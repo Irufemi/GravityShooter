@@ -308,10 +308,17 @@ void GameLoopManagerComponent::Update() {
         // ポーズ画面呼び出しトリガー（ESCキー または ゲームパッド STARTボタン）
         // ※ デモプレイ中（放置デモまたはF8キオスク固定展示）およびステージイントロ中/スキップ直後は呼び出さない
         bool isIntroBlockingPause = false;
-        if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
-            if (auto introObj = scene->FindGameObject("StageIntroDirector")) {
-                if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
-                    isIntroBlockingPause = introComp->ShouldBlockPauseInput();
+        if (gameObject_) {
+            if (auto introComp = gameObject_->GetComponent<StageIntroDirectorComponent>()) {
+                isIntroBlockingPause = introComp->ShouldBlockPauseInput();
+            }
+        }
+        if (!isIntroBlockingPause) {
+            if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                if (auto introObj = scene->FindGameObject("StageIntroDirector")) {
+                    if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
+                        isIntroBlockingPause = introComp->ShouldBlockPauseInput();
+                    }
                 }
             }
         }
