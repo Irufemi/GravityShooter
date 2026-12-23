@@ -5,6 +5,7 @@
 #include "Physics/Collision/Collision.h"
 #include "Core/Math/Geometry/OBB.h"
 #include "Core/System/IrufemiEngine.h"
+#include "RHI/DirectX12/DirectXCommon.h"
 #include "Framework/Scene/SceneManager.h"
 #include <cmath>
 
@@ -16,6 +17,14 @@ ModelBatchRendererComponent::~ModelBatchRendererComponent() {}
 void ModelBatchRendererComponent::LoadModel(const std::string& filename) {
     modelName_ = filename;
     if (batch_ && !modelName_.empty()) {
+        if (auto* engine = GetEngine()) {
+            auto* dx = engine->GetDirectXCommon();
+            batch_->SetDirectXCommonInstance(dx);
+            batch_->SetTextureManagerInstance(engine->GetTextureManager());
+            batch_->SetDrawManagerInstance(engine->GetDrawManager());
+            batch_->SetSrvAllocatorInstance(dx ? dx->GetSrvPool() : nullptr);
+            batch_->SetModelManagerInstance(engine->GetObjModelManager());
+        }
         batch_->Initialize(modelName_);
         batch_->SetColor(color_);
     }
@@ -28,6 +37,14 @@ void ModelBatchRendererComponent::Initialize() {
 void ModelBatchRendererComponent::OnAwake() {
     if (!batch_) {
         batch_ = std::make_unique<ModelBatch>();
+    }
+    if (auto* engine = GetEngine()) {
+        auto* dx = engine->GetDirectXCommon();
+        batch_->SetDirectXCommonInstance(dx);
+        batch_->SetTextureManagerInstance(engine->GetTextureManager());
+        batch_->SetDrawManagerInstance(engine->GetDrawManager());
+        batch_->SetSrvAllocatorInstance(dx ? dx->GetSrvPool() : nullptr);
+        batch_->SetModelManagerInstance(engine->GetObjModelManager());
     }
     if (!modelName_.empty()) {
         batch_->Initialize(modelName_);

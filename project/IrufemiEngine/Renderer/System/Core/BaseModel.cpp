@@ -10,26 +10,27 @@ IrufemiEngine* BaseModel::engine_ = nullptr;
 
 BaseModel::~BaseModel() {
     if (transformCbIndex_ != static_cast<uint32_t>(-1)) {
-        if (engine_) {
-            engine_->GetTransformBufferManager()->Free(transformCbIndex_);
+        if (auto* engine = GetEngineInstance()) {
+            engine->GetTransformBufferManager()->Free(transformCbIndex_);
         }
     }
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS BaseModel::GetTransformationGpuAddress() const {
-    if (transformCbIndex_ == static_cast<uint32_t>(-1) || !engine_ || !engine_->GetTransformBufferManager()) {
+    auto* engine = GetEngineInstance();
+    if (transformCbIndex_ == static_cast<uint32_t>(-1) || !engine || !engine->GetTransformBufferManager()) {
         return 0;
     }
     auto* dxCommon = BaseResource::GetDirectXCommon();
     if (!dxCommon) {
         return 0;
     }
-    return engine_->GetTransformBufferManager()->GetGPUVirtualAddress(transformCbIndex_, dxCommon->GetFrameIndex());
+    return engine->GetTransformBufferManager()->GetGPUVirtualAddress(transformCbIndex_, dxCommon->GetFrameIndex());
 }
 
 std::shared_ptr<ObjModel> BaseModel::GetCpuModel() const {
-    if (engine_ && engine_->GetObjModelManager()) {
-        if (auto m = engine_->GetObjModelManager()->Resolve(modelHandle_)) {
+    if (auto* engine = GetEngineInstance(); engine && engine->GetObjModelManager()) {
+        if (auto m = engine->GetObjModelManager()->Resolve(modelHandle_)) {
             return m->cpuModel;
         }
     }
@@ -37,8 +38,8 @@ std::shared_ptr<ObjModel> BaseModel::GetCpuModel() const {
 }
 
 size_t BaseModel::GetMeshCount() const {
-    if (engine_ && engine_->GetObjModelManager()) {
-        if (auto m = engine_->GetObjModelManager()->Resolve(modelHandle_)) {
+    if (auto* engine = GetEngineInstance(); engine && engine->GetObjModelManager()) {
+        if (auto m = engine->GetObjModelManager()->Resolve(modelHandle_)) {
             if (m->cpuModel) {
                 return m->cpuModel->meshes.size();
             }
@@ -48,8 +49,8 @@ size_t BaseModel::GetMeshCount() const {
 }
 
 const ObjMaterial* BaseModel::GetMaterial(size_t meshIndex) const {
-    if (engine_ && engine_->GetObjModelManager()) {
-        if (auto m = engine_->GetObjModelManager()->Resolve(modelHandle_)) {
+    if (auto* engine = GetEngineInstance(); engine && engine->GetObjModelManager()) {
+        if (auto m = engine->GetObjModelManager()->Resolve(modelHandle_)) {
             if (m->cpuModel && meshIndex < m->cpuModel->meshes.size()) {
                 return &m->cpuModel->meshes[meshIndex].material;
             }
@@ -59,8 +60,8 @@ const ObjMaterial* BaseModel::GetMaterial(size_t meshIndex) const {
 }
 
 ObjMaterial* BaseModel::GetMaterial(size_t meshIndex) {
-    if (engine_ && engine_->GetObjModelManager()) {
-        if (auto m = engine_->GetObjModelManager()->Resolve(modelHandle_)) {
+    if (auto* engine = GetEngineInstance(); engine && engine->GetObjModelManager()) {
+        if (auto m = engine->GetObjModelManager()->Resolve(modelHandle_)) {
             if (m->cpuModel && meshIndex < m->cpuModel->meshes.size()) {
                 return &m->cpuModel->meshes[meshIndex].material;
             }
@@ -70,10 +71,11 @@ ObjMaterial* BaseModel::GetMaterial(size_t meshIndex) {
 }
 
 void BaseModel::UpdateMaterials() {
-    if (!engine_ || !engine_->GetObjModelManager()) {
+    auto* engine = GetEngineInstance();
+    if (!engine || !engine->GetObjModelManager()) {
         return;
     }
-    auto m = engine_->GetObjModelManager()->Resolve(modelHandle_);
+    auto m = engine->GetObjModelManager()->Resolve(modelHandle_);
     if (!m || !m->cpuModel || meshResources_.empty()) {
         return;
     }

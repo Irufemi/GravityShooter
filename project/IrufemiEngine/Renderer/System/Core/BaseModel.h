@@ -34,6 +34,22 @@ class BaseModel : public IRenderable, public MultiBufferSyncState {
 public: // メンバ関数
     virtual ~BaseModel();
 
+    /**
+     * @brief インスタンス固有の IrufemiEngine を設定する（依存性注入用）
+     * @param[in] engine 設定する IrufemiEngine のポインタ
+     */
+    void SetEngineInstance(IrufemiEngine* engine) {
+        instEngine_ = engine;
+    }
+
+    /**
+     * @brief 使用する IrufemiEngine を取得する（インスタンスメンバ優先、未設定時は静的フォールバック）
+     * @return IrufemiEngine のポインタ
+     */
+    IrufemiEngine* GetEngineInstance() const {
+        return instEngine_ ? instEngine_ : engine_;
+    }
+
     // 描画用の変換行列リソースのGPUアドレスを取得
     /**
      * @brief TransformationGpuAddress を取得する。
@@ -482,6 +498,7 @@ protected: // メンバ変数
     // 変換行列用リソース (全メッシュ共有)
     uint32_t transformCbIndex_ = static_cast<uint32_t>(-1);
 
+    IrufemiEngine* instEngine_ = nullptr;
     static IrufemiEngine* engine_;
 
     // 行列更新の最適化用

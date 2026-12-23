@@ -26,6 +26,9 @@ void SkinnedMeshRendererComponent::OnAwake() {
     if (!animatedMesh_) {
         animatedMesh_ = std::make_unique<AnimatedMeshObject>();
     }
+    if (auto* engine = GetEngine()) {
+        animatedMesh_->SetEngineInstance(engine);
+    }
     animatedMesh_->SetCullingEnabled(isCullingEnabled_);
     if (!modelFilename_.empty()) {
         LoadModel(modelFilename_);
@@ -39,6 +42,9 @@ void SkinnedMeshRendererComponent::OnSpawned() {
 void SkinnedMeshRendererComponent::LoadModel(const std::string& filename) {
     modelFilename_ = filename;
     currentLoadedFilename_ = filename;
+    if (auto* engine = GetEngine()) {
+        animatedMesh_->SetEngineInstance(engine);
+    }
     animatedMesh_->Initialize(modelFilename_);
     materialOverridesDirty_ = true;
 }

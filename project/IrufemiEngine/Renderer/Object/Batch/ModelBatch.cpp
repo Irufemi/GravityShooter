@@ -15,11 +15,12 @@ ModelManager* ModelBatch::modelManager_ = nullptr;
 void ModelBatch::Initialize(const std::string& objFilename) {
     // モデルの非同期ロードを依頼し、既にキャッシュ読み込み済みであれば即時リソース初期化する。
     // 未完了の場合は Draw() 側でロード完了を検知したタイミングで遅延初期化する。
-    IRUFEMI_ASSERT(modelManager_ && "ModelBatch::Initialize: ModelManager is not set.");
-    modelHandle_ = modelManager_->LoadModel(objFilename);
+    auto* mm = GetModelManagerInstance();
+    IRUFEMI_ASSERT(mm && "ModelBatch::Initialize: ModelManager is not set.");
+    modelHandle_ = mm->LoadModel(objFilename);
     isResourcesInitialized_ = false;
 
-    if (auto m = modelManager_->Resolve(modelHandle_)) {
+    if (auto m = mm->Resolve(modelHandle_)) {
         if (m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
             InitializeResources();
         }
@@ -28,7 +29,8 @@ void ModelBatch::Initialize(const std::string& objFilename) {
 
 void ModelBatch::InitializeResources() {
     // ModelBatch は GPU 駆動インスタンシングの簡潔さと高速性を優先し、先頭1メッシュ限定でバッチ描画を行う。
-    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    auto* mm = GetModelManagerInstance();
+    auto m = mm ? mm->Resolve(modelHandle_) : nullptr;
     if (!m || !m->cpuModel || m->cpuModel->meshes.empty()) {
         return;
     }
@@ -47,7 +49,8 @@ void ModelBatch::InitializeResources() {
 }
 
 const Irufemi::GpuMesh* ModelBatch::GetGpuMesh() const {
-    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    auto* mm = GetModelManagerInstance();
+    auto m = mm ? mm->Resolve(modelHandle_) : nullptr;
     if (m && !m->gpuMeshes.empty()) {
         return m->gpuMeshes.front().get();
     }
@@ -55,9 +58,12 @@ const Irufemi::GpuMesh* ModelBatch::GetGpuMesh() const {
 }
 
 void ModelBatch::CreateMaterialResources(const ObjMesh& mesh) {
-    if (auto engine = dx_->GetEngine()) {
-        if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
-            materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+    auto* dx = GetDirectXCommonInstance();
+    if (dx) {
+        if (auto engine = dx->GetEngine()) {
+            if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
+                materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+            }
         }
     }
     if (!hasCustomColor_) {
@@ -74,26 +80,33 @@ void ModelBatch::CreateMaterialResources(const ObjMesh& mesh) {
         cpuMaterialData_.color.w = 1.0f;
     }
 
-    if (auto engine = dx_->GetEngine()) {
-        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-            engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+    if (dx) {
+        if (auto engine = dx->GetEngine()) {
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            }
         }
     }
 }
 
 void ModelBatch::EnsureSharedTexture(const ObjMesh& mesh) {
+    auto* textureManager = GetTextureManagerInstance();
+    if (!textureManager) {
+        return;
+    }
     if (textureHandle_.IsValid()) {
-        textureManager_->ReleaseTexture(textureHandle_);
+        textureManager->ReleaseTexture(textureHandle_);
     }
     if (!mesh.material.textureFilePath.empty()) {
-        textureHandle_ = textureManager_->LoadTexture(mesh.material.textureFilePath);
+        textureHandle_ = textureManager->LoadTexture(mesh.material.textureFilePath);
     } else {
         textureHandle_ = ResourceHandle();
     }
 }
 
 float ModelBatch::GetBoundingSphereRadius() const {
-    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    auto* mm = GetModelManagerInstance();
+    auto m = mm ? mm->Resolve(modelHandle_) : nullptr;
     return m && m->cpuModel ? m->cpuModel->boundingSphere.radius : 0.0f;
 }
 
@@ -101,7 +114,8 @@ bool ModelBatch::SyncResources() {
     if (isResourcesInitialized_) {
         return true;
     }
-    auto m = modelManager_ ? modelManager_->Resolve(modelHandle_) : nullptr;
+    auto* mm = GetModelManagerInstance();
+    auto m = mm ? mm->Resolve(modelHandle_) : nullptr;
     if (m && m->status.load() == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
         InitializeResources();
         return isResourcesInitialized_;
@@ -171,7 +185,9 @@ void ModelBatch::Draw() {
     p.customPSO = GetCustomPSO();
     p.customCBVAddress = GetCustomCBVAddress();
 
-    drawManager_->SubmitModelBatch(p);
+    if (auto* drawManager = GetDrawManagerInstance()) {
+        drawManager->SubmitModelBatch(p);
+    }
 }
 
 void ModelBatch::Draw(bool /*isUI*/) {

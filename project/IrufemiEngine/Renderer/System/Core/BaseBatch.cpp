@@ -27,10 +27,14 @@ BaseBatch::BaseBatch() {
 }
 
 BaseBatch::~BaseBatch() {
-    if (srvPool_ && dx_) {
+    auto* dx = GetDirectXCommonInstance();
+    auto* srvPool = GetSrvAllocatorInstance();
+    auto* textureManager = GetTextureManagerInstance();
+
+    if (srvPool && dx) {
         auto freeIndex = [&](uint32_t& idx) {
             if (idx != UINT32_MAX) {
-                srvPool_->FreeAfterFence(idx, dx_->GetCurrentFrameFenceValue());
+                srvPool->FreeAfterFence(idx, dx->GetCurrentFrameFenceValue());
                 idx = UINT32_MAX;
             }
         };
@@ -47,13 +51,15 @@ BaseBatch::~BaseBatch() {
             freeIndex(idx);
         }
     }
-    if (auto engine = dx_->GetEngine()) {
-        if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
-            engine->GetMaterialBufferManager()->Free(materialCbIndex_);
+    if (dx) {
+        if (auto engine = dx->GetEngine()) {
+            if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
+                engine->GetMaterialBufferManager()->Free(materialCbIndex_);
+            }
         }
     }
-    if (textureManager_ && textureHandle_.IsValid()) {
-        textureManager_->ReleaseTexture(textureHandle_);
+    if (textureManager && textureHandle_.IsValid()) {
+        textureManager->ReleaseTexture(textureHandle_);
     }
 }
 
@@ -188,9 +194,11 @@ void BaseBatch::MarkInstanceDirty() {
 }
 
 void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
+    auto* dx = GetDirectXCommonInstance();
+    auto* srvPool = GetSrvAllocatorInstance();
     // ゼロ・ランタイム・アロケーション: 512件下限 + 2倍幾何学的成長
     const UINT stride = useGPUCulling_ ? sizeof(TransformData) : sizeof(InstanceData);
-    uint32_t frameIndex = dx_->GetFrameIndex();
+    uint32_t frameIndex = dx->GetFrameIndex();
     UINT requiredCount = (std::max)(512u, instanceCount);
     if (instanceBuffer_[frameIndex]) {
         UINT currentCapacity = static_cast<UINT>(instanceBuffer_[frameIndex]->GetDesc().Width / stride);
@@ -202,11 +210,11 @@ void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
     }
     const UINT sizeInBytes = stride * requiredCount;
 
-    instanceBuffer_[frameIndex] = dx_->CreateBufferResource(sizeInBytes);
+    instanceBuffer_[frameIndex] = dx->CreateBufferResource(sizeInBytes);
 
     if (instancingSrvIndex_[frameIndex] == UINT32_MAX) {
-        IRUFEMI_ASSERT(srvPool_);
-        uint32_t idx = srvPool_->Allocate();
+        IRUFEMI_ASSERT(srvPool);
+        uint32_t idx = srvPool->Allocate();
         if (idx == DescriptorPool::kInvalid) {
             /**
              * @brief エディタのコンソールパネルにも出力するため、Log::OutPutLog を使用
@@ -215,8 +223,8 @@ void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
             return;
         }
         instancingSrvIndex_[frameIndex] = idx;
-        instancingSrvCPU_[frameIndex] = srvPool_->GetCPUHandle(idx);
-        instancingSrvGPU_[frameIndex] = srvPool_->GetGPUHandle(idx);
+        instancingSrvCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
+        instancingSrvGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
     }
 
     D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
@@ -228,12 +236,14 @@ void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
     srv.Buffer.StructureByteStride = stride;
     srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
 
-    dx_->GetDevice()->CreateShaderResourceView(instanceBuffer_[frameIndex].Get(), &srv, instancingSrvCPU_[frameIndex]);
+    dx->GetDevice()->CreateShaderResourceView(instanceBuffer_[frameIndex].Get(), &srv, instancingSrvCPU_[frameIndex]);
 }
 
 void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
+    auto* dx = GetDirectXCommonInstance();
+    auto* srvPool = GetSrvAllocatorInstance();
     const UINT stride = sizeof(InstanceData);
-    uint32_t frameIndex = dx_->GetFrameIndex();
+    uint32_t frameIndex = dx->GetFrameIndex();
 
     UINT requiredCount = (std::max)(512u, instanceCount);
     if (outputInstanceBuffer_[frameIndex]) {
@@ -248,20 +258,20 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
 
     // 1. Output Buffer (SRV + UAV)
     if (!outputInstanceBuffer_[frameIndex] || outputInstanceBuffer_[frameIndex]->GetDesc().Width < sizeInBytes) {
-        outputInstanceBuffer_[frameIndex] = dx_->CreateUAVBufferResource(sizeInBytes);
+        outputInstanceBuffer_[frameIndex] = dx->CreateUAVBufferResource(sizeInBytes);
 
-        IRUFEMI_ASSERT(srvPool_);
+        IRUFEMI_ASSERT(srvPool);
         if (outputInstanceSrvIndex_[frameIndex] == UINT32_MAX) {
-            uint32_t idx = srvPool_->Allocate();
+            uint32_t idx = srvPool->Allocate();
             outputInstanceSrvIndex_[frameIndex] = idx;
-            outputInstanceSrvCPU_[frameIndex] = srvPool_->GetCPUHandle(idx);
-            outputInstanceSrvGPU_[frameIndex] = srvPool_->GetGPUHandle(idx);
+            outputInstanceSrvCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
+            outputInstanceSrvGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
         }
         if (outputInstanceUavIndex_[frameIndex] == UINT32_MAX) {
-            uint32_t idx = srvPool_->Allocate();
+            uint32_t idx = srvPool->Allocate();
             outputInstanceUavIndex_[frameIndex] = idx;
-            outputInstanceUavCPU_[frameIndex] = srvPool_->GetCPUHandle(idx);
-            outputInstanceUavGPU_[frameIndex] = srvPool_->GetGPUHandle(idx);
+            outputInstanceUavCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
+            outputInstanceUavGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
         }
 
         // SRV
@@ -273,8 +283,8 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
         srv.Buffer.NumElements = requiredCount;
         srv.Buffer.StructureByteStride = stride;
         srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-        dx_->GetDevice()->CreateShaderResourceView(outputInstanceBuffer_[frameIndex].Get(), &srv,
-                                                   outputInstanceSrvCPU_[frameIndex]);
+        dx->GetDevice()->CreateShaderResourceView(outputInstanceBuffer_[frameIndex].Get(), &srv,
+                                                  outputInstanceSrvCPU_[frameIndex]);
 
         // UAV
         D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};
@@ -285,8 +295,8 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
         uav.Buffer.StructureByteStride = stride;
         uav.Buffer.CounterOffsetInBytes = 0;
         uav.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
-        dx_->GetDevice()->CreateUnorderedAccessView(outputInstanceBuffer_[frameIndex].Get(), nullptr, &uav,
-                                                    outputInstanceUavCPU_[frameIndex]);
+        dx->GetDevice()->CreateUnorderedAccessView(outputInstanceBuffer_[frameIndex].Get(), nullptr, &uav,
+                                                   outputInstanceUavCPU_[frameIndex]);
     }
 
     // 2. Command Buffer (RWStructuredBuffer<uint> 5要素)
@@ -296,13 +306,13 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
     const UINT commandBufferSize = sizeof(D3D12_DRAW_INDEXED_ARGUMENTS);
     if (!indirectCommandBuffer_[frameIndex]) {
         // ComputeShaderでInterlockedAddや書き込みを行うためUAVバッファとして作成
-        indirectCommandBuffer_[frameIndex] = dx_->CreateUAVBufferResource(commandBufferSize);
+        indirectCommandBuffer_[frameIndex] = dx->CreateUAVBufferResource(commandBufferSize);
 
         if (indirectCommandUavIndex_[frameIndex] == UINT32_MAX) {
-            uint32_t idx = srvPool_->Allocate();
+            uint32_t idx = srvPool->Allocate();
             indirectCommandUavIndex_[frameIndex] = idx;
-            indirectCommandUavCPU_[frameIndex] = srvPool_->GetCPUHandle(idx);
-            indirectCommandUavGPU_[frameIndex] = srvPool_->GetGPUHandle(idx);
+            indirectCommandUavCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
+            indirectCommandUavGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
         }
 
         D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};
@@ -313,18 +323,18 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
         uav.Buffer.StructureByteStride = 4;
         uav.Buffer.CounterOffsetInBytes = 0;
         uav.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_NONE;
-        dx_->GetDevice()->CreateUnorderedAccessView(indirectCommandBuffer_[frameIndex].Get(), nullptr, &uav,
-                                                    indirectCommandUavCPU_[frameIndex]);
+        dx->GetDevice()->CreateUnorderedAccessView(indirectCommandBuffer_[frameIndex].Get(), nullptr, &uav,
+                                                   indirectCommandUavCPU_[frameIndex]);
     }
 
     if (!indirectCommandUploadBuffer_[frameIndex]) {
-        indirectCommandUploadBuffer_[frameIndex] = dx_->CreateBufferResource(commandBufferSize);
+        indirectCommandUploadBuffer_[frameIndex] = dx->CreateBufferResource(commandBufferSize);
     }
 
     // 3. Culling Data (Constant Buffer)
     const UINT cullingDataSize = (sizeof(CullingData) + 255) & ~255;
     if (!cullingDataBuffer_[frameIndex]) {
-        cullingDataBuffer_[frameIndex] = dx_->CreateBufferResource(cullingDataSize);
+        cullingDataBuffer_[frameIndex] = dx->CreateBufferResource(cullingDataSize);
     }
 }
 
@@ -337,13 +347,14 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
         return;
     }
 
+    auto* dx = GetDirectXCommonInstance();
     const UINT totalCount = static_cast<UINT>(instances_.size() + instanceWorlds_.size());
 
     const Irufemi::Frustum* frustum = nullptr;
 
     Camera* activeCamera = nullptr;
-    if (dx_ && dx_->GetEngine() && dx_->GetEngine()->GetCameraManager()) {
-        activeCamera = dx_->GetEngine()->GetCameraManager()->GetActiveCamera();
+    if (dx && dx->GetEngine() && dx->GetEngine()->GetCameraManager()) {
+        activeCamera = dx->GetEngine()->GetCameraManager()->GetActiveCamera();
     }
 
     if (activeCamera) {
@@ -353,7 +364,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
     float modelRadius = GetBoundingSphereRadius();
 
     CreateOrResizeInstanceBuffer(totalCount);
-    uint32_t frameIndex = dx_->GetFrameIndex();
+    uint32_t frameIndex = dx->GetFrameIndex();
     lastUpdateFrameIndex_ = frameIndex;
 
     if (useGPUCulling_) {
@@ -409,7 +420,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
                 CullingData cullData{};
                 cullData.maxInstanceCount = totalCount;
                 cullData.localRadius = modelRadius;
-                cullData.time = dx_->GetEngine() ? dx_->GetEngine()->GetGameTime() : 0.0f;
+                cullData.time = dx->GetEngine() ? dx->GetEngine()->GetGameTime() : 0.0f;
 
                 if (frustum) {
                     for (int32_t i = 0; i < 6; ++i) {
@@ -519,19 +530,24 @@ void BaseBatch::SyncBeforeDraw() {
         BuildInstanceBuffer(false);
     }
 
+    auto* textureManager = GetTextureManagerInstance();
+    auto* dx = GetDirectXCommonInstance();
+
     // [Bindless] テクスチャのインデックスを解決して反映
-    if (textureManager_) {
-        cpuMaterialData_.textureIndex = textureManager_->GetSrvIndex(textureHandle_);
-        cpuMaterialData_.envMapIndex = textureManager_->GetWhiteCubeMapSrvIndex();
+    if (textureManager) {
+        cpuMaterialData_.textureIndex = textureManager->GetSrvIndex(textureHandle_);
+        cpuMaterialData_.envMapIndex = textureManager->GetWhiteCubeMapSrvIndex();
     } else {
         cpuMaterialData_.textureIndex = 0;
         cpuMaterialData_.envMapIndex = 0;
     }
 
-    if (auto engine = dx_->GetEngine()) {
-        uint32_t frameIndex = dx_->GetFrameIndex();
-        if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
-            engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, frameIndex);
+    if (dx) {
+        if (auto engine = dx->GetEngine()) {
+            uint32_t frameIndex = dx->GetFrameIndex();
+            if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
+                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, frameIndex);
+            }
         }
     }
 }
@@ -540,7 +556,11 @@ D3D12_GPU_VIRTUAL_ADDRESS BaseBatch::GetMaterialVAddress() const {
     if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
         return 0;
     }
-    return dx_->GetEngine()->GetMaterialBufferManager()->GetGPUVirtualAddress(materialCbIndex_, dx_->GetFrameIndex());
+    auto* dx = GetDirectXCommonInstance();
+    if (!dx || !dx->GetEngine()) {
+        return 0;
+    }
+    return dx->GetEngine()->GetMaterialBufferManager()->GetGPUVirtualAddress(materialCbIndex_, dx->GetFrameIndex());
 }
 
 } // namespace Irufemi

@@ -19,6 +19,9 @@ void MeshRendererComponent::LoadModel(const std::string& filename) {
     if (!obj_) {
         obj_ = std::make_unique<StaticModelObject>();
     }
+    if (auto* engine = GetEngine()) {
+        obj_->SetEngineInstance(engine);
+    }
     obj_->Initialize(modelName_);
     obj_->SetEnableLightingToAllMeshes(enableLighting_);
     if (isSkydome_) {
@@ -52,6 +55,9 @@ void MeshRendererComponent::Initialize() {
 void MeshRendererComponent::OnAwake() {
     if (!obj_) {
         obj_ = std::make_unique<StaticModelObject>();
+    }
+    if (auto* engine = GetEngine()) {
+        obj_->SetEngineInstance(engine);
     }
     if (!modelName_.empty()) {
         LoadModel(modelName_);

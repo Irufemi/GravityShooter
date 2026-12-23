@@ -61,6 +61,66 @@ public:
     }
 
     /**
+     * @brief インスタンス固有の DirectXCommon を設定する（依存性注入用）
+     * @param[in] dx 設定する DirectXCommon のポインタ
+     */
+    void SetDirectXCommonInstance(Irufemi::DirectXCommon* dx) {
+        instDx_ = dx;
+    }
+
+    /**
+     * @brief インスタンス固有の TextureManager を設定する（依存性注入用）
+     * @param[in] tm 設定する TextureManager のポインタ
+     */
+    void SetTextureManagerInstance(Irufemi::TextureManager* tm) {
+        instTextureManager_ = tm;
+    }
+
+    /**
+     * @brief インスタンス固有の DrawManager を設定する（依存性注入用）
+     * @param[in] dm 設定する DrawManager のポインタ
+     */
+    void SetDrawManagerInstance(Irufemi::DrawManager* dm) {
+        instDrawManager_ = dm;
+    }
+
+    /**
+     * @brief インスタンス固有の SRV ディスクリプタプールを設定する（依存性注入用）
+     * @param[in] alloc 設定する DescriptorPool のポインタ
+     */
+    void SetSrvAllocatorInstance(Irufemi::DescriptorPool* alloc) {
+        instSrvPool_ = alloc;
+    }
+
+    /**
+     * @brief 使用する DirectXCommon を取得する（インスタンス優先、未設定時は静的フォールバック）
+     */
+    Irufemi::DirectXCommon* GetDirectXCommonInstance() const {
+        return instDx_ ? instDx_ : dx_;
+    }
+
+    /**
+     * @brief 使用する TextureManager を取得する（インスタンス優先、未設定時は静的フォールバック）
+     */
+    Irufemi::TextureManager* GetTextureManagerInstance() const {
+        return instTextureManager_ ? instTextureManager_ : textureManager_;
+    }
+
+    /**
+     * @brief 使用する DrawManager を取得する（インスタンス優先、未設定時は静的フォールバック）
+     */
+    Irufemi::DrawManager* GetDrawManagerInstance() const {
+        return instDrawManager_ ? instDrawManager_ : drawManager_;
+    }
+
+    /**
+     * @brief 使用する SRV ディスクリプタプールを取得する（インスタンス優先、未設定時は静的フォールバック）
+     */
+    Irufemi::DescriptorPool* GetSrvAllocatorInstance() const {
+        return instSrvPool_ ? instSrvPool_ : srvPool_;
+    }
+
+    /**
      * @brief オブジェクトカリングの有効/無効を設定する
      * @param[in] enabled カリングを有効にする場合は true
      */
@@ -423,6 +483,11 @@ protected:
     virtual float GetBoundingSphereRadius() const = 0; // for culling
 
 protected:
+    Irufemi::DirectXCommon* instDx_ = nullptr;
+    Irufemi::TextureManager* instTextureManager_ = nullptr;
+    Irufemi::DrawManager* instDrawManager_ = nullptr;
+    Irufemi::DescriptorPool* instSrvPool_ = nullptr;
+
     static Irufemi::DirectXCommon* dx_;
     static Irufemi::TextureManager* textureManager_;
     static Irufemi::DrawManager* drawManager_;

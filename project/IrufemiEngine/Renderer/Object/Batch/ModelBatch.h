@@ -29,6 +29,21 @@ public:
     }
 
     /**
+     * @brief インスタンス固有の ModelManager を設定する（依存性注入用）
+     * @param[in] mm 設定する ModelManager のポインタ
+     */
+    void SetModelManagerInstance(ModelManager* mm) {
+        instModelManager_ = mm;
+    }
+
+    /**
+     * @brief 使用する ModelManager を取得する（インスタンス優先、未設定時は静的フォールバック）
+     */
+    ModelManager* GetModelManagerInstance() const {
+        return instModelManager_ ? instModelManager_ : modelManager_;
+    }
+
+    /**
      * @brief 指定したモデルファイル名からバッチ描画領域を初期化する
      * @param[in] objFilename モデルファイル名（例: "cube.obj"）
      */
@@ -81,6 +96,7 @@ private:
     void EnsureSharedTexture(const ObjMesh& mesh);
 
 private:
+    ModelManager* instModelManager_ = nullptr;
     static ModelManager* modelManager_;
 
     // 共有モデルデータ(CPU/GPU)
