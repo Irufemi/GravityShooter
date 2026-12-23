@@ -5,16 +5,10 @@
 #include "Renderer/Camera/Camera.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Core/Math/Math.h"
-#include "Framework/UI/DebugUI.h"
 #include "Core/Utility/StringUtility.h"
 #include <algorithm>
 
 namespace Irufemi {
-
-FontManager* Text::fontManager_ = nullptr;
-DrawManager* Text::drawManager_ = nullptr;
-CameraManager* Text::cameraManager_ = nullptr;
-DebugUI* Text::ui_ = nullptr;
 
 Text::Text() {}
 

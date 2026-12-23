@@ -340,6 +340,12 @@ void WaveManagerComponent::Update() {
     }
 }
 
+void WaveManagerComponent::OnDestroy() {
+    spawnPointsMap_.clear();
+    hasCachedSpawnPoints_ = false;
+    cachedPlayerCart_.reset();
+}
+
 void WaveManagerComponent::CacheSpawnPoints() {
     auto scene = gameObject_->GetScene();
     if (!scene) {
@@ -347,39 +353,32 @@ void WaveManagerComponent::CacheSpawnPoints() {
     }
 
     spawnPointsMap_.clear();
-    const auto& objs = scene->GetGameObjects();
+    const auto objs = scene->GetGameObjectsSnapshot();
     for (const auto& obj : objs) {
-        if (!obj) {
+        if (!obj || obj->IsDestroyed() || !obj->GetIsActive()) {
             continue;
         }
-
-        // 最初のバグ (this == 0xF) 対策: 生ポインタが異常に小さい値かどうかをチェック
-        auto* rawPtr = obj.get();
-        if (reinterpret_cast<uintptr_t>(rawPtr) < 0x1000) {
-            Irufemi::Log::OutPutLog(std::cerr, "[WaveManager] CRITICAL ERROR: Caught invalid GameObject pointer (0x" +
-                                                   std::format("{:X}", reinterpret_cast<uintptr_t>(rawPtr)) +
-                                                   ") in CacheSpawnPoints!\n");
-            continue;
-        }
-
-        if (!obj->GetIsActive()) {
-            continue;
-        }
-        auto sp = obj->GetComponent<Irufemi::SpawnPointComponent>();
-        if (sp) {
-            spawnPointsMap_[sp->GetWaveId()].push_back(sp);
+        if (auto* sp = obj->GetComponent<Irufemi::SpawnPointComponent>()) {
+            spawnPointsMap_[sp->GetWaveId()].push_back(obj);
         }
     }
 }
 
-const std::vector<Irufemi::SpawnPointComponent*>&
-WaveManagerComponent::GetSpawnPoints(const std::string& waveId) const {
-    static const std::vector<Irufemi::SpawnPointComponent*> emptyList;
+std::vector<Irufemi::SpawnPointComponent*> WaveManagerComponent::GetSpawnPoints(const std::string& waveId) const {
+    std::vector<Irufemi::SpawnPointComponent*> result;
     auto it = spawnPointsMap_.find(waveId);
-    if (it != spawnPointsMap_.end()) {
-        return it->second;
+    if (it == spawnPointsMap_.end()) {
+        return result;
     }
-    return emptyList;
+    result.reserve(it->second.size());
+    for (const auto& weakObj : it->second) {
+        if (auto obj = weakObj.lock(); obj && !obj->IsDestroyed() && obj->GetIsActive()) {
+            if (auto* sp = obj->GetComponent<Irufemi::SpawnPointComponent>()) {
+                result.push_back(sp);
+            }
+        }
+    }
+    return result;
 }
 
 EnemySpawnerComponent* WaveManagerComponent::GetEnemySpawner() const {

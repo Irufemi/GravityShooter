@@ -267,59 +267,27 @@ public:
     }
 
     /**
-     * @brief 使用する FontManager を取得する（インスタンスメンバ優先）。
+     * @brief 使用する FontManager を取得する。
      * @return FontManager のポインタ
      */
     FontManager* GetFontManagerInstance() const {
-        return instFontManager_ ? instFontManager_ : fontManager_;
+        return instFontManager_;
     }
 
     /**
-     * @brief 使用する DrawManager を取得する（インスタンスメンバ優先）。
+     * @brief 使用する DrawManager を取得する。
      * @return DrawManager のポインタ
      */
     Irufemi::DrawManager* GetDrawManagerInstance() const {
-        return instDrawManager_ ? instDrawManager_ : drawManager_;
+        return instDrawManager_;
     }
 
     /**
-     * @brief 使用する CameraManager を取得する（インスタンスメンバ優先）。
+     * @brief 使用する CameraManager を取得する。
      * @return CameraManager のポインタ
      */
     CameraManager* GetCameraManagerInstance() const {
-        return instCameraManager_ ? instCameraManager_ : cameraManager_;
-    }
-
-    static void SetFontManager(FontManager* fm) {
-        fontManager_ = fm;
-    }
-    /**
-     * @brief FontManager を取得する。
-     * @return 取得された FontManager
-     */
-    static FontManager* GetFontManager() {
-        return fontManager_;
-    }
-    /**
-     * @brief DrawManager を設定する。
-     * @param[in] dm 設定する DrawManager の値
-     */
-    static void SetDrawManager(Irufemi::DrawManager* dm) {
-        drawManager_ = dm;
-    }
-    /**
-     * @brief CameraManager を設定する。
-     * @param[in] cm 設定する CameraManager の値
-     */
-    static void SetCameraManager(CameraManager* cm) {
-        cameraManager_ = cm;
-    }
-    /**
-     * @brief DebugUI を設定する。
-     * @param[in] ui 設定する DebugUI の値
-     */
-    static void SetDebugUI(DebugUI* ui) {
-        ui_ = ui;
+        return instCameraManager_;
     }
 
 private:
@@ -349,11 +317,6 @@ private:
     int32_t sortingOrder_ = 0;
     bool hasPendingGlyphs_ = false;
     uint64_t lastAtlasVersion_ = 0;
-
-    static FontManager* fontManager_;
-    static DrawManager* drawManager_;
-    static CameraManager* cameraManager_;
-    static DebugUI* ui_;
 
     Matrix4x4 lastViewMatrix_ = {};
     Matrix4x4 lastProjectionMatrix_ = {};

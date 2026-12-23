@@ -246,7 +246,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         IRUFEMI_PROFILE_CATEGORY("Load", "Boot::FontManager::InitAndBulkLoad");
         fontManager_ = std::make_unique<FontManager>();
         fontManager_->Initialize(this);
-        Text::SetFontManager(fontManager_.get());
 
         // resources/fonts/ 以下のフォントをすべて自動ロード
         fontManager_->LoadAllFromFolder("resources/fonts/");
@@ -327,7 +326,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         ext->OnInitialize(this);
     }
     Sprite::SetDebugUI(ui_.get());
-    Text::SetDebugUI(ui_.get());
     Primitive2DObject::SetDebugUI(ui_.get());
 
     Primitive3DObject::SetDebugUI(ui_.get());
@@ -354,7 +352,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Irufemi::ColliderComponent::SetCollisionManager(collisionManager_.get());
 
     Sprite::SetDrawManager(drawManager_.get());
-    Text::SetDrawManager(drawManager_.get());
     Primitive2DObject::SetDrawManager(drawManager_.get());
 
     BaseBatch::SetDrawManager(drawManager_.get());
@@ -495,7 +492,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     cameraManager_ = std::make_unique<CameraManager>();
     Sprite::SetCameraManager(cameraManager_.get());
     SpriteBatch::SetCameraManager(cameraManager_.get());
-    Text::SetCameraManager(cameraManager_.get());
 
     // SceneManager 構築(エンジンは所有のみ)
     sceneManager_ = std::make_unique<SceneManager>(this);
@@ -859,10 +855,6 @@ void IrufemiEngine::Finalize() {
     }
 
     Irufemi::CVarSystem::Save("resources/settings_local.json");
-
-    Text::SetFontManager(nullptr);
-    Text::SetDrawManager(nullptr);
-    Text::SetCameraManager(nullptr);
 
     Sprite::SetTextureManager(nullptr);
     Sprite::SetDrawManager(nullptr);

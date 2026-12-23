@@ -9,6 +9,7 @@
 #include "Commands/EditorActionManager.h"
 #include "Commands/EditorCommands.h"
 #include "Renderer/Font/FontManager.h"
+#include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/StringUtility.h"
 
 using namespace Irufemi;
@@ -52,7 +53,15 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
 
             // Font ID
             std::string fontId = comp->GetFontId();
-            FontManager* fm = Text::GetFontManager();
+            FontManager* fm = nullptr;
+            if (auto* textObj = comp->GetTextObject()) {
+                fm = textObj->GetFontManagerInstance();
+            }
+            if (!fm) {
+                if (auto* engine = comp->GetEngine()) {
+                    fm = engine->GetFontManager();
+                }
+            }
             if (fm) {
                 ImGui::TableNextRow();
                 ComponentUIHelpers::DrawPropertyLabel("Font ID");

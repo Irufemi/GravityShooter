@@ -28,6 +28,7 @@ public:
     void Start() override;
     void Update() override;
     void Draw() override;
+    void OnDestroy() override;
     bool CanUpdateInEditMode() const override {
         return true;
     }
@@ -54,10 +55,16 @@ public:
     void RegisterHandler(const std::string& eventType, std::shared_ptr<IWaveEventHandler> handler);
 
     /**
-     * @brief シーン内の Irufemi::SpawnPointComponent を取得してキャッシュする
+     * @brief シーン内の Irufemi::SpawnPointComponent を取得して弱参照キャッシュする
      */
     void CacheSpawnPoints();
-    const std::vector<Irufemi::SpawnPointComponent*>& GetSpawnPoints(const std::string& waveId) const;
+
+    /**
+     * @brief 指定した WaveId に対応する有効な SpawnPointComponent 一覧を取得する
+     * @param[in] waveId 検索する WaveId
+     * @return 生存確認済みの SpawnPointComponent ポインタ配列
+     */
+    std::vector<Irufemi::SpawnPointComponent*> GetSpawnPoints(const std::string& waveId) const;
 
     /**
      * @brief 登録済みまたはシーン内の EnemySpawnerComponent を取得する
@@ -102,8 +109,8 @@ private:
     std::vector<WaveEventData> allEvents_; // パース済みの全イベントリスト（エディタのプレビューおよびUI用）
     std::unordered_map<std::string, std::shared_ptr<IWaveEventHandler>> handlers_;
 
-    // キャッシュ
-    std::unordered_map<std::string, std::vector<Irufemi::SpawnPointComponent*>> spawnPointsMap_;
+    // キャッシュ（エディタ編集中やオブジェクト破棄時のダングリング防止のため weak_ptr で保持）
+    std::unordered_map<std::string, std::vector<std::weak_ptr<Irufemi::GameObject>>> spawnPointsMap_;
     bool hasCachedSpawnPoints_ = false;
 
     std::weak_ptr<Irufemi::GameObject> cachedPlayerCart_;
