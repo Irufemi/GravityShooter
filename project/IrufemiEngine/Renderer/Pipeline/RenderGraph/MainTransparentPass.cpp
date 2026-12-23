@@ -8,7 +8,6 @@
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/Pipeline/RenderGraph/RenderPassUtils.h"
 #include "RHI/DirectX12/RootSignatureConfig.h"
-#include "RHI/DirectX12/DirectXUtils.h"
 #include "Renderer/Data/RenderContext.h"
 #include <algorithm>
 
@@ -23,7 +22,8 @@ void MainTransparentPass::Setup(RenderGraphBuilder& builder, const Irufemi::Rend
             builder.RequireState(shadowMap->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         }
         if (auto dx = drawManager->GetDxCommon()) {
-            builder.RequireState(dx->GetDepthStencilResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
+            builder.RequireState(dx->GetDepthStencilResource(),
+                                 D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         }
         // GPUParticleのリソースを読み取り専用として要求
         for (const auto& p : drawManager->GetGPUParticleQueue()) {
@@ -75,18 +75,10 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
     }
     auto cmdList = engine->GetCommandList();
     auto dxCommon = engine->GetDirectXCommon();
-    auto depthResource = dxCommon->GetDepthStencilResource();
 
-    // 1. バリア: DEPTH_WRITE -> DEPTH_READ | PIXEL_SHADER_RESOURCE
-    if (depthResource) {
-        DirectXUtils::TransitionBarrier(cmdList, depthResource, D3D12_RESOURCE_STATE_DEPTH_WRITE,
-                                        D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    }
-
-    // 2. ReadOnly DSV をセット (初期状態は2つのRTV)
+    // 1. ReadOnly DSV をセット (深度リソースの状態遷移は RenderGraph が自動管理)
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[2] = {engine->GetMainRenderTexture()->GetRtvHandle(),
                                                  engine->GetEffectMaskTexture()->GetRtvHandle()};
-    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleSingle = rtvHandles[0];
     D3D12_CPU_DESCRIPTOR_HANDLE readOnlyDsvHandle = dxCommon->GetReadOnlyDSVCPUDescriptorHandle();
 
     // Transparent 3D (Object3D PSO) は MRT (2 RTV) を使用する
@@ -180,18 +172,6 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
             drawManager->DrawVoxelParticle(p);
         }
     }
-
-    // 4. バリアを元に戻す: DEPTH_READ | PIXEL_SHADER_RESOURCE -> DEPTH_WRITE
-    if (depthResource) {
-        DirectXUtils::TransitionBarrier(cmdList, depthResource,
-                                        D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                                        D3D12_RESOURCE_STATE_DEPTH_WRITE);
-    }
-
-    // 5. Writable DSV に戻す (以降のパスで必要になる場合のため)
-    // 次のパスが使うために、ここでは2枚に戻しておく(DrawManager側で必要に応じて上書きされる)
-    D3D12_CPU_DESCRIPTOR_HANDLE writableDsvHandle = dxCommon->GetDSVCPUDescriptorHandle(0);
-    cmdList->OMSetRenderTargets(2, rtvHandles, false, &writableDsvHandle);
 }
 
 } // namespace Irufemi

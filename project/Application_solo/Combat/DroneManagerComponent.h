@@ -26,6 +26,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
 
     std::string GetComponentName() const override {
         return "DroneManagerComponent";
@@ -64,8 +65,8 @@ private:
     std::vector<ActiveDrone> activeDrones_;
     std::vector<DroneAnimData> animDataList_;
 
-    Irufemi::ModelBatchRendererComponent* batchRenderer_ = nullptr;
-    Irufemi::EffectMaskComponent* effectMask_ = nullptr;
+    std::weak_ptr<Irufemi::ModelBatchRendererComponent> batchRenderer_;
+    std::weak_ptr<Irufemi::EffectMaskComponent> effectMask_;
     int32_t activeDroneCount_ = 0;
 
     // 定数パラメーター（インスペクターで調整可能にすることも可）
@@ -77,5 +78,5 @@ private:
 
     std::weak_ptr<Irufemi::GameObject> boss_;
     std::weak_ptr<Irufemi::GameObject> player_;
-    BossBulletManagerComponent* bulletManager_ = nullptr;
+    std::weak_ptr<Irufemi::GameObject> bulletManagerObj_;
 };

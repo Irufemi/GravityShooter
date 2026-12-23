@@ -39,12 +39,23 @@ void SplineFollowerComponent::OnRegisterProperties() {
 }
 
 void SplineFollowerComponent::Initialize() {
-    cachedPath_ = nullptr;
+    cachedPathObj_.reset();
     currentDistance_ = 0.0f;
     speedMultiplier_ = 1.0f;
     currentBankRoll_ = 0.0f;
     currentPitch_ = 0.0f;
     currentYaw_ = 0.0f;
+}
+
+void SplineFollowerComponent::OnDestroy() {
+    cachedPathObj_.reset();
+}
+
+Irufemi::SplineComponent* SplineFollowerComponent::GetCachedPath() const {
+    if (auto obj = cachedPathObj_.lock(); obj && !obj->IsDestroyed()) {
+        return obj->GetComponent<Irufemi::SplineComponent>();
+    }
+    return nullptr;
 }
 
 void SplineFollowerComponent::OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) {
@@ -63,7 +74,7 @@ void SplineFollowerComponent::Start() {
     auto* scene = gameObject_->GetScene();
     if (scene && targetPathID_ != 0) {
         if (auto obj = scene->FindGameObjectByID(targetPathID_)) {
-            cachedPath_ = obj->GetComponent<Irufemi::SplineComponent>();
+            cachedPathObj_ = obj;
         }
     }
 
@@ -72,11 +83,12 @@ void SplineFollowerComponent::Start() {
 }
 
 float SplineFollowerComponent::ComputeTargetBankRoll(float dist) const {
-    if (!enableCurveBanking_ || !cachedPath_ || cachedPath_->GetWaypoints().empty()) {
+    auto* cachedPath = GetCachedPath();
+    if (!enableCurveBanking_ || !cachedPath || cachedPath->GetWaypoints().empty()) {
         return 0.0f;
     }
 
-    const float totalLength = cachedPath_->GetTotalLength();
+    const float totalLength = cachedPath->GetTotalLength();
     if (totalLength <= kMinBankSampleDistance) {
         return 0.0f;
     }
@@ -101,8 +113,8 @@ float SplineFollowerComponent::ComputeTargetBankRoll(float dist) const {
         return 0.0f;
     }
 
-    const Irufemi::Vector3 tangentNow = cachedPath_->GetTangentAtDistance(dist);
-    const Irufemi::Vector3 tangentAhead = cachedPath_->GetTangentAtDistance(nextDist);
+    const Irufemi::Vector3 tangentNow = cachedPath->GetTangentAtDistance(dist);
+    const Irufemi::Vector3 tangentAhead = cachedPath->GetTangentAtDistance(nextDist);
 
     const float yawNow = std::atan2(tangentNow.x, tangentNow.z);
     const float yawAhead = std::atan2(tangentAhead.x, tangentAhead.z);
@@ -116,8 +128,9 @@ float SplineFollowerComponent::ComputeTargetBankRoll(float dist) const {
 
 void SplineFollowerComponent::UpdatePoseAtDistance(float dist, float dt, bool immediate) {
     currentDistance_ = dist;
-    if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
-        float totalLength = cachedPath_->GetTotalLength();
+    auto* cachedPath = GetCachedPath();
+    if (cachedPath && !cachedPath->GetWaypoints().empty()) {
+        float totalLength = cachedPath->GetTotalLength();
         if (isLooping_ && totalLength > 0.0f) {
             // イントロ助走用の負の距離（-55.0m 等）は終端へラップさせず、
             // 終端（totalLength）を超過したときのみ始点（0.0m）へループさせる
@@ -129,8 +142,8 @@ void SplineFollowerComponent::UpdatePoseAtDistance(float dist, float dt, bool im
         }
 
         // レール上の座標と接線（進行方向）を距離ベースで取得
-        Irufemi::Vector3 basePos = cachedPath_->GetPointAtDistance(currentDistance_);
-        Irufemi::Vector3 tangent = cachedPath_->GetTangentAtDistance(currentDistance_);
+        Irufemi::Vector3 basePos = cachedPath->GetPointAtDistance(currentDistance_);
+        Irufemi::Vector3 tangent = cachedPath->GetTangentAtDistance(currentDistance_);
 
         const float targetBankRoll = ComputeTargetBankRoll(currentDistance_);
         if (immediate || dt <= 0.0f || bankingSmoothSpeed_ <= 0.0f) {
@@ -179,7 +192,7 @@ void SplineFollowerComponent::Update() {
         return;
     }
 
-    if (cachedPath_ && !cachedPath_->GetWaypoints().empty()) {
+    if (auto* cachedPath = GetCachedPath(); cachedPath && !cachedPath->GetWaypoints().empty()) {
         // 進行度を前進させる (m/s) : 演出用速度倍率を適用
         float effectiveSpeed = speed_ * speedMultiplier_;
         UpdatePoseAtDistance(currentDistance_ + effectiveSpeed * deltaTime, deltaTime, false);

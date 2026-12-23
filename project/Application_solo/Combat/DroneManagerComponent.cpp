@@ -17,6 +17,20 @@
 #include "RailMechanics/SplineFollowerComponent.h"
 #include <algorithm>
 
+namespace {
+template <typename T> std::shared_ptr<T> FindComponentShared(Irufemi::GameObject* gameObject) {
+    if (!gameObject || gameObject->IsDestroyed()) {
+        return nullptr;
+    }
+    for (const auto& comp : gameObject->GetComponents()) {
+        if (auto found = std::dynamic_pointer_cast<T>(comp)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
 DroneManagerComponent::DroneManagerComponent() {}
 
 DroneManagerComponent::~DroneManagerComponent() {
@@ -24,15 +38,11 @@ DroneManagerComponent::~DroneManagerComponent() {
 }
 
 void DroneManagerComponent::Initialize() {
-    if (gameObject_) {
-        batchRenderer_ = gameObject_->GetComponent<Irufemi::ModelBatchRendererComponent>();
-    }
+    batchRenderer_ = FindComponentShared<Irufemi::ModelBatchRendererComponent>(gameObject_);
 }
 
 void DroneManagerComponent::Start() {
-    if (gameObject_) {
-        effectMask_ = gameObject_->GetComponent<Irufemi::EffectMaskComponent>();
-    }
+    effectMask_ = FindComponentShared<Irufemi::EffectMaskComponent>(gameObject_);
     if (auto scene = gameObject_->GetScene()) {
         player_ = scene->FindGameObject("Player");
     }
@@ -40,21 +50,32 @@ void DroneManagerComponent::Start() {
     WarmupPool();
 }
 
+void DroneManagerComponent::OnDestroy() {
+    RecallAllDrones();
+    batchRenderer_.reset();
+    effectMask_.reset();
+    bulletManagerObj_.reset();
+    boss_.reset();
+    player_.reset();
+}
+
 void DroneManagerComponent::Update() {
-    if (!batchRenderer_) {
-        batchRenderer_ = gameObject_->GetComponent<Irufemi::ModelBatchRendererComponent>();
-        if (!batchRenderer_) {
+    auto batchRenderer = batchRenderer_.lock();
+    if (!batchRenderer) {
+        batchRenderer = FindComponentShared<Irufemi::ModelBatchRendererComponent>(gameObject_);
+        batchRenderer_ = batchRenderer;
+        if (!batchRenderer) {
             return;
         }
     }
 
-    batchRenderer_->ClearInstances();
+    batchRenderer->ClearInstances();
 
     activeDroneCount_ = static_cast<int32_t>(activeDrones_.size());
     if (activeDrones_.empty()) {
         return;
     }
-    batchRenderer_->ReserveInstances(activeDrones_.size());
+    batchRenderer->ReserveInstances(activeDrones_.size());
 
     auto bossObj = boss_.lock();
     if (!bossObj) {
@@ -114,16 +135,18 @@ void DroneManagerComponent::Update() {
     int32_t effectType = 0;
     float effectParam = 0.0f;
     bool enableMask = false;
-    if (!effectMask_ && gameObject_) {
-        effectMask_ = gameObject_->GetComponent<Irufemi::EffectMaskComponent>();
+    auto effectMask = effectMask_.lock();
+    if (!effectMask && gameObject_) {
+        effectMask = FindComponentShared<Irufemi::EffectMaskComponent>(gameObject_);
+        effectMask_ = effectMask;
     }
-    if (effectMask_) {
-        enableMask = effectMask_->GetEnableEffectMask();
-        effectType = effectMask_->GetCustomEffectType();
-        effectParam = effectMask_->GetCachedEffectParam();
+    if (effectMask) {
+        enableMask = effectMask->GetEnableEffectMask();
+        effectType = effectMask->GetCustomEffectType();
+        effectParam = effectMask->GetCachedEffectParam();
         if (enableMask && effectParam == 0.0f) {
-            effectMask_->Update();
-            effectParam = effectMask_->GetCachedEffectParam();
+            effectMask->Update();
+            effectParam = effectMask->GetCachedEffectParam();
         }
     }
 
@@ -183,13 +206,17 @@ void DroneManagerComponent::Update() {
         }
         if (anim.fireTimer >= fireInterval_) {
             anim.fireTimer = 0.0f;
-            if (bulletManager_ && hasPlayer) {
-                Irufemi::Vector3 diff = playerPos - targetPos;
-                if (diff.LengthSquared() > 1e-4f) {
-                    Irufemi::Vector3 dirToPlayer = Irufemi::Math::Normalize(diff);
-                    // レール相対速度ベクトル + レール走行慣性速度ベクトル
-                    Irufemi::Vector3 bulletVelocity = dirToPlayer * bulletSpeed_ + railVelocity;
-                    bulletManager_->SpawnBullet(targetPos, bulletVelocity);
+            if (hasPlayer) {
+                if (auto bmObj = bulletManagerObj_.lock(); bmObj && !bmObj->IsDestroyed()) {
+                    if (auto* bulletManager = bmObj->GetComponent<BossBulletManagerComponent>()) {
+                        Irufemi::Vector3 diff = playerPos - targetPos;
+                        if (diff.LengthSquared() > 1e-4f) {
+                            Irufemi::Vector3 dirToPlayer = Irufemi::Math::Normalize(diff);
+                            // レール相対速度ベクトル + レール走行慣性速度ベクトル
+                            Irufemi::Vector3 bulletVelocity = dirToPlayer * bulletSpeed_ + railVelocity;
+                            bulletManager->SpawnBullet(targetPos, bulletVelocity);
+                        }
+                    }
                 }
             }
         }
@@ -202,7 +229,7 @@ void DroneManagerComponent::Update() {
         if (t) {
             batchT.scale = t->GetScale();
         }
-        batchRenderer_->AddInstance(batchT, effectType, effectParam, enableMask);
+        batchRenderer->AddInstance(batchT, effectType, effectParam, enableMask);
 
         ++i;
     }
@@ -281,7 +308,11 @@ void DroneManagerComponent::DeployDrones(std::weak_ptr<Irufemi::GameObject> boss
         return;
     }
     boss_ = boss;
-    bulletManager_ = bulletMgr;
+    if (bulletMgr && bulletMgr->GetGameObject()) {
+        bulletManagerObj_ = bulletMgr->GetGameObject()->weak_from_this();
+    } else {
+        bulletManagerObj_.reset();
+    }
 
     if (!dronePool_) {
         WarmupPool();

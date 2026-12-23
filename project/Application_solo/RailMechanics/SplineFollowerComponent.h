@@ -21,6 +21,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
     void OnRegisterProperties() override;
     std::string GetComponentName() const override {
         return "SplineFollowerComponent";
@@ -29,9 +30,7 @@ public:
     float GetCurrentDistance() const {
         return currentDistance_;
     }
-    Irufemi::SplineComponent* GetCachedPath() const {
-        return cachedPath_;
-    }
+    Irufemi::SplineComponent* GetCachedPath() const;
     uint64_t GetTargetPathID() const {
         return targetPathID_;
     }
@@ -153,6 +152,6 @@ private:
     float rotationSmoothSpeed_ = 12.0f;              ///< 回転スムージングの指数平滑化追従速度
     float currentPitch_ = 0.0f;                      ///< 現在のピッチ角 (rad)
     float currentYaw_ = 0.0f;                        ///< 現在のヨー角 (rad)
-    uint64_t targetPathID_ = 0;                      ///< 追従対象のオブジェクトID
-    Irufemi::SplineComponent* cachedPath_ = nullptr; ///< キャッシュされた対象のパス
+    uint64_t targetPathID_ = 0;                       ///< 追従対象のオブジェクトID
+    std::weak_ptr<Irufemi::GameObject> cachedPathObj_; ///< 追従対象スプラインの GameObject 弱参照
 };
