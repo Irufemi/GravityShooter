@@ -93,7 +93,7 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
     }
 
     float stateTimer = director->GetLaunchStateTimer();
-    float p3 = std::clamp(stateTimer / TitleSceneDirectorComponent::kDurationBreak_, 0.0f, 1.0f);
+    float p3 = std::clamp(stateTimer / TitleSceneDirectorComponent::kDurationBreak, 0.0f, 1.0f);
 
     auto shipTransform = director->GetShipTransform();
     auto cameraTransform = director->GetCameraTransform();
@@ -164,7 +164,7 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
     }
 
     // 状態遷移判定
-    if (stateTimer >= TitleSceneDirectorComponent::kDurationBreak_) {
+    if (stateTimer >= TitleSceneDirectorComponent::kDurationBreak) {
         director->ChangeState(std::make_unique<TitleLaunchStateAfterglow>());
     }
 }

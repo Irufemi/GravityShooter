@@ -714,7 +714,7 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
     // 3. カメラの大激震シェイク発火
     if (auto camObj = cameraObj_.lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(kImpactCameraShakeAmplitude, kDurationAccelerate_, kImpactCameraShakeFrequency);
+            shake->PlayShakeSeconds(kImpactCameraShakeAmplitude, kDurationAccelerate, kImpactCameraShakeFrequency);
         }
     }
 }
@@ -981,8 +981,8 @@ void TitleSceneDirectorComponent::UpdateLaunchPostProcess(float deltaTime) {
     if (currentLaunchStateType_ == LaunchState::Accelerate) {
         // [Phase 2: 咆哮・点火急加速]
         // 臨界蓄圧（マイクロフリーズ）中は身震いのみとし、光学的歪みは保留
-        float effectiveTimer = (std::max)(0.0f, stateTimer_ - kDurationFreeze_);
-        float duration = (std::max)(kMinPhaseDuration, kDurationAccelerate_ - kDurationFreeze_);
+        float effectiveTimer = (std::max)(0.0f, stateTimer_ - kDurationFreeze);
+        float duration = (std::max)(kMinPhaseDuration, kDurationAccelerate - kDurationFreeze);
         float p = std::clamp(effectiveTimer / duration, 0.0f, 1.0f);
 
         // 自機の超推力急加速曲線（4次急加速）に自然に呼応する3次イーズイン
@@ -999,7 +999,7 @@ void TitleSceneDirectorComponent::UpdateLaunchPostProcess(float deltaTime) {
 
     } else if (currentLaunchStateType_ == LaunchState::Break) {
         // [Phase 3: 突破・超光速ダイブ]
-        float p = std::clamp(stateTimer_ / (std::max)(kMinPhaseDuration, kDurationBreak_), 0.0f, 1.0f);
+        float p = std::clamp(stateTimer_ / (std::max)(kMinPhaseDuration, kDurationBreak), 0.0f, 1.0f);
 
         // 超光速の極点へ向けてサインカーブで滑らかに飽和
         float curve = std::sin(p * Irufemi::Math::PIDiv2);

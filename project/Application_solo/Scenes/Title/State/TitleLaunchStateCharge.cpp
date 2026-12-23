@@ -82,7 +82,7 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
     }
 
     float stateTimer = director->GetLaunchStateTimer();
-    float p1 = std::clamp(stateTimer / TitleSceneDirectorComponent::kDurationCharge_, 0.0f, 1.0f);
+    float p1 = std::clamp(stateTimer / TitleSceneDirectorComponent::kDurationCharge, 0.0f, 1.0f);
     // EaseInOutSine で開始から完了(p1=1.0)までに100%奥の特異点方向へ滑らかに向き切る
     float sineEase = 0.5f - 0.5f * std::cos(p1 * Irufemi::Math::PI);
 
@@ -132,7 +132,7 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
     }
 
     // 状態遷移判定
-    if (stateTimer >= TitleSceneDirectorComponent::kDurationCharge_) {
+    if (stateTimer >= TitleSceneDirectorComponent::kDurationCharge) {
         director->ChangeState(std::make_unique<TitleLaunchStateAccelerate>());
     }
 }

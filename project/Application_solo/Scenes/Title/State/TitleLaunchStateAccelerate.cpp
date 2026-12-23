@@ -75,7 +75,7 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     // 予兆としての単発衝撃インパルス（振幅 0.035m の瞬間シェイク）
     if (auto camObj = director->GetCameraObject().lock()) {
         if (auto shake = camObj->GetComponent<Irufemi::CameraShakeComponent>()) {
-            shake->PlayShakeSeconds(kFreezeShakeAmplitude, TitleSceneDirectorComponent::kDurationFreeze_,
+            shake->PlayShakeSeconds(kFreezeShakeAmplitude, TitleSceneDirectorComponent::kDurationFreeze,
                                     kFreezeShakeFrequency);
         }
     }
@@ -98,7 +98,7 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
         director->AddFreezeTimer(dt);
 
         // 0.15秒間はすでに画面中央(X=0.0)で奥を向き切った飛行フォームのまま、超推力解放直前の微細な身震いのみを重畳
-        if (director->GetFreezeTimer() < TitleSceneDirectorComponent::kDurationFreeze_) {
+        if (director->GetFreezeTimer() < TitleSceneDirectorComponent::kDurationFreeze) {
             if (shipTransform) {
                 float timer = director->GetFreezeTimer();
                 float jitterX = std::sin(timer * kFreezeJitterFreqX) * kFreezeJitterAmpX;
@@ -117,9 +117,9 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
     }
 
     // フリーズ解除後の実効加速時間
-    float effectiveTimer = stateTimer - TitleSceneDirectorComponent::kDurationFreeze_;
-    float p2 = std::clamp(effectiveTimer / (TitleSceneDirectorComponent::kDurationAccelerate_ -
-                                            TitleSceneDirectorComponent::kDurationFreeze_),
+    float effectiveTimer = stateTimer - TitleSceneDirectorComponent::kDurationFreeze;
+    float p2 = std::clamp(effectiveTimer / (TitleSceneDirectorComponent::kDurationAccelerate -
+                                            TitleSceneDirectorComponent::kDurationFreeze),
                           0.0f, 1.0f);
     float accelCurve = p2 * p2 * p2 * p2; // 4次急加速曲線（初速ゼロから猛烈な爆発的射出）
 
@@ -163,7 +163,7 @@ void TitleLaunchStateAccelerate::Update(TitleSceneDirectorComponent* director, f
     }
 
     // 状態遷移判定
-    if (stateTimer >= TitleSceneDirectorComponent::kDurationAccelerate_) {
+    if (stateTimer >= TitleSceneDirectorComponent::kDurationAccelerate) {
         director->ChangeState(std::make_unique<TitleLaunchStateBreak>());
     }
 }
