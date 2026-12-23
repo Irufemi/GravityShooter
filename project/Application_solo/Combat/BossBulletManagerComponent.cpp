@@ -26,10 +26,17 @@ void BossBulletManagerComponent::Initialize() {
     if (!gameObject_) {
         return;
     }
-    virtualManager_ = gameObject_->GetComponent<Irufemi::VirtualEntityManagerComponent>();
-    if (!virtualManager_) {
-        virtualManager_ = gameObject_->AddComponent<Irufemi::VirtualEntityManagerComponent>().get();
+    std::shared_ptr<Irufemi::VirtualEntityManagerComponent> vm;
+    for (const auto& comp : gameObject_->GetComponents()) {
+        if (auto found = std::dynamic_pointer_cast<Irufemi::VirtualEntityManagerComponent>(comp)) {
+            vm = found;
+            break;
+        }
     }
+    if (!vm) {
+        vm = gameObject_->AddComponent<Irufemi::VirtualEntityManagerComponent>();
+    }
+    virtualManager_ = vm;
 
     std::string modelToLoad = bulletModelPath_;
 
@@ -73,7 +80,7 @@ void BossBulletManagerComponent::Initialize() {
     auto factory = [this]() -> std::shared_ptr<Irufemi::GameObject> {
         return GetGameObject() ? GetGameObject()->Instantiate(bulletPrefabPath_) : nullptr;
     };
-    virtualManager_->Setup(0, maxBullets_, factory);
+    vm->Setup(0, maxBullets_, factory);
 
     bulletDataList_.resize(maxBullets_);
     activeVirtualIds_.clear();
@@ -84,7 +91,7 @@ void BossBulletManagerComponent::Start() {
     // シーン開始時に依存マネージャーを事前解決（Updateループでの検索負荷を完全排除）
     if (auto scene = gameObject_->GetScene()) {
         if (auto go = scene->FindGameObject("EffectManager")) {
-            effectManager_ = go->GetComponent<EffectManagerComponent>();
+            effectManagerObj_ = go;
         }
     }
     if (auto batchRenderer = gameObject_->GetComponent<Irufemi::ModelBatchRendererComponent>()) {
@@ -92,8 +99,16 @@ void BossBulletManagerComponent::Start() {
     }
 }
 
+void BossBulletManagerComponent::OnDestroy() {
+    targetProxies_.clear();
+    prefetchedColliders_.clear();
+    effectManagerObj_.reset();
+    virtualManager_.reset();
+}
+
 void BossBulletManagerComponent::Update() {
-    if (!virtualManager_) {
+    auto vm = virtualManager_.lock();
+    if (!vm) {
         return;
     }
 
@@ -108,8 +123,10 @@ void BossBulletManagerComponent::Update() {
 
     // 共通の爆発エフェクト処理ラムダ（プレハブデータから自動再生）
     auto playExplosion = [&](const Irufemi::Vector3& pos) {
-        if (effectManager_) {
-            effectManager_->PlayEffect(hitEffectKey_, pos);
+        if (auto go = effectManagerObj_.lock(); go && !go->IsDestroyed()) {
+            if (auto* effectMgr = go->GetComponent<EffectManagerComponent>()) {
+                effectMgr->PlayEffect(hitEffectKey_, pos);
+            }
         }
     };
 
@@ -124,7 +141,7 @@ void BossBulletManagerComponent::Update() {
         auto& data = bulletDataList_[vid];
         data.lifeTimer -= dt;
 
-        auto* vi = virtualManager_->GetInstance(vid);
+        auto* vi = vm->GetInstance(vid);
         if (!vi || data.lifeTimer <= 0.0f) {
             if (vi) {
                 playExplosion(vi->position);
@@ -155,6 +172,16 @@ void BossBulletManagerComponent::Update() {
     }
 
     // --- Phase 2: 弾幕クラスタAABBによるBVH事前フェッチ（1フレームに1回のみ） ---
+    // フレーム終了時に一時キャッシュ内の生ポインタを確実にクリアする（capacity維持によりゼロアロケーションを保持）
+    struct FrameCacheGuard {
+        std::vector<CachedTargetProxy>& proxies;
+        std::vector<Irufemi::ColliderComponent*>& colliders;
+        ~FrameCacheGuard() {
+            proxies.clear();
+            colliders.clear();
+        }
+    } frameCacheGuard{targetProxies_, prefetchedColliders_};
+
     auto engine = GetEngine();
     auto cm = engine ? engine->GetCollisionManager() : nullptr;
 
@@ -222,7 +249,7 @@ void BossBulletManagerComponent::Update() {
     // --- Phase 3: 弾 vs 事前フェッチされた被弾候補のバッチ判定 ---
     for (size_t i = 0; i < activeVirtualIds_.size();) {
         int32_t vid = activeVirtualIds_[i];
-        auto* vi = virtualManager_->GetInstance(vid);
+        auto* vi = vm->GetInstance(vid);
         if (!vi) {
             ReleaseBullet(vid);
             activeVirtualIds_[i] = activeVirtualIds_.back();
@@ -319,11 +346,12 @@ void BossBulletManagerComponent::OnIDRemapped(const std::unordered_map<uint64_t,
 }
 
 void BossBulletManagerComponent::SpawnBullet(const Irufemi::Vector3& position, const Irufemi::Vector3& velocity) {
-    if (!virtualManager_) {
+    auto vm = virtualManager_.lock();
+    if (!vm) {
         return;
     }
 
-    int32_t vid = virtualManager_->AddVirtualInstance(position, {0, 0, 0}, bulletScale_);
+    int32_t vid = vm->AddVirtualInstance(position, {0, 0, 0}, bulletScale_);
     if (vid >= 0 && vid < maxBullets_) {
         BossBulletData data;
         data.velocity = velocity;
@@ -334,17 +362,18 @@ void BossBulletManagerComponent::SpawnBullet(const Irufemi::Vector3& position, c
 }
 
 void BossBulletManagerComponent::ReleaseBullet(int32_t virtualId) {
-    if (virtualManager_) {
-        virtualManager_->RemoveVirtualInstance(virtualId);
+    if (auto vm = virtualManager_.lock()) {
+        vm->RemoveVirtualInstance(virtualId);
     }
 }
 
 void BossBulletManagerComponent::ClearAllBullets() {
-    if (!virtualManager_) {
+    auto vm = virtualManager_.lock();
+    if (!vm) {
         return;
     }
     for (int32_t vid : activeVirtualIds_) {
-        virtualManager_->RemoveVirtualInstance(vid);
+        vm->RemoveVirtualInstance(vid);
     }
     activeVirtualIds_.clear();
 }

@@ -25,6 +25,7 @@ public:
 
     void Initialize() override;
     void Start() override;
+    void OnSetScene(Irufemi::BaseScene* scene) override;
     void OnDestroy() override;
     void OnRegisterProperties() override;
 
@@ -34,11 +35,9 @@ public:
 
     /**
      * @brief アクティブな EnemyBulletManagerComponent の静的インスタンスを取得する（O(1)）
-     * @return EnemyBulletManagerComponent のポインタ（未登録時は nullptr）
+     * @return EnemyBulletManagerComponent のポインタ（未登録・破棄済み時は nullptr）
      */
-    static EnemyBulletManagerComponent* GetInstance() {
-        return instance_;
-    }
+    static EnemyBulletManagerComponent* GetInstance();
 
     /**
      * @brief シーンから EnemyBulletManagerComponent を取得し、存在しない場合は自動生成して返す
@@ -82,7 +81,12 @@ public:
     void WarmupPool();
 
 private:
-    static inline EnemyBulletManagerComponent* instance_ = nullptr; //!< 静的サービスロケータインスタンス
+    /**
+     * @brief 自身が有効なシーンに所属している場合、静的サービスロケータへ弱参照登録する
+     */
+    void RegisterAsSceneInstance();
+
+    static inline std::weak_ptr<Irufemi::GameObject> instanceObj_; //!< 静的サービスロケータ用弱参照キャッシュ
 
     int32_t maxBullets_ = 64;                                                     //!< プール最大容量
     std::string bulletModelPath_ = "resources/model/EnemyBullet/EnemyBullet.obj"; //!< 弾の3Dモデルパス

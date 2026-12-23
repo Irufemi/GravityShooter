@@ -11,8 +11,12 @@
 #include "Core/System/IrufemiEngine.h"
 #include <algorithm>
 
-EnemyBulletManagerComponent::EnemyBulletManagerComponent() {
-    instance_ = this;
+EnemyBulletManagerComponent::EnemyBulletManagerComponent() = default;
+
+void EnemyBulletManagerComponent::RegisterAsSceneInstance() {
+    if (gameObject_ && !gameObject_->IsDestroyed() && gameObject_->GetScene()) {
+        instanceObj_ = gameObject_->weak_from_this();
+    }
 }
 
 void EnemyBulletManagerComponent::OnRegisterProperties() {
@@ -23,15 +27,25 @@ void EnemyBulletManagerComponent::OnRegisterProperties() {
 
 void EnemyBulletManagerComponent::Initialize() {
     // Editモード中（シーン編集時）の不要なプール生成を防止するため、Initializeではプレウォームを行わない
+    RegisterAsSceneInstance();
 }
 
 void EnemyBulletManagerComponent::Start() {
+    RegisterAsSceneInstance();
     WarmupPool();
 }
 
+void EnemyBulletManagerComponent::OnSetScene(Irufemi::BaseScene* scene) {
+    if (scene) {
+        RegisterAsSceneInstance();
+    } else if (auto current = instanceObj_.lock(); current && current.get() == gameObject_) {
+        instanceObj_.reset();
+    }
+}
+
 void EnemyBulletManagerComponent::OnDestroy() {
-    if (instance_ == this) {
-        instance_ = nullptr;
+    if (auto current = instanceObj_.lock(); current && current.get() == gameObject_) {
+        instanceObj_.reset();
     }
     if (bulletModelHandle_.IsValid()) {
         if (auto engine = GetEngine()) {
@@ -44,16 +58,27 @@ void EnemyBulletManagerComponent::OnDestroy() {
     bulletPool_.reset();
 }
 
-EnemyBulletManagerComponent* EnemyBulletManagerComponent::GetOrCreate(Irufemi::BaseScene* scene) {
-    if (instance_) {
-        return instance_;
+EnemyBulletManagerComponent* EnemyBulletManagerComponent::GetInstance() {
+    if (auto obj = instanceObj_.lock(); obj && !obj->IsDestroyed() && obj->GetScene()) {
+        return obj->GetComponent<EnemyBulletManagerComponent>();
     }
+    return nullptr;
+}
+
+EnemyBulletManagerComponent* EnemyBulletManagerComponent::GetOrCreate(Irufemi::BaseScene* scene) {
     if (!scene) {
-        return nullptr;
+        return GetInstance();
+    }
+
+    if (auto obj = instanceObj_.lock(); obj && !obj->IsDestroyed() && obj->GetScene() == scene) {
+        if (auto mgr = obj->GetComponent<EnemyBulletManagerComponent>()) {
+            return mgr;
+        }
     }
 
     if (auto obj = scene->FindGameObject("EnemyBulletManager")) {
         if (auto mgr = obj->GetComponent<EnemyBulletManagerComponent>()) {
+            instanceObj_ = obj;
             return mgr;
         }
     }
@@ -65,6 +90,7 @@ EnemyBulletManagerComponent* EnemyBulletManagerComponent::GetOrCreate(Irufemi::B
     scene->AddGameObject(managerObj);
     mgr->Initialize();
     mgr->WarmupPool(); // ロード画面中に弾丸モデルと64個のプールを即座に事前確保
+    instanceObj_ = managerObj;
     return mgr.get();
 }
 

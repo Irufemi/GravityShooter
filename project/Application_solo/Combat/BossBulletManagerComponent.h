@@ -29,6 +29,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
 
     void OnRegisterProperties() override;
     std::string GetComponentName() const override {
@@ -82,11 +83,11 @@ private:
     /// @brief 攻撃対象となるプレイヤーのGameObject ID
     uint64_t targetPlayerID_ = 0;
 
-    Irufemi::VirtualEntityManagerComponent* virtualManager_ = nullptr;
+    std::weak_ptr<Irufemi::VirtualEntityManagerComponent> virtualManager_;
     std::vector<BossBulletData> bulletDataList_;
     std::vector<int32_t> activeVirtualIds_;
     std::vector<Irufemi::ColliderComponent*> prefetchedColliders_;
-    class EffectManagerComponent* effectManager_ = nullptr;
+    std::weak_ptr<Irufemi::GameObject> effectManagerObj_;
 
     struct CachedTargetProxy {
         Irufemi::ColliderComponent* collider = nullptr;
