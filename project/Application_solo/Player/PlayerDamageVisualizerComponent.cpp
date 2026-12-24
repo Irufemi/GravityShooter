@@ -444,7 +444,7 @@ void PlayerDamageVisualizerComponent::ClearEnemyOutlines() {
     auto cm = engine ? engine->GetCollisionManager() : nullptr;
     const uint32_t enemyLayerMask = cm ? cm->GetLayerMask("Enemy") : 0;
 
-    for (const auto& obj : scene->GetGameObjects()) {
+    for (const auto& obj : scene->GetGameObjectsSnapshot()) {
         if (!obj) {
             continue;
         }

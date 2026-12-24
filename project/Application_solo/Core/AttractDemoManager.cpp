@@ -402,7 +402,7 @@ void AttractDemoManager::UpdateTitleScene(float deltaTime) {
             dirComp = menuMgr->GetComponent<TitleSceneDirectorComponent>();
         }
         if (!dirComp) {
-            for (auto& obj : currentScenePtr->GetGameObjects()) {
+            for (auto& obj : currentScenePtr->GetGameObjectsSnapshot()) {
                 if (obj && (dirComp = obj->GetComponent<TitleSceneDirectorComponent>())) {
                     break;
                 }
@@ -623,7 +623,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
                 }
             }
             if (!introComp) {
-                for (const auto& obj : currentScene->GetGameObjects()) {
+                for (const auto& obj : currentScene->GetGameObjectsSnapshot()) {
                     if (obj && (introComp = obj->GetComponent<StageIntroDirectorComponent>())) {
                         break;
                     }
@@ -650,7 +650,7 @@ void AttractDemoManager::UpdateInGameScene(float deltaTime) {
                     bossComp = bossObj->GetComponent<BossComponent>();
                 }
                 if (!bossComp) {
-                    for (const auto& obj : currentScene->GetGameObjects()) {
+                    for (const auto& obj : currentScene->GetGameObjectsSnapshot()) {
                         if (obj && (bossComp = obj->GetComponent<BossComponent>())) {
                             break;
                         }
@@ -782,7 +782,7 @@ void AttractDemoManager::StartTitleDemo() {
                 dirComp = menuMgr->GetComponent<TitleSceneDirectorComponent>();
             }
             if (!dirComp) {
-                for (auto& obj : currentScene->GetGameObjects()) {
+                for (auto& obj : currentScene->GetGameObjectsSnapshot()) {
                     if (obj && (dirComp = obj->GetComponent<TitleSceneDirectorComponent>())) {
                         break;
                     }

@@ -315,7 +315,7 @@ void RailShooterEnemyComponent::Update() {
          currentDistanceOffset_ <= targetDistance_ + kShieldEncounterNotifyMargin)) {
         hasNotifiedShieldEncounter_ = true;
         if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
-            for (const auto& obj : scene->GetGameObjects()) {
+            for (const auto& obj : scene->GetGameObjectsSnapshot()) {
                 if (!obj) {
                     continue;
                 }

@@ -221,8 +221,7 @@ void HierarchyPanel::Draw() {
                 }
             };
 
-            const auto& gameObjects = baseScene->GetGameObjects();
-            auto gameObjectsCopy = gameObjects; // 描画中のリスト変更対策
+            auto gameObjectsCopy = baseScene->GetGameObjectsSnapshot(); // 描画中のリスト変更・スレッド競合対策
             for (auto& obj : gameObjectsCopy) {
                 // ルートオブジェクトのみを描画開始（子は再帰的に呼ばれる）
                 if (obj && !obj->GetParent() && !obj->GetHideInHierarchy()) {

@@ -108,7 +108,8 @@ public:
                                                   const Irufemi::Vector3& position = {0, 0, 0});
 
     /**
-     * @brief シーンが保持する GameObject のリストを取得する
+     * @brief シーンが保持する GameObject のリストへの内部参照を取得する
+     * @warning 非スレッドセーフ（ロックなし）。外部からの反復走査には GetGameObjectsSnapshot() を使用してください。
      */
     const std::vector<std::shared_ptr<GameObject>>& GetGameObjects() const override {
         return gameObjects_;

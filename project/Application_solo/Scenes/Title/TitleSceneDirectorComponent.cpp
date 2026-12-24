@@ -332,7 +332,7 @@ void TitleSceneDirectorComponent::CacheEntities() {
             }
         }
         if (nebulaObj_.expired()) {
-            for (const auto& obj : scene->GetGameObjects()) {
+            for (const auto& obj : scene->GetGameObjectsSnapshot()) {
                 if (obj && obj->GetComponent<TitleCosmicNebulaComponent>()) {
                     nebulaObj_ = obj;
                     break;

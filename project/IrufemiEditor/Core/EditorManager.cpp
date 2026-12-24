@@ -629,7 +629,7 @@ void EditorManager::ExitPrefabMode(bool saveChanges) {
     // 4. メインシーン内の全 CameraComponent を CameraManager に手動登録（Editモードでも確実に登録）
     if (engine_ && engine_->GetCameraManager()) {
         auto cm = engine_->GetCameraManager();
-        for (const auto& obj : baseScene->GetGameObjects()) {
+        for (const auto& obj : baseScene->GetGameObjectsSnapshot()) {
             if (obj && !obj->IsDestroyed()) {
                 if (auto camComp = obj->GetComponent<CameraComponent>()) {
                     camComp->Start();

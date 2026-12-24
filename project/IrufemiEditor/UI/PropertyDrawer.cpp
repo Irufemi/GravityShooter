@@ -503,7 +503,7 @@ public:
 
         std::vector<std::shared_ptr<GameObject>> allObjs;
         if (component && component->GetGameObject() && component->GetGameObject()->GetScene()) {
-            auto rootObjs = component->GetGameObject()->GetScene()->GetGameObjects();
+            auto rootObjs = component->GetGameObject()->GetScene()->GetGameObjectsSnapshot();
             std::function<void(const std::vector<std::shared_ptr<GameObject>>&)> addObjs =
                 [&](const std::vector<std::shared_ptr<GameObject>>& objs) {
                     for (const auto& o : objs) {

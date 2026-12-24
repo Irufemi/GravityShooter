@@ -227,7 +227,7 @@ bool StageIntroDirectorComponent::EnsureShipInitialized() {
 
     // フォールバック 3: シーン全体の全オブジェクトから RailShooterPlayerComponent を型安全に探索
     if (!ship) {
-        for (const auto& obj : scene->GetGameObjects()) {
+        for (const auto& obj : scene->GetGameObjectsSnapshot()) {
             if (obj) {
                 if (auto playerComp = obj->GetComponentInChildren<RailShooterPlayerComponent>()) {
                     ship = scene->FindGameObject(playerComp->GetGameObject());
@@ -256,7 +256,7 @@ bool StageIntroDirectorComponent::EnsureShipInitialized() {
     if (cameraObj_.expired()) {
         std::shared_ptr<Irufemi::GameObject> camObj = scene->FindGameObject("MainCamera");
         if (!camObj) {
-            for (const auto& obj : scene->GetGameObjects()) {
+            for (const auto& obj : scene->GetGameObjectsSnapshot()) {
                 if (obj && obj->GetComponentInChildren<Irufemi::CameraComponent>()) {
                     camObj = obj;
                     break;

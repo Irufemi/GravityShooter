@@ -82,7 +82,7 @@ void PlayerTargetingComponent::TryFindLockonMarkerUI() {
         return;
     }
     if (auto scene = gameObject_->GetScene()) {
-        for (const auto& obj : scene->GetGameObjects()) {
+        for (const auto& obj : scene->GetGameObjectsSnapshot()) {
             if (auto ui = obj->GetComponent<LockonMarkerUIComponent>()) {
                 lockonMarkerUI_ = ui->weak_from_this();
                 break;

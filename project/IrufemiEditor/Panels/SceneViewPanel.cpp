@@ -650,7 +650,7 @@ void SceneViewPanel::HandlePicking(ImVec2 mousePos, ImVec2 minPos, ImVec2 maxPos
         // --- 1. まず 2D (Sprite) のピッキング判定を行う ---
         // --- 1. Sprite や Text などの 2D UI 要素を先に判定 ---
         if (auto scene = engine->GetSceneManager()->GetCurrentScene()) {
-            auto gameObjects = scene->GetGameObjects();
+            auto gameObjects = scene->GetGameObjectsSnapshot();
 
             std::function<void(const std::shared_ptr<GameObject>&)> PickUI =
                 [&](const std::shared_ptr<GameObject>& obj) {
@@ -755,7 +755,7 @@ void SceneViewPanel::HandlePicking(ImVec2 mousePos, ImVec2 minPos, ImVec2 maxPos
                             }
                         };
 
-                    for (auto& obj : scene->GetGameObjects()) {
+                    for (auto& obj : scene->GetGameObjectsSnapshot()) {
                         Pick3D(obj);
                     }
                 }
@@ -795,7 +795,7 @@ void SceneViewPanel::SnapToGameCamera() {
         }
     };
 
-    for (const auto& obj : scene->GetGameObjects()) {
+    for (const auto& obj : scene->GetGameObjectsSnapshot()) {
         findCam(obj);
         if (camObj) {
             break;
@@ -816,7 +816,7 @@ void SceneViewPanel::SnapToGameCamera() {
                     findAnyCam(child);
                 }
             };
-        for (const auto& obj : scene->GetGameObjects()) {
+        for (const auto& obj : scene->GetGameObjectsSnapshot()) {
             findAnyCam(obj);
             if (camObj) {
                 break;

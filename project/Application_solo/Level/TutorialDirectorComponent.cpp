@@ -181,7 +181,7 @@ void TutorialDirectorComponent::CacheReferences() {
 
     // シーン上の StageIntroDirectorComponent を探索
     introDirector_ = nullptr;
-    for (const auto& obj : scene->GetGameObjects()) {
+    for (const auto& obj : scene->GetGameObjectsSnapshot()) {
         if (!obj) {
             continue;
         }
