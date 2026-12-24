@@ -14,5 +14,6 @@ struct WellForGPU {
     Matrix4x4 skeletonSpaceMatrix;                 ///< 頂点位置変換用行列 (64B)
     Matrix4x4 skeletonSpaceInverseTransposeMatrix; ///< 法線ベクトル変換用逆転置行列 (64B)
 };
+static_assert(sizeof(WellForGPU) == 128, "WellForGPU must be 128 bytes for GPU buffer alignment.");
 
 } // namespace Irufemi

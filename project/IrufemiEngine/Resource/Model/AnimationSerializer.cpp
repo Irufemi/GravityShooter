@@ -11,8 +11,9 @@ template <typename T> void WritePOD(std::ofstream& ofs, const T& value) {
     ofs.write(reinterpret_cast<const char*>(&value), sizeof(T));
 }
 
-template <typename T> void ReadPOD(std::ifstream& ifs, T& value) {
+template <typename T> [[nodiscard]] bool ReadPOD(std::ifstream& ifs, T& value) {
     ifs.read(reinterpret_cast<char*>(&value), sizeof(T));
+    return static_cast<bool>(ifs);
 }
 
 void WriteString(std::ofstream& ofs, const std::string& str) {
@@ -23,24 +24,33 @@ void WriteString(std::ofstream& ofs, const std::string& str) {
     }
 }
 
-void ReadString(std::ifstream& ifs, std::string& str) {
+[[nodiscard]] bool ReadString(std::ifstream& ifs, std::string& str, std::streampos fileSize) {
     uint32_t size = 0;
-    ReadPOD(ifs, size);
+    if (!ReadPOD(ifs, size)) {
+        str.clear();
+        return false;
+    }
 
-    // サイズバリデーション（キャッシュ破損による巨大アロケーションクラッシュ防止）
-    if (size > 4096) {
+    // サイズおよび残りファイルサイズバリデーション（キャッシュ破損による巨大アロケーションクラッシュ防止）
+    const std::streampos currentPos = ifs.tellg();
+    if (size > 4096 || currentPos < 0 || static_cast<uint64_t>(fileSize - currentPos) < size) {
         Log::OutPutLog(std::cerr, "[AnimationSerializer] Error: Invalid string size detected (" + std::to_string(size) +
                                       " bytes). File might be corrupted.\n");
         str.clear();
-        return;
+        return false;
     }
 
     if (size > 0) {
         str.resize(size);
         ifs.read(str.data(), size);
+        if (!ifs) {
+            str.clear();
+            return false;
+        }
     } else {
         str.clear();
     }
+    return true;
 }
 
 template <typename T> void WriteCurve(std::ofstream& ofs, const AnimationCurve<T>& curve) {
@@ -51,21 +61,32 @@ template <typename T> void WriteCurve(std::ofstream& ofs, const AnimationCurve<T
     }
 }
 
-template <typename T> void ReadCurve(std::ifstream& ifs, AnimationCurve<T>& curve) {
+template <typename T> [[nodiscard]] bool ReadCurve(std::ifstream& ifs, AnimationCurve<T>& curve, std::streampos fileSize) {
     uint32_t size = 0;
-    ReadPOD(ifs, size);
-    if (size > 65536) {
+    if (!ReadPOD(ifs, size)) {
+        curve.keyframes.clear();
+        return false;
+    }
+
+    const uint64_t bytesNeeded = static_cast<uint64_t>(size) * sizeof(Keyframe<T>);
+    const std::streampos currentPos = ifs.tellg();
+    if (size > 65536 || currentPos < 0 || static_cast<uint64_t>(fileSize - currentPos) < bytesNeeded) {
         Log::OutPutLog(std::cerr, "[AnimationSerializer] Error: Unreasonable keyframe count (" + std::to_string(size) +
                                       "). File corrupted.\n");
         curve.keyframes.clear();
-        return;
+        return false;
     }
     if (size > 0) {
         curve.keyframes.resize(size);
-        ifs.read(reinterpret_cast<char*>(curve.keyframes.data()), size * sizeof(Keyframe<T>));
+        ifs.read(reinterpret_cast<char*>(curve.keyframes.data()), static_cast<std::streamsize>(bytesNeeded));
+        if (!ifs) {
+            curve.keyframes.clear();
+            return false;
+        }
     } else {
         curve.keyframes.clear();
     }
+    return true;
 }
 
 void WriteNodeAnimation(std::ofstream& ofs, const NodeAnimation& na) {
@@ -74,10 +95,9 @@ void WriteNodeAnimation(std::ofstream& ofs, const NodeAnimation& na) {
     WriteCurve(ofs, na.scale);
 }
 
-void ReadNodeAnimation(std::ifstream& ifs, NodeAnimation& na) {
-    ReadCurve(ifs, na.translate);
-    ReadCurve(ifs, na.rotate);
-    ReadCurve(ifs, na.scale);
+[[nodiscard]] bool ReadNodeAnimation(std::ifstream& ifs, NodeAnimation& na, std::streampos fileSize) {
+    return ReadCurve(ifs, na.translate, fileSize) && ReadCurve(ifs, na.rotate, fileSize) &&
+           ReadCurve(ifs, na.scale, fileSize);
 }
 } // namespace
 
@@ -109,31 +129,53 @@ bool AnimationSerializer::Serialize(const std::string& filepath, const Animation
 
 bool AnimationSerializer::Deserialize(const std::string& filepath, Animation& outAnimation,
                                       uint64_t& outSourceLastWriteTime) {
-    std::ifstream ifs(filepath, std::ios::binary);
+    std::ifstream ifs(filepath, std::ios::binary | std::ios::ate);
     if (!ifs.is_open()) {
         Log::OutPutLog(std::cerr, "[AnimationSerializer] Error: Failed to open file for reading: " + filepath + "\n");
         return false;
     }
 
-    Header header;
-    if (!ReadHeader(filepath, header)) {
+    const std::streampos fileSize = ifs.tellg();
+    if (fileSize < static_cast<std::streampos>(sizeof(Header))) {
+        return false;
+    }
+    ifs.seekg(0, std::ios::beg);
+
+    Header header{};
+    if (!ReadPOD(ifs, header) || header.magic != kMagicNumber || header.version != kVersion) {
         return false;
     }
 
-    ifs.seekg(sizeof(Header), std::ios::beg);
     outSourceLastWriteTime = header.sourceLastWriteTime;
 
-    ReadPOD(ifs, outAnimation.duration);
+    if (!ReadPOD(ifs, outAnimation.duration)) {
+        return false;
+    }
 
     uint32_t animCount = 0;
-    ReadPOD(ifs, animCount);
+    if (!ReadPOD(ifs, animCount)) {
+        return false;
+    }
+    constexpr uint32_t kMaxNodeAnimations = 4096;
+    if (animCount > kMaxNodeAnimations) {
+        Log::OutPutLog(std::cerr, "[AnimationSerializer] Error: Unreasonable node animation count (" +
+                                      std::to_string(animCount) + "). File corrupted.\n");
+        return false;
+    }
+
     outAnimation.nodeAnimations.clear();
     for (uint32_t i = 0; i < animCount; ++i) {
         std::string key;
-        ReadString(ifs, key);
+        if (!ReadString(ifs, key, fileSize)) {
+            outAnimation.nodeAnimations.clear();
+            return false;
+        }
         NodeAnimation na;
-        ReadNodeAnimation(ifs, na);
-        outAnimation.nodeAnimations[key] = na;
+        if (!ReadNodeAnimation(ifs, na, fileSize)) {
+            outAnimation.nodeAnimations.clear();
+            return false;
+        }
+        outAnimation.nodeAnimations[std::move(key)] = std::move(na);
     }
 
     return true;
@@ -147,7 +189,9 @@ bool AnimationSerializer::ReadHeader(const std::string& filepath, Header& outHea
         return false;
     }
 
-    ReadPOD(ifs, outHeader);
+    if (!ReadPOD(ifs, outHeader)) {
+        return false;
+    }
     if (outHeader.magic != kMagicNumber) {
         return false;
     }
