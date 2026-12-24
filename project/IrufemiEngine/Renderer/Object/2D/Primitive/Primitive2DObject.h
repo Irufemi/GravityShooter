@@ -275,6 +275,20 @@ public:
         engine_ = engine;
     }
 
+    // --- インスタンス単位の依存注入 (DI) ---
+    void SetTextureManagerInstance(Irufemi::TextureManager* texM) {
+        instTextureManager_ = texM;
+    }
+    void SetDrawManagerInstance(Irufemi::DrawManager* drawM) {
+        instDrawManager_ = drawM;
+    }
+    void SetDebugUIInstance(DebugUI* ui) {
+        instUi_ = ui;
+    }
+    void SetEngineInstance(IrufemiEngine* engine) {
+        instEngine_ = engine;
+    }
+
 private:
     /**
      * @brief 現在の type_, size_, pivot_ に基づいてメッシュ（頂点・インデックス）を再構築する
@@ -320,7 +334,26 @@ private:
     bool isMeshDirty_ = true;          //!< メッシュ再構築フラグ
     int32_t selectedTextureIndex_ = 0; //!< デバッグUI用
 
-    // 静的マネージャ参照
+    // インスタンス単位の依存参照（未設定時は静的フォールバックを使用）
+    TextureManager* GetTextureManagerInstance() const {
+        return instTextureManager_ ? instTextureManager_ : textureManager_;
+    }
+    DrawManager* GetDrawManagerInstance() const {
+        return instDrawManager_ ? instDrawManager_ : drawManager_;
+    }
+    DebugUI* GetDebugUIInstance() const {
+        return instUi_ ? instUi_ : ui_;
+    }
+    IrufemiEngine* GetEngineInstance() const {
+        return instEngine_ ? instEngine_ : engine_;
+    }
+
+    TextureManager* instTextureManager_ = nullptr;
+    DrawManager* instDrawManager_ = nullptr;
+    DebugUI* instUi_ = nullptr;
+    IrufemiEngine* instEngine_ = nullptr;
+
+    // 静的マネージャ参照（後方互換フォールバック用）
     static TextureManager* textureManager_;
     static DrawManager* drawManager_;
     static DebugUI* ui_;

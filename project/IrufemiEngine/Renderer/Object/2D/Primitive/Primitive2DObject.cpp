@@ -14,7 +14,6 @@
 #include "imgui/imgui.h"
 #endif
 
-#include <windows.h>
 #include <string>
 
 namespace Irufemi {
@@ -47,8 +46,8 @@ void Primitive2DObject::Update() {
         isMeshDirty_ = false;
     }
 
-    if (resource_ && engine_) {
-        if (CameraManager* camM = engine_->GetCameraManager()) {
+    if (auto* engine = GetEngineInstance(); resource_ && engine) {
+        if (CameraManager* camM = engine->GetCameraManager()) {
             if (Camera* activeCam = camM->GetActiveCamera()) {
                 resource_->UpdateTransform(*activeCam);
             }
@@ -63,16 +62,17 @@ void Primitive2DObject::SyncBeforeDraw() {
 }
 
 void Primitive2DObject::Draw() {
-    if (!resource_ || !drawManager_) {
+    auto* drawM = GetDrawManagerInstance();
+    if (!resource_ || !drawM) {
         return;
     }
 
     SyncBeforeDraw();
 
     if (layer_ >= UILayer::SystemOverlay) {
-        drawManager_->SubmitTopMostSprite(resource_.get(), sortingOrder_, layer_);
+        drawM->SubmitTopMostSprite(resource_.get(), sortingOrder_, layer_);
     } else {
-        drawManager_->SubmitSprite(resource_.get(), sortingOrder_, layer_); // 通常2D描画
+        drawM->SubmitSprite(resource_.get(), sortingOrder_, layer_); // 通常2D描画
     }
 }
 
@@ -80,7 +80,8 @@ void Primitive2DObject::Draw() {
 
 void Primitive2DObject::Debug(const char* label) {
 #ifdef USE_IMGUI
-    if (!ui_) {
+    auto* ui = GetDebugUIInstance();
+    if (!ui) {
         return;
     }
 
@@ -135,9 +136,9 @@ void Primitive2DObject::Debug(const char* label) {
     if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::ColorEdit4("Color", &resource_->GetMaterialData()->color.x);
 
-        if (textureManager_) {
-            ui_->DebugTexture(resource_.get(), selectedTextureIndex_);
-            auto names = textureManager_->GetTextureNamesForDebug();
+        if (auto* texM = GetTextureManagerInstance()) {
+            ui->DebugTexture(resource_.get(), selectedTextureIndex_);
+            auto names = texM->GetTextureNamesForDebug();
             if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int32_t>(names.size())) {
                 SetTexture(names[selectedTextureIndex_]);
             }
@@ -201,14 +202,14 @@ void Primitive2DObject::SetColor(const Irufemi::Vector4& color) {
 }
 
 void Primitive2DObject::SetTexture(const std::string& textureName) {
-    if (textureManager_) {
-        ResourceHandle handle = textureManager_->LoadTexture(textureName);
+    if (auto* texM = GetTextureManagerInstance()) {
+        ResourceHandle handle = texM->LoadTexture(textureName);
         if (resource_) {
             resource_->SetTextureHandle(handle);
             resource_->GetMaterialData()->hasTexture = true;
         }
 
-        auto names = textureManager_->GetTextureNamesForDebug();
+        auto names = texM->GetTextureNamesForDebug();
         auto it = std::find(names.begin(), names.end(), textureName);
         if (it != names.end()) {
             selectedTextureIndex_ = static_cast<int32_t>(std::distance(names.begin(), it));

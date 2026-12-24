@@ -2,6 +2,7 @@
 #include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
+#include "Core/System/IrufemiEngine.h"
 #include "Resource/Texture/TextureManager.h"
 
 namespace Irufemi {
@@ -17,6 +18,12 @@ void Primitive2DRendererComponent::Initialize() {
 void Primitive2DRendererComponent::OnAwake() {
     if (!primitive_) {
         primitive_ = std::make_unique<Primitive2DObject>();
+        if (auto* engine = GetEngine()) {
+            primitive_->SetTextureManagerInstance(engine->GetTextureManager());
+            primitive_->SetDrawManagerInstance(engine->GetDrawManager());
+            primitive_->SetDebugUIInstance(engine->GetDebugUI());
+            primitive_->SetEngineInstance(engine);
+        }
         primitive_->Initialize(static_cast<Irufemi::Primitive2DType>(currentTypeIndex_));
 
         // 初期設定の適用

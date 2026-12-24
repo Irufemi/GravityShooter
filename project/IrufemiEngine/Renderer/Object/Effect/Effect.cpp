@@ -9,14 +9,37 @@
 #include "Engine/Irufemi.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
 #include "Renderer/Object/PrimitiveManager.h"
+#include "RHI/DirectX12/DirectXCommon.h"
 #include <unordered_map>
 
 namespace Irufemi {
 
+namespace {
+void ReleasePrimitiveResourceSafely(IrufemiEngine* engine, PrimitiveResource& resource) {
+    if (engine) {
+        if (auto* dxCommon = engine->GetDirectXCommon()) {
+            if (resource.vertexResource) {
+                dxCommon->ReleaseAfterFence(std::move(resource.vertexResource));
+            }
+            if (resource.indexResource) {
+                dxCommon->ReleaseAfterFence(std::move(resource.indexResource));
+            }
+        }
+    }
+    resource.vertexResource.Reset();
+    resource.indexResource.Reset();
+    resource.vertexBufferView = {};
+    resource.indexBufferView = {};
+    resource.indexCount = 0;
+}
+} // namespace
+
 IrufemiEngine* Effect::engine_ = nullptr;
 
 Effect::Effect() = default;
-Effect::~Effect() = default;
+Effect::~Effect() {
+    ReleasePrimitiveResourceSafely(engine_, customAuraResource_);
+}
 
 void Effect::Initialize(EffectType type) {
     type_ = type;
@@ -82,6 +105,7 @@ void Effect::InitializeImpact() {
 
 void Effect::InitializeAura() {
     isBillboard_ = false;
+    ReleasePrimitiveResourceSafely(engine_, customAuraResource_);
     auraObject_ = std::make_unique<Primitive3DObject>();
     auraObject_->Initialize(Irufemi::PrimitiveType::Cylinder, auraConfig_.texture);
 
