@@ -115,6 +115,12 @@ public:
     }
 
     /**
+     * @brief カスタムエフェクトパラメータの PostProcessManager 登録と cachedEffectParam_ の再計算を即時同期する
+     * @details 他コンポーネントから Update() を直接呼ばずに最新のパラメータ値のみを確定したい場合に使用します。
+     */
+    void SyncEffectParams();
+
+    /**
      * @brief CustomParams を設定する。
      * @param[in] params 設定する CustomEffectParams の値
      */

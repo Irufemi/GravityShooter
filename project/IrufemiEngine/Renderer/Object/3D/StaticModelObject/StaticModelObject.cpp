@@ -331,7 +331,8 @@ void StaticModelObject::DispatchCompute() {
         }
     }
 
-    engine_->GetDrawManager()->DispatchSkinning(skinCluster_, m, skinCluster_.mappedSkinningInformation->numVertices);
+    engine_->GetDrawManager()->DispatchSkinning(skinCluster_, m.get(),
+                                                skinCluster_.mappedSkinningInformation->numVertices);
     lastSkinnedFrameIndex_ = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
 }
 

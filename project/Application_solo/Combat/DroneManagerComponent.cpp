@@ -145,7 +145,7 @@ void DroneManagerComponent::Update() {
         effectType = effectMask->GetCustomEffectType();
         effectParam = effectMask->GetCachedEffectParam();
         if (enableMask && effectParam == 0.0f) {
-            effectMask->Update();
+            effectMask->SyncEffectParams();
             effectParam = effectMask->GetCachedEffectParam();
         }
     }

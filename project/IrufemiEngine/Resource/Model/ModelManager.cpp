@@ -38,7 +38,23 @@ namespace Irufemi {
 DirectXCommon* GpuMesh::dxCommon_ = nullptr;
 
 GpuMesh::~GpuMesh() {
-    if (dxCommon_ && dxCommon_->GetSrvPool() && srvIndex != 0xFFFFFFFF) {
+    if (srvIndex == 0xFFFFFFFF) {
+        return;
+    }
+    if (auto alive = ownerAliveToken.lock()) {
+        if (!alive->load(std::memory_order_acquire)) {
+            return;
+        }
+        DirectXCommon* dx = dxCommon ? dxCommon : dxCommon_;
+        if (dx && dx->GetSrvPool()) {
+            dx->GetSrvPool()->FreeAfterFence(srvIndex, dx->GetCurrentFrameFenceValue());
+        }
+        return;
+    }
+    if (ownerAliveToken.expired() && dxCommon != nullptr) {
+        return; // 所有元 ModelManager が既に破棄済みのため安全にスキップ
+    }
+    if (dxCommon_ && dxCommon_->GetSrvPool()) {
         dxCommon_->GetSrvPool()->FreeAfterFence(srvIndex, dxCommon_->GetCurrentFrameFenceValue());
     }
 }
@@ -57,8 +73,14 @@ ModelManager::~ModelManager() {
 void ModelManager::Finalize() {
     threadPool_.reset();
     directoryWatcher_.reset();
-    managedModels_.clear();
-    nameToHandleMap_.clear();
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        managedModels_.clear();
+        nameToHandleMap_.clear();
+    }
+    if (aliveToken_) {
+        aliveToken_->store(false, std::memory_order_release);
+    }
     GpuMesh::dxCommon_ = nullptr;
     dxCommon_ = nullptr;
     textureManager_ = nullptr;
@@ -68,6 +90,7 @@ void ModelManager::Initialize(DirectXCommon* dxCommon, TextureManager* textureMa
     dxCommon_ = dxCommon;
     GpuMesh::dxCommon_ = dxCommon;
     textureManager_ = textureManager;
+    aliveToken_ = std::make_shared<std::atomic<bool>>(true);
     if (rootDir_.empty()) {
         rootDir_ = FileSystem::GetResourcePath("model");
     }
@@ -157,18 +180,19 @@ ResourceHandle ModelManager::LoadModel(const std::string& filename) {
 }
 
 void ModelManager::ReleaseModel(ResourceHandle handle) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     modelPool_.ReleaseSlot(handle);
 }
 
-ManagedModel* ModelManager::Resolve(ResourceHandle handle) const {
+std::shared_ptr<ManagedModel> ModelManager::Resolve(ResourceHandle handle) const {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!modelPool_.IsValid(handle)) {
         return nullptr;
     }
     const_cast<ModelManager*>(this)->modelPool_.TouchSlot(handle);
 
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (handle.index < managedModels_.size() && managedModels_[handle.index]) {
-        return managedModels_[handle.index].get();
+        return managedModels_[handle.index];
     }
     return nullptr;
 }
@@ -224,6 +248,8 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
 
         for (const auto& cpuMesh : managedModel->cpuModel->meshes) {
             auto gpuMesh = std::make_shared<GpuMesh>();
+            gpuMesh->dxCommon = dxCommon_;
+            gpuMesh->ownerAliveToken = aliveToken_;
 
             // Vertex Buffer
             if (!cpuMesh.vertices.empty()) {

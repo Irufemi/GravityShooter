@@ -101,7 +101,7 @@ void EffectMaskComponent::SetEnableEffectMask(bool enable) {
     }
 }
 
-void EffectMaskComponent::Update() {
+void EffectMaskComponent::SyncEffectParams() {
     if (enableEffectMask_ && customEffectType_ > 0) {
         if (!cachedPostProcessManager_) {
             if (auto* engine = GetEngine()) {
@@ -124,6 +124,10 @@ void EffectMaskComponent::Update() {
     } else {
         cachedEffectParam_ = 0.0f;
     }
+}
+
+void EffectMaskComponent::Update() {
+    SyncEffectParams();
 
     const bool isDirty =
         (lastEnable_ != enableEffectMask_ || lastType_ != customEffectType_ || lastParam_ != cachedEffectParam_);
