@@ -234,6 +234,8 @@ void EnemyBulletManagerComponent::ReturnBullet(EnemyBulletComponent* bulletComp)
         return;
     }
 
+    // ResetForPool() でハンドル状態が変更されても確実に返却できるよう先に退避する
+    const auto handle = bulletComp->GetPoolHandle();
     bulletComp->ResetForPool();
 
     if (auto bulletGo = bulletComp->GetGameObject()) {
@@ -241,7 +243,7 @@ void EnemyBulletManagerComponent::ReturnBullet(EnemyBulletComponent* bulletComp)
     }
 
     // ハッシュマップ検索なしで O(1) 即時返却
-    bulletPool_->Release(bulletComp->GetPoolHandle());
+    bulletPool_->Release(handle);
 }
 
 void EnemyBulletManagerComponent::ReturnBullet(Irufemi::GameObject* bullet) {

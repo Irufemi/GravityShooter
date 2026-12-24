@@ -47,6 +47,11 @@ public:
     void Update() override;
 
     /**
+     * @brief コンポーネント破棄時の後始末（リスナー解除・TimeScale復元）
+     */
+    void OnDestroy() override;
+
+    /**
      * @brief 時間停止中（TimeScale == 0.0f）もポーズ画面呼び出し等を受け付ける
      */
     bool CanUpdateWhenPaused() const override {
@@ -103,6 +108,11 @@ private:
      */
     void OnDeathSequenceFinished();
 
+    /**
+     * @brief リスナー解除・TimeScale復元を冪等に実行する
+     */
+    void CleanupResources();
+
     State state_ = State::Playing;
     float timeScaleAtResult_ = 0.05f; ///< 撃破・決着瞬間の超スローモーション (0.05倍速)
     bool isClear_ = false;
@@ -114,6 +124,7 @@ private:
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     std::weak_ptr<Irufemi::GameObject> bossObj_;
     std::weak_ptr<Irufemi::GameObject> playerCartObj_;
+    std::weak_ptr<Irufemi::GameObject> stageIntroDirectorObj_;
 
     uint32_t playerDiedListenerId_ = 0;
     uint32_t bossDiedListenerId_ = 0;

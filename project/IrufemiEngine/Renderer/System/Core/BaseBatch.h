@@ -450,6 +450,7 @@ protected:
         Irufemi::Vector4 color;
         Irufemi::Vector4 customEffect; // x: type, y: param, z: enableMask, w: padding
     };
+    static_assert(sizeof(InstanceData) % 16 == 0, "InstanceData must be 16-byte aligned.");
 
     struct TransformData {
         Irufemi::Vector4 position; // w is padding
@@ -458,6 +459,7 @@ protected:
         Irufemi::Vector4 color;
         Irufemi::Vector4 customEffect; // x: type, y: param, z: enableMask, w: padding
     };
+    static_assert(sizeof(TransformData) % 16 == 0, "TransformData must be 16-byte aligned.");
 
     struct CullingData {
         Irufemi::Vector4 planes[6];
@@ -466,6 +468,7 @@ protected:
         float time;
         float padding;
     };
+    static_assert(sizeof(CullingData) % 16 == 0, "CullingData must be 16-byte aligned for HLSL CBV.");
 
     /**
      * @brief CreateOrResizeInstanceBuffer を実行する。

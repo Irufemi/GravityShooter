@@ -31,7 +31,9 @@ public: // メンバ関数(システム)
 
 private:
     void SetHUDActive(bool active);
+    bool IsHUDCurrentlyActive();
 
+    bool wasHudActiveBeforeSuspend_ = true;
     bool wasTutorialHudActiveBeforeSuspend_ = false;
     bool wasSpotlightActiveBeforeSuspend_ = false;
 };

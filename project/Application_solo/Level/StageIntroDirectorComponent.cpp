@@ -902,10 +902,7 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
 
     // 2. ポストプロセス重層駆動
     if (auto engine = GetEngine()) {
-        float deltaTime = engine->GetDeltaTime();
-        if (deltaTime <= 0.0f) {
-            return;
-        }
+        const float deltaTime = engine->GetDeltaTime();
 
         if (auto ppm = engine->GetPostProcessManager()) {
             // ラジアルブラー ＆ 色収差（超高速突入の速度線）
@@ -928,12 +925,12 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
                 ca.intensity = kMaxChromaticAberrationIntensity * curve;
             } else {
                 if (isRadialBlurActive_) {
-                    ppm->RemoveActiveMode(PostProcessMode::RadialBlur);
+                    ppm->RemoveActiveMode(PostProcessMode::RadialBlur, PostProcessManager::Layer::PreUI);
                     ppm->EditRadialBlurParams().blurWidth = 0.0f;
                     isRadialBlurActive_ = false;
                 }
                 if (isChromaticActive_) {
-                    ppm->RemoveActiveMode(PostProcessMode::ChromaticAberration);
+                    ppm->RemoveActiveMode(PostProcessMode::ChromaticAberration, PostProcessManager::Layer::PreUI);
                     ppm->EditChromaticAberrationParams().intensity = 0.0f;
                     isChromaticActive_ = false;
                 }
@@ -945,7 +942,9 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
 
             if (breachTimer_ > 0.0f) {
                 // 突破瞬間: シアンホワイト閃光をピークから滑らかに減衰させる
-                breachTimer_ += deltaTime;
+                if (deltaTime > 0.0f) {
+                    breachTimer_ += deltaTime;
+                }
                 float flash = breachFlashIntensity_ * std::exp(-breachTimer_ * kBreachFlashDecayRate);
                 if (flash > kMinActiveFlashIntensity) {
                     fadeColor = kBreachFlashColor; // シアン・ホワイト閃光
@@ -969,7 +968,7 @@ void StageIntroDirectorComponent::UpdateWarpVisuals(float progress) {
                 fp.color = fadeColor;
                 fp.intensity = fadeIntensity;
             } else if (isFadeActive_) {
-                ppm->RemoveActiveMode(PostProcessMode::Fade);
+                ppm->RemoveActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
                 ppm->EditFadeParams().intensity = 0.0f;
                 isFadeActive_ = false;
             }

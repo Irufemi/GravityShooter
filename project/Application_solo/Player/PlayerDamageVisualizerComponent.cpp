@@ -96,6 +96,10 @@ PlayerDamageVisualizerComponent::~PlayerDamageVisualizerComponent() {
 }
 
 void PlayerDamageVisualizerComponent::OnDestroy() {
+    if (currentDeathState_) {
+        currentDeathState_->Exit(this);
+        currentDeathState_.reset();
+    }
     UnregisterHealthListeners();
 }
 
@@ -260,23 +264,16 @@ void PlayerDamageVisualizerComponent::ResetVisuals() {
     ClearHitReactionOffsets();
 
     if (gameObject_) {
-        BaseModel* model = nullptr;
-        if (auto mesh = gameObject_->GetComponent<Irufemi::MeshRendererComponent>()) {
-            if (auto renderable = mesh->GetRenderable()) {
-                model = dynamic_cast<BaseModel*>(renderable);
-            }
-        } else if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
-            if (auto renderable = skinned->GetRenderable()) {
-                model = dynamic_cast<BaseModel*>(renderable);
-            }
-        }
-
+        BaseModel* model = GetTargetModel();
         if (model && colorCached_) {
             model->SetColor(originalBaseColor_);
         }
 
-        if (auto screenEffect = gameObject_->GetComponent<Irufemi::ScreenEffectComponent>()) {
-            screenEffect->Stop();
+        if (!screenEffectComp_) {
+            screenEffectComp_ = gameObject_->GetComponent<Irufemi::ScreenEffectComponent>();
+        }
+        if (screenEffectComp_) {
+            screenEffectComp_->Stop();
         }
     }
 }

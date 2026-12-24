@@ -4,9 +4,6 @@
 
 // ECSコンポーネントのインクルード
 #include "Framework/GameObject/GameObject.h"
-#include "Framework/Component/TransformComponent.h"
-#include "Framework/Component/Renderer/PrimitiveRendererComponent.h"
-#include "Framework/Scene/SceneSerializer.h"
 #include "Combat/ScoreManagerComponent.h"
 #include "Combat/EnemyBulletManagerComponent.h"
 #include "UI/ScoreHUDComponent.h"
@@ -76,8 +73,29 @@ void GameScene::Draw() {
     Irufemi::BaseScene::Draw(); // これにより GameObject 群の Draw が呼ばれる
 }
 
+bool GameScene::IsHUDCurrentlyActive() {
+    if (auto hudCanvas = FindGameObject("HUDCanvas")) {
+        return hudCanvas->GetIsActive();
+    }
+    if (auto hud = FindGameObject("HUD")) {
+        return hud->GetIsActive();
+    }
+    if (auto reticle = FindGameObject("Reticle")) {
+        if (reticle->GetIsActive()) {
+            return true;
+        }
+    }
+    if (auto scoreText = FindGameObject("HUD_ScoreText")) {
+        if (scoreText->GetIsActive()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void GameScene::OnSuspend() {
     Irufemi::BaseScene::OnSuspend();
+    wasHudActiveBeforeSuspend_ = IsHUDCurrentlyActive();
     SetHUDActive(false); // ポーズ中・オーバーレイ表示中は自機レティクル等のHUDを確実に非表示化
 
     // SystemOverlay 最前面のチュートリアルHUD・スポットライト暗転がポーズ画面に被らないよう退避・非表示化
@@ -97,7 +115,9 @@ void GameScene::OnSuspend() {
 
 void GameScene::OnResume() {
     Irufemi::BaseScene::OnResume();
-    SetHUDActive(true); // ゲーム復帰時にHUDを再表示
+    if (wasHudActiveBeforeSuspend_) {
+        SetHUDActive(true); // サスペンド前に表示中だった場合のみHUDを再表示（イントロ中・演出中の誤表示防止）
+    }
 
     if (wasTutorialHudActiveBeforeSuspend_) {
         if (auto tutHud = FindGameObject("HUD_TutorialContainer")) {

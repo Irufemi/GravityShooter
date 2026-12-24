@@ -59,6 +59,14 @@ constexpr float kPlayerDiedBgmFadeSec = 0.20f;
 } // namespace
 
 GameLoopManagerComponent::~GameLoopManagerComponent() {
+    CleanupResources();
+}
+
+void GameLoopManagerComponent::OnDestroy() {
+    CleanupResources();
+}
+
+void GameLoopManagerComponent::CleanupResources() {
     if (isShieldHintPaused_) {
         if (auto engine = GetEngine()) {
             engine->SetTimeScale(1.0f);
@@ -86,6 +94,10 @@ GameLoopManagerComponent::~GameLoopManagerComponent() {
             b->SetOnDeathSequenceFinished(nullptr);
         }
     }
+    playerObj_.reset();
+    bossObj_.reset();
+    playerCartObj_.reset();
+    stageIntroDirectorObj_.reset();
 }
 
 void GameLoopManagerComponent::Initialize() {
@@ -93,6 +105,7 @@ void GameLoopManagerComponent::Initialize() {
     playerObj_.reset();
     bossObj_.reset();
     playerCartObj_.reset();
+    stageIntroDirectorObj_.reset();
     playerDiedListenerId_ = 0;
     bossDiedListenerId_ = 0;
     hasTriggeredShieldHint_ = false;
@@ -314,11 +327,16 @@ void GameLoopManagerComponent::Update() {
             }
         }
         if (!isIntroBlockingPause) {
-            if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
-                if (auto introObj = scene->FindGameObject("StageIntroDirector")) {
-                    if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
-                        isIntroBlockingPause = introComp->ShouldBlockPauseInput();
-                    }
+            auto introObj = stageIntroDirectorObj_.lock();
+            if (!introObj || introObj->IsDestroyed()) {
+                if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
+                    introObj = scene->FindGameObject("StageIntroDirector");
+                    stageIntroDirectorObj_ = introObj;
+                }
+            }
+            if (introObj) {
+                if (auto introComp = introObj->GetComponent<StageIntroDirectorComponent>()) {
+                    isIntroBlockingPause = introComp->ShouldBlockPauseInput();
                 }
             }
         }
