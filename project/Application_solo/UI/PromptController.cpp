@@ -1,4 +1,5 @@
 #include "UI/PromptController.h"
+#include "Input/GameAction.h"
 #include "Platform/Input/InputManager.h"
 #include "Renderer/Object/3D/StaticModelObject/StaticModelObject.h"
 #include "Renderer/Object/2D/Sprite/Sprite.h"
@@ -33,8 +34,8 @@ void PromptController::Update(Irufemi::InputManager* input, float dt) {
             targetSprite_->SetColor(color);
         }
 
-        // キー入力判定
-        if (input && input->IsKeyPressed(triggerKey_)) {
+        // キー・ゲームパッド（UI_Submitアクション）入力判定
+        if (input && (input->IsKeyPressed(triggerKey_) || InputHelper::IsActionPressed(input, GameAction::UI_Submit))) {
             isDecided_ = true;
             animator_.Reset(); // 決定時にアニメーションをリセット
             transitionDelayTimer_ = 0.0f;
