@@ -145,6 +145,16 @@ public: // メンバ関数
      */
     Irufemi::Vector2 ScreenToUIPosition(const Irufemi::Vector2& screenPos) const;
 
+    /**
+     * @brief 3Dワールド座標を2D(UI)の論理空間座標へ投影変換します。
+     * @param[in] worldPos 変換元の3Dワールド座標
+     * @param[out] outUIPos 変換後の2D UI論理空間座標
+     * @param[out] outDepth クリップ空間深度 Z [0.0, 1.0] の出力先（任意）
+     * @return カメラの視錐台深度範囲内（0.0 < Z < 1.0）にある場合は true、背面・範囲外の場合は false
+     */
+    bool WorldToUIPosition(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUIPos,
+                           float* outDepth = nullptr);
+
     // セッター
 
     /**

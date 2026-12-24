@@ -272,7 +272,6 @@ private:
     std::unique_ptr<Irufemi::Text> textObj_;
     std::wstring text_ = L"Text";
     std::string textU8_ = "Text"; // For Reflection
-    std::string lastSyncedTextU8_ = "Text";
     std::string fontId_ = "MainFont";
     float baseScale_ = 64.0f;
     Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -283,6 +282,7 @@ private:
     bool isTopMost_ = false;
     Irufemi::UILayer layer_ = Irufemi::UILayer::GameHUD;
     int32_t sortingOrder_ = 0;
+    uint64_t lastTransformVersion_ = 0; ///< 静止UIの不要なTransform再同期スキップ用バージョンキャッシュ
 };
 
 } // namespace Irufemi

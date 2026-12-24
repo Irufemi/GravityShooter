@@ -1,6 +1,10 @@
 #include "Framework/Component/Effect/FogComponent.h"
 #include <cstdint>
+#include <iostream>
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/Log.h"
+#include "Framework/GameObject/GameObject.h"
+#include "Framework/Scene/BaseScene.h"
 #include "Renderer/DrawManager.h"
 #include "Renderer/Data/FogParams.h"
 
@@ -16,6 +20,22 @@ void FogComponent::OnRegisterProperties() {
 }
 
 void FogComponent::Start() {
+    if (gameObject_) {
+        if (auto* scene = gameObject_->GetScene()) {
+            for (const auto& obj : scene->GetGameObjectsSnapshot()) {
+                if (!obj || obj.get() == gameObject_ || obj->IsDestroyed() || !obj->GetIsActive()) {
+                    continue;
+                }
+                if (auto* otherFog = obj->GetComponent<FogComponent>(); otherFog && otherFog->IsFogEnabled()) {
+                    Log::OutPutLog(std::cerr,
+                                   "[FogComponent] Warning: Multiple active FogComponents detected in the same scene ('" +
+                                       gameObject_->GetName() + "' and '" + obj->GetName() +
+                                       "'). Global fog settings may conflict.\n");
+                    break;
+                }
+            }
+        }
+    }
     SyncToEngine();
 }
 

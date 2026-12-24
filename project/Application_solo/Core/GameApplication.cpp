@@ -299,12 +299,13 @@ void GameApplication::Run() {
     demoConfig.defaultMode = AttractDemoManager::DemoMode::ClearShowcase;
     demoConfig.enableDevHotkeys = true;
 
-    // 外部設定ファイル（resources/config/app_config.json）の読み込み
+    // 外部設定ファイル（resources/config/app_config.json）の読み込み（FileSystem 起点の絶対パス解決を優先）
+    Irufemi::FileSystem::Initialize();
     nlohmann::json appConfigJson;
-    std::string configPath = "resources/config/app_config.json";
-    if (!JsonUtility::LoadFromFile(configPath, appConfigJson)) {
-        configPath = "project/Application_solo/resources/config/app_config.json";
-        JsonUtility::LoadFromFile(configPath, appConfigJson);
+    const std::string resolvedAppConfig = Irufemi::FileSystem::GetResourcePath("resources/config/app_config.json");
+    if (!JsonUtility::LoadFromFile(resolvedAppConfig, appConfigJson) &&
+        !JsonUtility::LoadFromFile("resources/config/app_config.json", appConfigJson)) {
+        JsonUtility::LoadFromFile("project/Application_solo/resources/config/app_config.json", appConfigJson);
     }
 
     if (!appConfigJson.is_null() && !appConfigJson.empty()) {
@@ -470,9 +471,12 @@ void GameApplication::Run() {
     }
 #endif
 
-    // 入力アクション設定（データドリブンバインディング）の読み込み
+    // 入力アクション設定（データドリブンバインディング）の読み込み（FileSystem 起点の絶対パス解決を優先）
     if (auto inputManager = engine->GetInputManager()) {
-        if (!inputManager->LoadBindingsFromJson("resources/config/input_actions.json")) {
+        const std::string resolvedInputActions =
+            Irufemi::FileSystem::GetResourcePath("resources/config/input_actions.json");
+        if (!inputManager->LoadBindingsFromJson(resolvedInputActions) &&
+            !inputManager->LoadBindingsFromJson("resources/config/input_actions.json")) {
             inputManager->LoadBindingsFromJson("project/Application_solo/resources/config/input_actions.json");
         }
     }

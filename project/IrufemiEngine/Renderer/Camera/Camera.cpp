@@ -132,6 +132,22 @@ Irufemi::Vector2 Camera::ScreenToUIPosition(const Irufemi::Vector2& screenPos) c
     return {screenPos.x * (right_ / width_), screenPos.y * (bottom_ / height_)};
 }
 
+bool Camera::WorldToUIPosition(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUIPos, float* outDepth) {
+    const Irufemi::Matrix4x4 viewProj = GetViewProjectionMatrix3D();
+    const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
+    if (outDepth) {
+        *outDepth = clipPos.z;
+    }
+    if (clipPos.z <= 0.0f || clipPos.z >= 1.0f) {
+        return false;
+    }
+
+    const float screenX = (clipPos.x + 1.0f) * 0.5f * width_;
+    const float screenY = (1.0f - clipPos.y) * 0.5f * height_;
+    outUIPos = ScreenToUIPosition({screenX, screenY});
+    return true;
+}
+
 // カメラ行列を取得する
 const Irufemi::Matrix4x4& Camera::GetCameraMatrix() {
     worldMatrix_ = Irufemi::Math::MakeAffineMatrix(scale_, rotate_, translate_);

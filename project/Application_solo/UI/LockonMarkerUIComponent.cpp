@@ -12,8 +12,6 @@
 #include "Core/Math/MathFunction.h"
 #include "Framework/UI/DebugUI.h"
 #include "Core/Utility/ErrorUtility.h"
-#define NOMINMAX
-#include <windows.h>
 #include <string>
 #include <cmath>
 #include <algorithm>
@@ -130,20 +128,15 @@ void LockonMarkerUIComponent::Update() {
 
     drawCountsCache_.clear();
 
-    Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    Irufemi::Vector3 cameraPos = camera->GetTranslate();
+    const Irufemi::Vector3 cameraPos = camera->GetTranslate();
 
     // 1. ホバー中ターゲット（未確定）：半透明シアン静止枠で「ロック前」を明確に区別
     if (auto hover = hoverTarget_.lock()) {
         if (hover->GetIsActive() && !hover->IsDestroyed()) {
             if (auto transform = hover->GetComponent<Irufemi::TransformComponent>()) {
-                Irufemi::Vector3 worldPos = transform->GetWorldPosition();
-                Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
-                if (clipPos.z > 0.0f && clipPos.z < 1.0f) {
-                    float screenX = (clipPos.x + 1.0f) * 0.5f * camera->GetViewportWidth();
-                    float screenY = (1.0f - clipPos.y) * 0.5f * camera->GetViewportHeight();
-                    Irufemi::Vector2 uiPos = camera->ScreenToUIPosition({screenX, screenY});
-
+                const Irufemi::Vector3 worldPos = transform->GetWorldPosition();
+                Irufemi::Vector2 uiPos{};
+                if (camera->WorldToUIPosition(worldPos, uiPos)) {
                     float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));
                     float distanceScale =
                         std::clamp(kDistanceReference / (std::max)(dist3D, 1.0f), kMinDistanceScale, kMaxDistanceScale);
@@ -166,23 +159,14 @@ void LockonMarkerUIComponent::Update() {
             continue;
         }
 
-        // 3D座標から2Dスクリーン座標への手動変換（Zは0.0～1.0の深度）
-        Irufemi::Vector3 worldPos = transform->GetWorldPosition();
-        Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
-
-        Irufemi::Vector3 screenPos;
-        screenPos.z = clipPos.z;
-        screenPos.x = (clipPos.x + 1.0f) * 0.5f * camera->GetViewportWidth();
-        screenPos.y = (1.0f - clipPos.y) * 0.5f * camera->GetViewportHeight();
-
-        Irufemi::Vector2 uiPos = camera->ScreenToUIPosition({screenPos.x, screenPos.y});
-        screenPos.x = uiPos.x;
-        screenPos.y = uiPos.y;
-
-        // 画面奥に行っている場合はスキップ（Z > 1.0 または Z < 0.0）
-        if (screenPos.z >= 1.0f || screenPos.z <= 0.0f) {
+        // 3D座標から2D UI論理空間座標への投影変換（背面・深度範囲外はスキップ）
+        const Irufemi::Vector3 worldPos = transform->GetWorldPosition();
+        Irufemi::Vector2 uiPos{};
+        float depth = 0.0f;
+        if (!camera->WorldToUIPosition(worldPos, uiPos, &depth)) {
             continue;
         }
+        Irufemi::Vector3 screenPos{uiPos.x, uiPos.y, depth};
 
         // 距離に応じた基本スケールの計算（遠近法: 基準距離50.0fとして反比例）
         float dist3D = Irufemi::Math::Length(Irufemi::Math::Subtract(worldPos, cameraPos));

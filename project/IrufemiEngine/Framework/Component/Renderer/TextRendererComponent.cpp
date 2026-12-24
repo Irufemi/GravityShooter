@@ -32,9 +32,9 @@ void TextRendererComponent::OnAwake() {
     }
     // リフレクション変数との同期を確実に保証
     text_ = ConvertString(textU8_);
-    lastSyncedTextU8_ = textU8_;
     alignment_ = static_cast<TextAlignment>(alignmentInt_);
     verticalAlignment_ = static_cast<TextVerticalAlignment>(verticalAlignmentInt_);
+    lastTransformVersion_ = 0;
 
     textObj_->Initialize(fontId_);
     textObj_->SetText(text_);
@@ -53,14 +53,21 @@ void TextRendererComponent::OnSpawned() {
 }
 
 void TextRendererComponent::SyncRenderState() {
-    if (!GetTransform() || !textObj_) {
+    auto* transform = GetTransform();
+    if (!transform || !textObj_) {
         return;
     }
-    // Transformの変更をTextオブジェクトに反映
-    textObj_->SetPosition(GetTransform()->GetWorldPosition().x, GetTransform()->GetWorldPosition().y,
-                          GetTransform()->GetWorldPosition().z);
-    textObj_->SetRotation(GetTransform()->GetWorldRotation().z); // 2DなのでZ軸回転
-    textObj_->SetScale(GetTransform()->GetWorldScale().x, GetTransform()->GetWorldScale().y);
+    // Transformが変化したフレームのみワールド変換を抽出・適用（静止UIのCPU負荷を削減）
+    const uint64_t currentVersion = transform->GetTransformVersion();
+    if (currentVersion != lastTransformVersion_) {
+        const auto& worldPos = transform->GetWorldPosition();
+        const auto& worldRot = transform->GetWorldRotation();
+        const auto& worldScale = transform->GetWorldScale();
+        textObj_->SetPosition(worldPos.x, worldPos.y, worldPos.z);
+        textObj_->SetRotation(worldRot.z); // 2DなのでZ軸回転
+        textObj_->SetScale(worldScale.x, worldScale.y);
+        lastTransformVersion_ = currentVersion;
+    }
     textObj_->Update();
 }
 
@@ -68,30 +75,6 @@ void TextRendererComponent::Update() {
     if (!GetTransform() || !textObj_) {
         return;
     }
-
-#if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
-    // Reflection / Deserialize sync (Editor only)
-    if (textU8_ != lastSyncedTextU8_) {
-        lastSyncedTextU8_ = textU8_;
-        SetText(ConvertString(textU8_));
-    }
-    if (textObj_->GetFontId() != fontId_) {
-        SetFontId(fontId_);
-    }
-    if (textObj_->GetBaseScale() != baseScale_) {
-        SetBaseScale(baseScale_);
-    }
-    if (textObj_->GetColor() != color_) {
-        SetColor(color_);
-    }
-    if (textObj_->IsTopMost() != isTopMost_) {
-        SetTopMost(isTopMost_);
-    }
-    auto newAlign = static_cast<TextAlignment>(alignmentInt_);
-    if (alignment_ != newAlign) {
-        SetAlignment(newAlign);
-    }
-#endif
 
     SyncRenderState();
 }
@@ -122,7 +105,6 @@ bool TextRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDistance)
 void TextRendererComponent::SetText(const std::wstring& text) {
     text_ = text;
     textU8_ = ConvertString(text_);
-    lastSyncedTextU8_ = textU8_;
     if (textObj_) {
         textObj_->SetText(text_);
     }
@@ -186,17 +168,18 @@ void TextRendererComponent::SetVerticalAlignment(Irufemi::TextVerticalAlignment 
 
 void TextRendererComponent::OnRegisterProperties() {
     textU8_ = ConvertString(text_);
-    lastSyncedTextU8_ = textU8_;
     alignmentInt_ = static_cast<int32_t>(alignment_);
     verticalAlignmentInt_ = static_cast<int32_t>(verticalAlignment_);
 
-    RegisterProperty("text", &textU8_);
-    RegisterProperty("fontId", &fontId_);
-    RegisterProperty("baseScale", &baseScale_);
-    RegisterProperty("color", &color_);
-    RegisterProperty("alignment", &alignmentInt_);
-    RegisterProperty("verticalAlignment", &verticalAlignmentInt_);
-    RegisterProperty("isTopMost", &isTopMost_);
+    RegisterProperty("text", &textU8_).OnChanged([this]() { SetText(ConvertString(textU8_)); });
+    RegisterProperty("fontId", &fontId_).OnChanged([this]() { SetFontId(fontId_); });
+    RegisterProperty("baseScale", &baseScale_).OnChanged([this]() { SetBaseScale(baseScale_); });
+    RegisterProperty("color", &color_).OnChanged([this]() { SetColor(color_); });
+    RegisterProperty("alignment", &alignmentInt_)
+        .OnChanged([this]() { SetAlignment(static_cast<TextAlignment>(alignmentInt_)); });
+    RegisterProperty("verticalAlignment", &verticalAlignmentInt_)
+        .OnChanged([this]() { SetVerticalAlignment(static_cast<TextVerticalAlignment>(verticalAlignmentInt_)); });
+    RegisterProperty("isTopMost", &isTopMost_).OnChanged([this]() { SetTopMost(isTopMost_); });
 }
 
 void TextRendererComponent::Deserialize(const nlohmann::json& j) {
@@ -204,9 +187,9 @@ void TextRendererComponent::Deserialize(const nlohmann::json& j) {
 
     // デシリアライズ直後に UTF-8文字列およびアライメント数値を型安全に即時同期
     text_ = ConvertString(textU8_);
-    lastSyncedTextU8_ = textU8_;
     alignment_ = static_cast<TextAlignment>(alignmentInt_);
     verticalAlignment_ = static_cast<TextVerticalAlignment>(verticalAlignmentInt_);
+    lastTransformVersion_ = 0;
 
     if (textObj_) {
         textObj_->SetText(text_);
