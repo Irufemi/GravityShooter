@@ -635,17 +635,35 @@ void PSOManager::SaveManifest(const std::string& manifestPath) const {
         // アトミック保存（.tmp に書き込んでから置換）
         std::string tempPath = path + ".tmp";
         std::ofstream file(tempPath);
-        if (file.is_open()) {
-            file << j.dump(4);
-            file.close();
-            std::filesystem::rename(tempPath, path, ec);
-            if (ec) {
-                std::filesystem::remove(path, ec);
-                std::filesystem::rename(tempPath, path, ec);
-            }
-            Log::OutPutLog(std::cout, std::format("[PSOManager] Saved PSO manifest (Graphics: {}, Compute: {}) to {}\n",
-                                                  mergedGraphics.size(), mergedCompute.size(), path));
+        if (!file.is_open()) {
+            Log::OutPutLog(std::cerr, "[PSOManager] Failed to open manifest file for writing: " + tempPath + "\n");
+            continue;
         }
+
+        file << j.dump(4);
+        file.flush();
+        if (!file) {
+            file.close();
+            std::filesystem::remove(tempPath, ec);
+            Log::OutPutLog(std::cerr, "[PSOManager] Failed to write manifest data to: " + tempPath + "\n");
+            continue;
+        }
+        file.close();
+
+        std::filesystem::rename(tempPath, path, ec);
+        if (ec) {
+            std::error_code removeEc;
+            std::filesystem::remove(path, removeEc);
+            ec.clear();
+            std::filesystem::rename(tempPath, path, ec);
+        }
+        if (ec) {
+            Log::OutPutLog(std::cerr,
+                           "[PSOManager] Failed to replace manifest file '" + path + "': " + ec.message() + "\n");
+            continue;
+        }
+        Log::OutPutLog(std::cout, std::format("[PSOManager] Saved PSO manifest (Graphics: {}, Compute: {}) to {}\n",
+                                              mergedGraphics.size(), mergedCompute.size(), path));
     }
 }
 
@@ -951,9 +969,8 @@ void PSOManager::SaveCachedBlob(const std::string& cacheFileName, ID3D12Pipeline
     Microsoft::WRL::ComPtr<ID3DBlob> blob;
     HRESULT hr = pso->GetCachedBlob(&blob);
     if (FAILED(hr) || !blob) {
-        static bool sWarned = false;
-        if (!sWarned) {
-            sWarned = true;
+        static std::atomic<bool> hasWarnedCachedBlob{false};
+        if (!hasWarnedCachedBlob.exchange(true, std::memory_order_relaxed)) {
             Log::OutPutLog(std::cout,
                            "[PSOManager] Note: GPU driver does not support ID3D12PipelineState::GetCachedBlob (HR: " +
                                std::to_string(hr) + "). Manifest-based auto-prewarming is active.\n");
