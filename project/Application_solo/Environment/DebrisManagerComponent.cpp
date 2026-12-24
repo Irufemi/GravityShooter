@@ -1037,21 +1037,23 @@ PullCandidateInfo DebrisManagerComponent::SelectBestPullCandidate(const Irufemi:
         }
     };
 
-    // 1. 実体化済み Idle ガレキを評価（並列Update競合防止のためスナップショット取得）
-    std::vector<DebrisComponent*> idleSnapshot;
+    // 1. 実体化済み Idle ガレキを評価（並列Update競合防止のため弱参照スナップショット取得）
+    std::vector<std::weak_ptr<Irufemi::GameObject>> idleSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         idleSnapshot = activeIdleDebris_;
     }
-    for (const auto* comp : idleSnapshot) {
-        if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
+    for (const auto& weakObj : idleSnapshot) {
+        auto obj = weakObj.lock();
+        if (!obj || obj->IsDestroyed() || !obj->GetIsActive()) {
             continue;
         }
-        if (comp->GetState() != DebrisState::Idle) {
+        const auto* comp = obj->GetComponent<DebrisComponent>();
+        if (!comp || comp->GetState() != DebrisState::Idle) {
             continue;
         }
-        if (auto t = comp->GetGameObject()->GetTransform()) {
-            evaluatePosition(t->GetWorldPosition(), comp->GetGameObject()->shared_from_this(), -1, -1);
+        if (auto t = obj->GetTransform()) {
+            evaluatePosition(t->GetWorldPosition(), obj, -1, -1);
         }
     }
 
@@ -1132,20 +1134,22 @@ bool DebrisManagerComponent::FindNearestIdleDebrisPosition(const Irufemi::Vector
         return dot > kSpotlightMinForwardDot;
     };
 
-    // 1. 実体化 Idle ガレキを検索（並列Update競合防止のためスナップショット取得）
-    std::vector<DebrisComponent*> idleSnapshot;
+    // 1. 実体化 Idle ガレキを検索（並列Update競合防止のため弱参照スナップショット取得）
+    std::vector<std::weak_ptr<Irufemi::GameObject>> idleSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         idleSnapshot = activeIdleDebris_;
     }
-    for (const auto* comp : idleSnapshot) {
-        if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
+    for (const auto& weakObj : idleSnapshot) {
+        auto obj = weakObj.lock();
+        if (!obj || obj->IsDestroyed() || !obj->GetIsActive()) {
             continue;
         }
-        if (comp->GetState() != DebrisState::Idle) {
+        const auto* comp = obj->GetComponent<DebrisComponent>();
+        if (!comp || comp->GetState() != DebrisState::Idle) {
             continue;
         }
-        if (auto t = comp->GetGameObject()->GetTransform()) {
+        if (auto t = obj->GetTransform()) {
             Irufemi::Vector3 p = t->GetWorldPosition();
             if (!isPreferredForward(p)) {
                 continue;
@@ -1197,35 +1201,39 @@ bool DebrisManagerComponent::DemoteFarthestIdleDebris(const Irufemi::Vector3& fr
     // プール枯渇時のフェイルセーフ:
     // プレイヤーから最も遠い「実体化済み Idle ガレキ」を強制的に Demote（仮想化＋プール返却）して1枠確保する。
     float maxDistSq = -1.0f;
-    DebrisComponent* farthestComp = nullptr;
+    std::shared_ptr<Irufemi::GameObject> farthestObj;
 
-    std::vector<DebrisComponent*> idleSnapshot;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> idleSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         idleSnapshot = activeIdleDebris_;
     }
-    for (auto* comp : idleSnapshot) {
-        if (!comp || !comp->GetGameObject() || !comp->GetGameObject()->GetIsActive()) {
+    for (const auto& weakObj : idleSnapshot) {
+        auto obj = weakObj.lock();
+        if (!obj || obj->IsDestroyed() || !obj->GetIsActive()) {
             continue;
         }
-        if (comp->GetVirtualId() >= 0) {
-            if (auto t = comp->GetGameObject()->GetTransform()) {
+        auto* comp = obj->GetComponent<DebrisComponent>();
+        if (comp && comp->GetVirtualId() >= 0) {
+            if (auto t = obj->GetTransform()) {
                 Irufemi::Vector3 d = t->GetWorldPosition() - fromPos;
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
                 if (distSq > maxDistSq) {
                     maxDistSq = distSq;
-                    farthestComp = comp;
+                    farthestObj = obj;
                 }
             }
         }
     }
 
-    if (farthestComp) {
-        int32_t vid = farthestComp->GetVirtualId();
-        int32_t vIndex = farthestComp->GetVariationIndex();
-        if (vid >= 0 && vIndex >= 0 && vIndex < variations_.size()) {
-            variations_[vIndex].virtualManager->Demote(vid);
-            return true;
+    if (farthestObj) {
+        if (auto* farthestComp = farthestObj->GetComponent<DebrisComponent>()) {
+            int32_t vid = farthestComp->GetVirtualId();
+            int32_t vIndex = farthestComp->GetVariationIndex();
+            if (vid >= 0 && vIndex >= 0 && vIndex < static_cast<int32_t>(variations_.size())) {
+                variations_[vIndex].virtualManager->Demote(vid);
+                return true;
+            }
         }
     }
     return false;
@@ -1237,9 +1245,9 @@ void DebrisManagerComponent::MarkForDestroy(int32_t virtualId, int32_t variation
     pendingDestroys_.push_back({virtualId, variationIndex});
 }
 
-std::vector<DebrisComponent*>* DebrisManagerComponent::GetDebrisList(DebrisState state) {
+std::vector<std::weak_ptr<Irufemi::GameObject>>* DebrisManagerComponent::GetDebrisList(DebrisState state) {
     // 状態ごとの更新リストへ O(1) でアクセスするディスパッチテーブル
-    using DebrisListMemberPtr = std::vector<DebrisComponent*> DebrisManagerComponent::*;
+    using DebrisListMemberPtr = std::vector<std::weak_ptr<Irufemi::GameObject>> DebrisManagerComponent::*;
     static const std::unordered_map<DebrisState, DebrisListMemberPtr> kStateListMap = {
         {DebrisState::Idle, &DebrisManagerComponent::activeIdleDebris_},
         {DebrisState::Pulled, &DebrisManagerComponent::pulledDebris_},
@@ -1255,17 +1263,35 @@ std::vector<DebrisComponent*>* DebrisManagerComponent::GetDebrisList(DebrisState
 }
 
 void DebrisManagerComponent::RegisterDebris(DebrisComponent* debris, DebrisState state) {
+    if (!debris) {
+        return;
+    }
+    auto* go = debris->GetGameObject();
+    if (!go || go->IsDestroyed()) {
+        return;
+    }
     std::lock_guard<std::mutex> lock(debrisListsMutex_);
     if (auto* list = GetDebrisList(state)) {
-        list->push_back(debris);
+        list->push_back(go->weak_from_this());
     }
 }
 
 void DebrisManagerComponent::UnregisterDebris(DebrisComponent* debris, DebrisState state) {
-    // 状態別リストは順序不問のため、EraseSwap（末尾スワップ削除）で O(1) 除外する
+    // 状態別リストは順序不問のため、対象および期限切れ弱参照を末尾スワップで O(1) 除外する
+    auto* targetGo = debris ? debris->GetGameObject() : nullptr;
     std::lock_guard<std::mutex> lock(debrisListsMutex_);
     if (auto* list = GetDebrisList(state)) {
-        Irufemi::Container::EraseSwap(*list, debris);
+        for (size_t i = 0; i < list->size();) {
+            auto obj = (*list)[i].lock();
+            if (!obj || (targetGo && obj.get() == targetGo)) {
+                if (i + 1 < list->size()) {
+                    (*list)[i] = std::move(list->back());
+                }
+                list->pop_back();
+            } else {
+                ++i;
+            }
+        }
     }
 }
 
@@ -1292,7 +1318,12 @@ void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         usedPhases.reserve(orbitingDebris_.size() + pulledDebris_.size());
 
-        for (auto* d : orbitingDebris_) {
+        for (const auto& weakObj : orbitingDebris_) {
+            auto obj = weakObj.lock();
+            if (!obj || obj->IsDestroyed()) {
+                continue;
+            }
+            auto* d = obj->GetComponent<DebrisComponent>();
             if (!d || d == debris) {
                 continue;
             }
@@ -1303,7 +1334,12 @@ void DebrisManagerComponent::AssignHaloSlotForPull(DebrisComponent* debris) {
                 ++tier1Count;
             }
         }
-        for (auto* d : pulledDebris_) {
+        for (const auto& weakObj : pulledDebris_) {
+            auto obj = weakObj.lock();
+            if (!obj || obj->IsDestroyed()) {
+                continue;
+            }
+            auto* d = obj->GetComponent<DebrisComponent>();
             if (!d || d == debris || !d->HasHaloSlot()) {
                 continue;
             }
@@ -1344,19 +1380,23 @@ void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
     float catchDistSq = GetCatchDistanceSq();
     float pullSpeed = GetDebrisPullSpeed();
 
-    // 並列 Update 中の状態遷移によるリスト書き換えを避けるためスナップショットを取得してから走査する
-    std::vector<DebrisComponent*> pulledSnapshot;
+    // 並列 Update 中の状態遷移によるリスト書き換えを避けるため弱参照スナップショットを取得してから走査する
+    std::vector<std::weak_ptr<Irufemi::GameObject>> pulledSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         pulledSnapshot = pulledDebris_;
     }
 
     // ループ途中で SetState() するとリスト構造が変わるため、キャッチ完了分は一旦別配列へ集約してから遷移させる
-    std::vector<DebrisComponent*> caughtDebris;
+    std::vector<std::shared_ptr<Irufemi::GameObject>> caughtDebrisObjs;
 
     for (int32_t i = static_cast<int32_t>(pulledSnapshot.size()) - 1; i >= 0; --i) {
-        DebrisComponent* debris = pulledSnapshot[i];
-        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Pulled) {
+        auto obj = pulledSnapshot[i].lock();
+        if (!obj || obj->IsDestroyed()) {
+            continue;
+        }
+        DebrisComponent* debris = obj->GetComponent<DebrisComponent>();
+        if (!debris || debris->GetState() != DebrisState::Pulled) {
             continue;
         }
 
@@ -1367,13 +1407,17 @@ void DebrisManagerComponent::UpdatePulledDebris(float deltaTime) {
         if (auto target = debris->GetTarget().lock()) {
             if (auto targetTransform = target->GetComponent<Irufemi::TransformComponent>()) {
                 if (debris->UpdatePullMovement(targetTransform, sharedOrbitPhase_, pullSpeed, catchDistSq, deltaTime)) {
-                    caughtDebris.push_back(debris);
+                    caughtDebrisObjs.push_back(obj);
                 }
             }
         }
     }
 
-    for (auto* debris : caughtDebris) {
+    for (const auto& obj : caughtDebrisObjs) {
+        if (!obj || obj->IsDestroyed()) {
+            continue;
+        }
+        DebrisComponent* debris = obj->GetComponent<DebrisComponent>();
         if (!debris || debris->GetState() != DebrisState::Pulled) {
             continue;
         }
@@ -1601,15 +1645,25 @@ void DebrisManagerComponent::ResetAllCaptureRipples() {
 void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta) {
     float orbitSpeed = GetDebrisOrbitSpeed();
 
-    std::vector<DebrisComponent*> orbitingSnapshot;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> orbitingSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         orbitingSnapshot = orbitingDebris_;
     }
 
+    std::vector<std::shared_ptr<Irufemi::GameObject>> activeOrbitObjs;
+    activeOrbitObjs.reserve(orbitingSnapshot.size());
+    for (const auto& weakObj : orbitingSnapshot) {
+        if (auto obj = weakObj.lock(); obj && !obj->IsDestroyed()) {
+            if (auto* debris = obj->GetComponent<DebrisComponent>(); debris && debris->GetState() == DebrisState::Orbiting) {
+                activeOrbitObjs.push_back(std::move(obj));
+            }
+        }
+    }
+
     // 2個以上の周回時は現在の並び順を保ったまま等間隔（2π / N）の目標角を算出して滑らかに再整列
     // （投擲で歯抜けになってもワープや交差なしで美しい Halo リングを維持）
-    if (orbitingSnapshot.size() >= 2) {
+    if (activeOrbitObjs.size() >= 2) {
         auto normalizeAngle = [&](float a) {
             if (!std::isfinite(a)) {
                 return 0.0f;
@@ -1619,47 +1673,41 @@ void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi
         };
 
         std::vector<std::pair<float, DebrisComponent*>> sorted;
-        sorted.reserve(orbitingSnapshot.size());
-        for (auto* debris : orbitingSnapshot) {
-            if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Orbiting) {
-                continue;
-            }
+        sorted.reserve(activeOrbitObjs.size());
+        for (const auto& obj : activeOrbitObjs) {
+            auto* debris = obj->GetComponent<DebrisComponent>();
             sorted.emplace_back(normalizeAngle(debris->GetOrbitAngle() - sharedOrbitPhase_), debris);
         }
 
-        if (sorted.size() >= 2) {
-            std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
-            const size_t n = sorted.size();
-            const float step = kTwoPi / static_cast<float>(n);
-            float sumSin = 0.0f;
-            float sumCos = 0.0f;
-            for (size_t i = 0; i < n; ++i) {
-                float shift = sorted[i].first - step * static_cast<float>(i);
-                sumSin += std::sin(shift);
-                sumCos += std::cos(shift);
-            }
-            const float baseShift = std::atan2(sumSin, sumCos);
-
-            for (size_t i = 0; i < n; ++i) {
-                float targetAngle = sharedOrbitPhase_ + baseShift + step * static_cast<float>(i);
-                sorted[i].second->SetTargetOrbitAngle(targetAngle);
-            }
-        } else if (sorted.size() == 1) {
-            sorted[0].second->ClearTargetOrbitAngle();
+        const size_t n = sorted.size();
+        const float step = kTwoPi / static_cast<float>(n);
+        float sumSin = 0.0f;
+        float sumCos = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            float shift = sorted[i].first - step * static_cast<float>(i);
+            sumSin += std::sin(shift);
+            sumCos += std::cos(shift);
         }
-    } else {
+        const float baseShift = std::atan2(sumSin, sumCos);
+
+        for (size_t i = 0; i < n; ++i) {
+            float targetAngle = sharedOrbitPhase_ + baseShift + step * static_cast<float>(i);
+            sorted[i].second->SetTargetOrbitAngle(targetAngle);
+        }
+    } else if (activeOrbitObjs.size() == 1) {
         // 単独周回時は再整列ターゲットを解除し、現在の公転角から自由に公転継続
-        for (auto* debris : orbitingSnapshot) {
-            if (debris) {
-                debris->ClearTargetOrbitAngle();
-            }
-        }
+        activeOrbitObjs[0]->GetComponent<DebrisComponent>()->ClearTargetOrbitAngle();
     }
 
-    for (int32_t i = static_cast<int32_t>(orbitingSnapshot.size()) - 1; i >= 0; --i) {
-        DebrisComponent* debris = orbitingSnapshot[i];
-        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Orbiting) {
+    for (int32_t i = static_cast<int32_t>(activeOrbitObjs.size()) - 1; i >= 0; --i) {
+        auto& obj = activeOrbitObjs[i];
+        if (!obj || obj->IsDestroyed()) {
+            continue;
+        }
+        DebrisComponent* debris = obj->GetComponent<DebrisComponent>();
+        if (!debris || debris->GetState() != DebrisState::Orbiting) {
             continue;
         }
 
@@ -1675,15 +1723,19 @@ void DebrisManagerComponent::UpdateBossOrbitingDebris(float deltaTime) {
     float shieldRotationSpeed = kBossShieldRotationSpeed;
     float currentRadiusBase = GetBossShieldRadius();
 
-    std::vector<DebrisComponent*> bossSnapshot;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> bossSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         bossSnapshot = bossOrbitingDebris_;
     }
 
     for (int32_t i = static_cast<int32_t>(bossSnapshot.size()) - 1; i >= 0; --i) {
-        DebrisComponent* debris = bossSnapshot[i];
-        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::BossOrbiting) {
+        auto obj = bossSnapshot[i].lock();
+        if (!obj || obj->IsDestroyed()) {
+            continue;
+        }
+        DebrisComponent* debris = obj->GetComponent<DebrisComponent>();
+        if (!debris || debris->GetState() != DebrisState::BossOrbiting) {
             continue;
         }
 
@@ -1709,15 +1761,19 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
         }
     }
 
-    std::vector<DebrisComponent*> thrownSnapshot;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> thrownSnapshot;
     {
         std::lock_guard<std::mutex> lock(debrisListsMutex_);
         thrownSnapshot = thrownDebris_;
     }
 
     for (int32_t i = static_cast<int32_t>(thrownSnapshot.size()) - 1; i >= 0; --i) {
-        DebrisComponent* debris = thrownSnapshot[i];
-        if (!debris || !debris->GetGameObject() || debris->GetState() != DebrisState::Thrown) {
+        auto obj = thrownSnapshot[i].lock();
+        if (!obj || obj->IsDestroyed()) {
+            continue;
+        }
+        DebrisComponent* debris = obj->GetComponent<DebrisComponent>();
+        if (!debris || debris->GetState() != DebrisState::Thrown) {
             continue;
         }
         auto transform = debris->GetTransform();

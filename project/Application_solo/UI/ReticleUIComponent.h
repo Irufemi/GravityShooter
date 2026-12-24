@@ -20,6 +20,7 @@ public:
     void Initialize() override;
     void Update() override;
     void SyncRenderState() override;
+    void OnDestroy() override;
 
     /**
      * @brief FCSブート時のスプリング展開アニメーションを発火する
@@ -31,8 +32,8 @@ public:
     }
 
 private:
-    PlayerTargetingComponent* targetingComp_ = nullptr;
-    Irufemi::Primitive2DRendererComponent* primitiveRenderer_ = nullptr;
+    std::weak_ptr<Irufemi::GameObject> targetingObj_;
+    std::weak_ptr<Irufemi::Primitive2DRendererComponent> primitiveRenderer_;
 
     float currentScale_ = 1.0f;
     float pulseTimer_ = 0.0f;
@@ -41,7 +42,7 @@ private:
     // FCSブートアップ展開アニメーション
     bool isBootingUp_ = false;
     float bootupTimer_ = 0.0f;
-    const float kBootupDuration_ = 0.35f;
+    static constexpr float kBootupDuration = 0.35f;
 
-    const float kMagnetFriction_ = 0.5f; //!< 敵ホバー時のエイム吸着摩擦
+    static constexpr float kMagnetFriction = 0.5f; //!< 敵ホバー時のエイム吸着摩擦
 };

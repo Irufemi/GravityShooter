@@ -18,12 +18,6 @@ class EffectMaskComponent;
 class DebrisComponent;
 enum class DebrisState;
 
-// がれきのアニメーション用並行データ（Data-Oriented Parallel Array）
-struct DebrisAnimData {
-    float baseIdleY = 0.0f;
-    float idleTimeY = 0.0f;
-};
-
 /**
  * @struct PullCandidateInfo
  * @brief 引き寄せ対象（SSOT）の選定結果。実引き寄せ・ARガイド・スポットライトで共有する
@@ -281,6 +275,12 @@ public:
                                        const Irufemi::Vector3* forwardFilter = nullptr) const;
 
 private:
+    /// @brief がれきのアニメーション用並行データ（Data-Oriented Parallel Array）
+    struct DebrisAnimData {
+        float baseIdleY = 0.0f;
+        float idleTimeY = 0.0f;
+    };
+
     // --- Data-Driven Variations ---
     struct DebrisVariation {
         std::string id;
@@ -383,12 +383,12 @@ private:
     void UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta);
     void ResetAllCaptureRipples();
     void TrimExcessVirtualInstances(DebrisVariation& var);
-    std::vector<DebrisComponent*>* GetDebrisList(DebrisState state);
+    std::vector<std::weak_ptr<Irufemi::GameObject>>* GetDebrisList(DebrisState state);
 
     mutable std::mutex debrisListsMutex_; ///< BaseSceneの並列Update下でのリスト競合防止用ミューテックス
-    std::vector<DebrisComponent*> pulledDebris_;
-    std::vector<DebrisComponent*> orbitingDebris_;
-    std::vector<DebrisComponent*> bossOrbitingDebris_;
-    std::vector<DebrisComponent*> thrownDebris_;
-    std::vector<DebrisComponent*> activeIdleDebris_; ///< 実体化されているIdle状態のがれきリスト
+    std::vector<std::weak_ptr<Irufemi::GameObject>> pulledDebris_;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> orbitingDebris_;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> bossOrbitingDebris_;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> thrownDebris_;
+    std::vector<std::weak_ptr<Irufemi::GameObject>> activeIdleDebris_; ///< 実体化されているIdle状態のがれきリスト
 };

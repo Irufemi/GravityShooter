@@ -5,9 +5,11 @@
 #include "Framework/UI/UINavigationController.h"
 #include "Core/Math/Vector2.h"
 #include "Scenes/Title/State/ITitleMenuState.h"
+#include <array>
 #include <memory>
 #include <vector>
 #include <string>
+#include <string_view>
 
 /**
  * @class TitleMenuControllerComponent
@@ -155,7 +157,7 @@ private: // 内部処理
 private:                                                      // メンバ変数
     std::unique_ptr<ITitleMenuState> currentState_ = nullptr; //!< 現在のメニュー状態（State Pattern）
     float stateTimer_ = 0.0f;                                 //!< 各ステート内経過タイマー
-    static constexpr float kModalAnimDuration_ =
+    static constexpr float kModalAnimDuration =
         0.22f;                          //!< モーダル決定演出所要時間 (Click In 0.055s + Click Pop 0.165s)
     std::string pendingModalSceneName_; //!< 遷移待機中のモーダルシーン名
 
@@ -165,23 +167,23 @@ private:                                                      // メンバ変数
 
     // 全画面インパクトフラッシュ用状態
     float flashTimer_ = 0.0f;
-    static constexpr float kFlashDuration_ = 0.22f;
+    static constexpr float kFlashDuration = 0.22f;
 
     // タイトルロゴ呼吸・パルス用タイマー
     float titleBreatheTimer_ = 0.0f;
 
     // UIディゾルブ消滅用状態
     float dismissTimer_ = 0.0f;
-    static constexpr float kDismissDuration_ = 0.30f;
+    static constexpr float kDismissDuration = 0.30f;
     std::vector<Irufemi::Vector3> dismissStartPositions_;
     Irufemi::Vector3 titleTextStartPos_{};
 
     float stickCooldownTimer_ = 0.0f; //!< スティック連続移動防止用タイマー
-    const float kStickCooldown_ = 0.22f;
+    static constexpr float kStickCooldown = 0.22f;
 
     // 仮想カーソル用
     std::weak_ptr<Irufemi::GameObject> virtualCursorObj_;
-    const float kStickyFriction_ = 0.45f; //!< ボタンホバー時の減速倍率
+    static constexpr float kStickyFriction = 0.45f; //!< ボタンホバー時の減速倍率
 
     // キャッシュされた GameObject 参照
     std::weak_ptr<Irufemi::GameObject> titleTextObj_;
@@ -194,6 +196,6 @@ private:                                                      // メンバ変数
     std::string pendingLaunchSceneName_;          //!< 出撃演出完了後に遷移するシーン名
 
     // メニュー項目名
-    const std::vector<std::string> buttonNames_ = {"Btn_Start", "Btn_Tutorial", "Btn_HowToPlay", "Btn_Options",
-                                                   "Btn_Quit"};
+    static constexpr std::array<std::string_view, 5> kButtonNames = {"Btn_Start", "Btn_Tutorial", "Btn_HowToPlay",
+                                                                     "Btn_Options", "Btn_Quit"};
 };

@@ -33,6 +33,18 @@ constexpr float kBootupSpringFrequency = 14.0f;
 constexpr float kBootupFlashDecay = 10.0f;
 constexpr float kScaleLerpSpeed = 16.0f;
 
+std::shared_ptr<Irufemi::Primitive2DRendererComponent> FindPrimitiveRendererShared(Irufemi::GameObject* gameObject) {
+    if (!gameObject || gameObject->IsDestroyed()) {
+        return nullptr;
+    }
+    for (const auto& comp : gameObject->GetComponents()) {
+        if (auto found = std::dynamic_pointer_cast<Irufemi::Primitive2DRendererComponent>(comp)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 void ReticleUIComponent::Initialize() {
@@ -40,15 +52,13 @@ void ReticleUIComponent::Initialize() {
     pulseTimer_ = 0.0f;
     wasHovering_ = false;
 
-    if (gameObject_) {
-        primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
-        if (primitiveRenderer_) {
-            primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-            primitiveRenderer_->SetSize(kReticleSize);
-            primitiveRenderer_->SetThickness(kReticleThickness);
-            primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-            primitiveRenderer_->SetSortingOrder(kReticleSortingOrder);
-        }
+    if (auto renderer = FindPrimitiveRendererShared(gameObject_)) {
+        primitiveRenderer_ = renderer;
+        renderer->SetShape(Irufemi::Primitive2DType::Ring);
+        renderer->SetSize(kReticleSize);
+        renderer->SetThickness(kReticleThickness);
+        renderer->SetLayer(Irufemi::UILayer::GameHUD);
+        renderer->SetSortingOrder(kReticleSortingOrder);
     }
 
     // ゲーム開始時は画面中央から照準を開始
@@ -59,9 +69,14 @@ void ReticleUIComponent::Initialize() {
     }
 }
 
+void ReticleUIComponent::OnDestroy() {
+    targetingObj_.reset();
+    primitiveRenderer_.reset();
+}
+
 void ReticleUIComponent::TriggerBootupAnimation() {
     isBootingUp_ = true;
-    bootupTimer_ = kBootupDuration_;
+    bootupTimer_ = kBootupDuration;
     currentScale_ = kBootupInitialScale;
 }
 
@@ -74,14 +89,16 @@ void ReticleUIComponent::SyncRenderState() {
     if (!engine || !transform) {
         return;
     }
-    if (!primitiveRenderer_) {
-        primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
-        if (primitiveRenderer_) {
-            primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-            primitiveRenderer_->SetSize({36.0f, 36.0f});
-            primitiveRenderer_->SetThickness(2.0f);
-            primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-            primitiveRenderer_->SetSortingOrder(20);
+    auto renderer = primitiveRenderer_.lock();
+    if (!renderer) {
+        renderer = FindPrimitiveRendererShared(gameObject_);
+        primitiveRenderer_ = renderer;
+        if (renderer) {
+            renderer->SetShape(Irufemi::Primitive2DType::Ring);
+            renderer->SetSize(kReticleSize);
+            renderer->SetThickness(kReticleThickness);
+            renderer->SetLayer(Irufemi::UILayer::GameHUD);
+            renderer->SetSortingOrder(kReticleSortingOrder);
         }
     }
     if (auto inputManager = engine->GetInputManager()) {
@@ -89,9 +106,9 @@ void ReticleUIComponent::SyncRenderState() {
         transform->SetPosition(Irufemi::Vector3{cursorPos.x, cursorPos.y, 0.0f});
         transform->UpdateMatrixImmediate();
     }
-    if (primitiveRenderer_) {
-        primitiveRenderer_->SetColor({0.1f, 0.85f, 1.0f, 0.65f});
-        primitiveRenderer_->SyncRenderState();
+    if (renderer) {
+        renderer->SetColor(kNormalColor);
+        renderer->SyncRenderState();
     }
 }
 
@@ -121,30 +138,34 @@ void ReticleUIComponent::Update() {
         deltaTime = engine->GetDeltaTime();
     }
 
-    if (!primitiveRenderer_) {
-        primitiveRenderer_ = gameObject_->GetComponent<Irufemi::Primitive2DRendererComponent>();
-        if (primitiveRenderer_) {
-            primitiveRenderer_->SetShape(Irufemi::Primitive2DType::Ring);
-            primitiveRenderer_->SetSize(kReticleSize);
-            primitiveRenderer_->SetThickness(kReticleThickness);
-            primitiveRenderer_->SetLayer(Irufemi::UILayer::GameHUD);
-            primitiveRenderer_->SetSortingOrder(kReticleSortingOrder);
+    auto renderer = primitiveRenderer_.lock();
+    if (!renderer) {
+        renderer = FindPrimitiveRendererShared(gameObject_);
+        primitiveRenderer_ = renderer;
+        if (renderer) {
+            renderer->SetShape(Irufemi::Primitive2DType::Ring);
+            renderer->SetSize(kReticleSize);
+            renderer->SetThickness(kReticleThickness);
+            renderer->SetLayer(Irufemi::UILayer::GameHUD);
+            renderer->SetSortingOrder(kReticleSortingOrder);
         }
     }
 
-    // ターゲットコンポーネントの参照を取得（キャッシュ）
-    if (!targetingComp_) {
+    // ターゲットコンポーネントの参照を取得（弱参照キャッシュ）
+    auto targetingObj = targetingObj_.lock();
+    if (!targetingObj || targetingObj->IsDestroyed()) {
         if (auto scene = gameObject_->GetScene()) {
-            if (auto playerObj = scene->FindGameObject("Player")) {
-                targetingComp_ = playerObj->GetComponent<PlayerTargetingComponent>();
-            }
+            targetingObj = scene->FindGameObject("Player");
+            targetingObj_ = targetingObj;
         }
     }
 
     // 1. 敵ホバー状態の判定
     bool isHovering = false;
-    if (targetingComp_) {
-        isHovering = (targetingComp_->GetHoverTarget() != nullptr);
+    if (targetingObj && !targetingObj->IsDestroyed()) {
+        if (auto* targetingComp = targetingObj->GetComponent<PlayerTargetingComponent>()) {
+            isHovering = (targetingComp->GetHoverTarget() != nullptr);
+        }
     }
 
     // ホバー開始時の瞬間パルス
@@ -154,7 +175,7 @@ void ReticleUIComponent::Update() {
     wasHovering_ = isHovering;
 
     // 2. 仮想カーソル更新（ホバーマグネット摩擦を適用）
-    float speedMultiplier = isHovering ? kMagnetFriction_ : 1.0f;
+    float speedMultiplier = isHovering ? kMagnetFriction : 1.0f;
     inputManager->UpdateVirtualCursor(deltaTime, speedMultiplier);
 
     // 3. レティクル座標の更新（仮想カーソルと同期）
@@ -184,7 +205,7 @@ void ReticleUIComponent::Update() {
             isBootingUp_ = false;
         }
 
-        float progress = 1.0f - (bootupTimer_ / kBootupDuration_);
+        float progress = 1.0f - (bootupTimer_ / kBootupDuration);
         // スプリング減衰収縮: 2.2 -> 0.92 -> 1.0
         float t = progress;
         float springScale =
@@ -202,7 +223,7 @@ void ReticleUIComponent::Update() {
 
     transform->SetScale({currentScale_, currentScale_, 1.0f});
 
-    if (primitiveRenderer_) {
-        primitiveRenderer_->SetColor(targetColor);
+    if (renderer) {
+        renderer->SetColor(targetColor);
     }
 }

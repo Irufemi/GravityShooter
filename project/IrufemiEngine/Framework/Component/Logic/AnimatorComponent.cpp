@@ -9,6 +9,20 @@
 
 namespace Irufemi {
 
+namespace {
+std::shared_ptr<SkinnedMeshRendererComponent> FindSkinnedRendererShared(GameObject* gameObject) {
+    if (!gameObject || gameObject->IsDestroyed()) {
+        return nullptr;
+    }
+    for (const auto& comp : gameObject->GetComponents()) {
+        if (auto found = std::dynamic_pointer_cast<SkinnedMeshRendererComponent>(comp)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
 AnimatorComponent::AnimatorComponent() {
     animator_ = std::make_unique<Animator>();
 }
@@ -35,9 +49,14 @@ void AnimatorComponent::Start() {
     }
 }
 
+void AnimatorComponent::OnDestroy() {
+    cachedRenderer_.reset();
+}
+
 void AnimatorComponent::Play(const std::string& animationName, bool loop, float fadeDuration) {
     defaultAnimation_ = animationName;
     currentLoadedAnimation_ = animationName;
+    isAnimationDirty_ = false;
     float actualFade = (fadeDuration >= 0.0f) ? fadeDuration : defaultFadeDuration_;
     ApplyClipOffsetForAnimation(animationName);
     animator_->Play(animationName, loop, actualFade);
@@ -47,44 +66,56 @@ void AnimatorComponent::SyncRenderState() {
     if (!animator_) {
         return;
     }
-    if (defaultAnimation_ != currentLoadedAnimation_ && !defaultAnimation_.empty()) {
-        Play(defaultAnimation_, true);
+    if (isAnimationDirty_) {
+        if (defaultAnimation_ != currentLoadedAnimation_ && !defaultAnimation_.empty()) {
+            Play(defaultAnimation_, true);
+        } else {
+            isAnimationDirty_ = false;
+        }
     }
 
-    if (!cachedRenderer_ && GetGameObject()) {
-        cachedRenderer_ = GetGameObject()->GetComponent<SkinnedMeshRendererComponent>();
+    auto renderer = cachedRenderer_.lock();
+    if (!renderer && GetGameObject()) {
+        renderer = FindSkinnedRendererShared(GetGameObject());
+        cachedRenderer_ = renderer;
     }
-    if (!cachedRenderer_ || !cachedRenderer_->GetRawObject()) {
+    if (!renderer || !renderer->GetRawObject()) {
         return;
     }
 
     // コンポーネント登録順によらず、先にレンダラーのスケルトンリソース初期化を確定させる
-    cachedRenderer_->SyncRenderState();
+    renderer->SyncRenderState();
 
-    SkeletonPose* pose = cachedRenderer_->GetRawObject()->GetInternalSkeletonPose();
+    SkeletonPose* pose = renderer->GetRawObject()->GetInternalSkeletonPose();
     if (pose && pose->data) {
         animator_->EvaluatePose(*pose);
-        cachedRenderer_->SetPoseOverride(pose);
+        renderer->SetPoseOverride(pose);
         // 計算済み初期ポーズで AnimatedMeshObject::Update() と Compute スキニング予約を再同期
-        cachedRenderer_->SyncRenderState();
+        renderer->SyncRenderState();
     }
 }
 
 void AnimatorComponent::Update() {
-    // エディタ等で文字列が変更された場合の動的ロード検知
-    if (defaultAnimation_ != currentLoadedAnimation_) {
-        Play(defaultAnimation_, true); // デフォルトループで再ロード
+    // エディタ等で文字列が変更された場合のみイベント駆動で再ロード（毎フレームの文字列比較を排除）
+    if (isAnimationDirty_) {
+        if (defaultAnimation_ != currentLoadedAnimation_) {
+            Play(defaultAnimation_, true); // デフォルトループで再ロード
+        } else {
+            isAnimationDirty_ = false;
+        }
     }
 
     animator_->SetPlaybackSpeed(playbackSpeed_);
 
-    // 同じGameObjectについている SkinnedMeshRenderer を探す（キャッシュ化）
-    if (!cachedRenderer_ && GetGameObject()) {
-        cachedRenderer_ = GetGameObject()->GetComponent<SkinnedMeshRendererComponent>();
+    // 同じGameObjectについている SkinnedMeshRenderer を探す（弱参照キャッシュ化）
+    auto renderer = cachedRenderer_.lock();
+    if (!renderer && GetGameObject()) {
+        renderer = FindSkinnedRendererShared(GetGameObject());
+        cachedRenderer_ = renderer;
     }
 
-    if (cachedRenderer_ && cachedRenderer_->GetRawObject()) {
-        SkeletonPose* pose = cachedRenderer_->GetRawObject()->GetInternalSkeletonPose();
+    if (renderer && renderer->GetRawObject()) {
+        SkeletonPose* pose = renderer->GetRawObject()->GetInternalSkeletonPose();
         if (pose && pose->data) {
             animator_->Update(*pose);
 
@@ -107,7 +138,7 @@ void AnimatorComponent::Update() {
             }
 
             // SkinnedMeshRenderer に対して計算済みのポーズを描画に使うよう指示
-            cachedRenderer_->SetPoseOverride(pose);
+            renderer->SetPoseOverride(pose);
         }
     }
 }
@@ -226,6 +257,9 @@ nlohmann::json AnimatorComponent::Serialize() {
 
 void AnimatorComponent::Deserialize(const nlohmann::json& j) {
     Component::Deserialize(j);
+    if (!defaultAnimation_.empty()) {
+        isAnimationDirty_ = true;
+    }
     if (j.contains("Animation Offsets") && j["Animation Offsets"].is_object()) {
         animationRotationOffsets_.clear();
         for (auto it = j["Animation Offsets"].begin(); it != j["Animation Offsets"].end(); ++it) {
@@ -235,7 +269,9 @@ void AnimatorComponent::Deserialize(const nlohmann::json& j) {
 }
 
 void AnimatorComponent::OnRegisterProperties() {
-    RegisterProperty("Default Animation", &defaultAnimation_).SetTooltip("The name of the initial animation to play");
+    RegisterProperty("Default Animation", &defaultAnimation_)
+        .SetTooltip("The name of the initial animation to play")
+        .OnChanged([this]() { isAnimationDirty_ = true; });
 
     RegisterProperty("Playback Speed", &playbackSpeed_).SetTooltip("Animation playback speed multiplier");
 

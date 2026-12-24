@@ -35,6 +35,10 @@ public:
      */
     void Update() override;
     /**
+     * @brief OnDestroy を実行する。
+     */
+    void OnDestroy() override;
+    /**
      * @brief シーン開始前（WarmUpRenderState）に現在時刻の初期ポーズを評価し、SkinnedMeshRenderer へ反映する
      */
     void SyncRenderState() override;
@@ -187,6 +191,7 @@ private:
     std::unique_ptr<Irufemi::Animator> animator_;
     std::string defaultAnimation_ = "";
     std::string currentLoadedAnimation_ = "";
+    bool isAnimationDirty_ = false;
     float playbackSpeed_ = 1.0f;
     bool applyRootMotion_ = false;
     float defaultFadeDuration_ = 0.2f;
@@ -195,7 +200,7 @@ private:
     std::unordered_map<std::string, Vector3> animationRotationOffsets_;
     std::string rootBoneName_ = "mixamorig:Hips";
 
-    class SkinnedMeshRendererComponent* cachedRenderer_ = nullptr;
+    std::weak_ptr<class SkinnedMeshRendererComponent> cachedRenderer_;
 };
 
 } // namespace Irufemi

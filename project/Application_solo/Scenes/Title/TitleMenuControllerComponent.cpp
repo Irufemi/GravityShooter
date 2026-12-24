@@ -115,16 +115,16 @@ void TitleMenuControllerComponent::Initialize() {
                      kUnselectedButtonScale};
     pendingLaunchSceneName_ = std::string(GameScenes::InGame);
 
-    nav_.SetItemCount(static_cast<int32_t>(buttonNames_.size()));
+    nav_.SetItemCount(static_cast<int32_t>(kButtonNames.size()));
     nav_.SetSelectedIndex(0, false);
 
     flashTimer_ = 0.0f;
     titleBreatheTimer_ = 0.0f;
 
     // キャッシュの初期化
-    buttonObjs_.assign(buttonNames_.size(), {});
+    buttonObjs_.assign(kButtonNames.size(), {});
     titleTextObj_.reset();
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         GetButtonObject(i);
     }
     GetTitleTextObject();
@@ -134,16 +134,16 @@ void TitleMenuControllerComponent::Initialize() {
 }
 
 std::shared_ptr<Irufemi::GameObject> TitleMenuControllerComponent::GetButtonObject(size_t index) {
-    if (index >= buttonNames_.size()) {
+    if (index >= kButtonNames.size()) {
         return nullptr;
     }
-    if (buttonObjs_.size() != buttonNames_.size()) {
-        buttonObjs_.resize(buttonNames_.size());
+    if (buttonObjs_.size() != kButtonNames.size()) {
+        buttonObjs_.resize(kButtonNames.size());
     }
     auto obj = buttonObjs_[index].lock();
     if (!obj) {
         if (auto scene = GetScene()) {
-            obj = scene->FindGameObject(buttonNames_[index]);
+            obj = scene->FindGameObject(std::string(kButtonNames[index]));
             if (obj) {
                 buttonObjs_[index] = obj;
             }
@@ -298,7 +298,7 @@ void TitleMenuControllerComponent::TriggerLaunchSequence() {
 
 void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) {
     stateTimer_ += deltaTime;
-    float progress = std::clamp(stateTimer_ / kModalAnimDuration_, 0.0f, 1.0f);
+    float progress = std::clamp(stateTimer_ / kModalAnimDuration, 0.0f, 1.0f);
 
     auto scene = GetScene();
     if (!scene) {
@@ -306,7 +306,7 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
     }
 
     // 1. 各ボタンのアニメーション
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         auto obj = GetButtonObject(i);
         if (!obj) {
             continue;
@@ -404,7 +404,7 @@ void TitleMenuControllerComponent::HandleNavigationInput() {
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
     int32_t bestHoveredIndex = -1;
     float bestDistY = kInitialBestDistY;
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
             float distY = 0.0f;
             if (auto btnObj = GetButtonObject(i)) {
@@ -471,7 +471,7 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
         pressedButtonIndex_ = -1;
         int32_t bestIdx = -1;
         float bestDistY = kInitialBestDistY;
-        for (size_t i = 0; i < buttonNames_.size(); ++i) {
+        for (size_t i = 0; i < kButtonNames.size(); ++i) {
             if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
                 float distY = 0.0f;
                 if (auto btnObj = GetButtonObject(i)) {
@@ -550,9 +550,9 @@ void TitleMenuControllerComponent::UpdateButtonVisuals(float deltaTime) {
     }
 
     // 初回実行時（およびボタン数不一致時）にエディタ設定の初期スケールを自動キャッシュ（遅延取得）
-    if (initialScales_.size() != buttonNames_.size()) {
+    if (initialScales_.size() != kButtonNames.size()) {
         initialScales_.clear();
-        for (size_t i = 0; i < buttonNames_.size(); ++i) {
+        for (size_t i = 0; i < kButtonNames.size(); ++i) {
             if (auto btnObj = GetButtonObject(i)) {
                 if (auto transform = btnObj->GetComponent<Irufemi::TransformComponent>()) {
                     initialScales_.push_back(transform->GetScale());
@@ -563,7 +563,7 @@ void TitleMenuControllerComponent::UpdateButtonVisuals(float deltaTime) {
         }
     }
 
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         // スケール補間 (Spring/Lerp)
         currentScales_[i] =
             std::lerp(currentScales_[i], targetScales_[i], std::clamp(deltaTime * kUiScaleLerpSpeed, 0.0f, 1.0f));
@@ -615,7 +615,7 @@ void TitleMenuControllerComponent::StartDismissAnimation() {
 
     // 各ボタンの初期座標をキャッシュ
     dismissStartPositions_.clear();
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         if (auto obj = GetButtonObject(i)) {
             if (auto t = obj->GetTransform()) {
                 dismissStartPositions_.push_back(t->GetPosition());
@@ -639,7 +639,7 @@ void TitleMenuControllerComponent::StartDismissAnimation() {
 
 void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
     dismissTimer_ += deltaTime;
-    float t = std::clamp(dismissTimer_ / kDismissDuration_, 0.0f, 1.0f);
+    float t = std::clamp(dismissTimer_ / kDismissDuration, 0.0f, 1.0f);
     float alpha = 1.0f - t;
 
     auto scene = GetScene();
@@ -648,7 +648,7 @@ void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
     }
 
     // 1. 各ボタンのディゾルブ（GAME STARTは白発光、他は外側へ拡散透過）
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         auto obj = GetButtonObject(i);
         if (!obj) {
             continue;
@@ -702,7 +702,7 @@ void TitleMenuControllerComponent::UpdateDismissAnimation(float deltaTime) {
     }
 
     // アニメーション完了時に非表示化
-    if (dismissTimer_ >= kDismissDuration_) {
+    if (dismissTimer_ >= kDismissDuration) {
         SetMenuVisible(false);
     }
 }
@@ -728,7 +728,7 @@ void TitleMenuControllerComponent::SetMenuVisible(bool visible) {
     }
 
     // 各ボタン項目の表示/非表示＆リセット
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         if (auto btnObj = GetButtonObject(i)) {
             btnObj->SetActive(visible);
             if (visible && i < dismissStartPositions_.size()) {
@@ -765,7 +765,7 @@ void TitleMenuControllerComponent::RestoreFocusOnResume() {
     }
 
     // 選択中ボタンの座標へ仮想カーソルをピタッと同期復帰
-    if (currentIndex_ >= 0 && currentIndex_ < static_cast<int32_t>(buttonNames_.size())) {
+    if (currentIndex_ >= 0 && currentIndex_ < static_cast<int32_t>(kButtonNames.size())) {
         if (auto btn = GetButtonObject(currentIndex_)) {
             if (auto t = btn->GetTransform()) {
                 const auto& btnPos = t->GetPosition();
@@ -776,7 +776,7 @@ void TitleMenuControllerComponent::RestoreFocusOnResume() {
 }
 
 void TitleMenuControllerComponent::TriggerScreenFlash() {
-    flashTimer_ = kFlashDuration_;
+    flashTimer_ = kFlashDuration;
     if (auto engine = GetEngine()) {
         if (auto pp = engine->GetPostProcessManager()) {
             pp->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PostUI);
@@ -807,7 +807,7 @@ void TitleMenuControllerComponent::UpdateScreenFlash(float deltaTime) {
         pp->EditFadeParams().intensity = 0.0f;
         pp->RemoveActiveMode(PostProcessMode::Fade);
     } else {
-        float t = std::clamp(flashTimer_ / kFlashDuration_, 0.0f, 1.0f);
+        float t = std::clamp(flashTimer_ / kFlashDuration, 0.0f, 1.0f);
         float alpha = t * t * kFlashMaxIntensity; // 2次減衰で鋭い光のキレ味を表現
         pp->EditFadeParams().intensity = alpha;
     }
@@ -876,7 +876,7 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
     // 1. カーソルがボタン上にホバーしているか判定（マグネット摩擦用）
     const auto& cursorPos = inputManager->GetVirtualCursorPosition();
     bool isHoveringAnyButton = false;
-    for (size_t i = 0; i < buttonNames_.size(); ++i) {
+    for (size_t i = 0; i < kButtonNames.size(); ++i) {
         if (IsCursorOverButton(static_cast<int32_t>(i), cursorPos)) {
             isHoveringAnyButton = true;
             break;
@@ -885,7 +885,7 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
 
     // 2. InputManager に仮想カーソル更新を委譲（※ デモ中以外のみ実行）
     if (!AttractDemoManager::IsAttractModeActive()) {
-        float speedMult = isHoveringAnyButton ? kStickyFriction_ : 1.0f;
+        float speedMult = isHoveringAnyButton ? kStickyFriction : 1.0f;
         inputManager->UpdateVirtualCursor(deltaTime, speedMult);
     }
 
@@ -927,7 +927,7 @@ void TitleMenuControllerComponent::UpdateVirtualCursor(float deltaTime) {
 }
 
 bool TitleMenuControllerComponent::IsCursorOverButton(int32_t index, const Irufemi::Vector2& cursorPos) {
-    if (index < 0 || index >= static_cast<int32_t>(buttonNames_.size())) {
+    if (index < 0 || index >= static_cast<int32_t>(kButtonNames.size())) {
         return false;
     }
 
