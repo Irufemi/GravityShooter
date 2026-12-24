@@ -223,13 +223,6 @@ void OptionsScene::BindUIComponents() {
     // CLOSE ボタン
     if (auto obj = FindGameObject("Button_Close")) {
         buttonClose_ = obj->GetComponent<Irufemi::ButtonComponent>();
-        if (auto t = obj->GetTransform()) {
-            (void)t;
-
-            if (t->GetScale().x > 1.0f) {
-                (void)0;
-            }
-        }
     }
 
     // 仮想カーソルオブジェクト

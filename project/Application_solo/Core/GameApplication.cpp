@@ -1,4 +1,6 @@
 #include "Core/GameApplication.h"
+#include <algorithm>
+#include <cwctype>
 
 #include <memory>
 #include <string>
@@ -348,33 +350,63 @@ void GameApplication::Run() {
     demoConfig.enabledOnStart = false;
 #endif
 
-    // コマンドライン引数（-demo / --kiosk / --benchmark / --profile-load / --cook-assets /
-    // -nosplash）による起動モード上書き
+    // コマンドライン引数（-demo / --kiosk / /demo / --benchmark / --profile-load / --cook-assets /
+    // -nosplash）による起動モード上書き（大文字小文字非区別・完全トークン一致）
     bool isBenchmarkLaunch = false;
     bool enableLoadProfiling = false;
     bool disableSplashByArg = false;
     if (const wchar_t* cmdLine = GetCommandLineW()) {
-        if (wcsstr(cmdLine, L"--cook-assets") || wcsstr(cmdLine, L"-cook-assets")) {
+        std::vector<std::wstring> normalizedOptions;
+        const wchar_t* p = cmdLine;
+        while (*p) {
+            while (*p == L' ' || *p == L'\t') {
+                ++p;
+            }
+            if (!*p) {
+                break;
+            }
+            std::wstring token;
+            bool inQuotes = false;
+            while (*p && (inQuotes || (*p != L' ' && *p != L'\t'))) {
+                if (*p == L'"') {
+                    inQuotes = !inQuotes;
+                } else {
+                    token.push_back(static_cast<wchar_t>(std::towlower(*p)));
+                }
+                ++p;
+            }
+            if (token.starts_with(L"--")) {
+                normalizedOptions.push_back(token.substr(2));
+            } else if (token.starts_with(L"-") || token.starts_with(L"/")) {
+                normalizedOptions.push_back(token.substr(1));
+            }
+        }
+
+        auto hasOption = [&normalizedOptions](std::wstring_view optionName) {
+            return std::find(normalizedOptions.begin(), normalizedOptions.end(), optionName) !=
+                   normalizedOptions.end();
+        };
+
+        if (hasOption(L"cook-assets")) {
             Irufemi::FileSystem::Initialize();
-            const bool forceRecook = (wcsstr(cmdLine, L"--force") != nullptr);
+            const bool forceRecook = hasOption(L"force");
             Irufemi::AssetCooker::CookTextures("resources/", forceRecook);
             return;
         }
-        if (wcsstr(cmdLine, L"-nosplash") || wcsstr(cmdLine, L"--nosplash")) {
+        if (hasOption(L"nosplash")) {
             disableSplashByArg = true;
         }
-        if (wcsstr(cmdLine, L"-demo") || wcsstr(cmdLine, L"--demo") || wcsstr(cmdLine, L"-kiosk") ||
-            wcsstr(cmdLine, L"--kiosk")) {
+        if (hasOption(L"demo") || hasOption(L"kiosk")) {
             demoConfig.enabledOnStart = true;
         }
-        if (wcsstr(cmdLine, L"--profile-load") || wcsstr(cmdLine, L"-profile-load")) {
+        if (hasOption(L"profile-load")) {
             enableLoadProfiling = true;
         }
-        if (wcsstr(cmdLine, L"--benchmark") || wcsstr(cmdLine, L"-benchmark")) {
+        if (hasOption(L"benchmark")) {
             Irufemi::BenchmarkConfig benchConfig{};
-            benchConfig.uncapped = (wcsstr(cmdLine, L"--benchmark-capped") == nullptr);
-            benchConfig.autoExitOnComplete = (wcsstr(cmdLine, L"--benchmark-exit") != nullptr);
-            benchConfig.captureTracePerCase = (wcsstr(cmdLine, L"--benchmark-trace") != nullptr);
+            benchConfig.uncapped = !hasOption(L"benchmark-capped");
+            benchConfig.autoExitOnComplete = hasOption(L"benchmark-exit");
+            benchConfig.captureTracePerCase = hasOption(L"benchmark-trace");
             BenchmarkScene::ConfigureNextRun(benchConfig);
             initialScene = std::string(GameScenes::Benchmark);
             demoConfig.enabledOnStart = false;
