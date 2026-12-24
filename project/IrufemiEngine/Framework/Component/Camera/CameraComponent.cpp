@@ -86,10 +86,16 @@ void CameraComponent::Update() {
     camera_->SetTranslate(Irufemi::Math::Add(transform->GetWorldPosition(), positionOffset_));
     camera_->SetRotate(Irufemi::Math::Add(transform->GetWorldRotation(), rotationOffset_));
 
-    // パラメータの動的更新反映（3D透視投影パラメータのみを設定）
-    camera_->SetFovY(fovAngleY_);
-    camera_->SetNearZ(nearZ_);
-    camera_->SetFarZ(farZ_);
+    // パラメータの動的更新反映（値が変化したフレームのみ3D透視投影パラメータを再設定）
+    if (camera_->GetFovY() != fovAngleY_) {
+        camera_->SetFovY(fovAngleY_);
+    }
+    if (camera_->GetNearZ() != nearZ_) {
+        camera_->SetNearZ(nearZ_);
+    }
+    if (camera_->GetFarZ() != farZ_) {
+        camera_->SetFarZ(farZ_);
+    }
 
     camera_->UpdateMatrix();
 }

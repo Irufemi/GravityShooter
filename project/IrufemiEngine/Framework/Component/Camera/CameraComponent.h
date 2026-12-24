@@ -2,6 +2,7 @@
 #include "Framework/Component/Component.h"
 #include "Renderer/Camera/Camera.h"
 #include <memory>
+#include <numbers>
 
 namespace Irufemi {
 
@@ -130,7 +131,7 @@ private:
     std::shared_ptr<Irufemi::Camera> camera_ = nullptr; ///< 内包するカメラオブジェクト
 
     // シリアライズ・インスペクター編集用プロパティ
-    float fovAngleY_ = 45.0f * 3.141592654f / 180.0f; ///< 垂直視野角 (ラジアン)
+    float fovAngleY_ = 45.0f * std::numbers::pi_v<float> / 180.0f; ///< 垂直視野角 (ラジアン)
     float nearZ_ = 0.1f;                              ///< 近クリップ面
     float farZ_ = 1000.0f;                            ///< 遠クリップ面
     bool makeActive_ = true;                          ///< 起動時に自動でアクティブカメラにするか

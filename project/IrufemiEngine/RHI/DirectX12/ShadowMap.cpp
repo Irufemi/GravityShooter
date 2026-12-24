@@ -142,15 +142,31 @@ void ShadowMap::UpdateMatrix(const Irufemi::Vector3& lightDir, const Irufemi::Ve
         up = {0, 0, 1};
     }
 
-    // ライト位置の計算 (注視点から距離を離す)
-    Irufemi::Vector3 eye =
-        Irufemi::Math::Subtract(targetPos, Irufemi::Math::Multiply(kLightDistance, lightDirNormalized));
-
-    // ビュー行列の作成 (手動計算版)
-    Irufemi::Vector3 zaxis = Irufemi::Math::Normalize(Irufemi::Math::Subtract(targetPos, eye));
+    // ライト空間の正規直交基底を先に構築
+    Irufemi::Vector3 zaxis = lightDirNormalized;
     Irufemi::Vector3 xaxis = Irufemi::Math::Normalize(Irufemi::Math::Cross(up, zaxis));
     Irufemi::Vector3 yaxis = Irufemi::Math::Cross(zaxis, xaxis);
 
+    // テクセル安定化（Texel Snapping）:
+    // 注視点をライト空間のテクセル境界の整数倍へ量子化し、移動時のシャドウシマリングを抑制する
+    Irufemi::Vector3 snappedTarget = targetPos;
+    const float texelSizeX = (viewport_.Width > 0.0f) ? ((orthoSize * 2.0f) / viewport_.Width) : 0.0f;
+    const float texelSizeY = (viewport_.Height > 0.0f) ? ((orthoSize * 2.0f) / viewport_.Height) : 0.0f;
+    if (texelSizeX > 0.0f && texelSizeY > 0.0f) {
+        float lightX = Irufemi::Math::Dot(targetPos, xaxis);
+        float lightY = Irufemi::Math::Dot(targetPos, yaxis);
+        float lightZ = Irufemi::Math::Dot(targetPos, zaxis);
+        lightX = std::floor(lightX / texelSizeX) * texelSizeX;
+        lightY = std::floor(lightY / texelSizeY) * texelSizeY;
+        snappedTarget = Irufemi::Math::Add(
+            Irufemi::Math::Add(Irufemi::Math::Multiply(lightX, xaxis), Irufemi::Math::Multiply(lightY, yaxis)),
+            Irufemi::Math::Multiply(lightZ, zaxis));
+    }
+
+    // ライト位置の計算 (量子化済み注視点から距離を離す)
+    Irufemi::Vector3 eye = Irufemi::Math::Subtract(snappedTarget, Irufemi::Math::Multiply(kLightDistance, zaxis));
+
+    // ビュー行列の作成 (手動計算版)
     Irufemi::Matrix4x4 view{};
     view.m[0][0] = xaxis.x;
     view.m[0][1] = yaxis.x;
