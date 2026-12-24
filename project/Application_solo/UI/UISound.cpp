@@ -1,7 +1,9 @@
 #include "UI/UISound.h"
 #include "Audio/AudioManager.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <shared_mutex>
 #include <string>
@@ -20,7 +22,7 @@ constexpr float kBaseVolDecide = 0.9f;
 constexpr const char* kNameCancel = "se_menu_cancel";
 constexpr float kBaseVolCancel = 0.6f;
 
-AudioManager* audioManager_ = nullptr;
+std::atomic<AudioManager*> audioManager_{nullptr};
 std::unordered_map<std::string, std::string> pathCache_;
 std::shared_mutex pathCacheMutex_;
 
@@ -72,47 +74,66 @@ std::string ResolveAudioPath(const std::string& baseName) {
     return resolved;
 }
 
-// スティック高速操作時のマシンガン鳴り（音割れ・連続再生）防止用リミッター
-auto lastCursorPlayTime_ = std::chrono::steady_clock::now() - std::chrono::seconds(10);
-constexpr auto kCursorThrottlingInterval = std::chrono::milliseconds(45); // 45ms以内の再発音はスキップ
+// スティック高速操作時のマシンガン鳴り（音割れ・連続再生）防止用リミッター（スレッドセーフなミリ秒タイムスタンプ）
+std::atomic<int64_t> lastCursorPlayTimeMs_{0};
+constexpr int64_t kCursorThrottlingIntervalMs = 45; // 45ms以内の再発音はスキップ
 
 void PlayOneShot(const std::string& baseName, float baseVolume, float multiplier) {
-    if (!audioManager_) {
+    AudioManager* manager = audioManager_.load(std::memory_order_acquire);
+    if (!manager) {
         return;
     }
 
     std::string resolvedPath = ResolveAudioPath(baseName);
-    auto soundData = audioManager_->GetOrLoadSoundByFile(resolvedPath, baseName);
+    auto soundData = manager->GetOrLoadSoundByFile(resolvedPath, baseName);
     if (!soundData) {
         return;
     }
 
     float finalVol = std::clamp(baseVolume * multiplier, 0.0f, 1.0f);
     // AudioCategory::UI を指定することで、UIBus（サブミックス）経由でハードウェア一括制御
-    audioManager_->Play(soundData, false, finalVol, AudioCategory::UI);
+    manager->Play(soundData, false, finalVol, AudioCategory::UI);
 }
 } // namespace
 
 namespace UISound {
 
 void Initialize(AudioManager* audioManager) {
-    audioManager_ = audioManager;
+    audioManager_.store(audioManager, std::memory_order_release);
+}
+
+void Shutdown() {
+    audioManager_.store(nullptr, std::memory_order_release);
+    {
+        std::unique_lock<std::shared_mutex> lock(pathCacheMutex_);
+        pathCache_.clear();
+    }
+    lastCursorPlayTimeMs_.store(0, std::memory_order_release);
 }
 
 void Preload() {
-    if (audioManager_) {
-        audioManager_->GetOrLoadSoundByFile(ResolveAudioPath(kNameCursor), kNameCursor);
-        audioManager_->GetOrLoadSoundByFile(ResolveAudioPath(kNameDecide), kNameDecide);
-        audioManager_->GetOrLoadSoundByFile(ResolveAudioPath(kNameCancel), kNameCancel);
+    if (AudioManager* manager = audioManager_.load(std::memory_order_acquire)) {
+        manager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCursor), kNameCursor);
+        manager->GetOrLoadSoundByFile(ResolveAudioPath(kNameDecide), kNameDecide);
+        manager->GetOrLoadSoundByFile(ResolveAudioPath(kNameCancel), kNameCancel);
     }
 }
 
 void PlayCursor(float volumeMultiplier) {
-    auto now = std::chrono::steady_clock::now();
-    if (now - lastCursorPlayTime_ < kCursorThrottlingInterval) {
-        return; // 連続入力ノイズを間引く
+    const int64_t nowMs =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+
+    int64_t lastMs = lastCursorPlayTimeMs_.load(std::memory_order_acquire);
+    while (true) {
+        if (lastMs != 0 && (nowMs - lastMs) < kCursorThrottlingIntervalMs) {
+            return; // 連続入力ノイズを間引く
+        }
+        if (lastCursorPlayTimeMs_.compare_exchange_weak(lastMs, nowMs, std::memory_order_acq_rel,
+                                                        std::memory_order_acquire)) {
+            break;
+        }
     }
-    lastCursorPlayTime_ = now;
 
     PlayOneShot(kNameCursor, kBaseVolCursor, volumeMultiplier);
 }

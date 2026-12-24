@@ -1,6 +1,7 @@
 #include "Framework/Component/Effect/ScreenEffectDrivers.h"
 #include "Core/Utility/Ease.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
+#include <algorithm>
 
 namespace Irufemi {
 
@@ -17,6 +18,7 @@ void GlitchEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) {
     if (!ppm) {
         return;
     }
+    t = std::clamp(t, 0.0f, 1.0f);
     auto& params = ppm->EditGlitchParams();
     params.intensity = Lerp(baseParams_.intensity, targetParams_.intensity, t);
     params.edgeMaskStrength = targetParams_.edgeMaskStrength;
@@ -126,6 +128,7 @@ void VignetteEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t) 
     if (!ppm) {
         return;
     }
+    t = std::clamp(t, 0.0f, 1.0f);
     auto& params = ppm->EditVignetteParams();
     params.radius = Lerp(baseParams_.radius, targetParams_.radius, t);
     params.softness = Lerp(baseParams_.softness, targetParams_.softness, t);
@@ -185,6 +188,7 @@ void ChromaticAberrationEffectDriver::ApplyInterpolation(PostProcessManager* ppm
     if (!ppm) {
         return;
     }
+    t = std::clamp(t, 0.0f, 1.0f);
     auto& params = ppm->EditChromaticAberrationParams();
     params.intensity = Lerp(baseParams_.intensity, targetParams_.intensity, t);
 }
@@ -230,6 +234,7 @@ void RadialBlurEffectDriver::ApplyInterpolation(PostProcessManager* ppm, float t
     if (!ppm) {
         return;
     }
+    t = std::clamp(t, 0.0f, 1.0f);
     auto& params = ppm->EditRadialBlurParams();
     params.blurWidth = Lerp(baseParams_.blurWidth, targetParams_.blurWidth, t);
     params.center = Lerp(baseParams_.center, targetParams_.center, t);

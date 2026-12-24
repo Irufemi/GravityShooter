@@ -74,6 +74,8 @@ public:
 
     /**
      * @brief WorldMatrix を取得する。
+     * @note 内部で mutable メンバの遅延評価（CheckAndComputeMatrix）を行うため、
+     *       マルチスレッドから並列読み出しを行うフェーズの前には必ずメインスレッドで UpdateAll() / ComputeMatrix() を完了させてください。
      * @return 取得された WorldMatrix
      */
     const Irufemi::Matrix4x4& GetWorldMatrix() const {

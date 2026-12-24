@@ -19,6 +19,11 @@ namespace UISound {
 void Initialize(Irufemi::AudioManager* audioManager);
 
 /**
+ * @brief UISound システムの終了処理を行い、保持している参照・キャッシュを解放します
+ */
+void Shutdown();
+
+/**
  * @brief UIサウンドリソースの事前ロードを行います
  */
 void Preload();

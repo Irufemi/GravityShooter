@@ -534,5 +534,6 @@ void GameApplication::Run() {
     // ゲームループの実行
     engine->Execute();
 
+    UISound::Shutdown();
     Irufemi::ConsoleCommandSystem::UnregisterCommand("run_benchmark");
 }
