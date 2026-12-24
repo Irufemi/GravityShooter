@@ -21,12 +21,20 @@
 #include "Renderer/PostProcess/PostProcessManager.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Renderer/Camera/Camera.h"
+#include <algorithm>
 
 // データ指向設計とインスタンシング（Data-Oriented Design & Instancing）:
 // 個々の敵オブジェクトにMeshRendererを持たせるのではなく、Spawnerが一括でModelBatchRendererComponentを管理します。
 // これにより、大量の敵を描画する際でもドローコールが削減され、描画負荷を低減します。
 
 namespace {
+// プレハブパスキー正規化（Windows 環境での '/' と '\' 混在による重複プール生成を防止）
+std::string NormalizePrefabKey(const std::string& path) {
+    std::string normalized = path;
+    std::replace(normalized.begin(), normalized.end(), '\\', '/');
+    return normalized;
+}
+
 // 事前プール生成設定
 constexpr uint32_t kDefaultEnemyPoolSize = 20;
 constexpr uint32_t kDiveDronePoolSize = 30;
@@ -162,16 +170,18 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
         return nullptr;
     }
 
-    auto it = prefabPools_.find(prefabPath);
+    const std::string normalizedPath = NormalizePrefabKey(prefabPath);
+
+    auto it = prefabPools_.find(normalizedPath);
     if (it != prefabPools_.end() && it->second) {
         return it->second.get();
     }
 
     auto poolData = std::make_unique<PrefabPoolData>();
-    poolData->prefabPath = prefabPath;
+    poolData->prefabPath = normalizedPath;
 
     // プレハブ（Archetype）からモデル・基本スケール・当たり判定半径を自動解決
-    auto metrics = Irufemi::PrefabUtility::ExtractMetrics(prefabPath);
+    auto metrics = Irufemi::PrefabUtility::ExtractMetrics(normalizedPath);
     if (!metrics.modelPath.empty()) {
         poolData->modelPath = metrics.modelPath;
     } else {
@@ -190,14 +200,14 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
 
     // プレハブ専用の子 GameObject を作成して ModelBatchRendererComponent をアタッチ（1オブジェクト1コンポーネント原則）
     if (gameObject_) {
-        auto batchChild = std::make_shared<Irufemi::GameObject>("BatchRenderer_" + prefabPath);
+        auto batchChild = std::make_shared<Irufemi::GameObject>("BatchRenderer_" + normalizedPath);
         gameObject_->AddChild(batchChild);
         poolData->batchRenderer = batchChild->AddComponent<Irufemi::ModelBatchRendererComponent>();
         poolData->batchRenderer->LoadModel(poolData->modelPath);
     }
 
     auto weakObj = gameObject_ ? gameObject_->weak_from_this() : std::weak_ptr<Irufemi::GameObject>();
-    std::string capturedPrefabPath = prefabPath;
+    std::string capturedPrefabPath = normalizedPath;
     std::string capturedModelPath = poolData->modelPath;
     Irufemi::Vector3 capturedBaseScale = poolData->baseScale;
     float capturedColliderRadius = poolData->baseColliderRadius;
@@ -348,7 +358,7 @@ EnemySpawnerComponent::PrefabPoolData* EnemySpawnerComponent::GetOrCreatePrefabP
         });
 
     PrefabPoolData* result = poolData.get();
-    prefabPools_[prefabPath] = std::move(poolData);
+    prefabPools_[normalizedPath] = std::move(poolData);
     return result;
 }
 

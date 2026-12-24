@@ -321,7 +321,16 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
         }
     } else if (transitionPhase_ == TransitionPhase::Initializing) {
         // バックグラウンドでのシーン破棄・初期化完了待ち
-        if (initFuture_.valid() && initFuture_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        if (!initFuture_.valid()) {
+            // フェイルセーフ: 非同期タスクが起動されなかった場合（未登録シーン等）に Initializing で永久停止しないよう安全復帰
+            Log::OutPutLog(std::cerr,
+                           "[SceneManager] Warning: TransitionPhase::Initializing entered with invalid initFuture_. "
+                           "Recovering to None.\n");
+            pendingTransition_.clear();
+            isInitializing_ = false;
+            isAsyncInitializing_.store(false);
+            transitionPhase_ = TransitionPhase::None;
+        } else if (initFuture_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             try {
                 initFuture_.get(); // ワーカースレッドの完了待機および例外の再スロー
             } catch (const std::exception& e) {
@@ -712,6 +721,14 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
                     msMainTearDown));
 
     initFuture_ = std::async(std::launch::async, [this, factory, next]() {
+        // 例外発生時でも確実に isAsyncInitializing_ を解除する RAII ガード
+        struct AsyncInitFlagGuard {
+            std::atomic<bool>& flag;
+            ~AsyncInitFlagGuard() {
+                flag.store(false);
+            }
+        } asyncFlagGuard{isAsyncInitializing_};
+
         IRUFEMI_PROFILE_CATEGORY("Load", "Scene::AsyncWorker:" + next);
         auto tWorker0 = std::chrono::steady_clock::now();
         Log::OutPutLog(std::cout, "[SceneManager-Perf] [WorkerThread] Start async loading for: " + next + "\n");
