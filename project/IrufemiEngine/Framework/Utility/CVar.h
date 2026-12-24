@@ -84,52 +84,51 @@ public:
         });
     }
 
-    // CVarポインタの直接取得 (nullptr if not found)
-    static CVar* GetCVar(const std::string& name);
+    /**
+     * @brief 指定した名前のCVarが登録されているかをスレッドセーフに判定します
+     * @param[in] name CVar名
+     * @return 登録されている場合は true
+     */
+    static bool HasCVar(const std::string& name);
 };
 
 // ---------------------------------------------------------
-// 高速キャッシュアクセサ (O(1) Direct Access)
+// スレッドセーフ CVar アクセサ
 // ---------------------------------------------------------
 template <typename T> class AutoCVarRef {
 public:
     explicit AutoCVarRef(const std::string& name) : name_(name) {}
 
-    T Get() {
-        if (!cachedCVar_) {
-            cachedCVar_ = CVarSystem::GetCVar(name_);
-        }
-        if (cachedCVar_ && std::holds_alternative<T>(cachedCVar_->value)) {
-            return std::get<T>(cachedCVar_->value);
-        }
-        return T{};
+    T Get() const {
+        return Get(T{});
     }
 
-    T Get(T fallback) {
-        if (!cachedCVar_) {
-            cachedCVar_ = CVarSystem::GetCVar(name_);
-        }
-        if (cachedCVar_ && std::holds_alternative<T>(cachedCVar_->value)) {
-            return std::get<T>(cachedCVar_->value);
-        }
-        return fallback;
+    T Get(T fallback) const {
+        return CVarSystem::GetSynchronizedRegistry().WithRead([&](const CVarSystem::RegistryType& reg) -> T {
+            auto it = reg.find(name_);
+            if (it != reg.end() && it->second && std::holds_alternative<T>(it->second->value)) {
+                return std::get<T>(it->second->value);
+            }
+            return fallback;
+        });
     }
 
     void Set(const T& value) {
-        if (!cachedCVar_) {
-            cachedCVar_ = CVarSystem::GetCVar(name_);
-        }
-        if (cachedCVar_ && std::holds_alternative<T>(cachedCVar_->value)) {
-            cachedCVar_->value = value;
-            if (cachedCVar_->onChangeCallback) {
-                cachedCVar_->onChangeCallback();
+        std::function<void()> callbackToInvoke;
+        CVarSystem::GetSynchronizedRegistry().WithWrite([&](CVarSystem::RegistryType& reg) {
+            auto it = reg.find(name_);
+            if (it != reg.end() && it->second && std::holds_alternative<T>(it->second->value)) {
+                it->second->value = value;
+                callbackToInvoke = it->second->onChangeCallback;
             }
+        });
+        if (callbackToInvoke) {
+            callbackToInvoke();
         }
     }
 
 private:
     std::string name_;
-    CVar* cachedCVar_ = nullptr;
 };
 
 using AutoCVarInt = AutoCVarRef<int32_t>;

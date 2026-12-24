@@ -4,6 +4,7 @@
 #include <array>
 #include <mutex>
 #include <shared_mutex>
+#include <atomic>
 #include <functional>
 #include <cstddef>
 
@@ -42,8 +43,12 @@ public:
             chunk->active[slot.itemIdx] = true;
             T* ptr = new (&chunk->data[slot.itemIdx]) T(std::forward<Args>(args)...);
 
-            return std::shared_ptr<T>(
-                ptr, [slot](T* p) { ComponentPool::GetInstance().Free(slot.chunkIdx, slot.itemIdx, p); });
+            std::weak_ptr<std::atomic<bool>> weakAlive = aliveToken_;
+            return std::shared_ptr<T>(ptr, [weakAlive, slot](T* p) {
+                if (auto alive = weakAlive.lock(); alive && alive->load(std::memory_order_acquire)) {
+                    ComponentPool::GetInstance().Free(slot.chunkIdx, slot.itemIdx, p);
+                }
+            });
         }
 
         // 全チャンクが埋まっていれば新しいチャンクを追加
@@ -59,7 +64,12 @@ public:
         chunks_[newChunkIdx]->active[0] = true;
         T* ptr = new (&chunks_[newChunkIdx]->data[0]) T(std::forward<Args>(args)...);
 
-        return std::shared_ptr<T>(ptr, [newChunkIdx](T* p) { ComponentPool::GetInstance().Free(newChunkIdx, 0, p); });
+        std::weak_ptr<std::atomic<bool>> weakAlive = aliveToken_;
+        return std::shared_ptr<T>(ptr, [weakAlive, newChunkIdx](T* p) {
+            if (auto alive = weakAlive.lock(); alive && alive->load(std::memory_order_acquire)) {
+                ComponentPool::GetInstance().Free(newChunkIdx, 0, p);
+            }
+        });
     }
 
     /**
@@ -82,6 +92,11 @@ public:
 private:
     ComponentPool() = default;
     ~ComponentPool() {
+        // 静的破棄順序によりプールが先に解体された場合でも、残存 shared_ptr のカスタムデリータが
+        // 破棄済みプールへアクセスしないよう生存トークンを無効化する
+        if (aliveToken_) {
+            aliveToken_->store(false, std::memory_order_release);
+        }
         // プール破棄時の処理（念のため強制的にデストラクタを呼ぶ）
         std::unique_lock<std::shared_mutex> lock(mutex_);
         for (auto& chunk : chunks_) {
@@ -126,6 +141,7 @@ private:
     std::vector<std::unique_ptr<Chunk>> chunks_;
     std::vector<Slot> freeList_;
     std::shared_mutex mutex_;
+    std::shared_ptr<std::atomic<bool>> aliveToken_ = std::make_shared<std::atomic<bool>>(true);
 };
 
 /**

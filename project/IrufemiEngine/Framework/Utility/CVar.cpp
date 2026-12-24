@@ -257,15 +257,11 @@ void CVarSystem::Save(const std::string& filepath) {
 }
 
 // ---------------------------------------------------------
-// Direct Access
+// Existence Check
 // ---------------------------------------------------------
-CVar* CVarSystem::GetCVar(const std::string& name) {
-    return GetSynchronizedRegistry().WithRead([&](const RegistryType& reg) -> CVar* {
-        auto it = reg.find(name);
-        if (it != reg.end()) {
-            return it->second.get();
-        }
-        return nullptr;
+bool CVarSystem::HasCVar(const std::string& name) {
+    return GetSynchronizedRegistry().WithRead([&](const RegistryType& reg) -> bool {
+        return reg.find(name) != reg.end();
     });
 }
 

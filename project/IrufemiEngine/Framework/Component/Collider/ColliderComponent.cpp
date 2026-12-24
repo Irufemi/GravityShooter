@@ -8,38 +8,48 @@ ColliderComponent::~ColliderComponent() {
     OnDestroy();
 }
 
+void ColliderComponent::RegisterToCollisionManager() {
+    if (!isRegistered_ && collisionManager_) {
+        collisionManager_->RegisterCollider(this);
+        isRegistered_ = true;
+    }
+}
+
+void ColliderComponent::UnregisterFromCollisionManager() {
+    if (isRegistered_ && collisionManager_) {
+        collisionManager_->UnregisterCollider(this);
+        isRegistered_ = false;
+    }
+}
+
 void ColliderComponent::Start() {
     // 有効なシーンに所属している実体のみ登録
-    if (collisionManager_ && gameObject_ && gameObject_->GetScene() && gameObject_->GetIsActive()) {
-        collisionManager_->RegisterCollider(this);
+    if (gameObject_ && gameObject_->GetScene() && gameObject_->GetIsActive()) {
+        RegisterToCollisionManager();
     }
 }
 
 void ColliderComponent::OnDestroy() {
-    if (collisionManager_) {
-        collisionManager_->UnregisterCollider(this);
-    }
+    UnregisterFromCollisionManager();
 }
 
 void ColliderComponent::OnEnable() {
     // シーンに正式に追加されている実体のみ物理マネージャに登録（テンプレート等の誤登録を防止）
-    if (collisionManager_ && gameObject_ && gameObject_->GetScene()) {
-        collisionManager_->RegisterCollider(this);
+    if (gameObject_ && gameObject_->GetScene()) {
+        RegisterToCollisionManager();
     }
 }
 
 void ColliderComponent::OnDisable() {
-    if (collisionManager_) {
-        collisionManager_->UnregisterCollider(this);
-    }
+    UnregisterFromCollisionManager();
 }
 
 void ColliderComponent::OnSetScene(BaseScene* scene) {
-    if (collisionManager_ && gameObject_) {
+    if (gameObject_) {
         if (scene && gameObject_->GetIsActive()) {
-            collisionManager_->RegisterCollider(this);
+            RegisterToCollisionManager();
         } else if (!scene) {
-            collisionManager_->UnregisterCollider(this);
+            UnregisterFromCollisionManager();
         }
     }
 }

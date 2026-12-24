@@ -228,7 +228,7 @@ void DebugUI::Shutdown() {
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
 
-    if (dxCommon_ && dxCommon_->GetSrvPool()) {
+    if (dxCommon_ && dxCommon_->GetSrvPool() && srvIndex_ != DescriptorPool::kInvalid) {
         dxCommon_->GetSrvPool()->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
         srvIndex_ = DescriptorPool::kInvalid;
     }

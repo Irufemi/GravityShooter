@@ -521,7 +521,7 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
             winApp_->SetWindowsKeyLock(lock);
         }
     });
-    if (!Irufemi::CVarSystem::GetCVar("r.LockWindowsKey")) {
+    if (!Irufemi::CVarSystem::HasCVar("r.LockWindowsKey")) {
         Irufemi::CVarSystem::RegisterBool("r.LockWindowsKey", true,
                                           "Lock Windows key in kiosk mode (1: lock, 0: unlock)");
     }

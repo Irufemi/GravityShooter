@@ -265,7 +265,11 @@ void DXRootSignatureManager::Initialize(ID3D12Device* device) {
             D3D12SerializeVersionedRootSignature(&rsDesc, signatureBlob.GetAddressOf(), errorBlob.GetAddressOf());
 
         if (FAILED(hr)) {
-            Log::OutPutLog(std::cerr, reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            if (errorBlob) {
+                Log::OutPutLog(std::cerr, reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+            } else {
+                Log::OutPutLog(std::cerr, "[DXRootSignatureManager] D3D12SerializeVersionedRootSignature failed.\n");
+            }
             IRUFEMI_ASSERT(false);
         }
         hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
@@ -369,7 +373,11 @@ void DXRootSignatureManager::Initialize(ID3D12Device* device) {
         HRESULT hr = D3D12SerializeRootSignature(&computeRSDesc, D3D_ROOT_SIGNATURE_VERSION_1,
                                                  computeSignatureBlob.GetAddressOf(), computeErrorBlob.GetAddressOf());
         if (FAILED(hr)) {
-            Log::OutPutLog(std::cerr, reinterpret_cast<char*>(computeErrorBlob->GetBufferPointer()));
+            if (computeErrorBlob) {
+                Log::OutPutLog(std::cerr, reinterpret_cast<char*>(computeErrorBlob->GetBufferPointer()));
+            } else {
+                Log::OutPutLog(std::cerr, "[DXRootSignatureManager] D3D12SerializeRootSignature failed.\n");
+            }
             IRUFEMI_ASSERT(false);
         }
         hr = device->CreateRootSignature(0, computeSignatureBlob->GetBufferPointer(),

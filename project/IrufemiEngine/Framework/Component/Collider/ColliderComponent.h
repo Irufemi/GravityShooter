@@ -321,6 +321,17 @@ protected:
 
     // BVH (空間分割) 連携
     int32_t bvhNodeId_ = -1; //!< 自身が登録されている Irufemi::DynamicBVH 内のノードインデックス
+    bool isRegistered_ = false; //!< CollisionManager への登録済みフラグ（多重登録・不要な解除を防止）
+
+    /**
+     * @brief CollisionManager へ冪等に登録する
+     */
+    void RegisterToCollisionManager();
+
+    /**
+     * @brief CollisionManager から冪等に登録解除する
+     */
+    void UnregisterFromCollisionManager();
 
     Irufemi::DebugCategory debugCategory_ =
         Irufemi::DebugCategory::Collision;                            //!< デバッグ描画カテゴリ (デフォルト: Collision)
