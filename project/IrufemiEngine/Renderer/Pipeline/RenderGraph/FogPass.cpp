@@ -2,7 +2,6 @@
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/DirectXCommon.h"
-#include "RHI/DirectX12/DirectXUtils.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "RHI/DirectX12/RootSignatureConfig.h"
 #include "Renderer/Data/RenderContext.h"
@@ -16,7 +15,8 @@ void FogPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& r
 
     if (drawManager) {
         if (auto dx = drawManager->GetDxCommon()) {
-            builder.RequireState(dx->GetDepthStencilResource(), D3D12_RESOURCE_STATE_DEPTH_WRITE);
+            builder.RequireState(dx->GetDepthStencilResource(),
+                                 D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         }
     }
 
@@ -41,15 +41,8 @@ void FogPass::Execute(const Irufemi::RenderContext& rc) {
 
     auto cmdList = engine->GetCommandList();
     auto dxCommon = engine->GetDirectXCommon();
-    auto depthResource = dxCommon->GetDepthStencilResource();
 
-    // 1. 深度バッファをシェーダー読み取り状態に遷移 (DEPTH_WRITE -> DEPTH_READ | PIXEL_SHADER_RESOURCE)
-    if (depthResource) {
-        DirectXUtils::TransitionBarrier(cmdList, depthResource, D3D12_RESOURCE_STATE_DEPTH_WRITE,
-                                        D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    }
-
-    // 2. レンダーターゲット（MainRenderTexture 1枚のみ、DSVなし）を設定
+    // 1. レンダーターゲット（MainRenderTexture 1枚のみ、DSVなし。深度ステート遷移は RenderGraph が自動管理）
     auto mainTex = engine->GetMainRenderTexture();
     if (!mainTex) {
         return;
@@ -100,13 +93,6 @@ void FogPass::Execute(const Irufemi::RenderContext& rc) {
     cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     cmdList->IASetVertexBuffers(0, 0, nullptr);
     cmdList->DrawInstanced(3, 1, 0, 0);
-
-    // 7. 深度バッファを DEPTH_WRITE に戻す (後続パスのため)
-    if (depthResource) {
-        DirectXUtils::TransitionBarrier(cmdList, depthResource,
-                                        D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                                        D3D12_RESOURCE_STATE_DEPTH_WRITE);
-    }
 }
 
 } // namespace Irufemi

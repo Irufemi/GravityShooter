@@ -1,4 +1,8 @@
 #include "Platform/Input/Mouse.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 #include <cstdint>
 #include "Core/Math/Math.h"
 #include "Core/Utility/Log.h"

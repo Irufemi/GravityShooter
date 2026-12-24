@@ -1,7 +1,10 @@
 #pragma once
-#include <Windows.h>
 #include <array>
+#include <cstdint>
 #include "Core/Math/Vector2.h"
+
+struct HWND__;
+using HWND = HWND__*;
 
 namespace Irufemi {
 
@@ -106,8 +109,8 @@ public:
 
 private:
     HWND hwnd_ = nullptr;
-    std::array<BYTE, 3> currentButtons_{};
-    std::array<BYTE, 3> prevButtons_{};
+    std::array<uint8_t, 3> currentButtons_{};
+    std::array<uint8_t, 3> prevButtons_{};
     Irufemi::Vector2 position_{};
     Irufemi::Vector2 prevPosition_{};
     Irufemi::Vector2 delta_{};

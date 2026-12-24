@@ -1,5 +1,4 @@
 #pragma once
-#include <Windows.h>
 #include <array>
 #include <cstdint>
 
@@ -52,17 +51,11 @@ public:
     /** @name 修飾キー判定 */
     ///@{
     /** @brief Shiftキー（左右いずれか）が押されているか判定 */
-    bool IsShiftDown() const {
-        return IsKeyDown(VK_SHIFT) || IsKeyDown(VK_LSHIFT) || IsKeyDown(VK_RSHIFT);
-    }
+    bool IsShiftDown() const;
     /** @brief Ctrlキー（左右いずれか）が押されているか判定 */
-    bool IsCtrlDown() const {
-        return IsKeyDown(VK_CONTROL) || IsKeyDown(VK_LCONTROL) || IsKeyDown(VK_RCONTROL);
-    }
+    bool IsCtrlDown() const;
     /** @brief Altキー（左右いずれか）が押されているか判定 */
-    bool IsAltDown() const {
-        return IsKeyDown(VK_MENU) || IsKeyDown(VK_LMENU) || IsKeyDown(VK_RMENU);
-    }
+    bool IsAltDown() const;
     ///@}
 
     /** @name DIK互換API */
@@ -78,8 +71,8 @@ public:
     ///@}
 
 private:
-    std::array<BYTE, kKeyCount> currentKeys_{};
-    std::array<BYTE, kKeyCount> previousKeys_{};
+    std::array<uint8_t, kKeyCount> currentKeys_{};
+    std::array<uint8_t, kKeyCount> previousKeys_{};
 
     /**
      * @brief DIKからVKへの変換
