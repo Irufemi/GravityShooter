@@ -6,7 +6,10 @@
 #include "Physics/Collision/Collision.h"
 #include "Core/Math/Geometry/OBB.h"
 #include "Core/Utility/JsonUtility.h"
+#include "Core/Utility/Log.h"
+#include <charconv>
 #include <cmath>
+#include <iostream>
 
 namespace Irufemi {
 
@@ -50,25 +53,7 @@ void SkinnedMeshRendererComponent::LoadModel(const std::string& filename) {
 }
 
 void SkinnedMeshRendererComponent::Update() {
-    if (auto transform = GetTransform()) {
-        Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
-        Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
-        Irufemi::Quaternion combinedRot = Irufemi::Math::Multiply(parentRot, offsetRot);
-
-        Irufemi::Vector3 rotatedOffsetPos = Irufemi::Math::RotateVector(localOffsetPosition_, parentRot);
-        Irufemi::Vector3 finalPos = Irufemi::Math::Add(transform->GetWorldPosition(), rotatedOffsetPos);
-
-        Irufemi::Vector3 pScale = transform->GetWorldScale();
-        Irufemi::Vector3 finalScale = {pScale.x * localOffsetScale_.x, pScale.y * localOffsetScale_.y,
-                                       pScale.z * localOffsetScale_.z};
-
-        animatedMesh_->SetTranslate(finalPos);
-        animatedMesh_->SetRotate(Irufemi::Math::ToEuler(combinedRot));
-        animatedMesh_->SetScale(finalScale);
-    }
-
-    // Animatorからのポーズがあれば適用、なければバインドポーズ(nullptr)
-    animatedMesh_->Update(poseOverride_);
+    SyncRenderState();
 
     // 次フレームのためにリセット（毎フレーム指定される想定）
     poseOverride_ = nullptr;
@@ -227,7 +212,14 @@ void SkinnedMeshRendererComponent::Deserialize(const nlohmann::json& j) {
     if (j.contains("materialOverrides") && j["materialOverrides"].is_object()) {
         materialOverrides_.clear();
         for (auto it = j["materialOverrides"].begin(); it != j["materialOverrides"].end(); ++it) {
-            size_t meshIdx = std::stoull(it.key());
+            const std::string& keyStr = it.key();
+            size_t meshIdx = 0;
+            auto [ptr, ec] = std::from_chars(keyStr.data(), keyStr.data() + keyStr.size(), meshIdx);
+            if (ec != std::errc{} || ptr != keyStr.data() + keyStr.size()) {
+                Log::OutPutLog(std::cerr,
+                               "[SkinnedMeshRendererComponent] Invalid materialOverrides key: " + keyStr + "\n");
+                continue;
+            }
             const auto& m = it.value();
             ObjMaterial mat;
             if (m.contains("color")) {

@@ -22,7 +22,6 @@
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
 #include <array>
 #include <cmath>
-#include <windows.h>
 #include <iostream>
 #include "Core/Utility/Log.h"
 #include "Physics/CollisionManager.h"

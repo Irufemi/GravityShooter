@@ -92,10 +92,13 @@ public:
     const VoxelEmitter& GetEmitterData(const EmitterHandle& handle) const;
 
     /**
-     * @brief 事前に指定された数のパーティクルシステムをロード・確保する
+     * @brief 事前に指定されたモデルのパーティクルシステムをロード・確保する
+     * @param[in] modelName 対象モデルパス
+     * @param[in] resolution ボクセル解像度
+     * @param[in] preAllocateCount 将来のプール容量ヒント用予約引数（現状はシステム単位の固定上限を使用）
      */
     void ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
-                     int32_t preAllocateCount = 1000);
+                     [[maybe_unused]] int32_t preAllocateCount = 1000);
 
     /**
      * @brief 全ての登録済みボクセルシステムがロード・初期化完了しているかを判定する
@@ -122,7 +125,9 @@ public:
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         uint32_t count = 0;
         for (const auto& pair : systems_) {
-            count += pair.second.nextIndex - static_cast<uint32_t>(pair.second.freeIndices.size());
+            if (pair.second) {
+                count += pair.second->nextIndex - static_cast<uint32_t>(pair.second->freeIndices.size());
+            }
         }
         return count;
     }
@@ -171,9 +176,12 @@ private:
     };
 
     mutable std::recursive_mutex mutex_;
-    std::unordered_map<SystemKey, SystemContext, SystemKeyHasher> systems_;
     /**
-     * @brief システムIDからシステムコンテキストへの高速逆引きマップ (O(1) 解除・更新用)
+     * @brief モデル×解像度ごとのシステムコンテキスト（Rehash 時のアドレス不変性を保証するため unique_ptr 管理）
+     */
+    std::unordered_map<SystemKey, std::unique_ptr<SystemContext>, SystemKeyHasher> systems_;
+    /**
+     * @brief システムIDからシステムコンテキストへの高速逆引きマップ (O(1) 解除・更新用、非所有ポインタ)
      */
     std::unordered_map<uint32_t, SystemContext*> idLookup_;
     uint32_t nextSystemId_ = 1;

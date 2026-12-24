@@ -24,7 +24,12 @@ VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const 
     // 同じモデルを使う複数エミッターを単一の GPU Compute / インスタンシング描画へ集約する。
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     SystemKey key{modelName, resolution};
-    auto& context = systems_[key];
+    auto& contextPtr = systems_[key];
+
+    if (!contextPtr) {
+        contextPtr = std::make_unique<SystemContext>();
+    }
+    auto& context = *contextPtr;
 
     if (!context.system) {
         context.systemId = nextSystemId_++;
@@ -32,7 +37,7 @@ VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const 
         VoxelParticleSystem::SetEngine(engine_);
         context.system->Initialize(modelName, resolution);
         context.nextIndex = 0;
-        idLookup_[context.systemId] = &context;
+        idLookup_[context.systemId] = contextPtr.get();
     }
 
     // 返却済みスロット（freeIndices）があれば O(1) で再利用し、無ければ新規インデックスを払い出す
@@ -93,21 +98,21 @@ void VoxelParticleManager::Clear() {
 
     // 登録済みの全システムの状態をリセット
     for (auto& pair : systems_) {
-        if (pair.second.system) {
-            uint32_t maxInstances = pair.second.system->GetMaxInstances();
+        if (pair.second && pair.second->system) {
+            uint32_t maxInstances = pair.second->system->GetMaxInstances();
             for (uint32_t i = 0; i < maxInstances; ++i) {
                 VoxelEmitter emptyData;
                 emptyData.emit = 0;
                 emptyData.lifeTime = 0.0f;
-                pair.second.system->UpdateEmitterData(i, emptyData);
+                pair.second->system->UpdateEmitterData(i, emptyData);
             }
 
             // インデックスおよび世代を更新して既存ハンドルをすべて無効化
-            for (auto& gen : pair.second.slotGenerations) {
+            for (auto& gen : pair.second->slotGenerations) {
                 gen++;
             }
-            pair.second.freeIndices.clear();
-            pair.second.nextIndex = 0;
+            pair.second->freeIndices.clear();
+            pair.second->nextIndex = 0;
         }
     }
 }
@@ -149,8 +154,8 @@ const VoxelEmitter& VoxelParticleManager::GetEmitterData(const EmitterHandle& ha
 void VoxelParticleManager::Update(float deltaTime) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
-        if (pair.second.system) {
-            pair.second.system->Update(deltaTime);
+        if (pair.second && pair.second->system) {
+            pair.second->system->Update(deltaTime);
         }
     }
 
@@ -178,17 +183,17 @@ void VoxelParticleManager::Update(float deltaTime) {
 void VoxelParticleManager::Draw() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
-        if (pair.second.system) {
+        if (pair.second && pair.second->system) {
             engine_->SetBlend(Irufemi::BlendMode::kBlendModeNormal);
             engine_->SetDepthWrite(PSOManager::DepthWrite::Enable);
             engine_->SetCull(PSOManager::CullMode::Back);
-            pair.second.system->Draw();
+            pair.second->system->Draw();
         }
     }
 }
 
 void VoxelParticleManager::ReservePool(const std::string& modelName, const Irufemi::Vector3Int& resolution,
-                                       int32_t preAllocateCount) {
+                                       [[maybe_unused]] int32_t preAllocateCount) {
     // ロード画面中に該当モデル×解像度の非同期ボクセル化と GPU リソース生成を先行開始しておく
     // （インゲーム中の初回撃破・破砕時のフレーム落ちを防止する）
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -199,7 +204,7 @@ void VoxelParticleManager::ReservePool(const std::string& modelName, const Irufe
 bool VoxelParticleManager::IsAllReady() const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (const auto& pair : systems_) {
-        if (pair.second.system && !pair.second.system->IsReady()) {
+        if (pair.second && pair.second->system && !pair.second->system->IsReady()) {
             return false;
         }
     }
@@ -209,8 +214,8 @@ bool VoxelParticleManager::IsAllReady() const {
 void VoxelParticleManager::EnsureAllInitialized() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
-        if (pair.second.system) {
-            pair.second.system->EnsureInitialized();
+        if (pair.second && pair.second->system) {
+            pair.second->system->EnsureInitialized();
         }
     }
 }
@@ -222,12 +227,12 @@ void VoxelParticleManager::WarmUp() {
 
     // 登録済みの全システムの状態をリセット・同期（モデル読み込みは各コンポーネント・プレハブのStart()に委任）
     for (auto& pair : systems_) {
-        if (pair.second.system) {
-            for (auto& gen : pair.second.slotGenerations) {
+        if (pair.second && pair.second->system) {
+            for (auto& gen : pair.second->slotGenerations) {
                 gen++;
             }
-            pair.second.freeIndices.clear();
-            pair.second.nextIndex = 0;
+            pair.second->freeIndices.clear();
+            pair.second->nextIndex = 0;
         }
     }
 }

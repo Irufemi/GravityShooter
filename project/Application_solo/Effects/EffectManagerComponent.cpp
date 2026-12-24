@@ -1,6 +1,5 @@
 #include "Effects/EffectManagerComponent.h"
 #include <cstdint>
-#include <Windows.h>
 #include <cstdio>
 #include <iostream>
 #include "Framework/GameObject/GameObject.h"

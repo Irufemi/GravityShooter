@@ -56,44 +56,6 @@
 namespace Irufemi {
 using namespace RenderPackets;
 
-namespace {
-// cpp内限定のヌルCBV
-Microsoft::WRL::ComPtr<ID3D12Resource> gNullPointLight;
-Microsoft::WRL::ComPtr<ID3D12Resource> gNullSpotLight;
-D3D12_GPU_VIRTUAL_ADDRESS gNullPointLightVA = 0;
-D3D12_GPU_VIRTUAL_ADDRESS gNullSpotLightVA = 0;
-
-void EnsureNullPointLight(Irufemi::DirectXCommon* dx) {
-    if (gNullPointLight) {
-        return;
-    }
-    gNullPointLight = dx->CreateBufferResource(sizeof(PointLight));
-    PointLight* p = nullptr;
-    gNullPointLight->Map(0, nullptr, reinterpret_cast<void**>(&p));
-    p->color = {0, 0, 0, 0};
-    p->position = {0, 0, 0};
-    p->intensity = 0.0f;
-    gNullPointLightVA = gNullPointLight->GetGPUVirtualAddress();
-}
-
-void EnsureNullSpotLight(Irufemi::DirectXCommon* dx) {
-    if (gNullSpotLight) {
-        return;
-    }
-    gNullSpotLight = dx->CreateBufferResource(sizeof(SpotLight));
-    SpotLight* s = nullptr;
-    gNullSpotLight->Map(0, nullptr, reinterpret_cast<void**>(&s));
-    s->color = {0, 0, 0, 0};
-    s->position = {0, 0, 0};
-    s->intensity = 0.0f;
-    s->direction = {0, -1, 0};
-    s->distance = 0.0f;
-    s->decay = 1.0f;
-    s->cosAngle = 1.0f;
-    gNullSpotLightVA = gNullSpotLight->GetGPUVirtualAddress();
-}
-} // namespace
-
 DrawManager::DrawManager() {
     isAlive_ = std::make_shared<std::atomic<bool>>(true);
 }
@@ -343,12 +305,6 @@ void DrawManager::ExecuteComputePasses() {
 }
 
 void DrawManager::Finalize() {
-    // グローバル無名名前空間のNullリソースを明示的解放（DirectXデバイス破棄後のLIVE_OBJECT警告防止）
-    gNullPointLight.Reset();
-    gNullSpotLight.Reset();
-    gNullPointLightVA = 0;
-    gNullSpotLightVA = 0;
-
     auto* srvPool = dxCommon_->GetSrvPool();
     for (uint32_t i = 0; i < Irufemi::kMaxFramesInFlight; ++i) {
         auto& fr = frameResources_[i];
