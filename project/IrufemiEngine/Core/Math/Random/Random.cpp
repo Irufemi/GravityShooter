@@ -8,14 +8,14 @@ void Random::SeedEngine() {
     randomEngine_.seed(std::random_device{}());
 }
 
-float Random::GeneratorFloat(float min, float max) {
+float Random::GenerateFloat(float min, float max) {
     std::uniform_real_distribution<float> distribution(min, max);
 
     // 乱数を返す
     return distribution(randomEngine_);
 }
 
-uint64_t Random::GeneratorUint64(uint64_t min, uint64_t max) {
+uint64_t Random::GenerateUint64(uint64_t min, uint64_t max) {
     std::uniform_int_distribution<uint64_t> distribution(min, max);
     return distribution(randomEngine_);
 }

@@ -49,9 +49,6 @@
     <Filter Include="Scenes\Pause">
       <UniqueIdentifier>{5bf28cbd-a79b-681a-d83c-963ce39875bc}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Scenes\TL1">
-      <UniqueIdentifier>{d4a2628a-108d-e1f7-1822-77ddb8f42530}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Scenes\Benchmark">
       <UniqueIdentifier>{7b4e1a2c-9d3f-48b1-a5c2-6e8f01234567}</UniqueIdentifier>
     </Filter>
@@ -90,9 +87,6 @@
     <ClCompile Include="Scenes\Pause\PauseScene.cpp">
       <Filter>Scenes\Pause</Filter>
     </ClCompile>
-    <ClCompile Include="Scenes\TL1\TL1Scene.cpp">
-      <Filter>Scenes\TL1</Filter>
-    </ClCompile>
     <ClCompile Include="Scenes\Benchmark\LegacyOopObjectsBenchmarkCase.cpp">
       <Filter>Scenes\Benchmark</Filter>
     </ClCompile>
@@ -107,12 +101,6 @@
     </ClCompile>
     <ClCompile Include="Scenes\Benchmark\BenchmarkScene.cpp">
       <Filter>Scenes\Benchmark</Filter>
-    </ClCompile>
-    <ClCompile Include="Scenes\TL1\TL1LevelLoader.cpp">
-      <Filter>Scenes\TL1</Filter>
-    </ClCompile>
-    <ClCompile Include="Scenes\TL1\MagicBrushClient.cpp">
-      <Filter>Scenes\TL1</Filter>
     </ClCompile>
     <ClCompile Include="Scenes\StageSelect\SelectScene.cpp">
       <Filter>Scenes\StageSelect</Filter>
@@ -369,9 +357,6 @@
     <ClInclude Include="Scenes\Pause\PauseScene.h">
       <Filter>Scenes\Pause</Filter>
     </ClInclude>
-    <ClInclude Include="Scenes\TL1\TL1Scene.h">
-      <Filter>Scenes\TL1</Filter>
-    </ClInclude>
     <ClInclude Include="Scenes\Benchmark\BenchmarkDebrisLayout.h">
       <Filter>Scenes\Benchmark</Filter>
     </ClInclude>
@@ -389,12 +374,6 @@
     </ClInclude>
     <ClInclude Include="Scenes\Benchmark\BenchmarkScene.h">
       <Filter>Scenes\Benchmark</Filter>
-    </ClInclude>
-    <ClInclude Include="Scenes\TL1\TL1LevelLoader.h">
-      <Filter>Scenes\TL1</Filter>
-    </ClInclude>
-    <ClInclude Include="Scenes\TL1\MagicBrushClient.h">
-      <Filter>Scenes\TL1</Filter>
     </ClInclude>
     <ClInclude Include="Scenes\StageSelect\SelectScene.h">
       <Filter>Scenes\StageSelect</Filter>

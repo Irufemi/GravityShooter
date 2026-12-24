@@ -68,7 +68,6 @@
 #include "Scenes/InGame/GameScene.h"
 #include "Scenes/InGame/ParticleShowcaseDirectorComponent.h"
 #include "Scenes/Pause/PauseScene.h"
-#include "Scenes/TL1/TL1Scene.h"
 #include "Scenes/Options/OptionsScene.h"
 #include "Scenes/HowToPlay/HowToPlayScene.h"
 #include "Scenes/Benchmark/BenchmarkScene.h"
@@ -124,7 +123,6 @@ void RegisterScenes(Irufemi::SceneManager& sm) {
     sm.Register(GameScenes::Tutorial, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::ParticleShowcase, [] { return std::make_unique<GameScene>(); });
     sm.Register(GameScenes::Pause, [] { return std::make_unique<PauseScene>(); });
-    sm.Register(GameScenes::TL1, [] { return std::make_unique<TL1Scene>(); });
     sm.Register(GameScenes::Result, [] { return std::make_unique<ResultScene>(); });
 
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)

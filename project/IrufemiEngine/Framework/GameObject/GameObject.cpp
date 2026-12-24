@@ -24,7 +24,7 @@ namespace Irufemi {
 GameObject::GameObject() : GameObject("GameObject") {}
 
 GameObject::GameObject(const std::string& name)
-    : instanceId_(Irufemi::Random::GeneratorUint64(1, ULLONG_MAX)), name_(name) {
+    : instanceId_(Irufemi::Random::GenerateUint64(1, ULLONG_MAX)), name_(name) {
     AttachDefaultTransform();
 }
 
@@ -956,7 +956,7 @@ std::shared_ptr<GameObject> GameObject::Instantiate(const std::string& prefabPat
 }
 
 void GameObject::RegenerateInstanceID(bool recursive) {
-    instanceId_ = Irufemi::Random::GeneratorUint64(1, ULLONG_MAX);
+    instanceId_ = Irufemi::Random::GenerateUint64(1, ULLONG_MAX);
     if (recursive) {
         for (auto& child : children_) {
             child->RegenerateInstanceID(true);
@@ -976,7 +976,7 @@ void GameObject::OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMa
 void GameObject::RemapJSONInstanceIDs(nlohmann::json& j, std::unordered_map<uint64_t, uint64_t>& outIdMap) {
     if (j.contains("instanceId")) {
         uint64_t oldId = j["instanceId"];
-        uint64_t newId = Irufemi::Random::GeneratorUint64(1, ULLONG_MAX);
+        uint64_t newId = Irufemi::Random::GenerateUint64(1, ULLONG_MAX);
         j["instanceId"] = newId;
         outIdMap[oldId] = newId;
     }
