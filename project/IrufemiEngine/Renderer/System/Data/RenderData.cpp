@@ -1,4 +1,5 @@
 #include "Renderer/System/Data/RenderData.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "Renderer/Object/PrimitiveManager.h"
 #include "Resource/Texture/TextureManager.h"
 #include "Renderer/Camera/Camera.h"
@@ -32,6 +33,11 @@ void MeshDesc::SetPrimitiveManager(PrimitiveManager* pm) {
 }
 
 void MeshDesc::ChangeMesh(Irufemi::PrimitiveType newType) {
+    IRUFEMI_ASSERT_MSG(sPrimitiveManager != nullptr, "MeshDesc::ChangeMesh: sPrimitiveManager is not set");
+    if (!sPrimitiveManager) {
+        return;
+    }
+
     type = newType;
 
     // PrimitiveManager から標準リソースを取得
@@ -56,6 +62,11 @@ void MeshDesc::ChangeMesh(Irufemi::PrimitiveType newType) {
 }
 
 void MeshDesc::ChangeMesh(const PrimitiveData& data) {
+    IRUFEMI_ASSERT_MSG(sPrimitiveManager != nullptr, "MeshDesc::ChangeMesh: sPrimitiveManager is not set");
+    if (!sPrimitiveManager) {
+        return;
+    }
+
     if (!resource) {
         resource = std::make_unique<Object3DResource>();
         resource->CreateResource();

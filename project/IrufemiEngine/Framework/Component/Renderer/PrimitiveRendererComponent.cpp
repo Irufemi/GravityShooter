@@ -42,16 +42,27 @@ void PrimitiveRendererComponent::OnAwake() {
 }
 
 void PrimitiveRendererComponent::OnSpawned() {
+    lastTransformVersion_ = 0;
     SyncRenderState();
 }
 
 void PrimitiveRendererComponent::SyncRenderState() {
-    if (GetTransform() && primitive_) {
-        primitive_->SetPosition(GetTransform()->GetWorldPosition());
-        primitive_->SetRotate(GetTransform()->GetWorldRotation());
-        primitive_->SetScale(GetTransform()->GetWorldScale());
-        primitive_->Update();
+    auto transform = GetTransform();
+    if (!transform || !primitive_) {
+        return;
     }
+
+    const uint64_t currentVersion = transform->GetTransformVersion();
+    if (currentVersion != lastTransformVersion_) {
+        primitive_->SetPosition(transform->GetWorldPosition());
+        primitive_->SetRotate(transform->GetWorldRotation());
+        primitive_->SetScale(transform->GetWorldScale());
+        lastTransformVersion_ = currentVersion;
+    }
+
+    // カメラ移動時のWVP更新やマテリアル変更反映のため Update() は継続呼び出しする
+    // （Transform未変更時は primitive_ 側の transform_.isDirty が立たないため World行列再計算はスキップされる）
+    primitive_->Update();
 }
 
 void PrimitiveRendererComponent::Update() {
@@ -353,6 +364,7 @@ void PrimitiveRendererComponent::Deserialize(const nlohmann::json& j) {
     if (!primitive_) {
         primitive_ = std::make_unique<Primitive3DObject>();
         primitive_->Initialize(static_cast<Irufemi::PrimitiveType>(currentTypeIndex_));
+        lastTransformVersion_ = 0;
     }
     primitive_->SetIsTransparent(isTransparent_);
 

@@ -320,6 +320,7 @@ private:
     bool enableEffectMask_ = false;
     int32_t customEffectType_ = 0;
     float customEffectParam_ = 0.0f;
+    uint64_t lastTransformVersion_ = 0; ///< 前回同期した TransformComponent のバージョン番号
 
     // --- カスタム描画設定（OnAwake前・RebuildMesh後でも維持） ---
     std::string customPSOName_;
