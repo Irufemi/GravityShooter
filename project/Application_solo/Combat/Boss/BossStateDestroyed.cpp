@@ -401,7 +401,8 @@ public:
             Irufemi::Vector3 shake{Irufemi::Random::GeneratorFloat(-jitter, jitter),
                                    Irufemi::Random::GeneratorFloat(-jitter, jitter),
                                    Irufemi::Random::GeneratorFloat(-jitter, jitter)};
-            transform->SetPosition(transform->GetPosition() + shake);
+            transform->SetPosition(transform->GetPosition() - lastShakeOffset_ + shake);
+            lastShakeOffset_ = shake;
         }
 
         // 3. パラメータのクレッシェンド動的補間 ＆ 装甲放電ディゾルブ
@@ -476,6 +477,12 @@ public:
 
     void Exit(BossComponent* boss, BossDamageVisualizerComponent* visualizer) override {
         (void)visualizer;
+        if (boss && boss->GetGameObject()) {
+            if (auto transform = boss->GetGameObject()->GetComponent<Irufemi::TransformComponent>()) {
+                transform->SetPosition(transform->GetPosition() - lastShakeOffset_);
+            }
+        }
+        lastShakeOffset_ = {0.0f, 0.0f, 0.0f};
         // 機体のレール追従距離を至近距離（14m）、高さをアイレベル（2.4m）に維持
         SetBossDistanceOffset(boss, kCinematicBossDistance);
         SetBossOffsetY(boss, kCinematicBossOffsetY);
@@ -491,6 +498,7 @@ private:
     float burstTimer_ = 0.0f;
     int32_t burstCount_ = 0;
     bool isCompleted_ = false;
+    Irufemi::Vector3 lastShakeOffset_{0.0f, 0.0f, 0.0f};
 
     Irufemi::LightningConfig config_{};
 };
@@ -510,7 +518,7 @@ public:
             return;
         }
 
-        // 1. カメラFOVを超望遠ズーム状態（18度）に維持
+        // 1. カメラFOVを超望遠ズーム状態（kCinematicZoomFov: 26度）に維持
         SetCinematicCameraFov(visualizer, boss, kCinematicZoomFov);
 
         // 2. ボスメッシュの完全非表示化（ディゾルブが完了し、Voxelへと相転移）
@@ -1011,9 +1019,19 @@ void BossStateDestroyed::Update(BossComponent* boss) {
 }
 
 void BossStateDestroyed::Exit(BossComponent* boss) {
-    // 撃破ステート離脱時、確実にアウトラインミュートを解除
+    // 途中離脱時でも現在進行中ステップの Exit を呼び出し、Voxel エミッタ等のリソースを確実に解放する
+    if (currentStepIndex_ < steps_.size() && steps_[currentStepIndex_]) {
+        steps_[currentStepIndex_]->Exit(boss, visualizer_);
+    }
+    currentStepIndex_ = steps_.size();
+
+    // 撃破ステート離脱時、TimeScale・FOV・ポストプロセス・アウトラインミュートを確実に復元
+    SetCinematicCameraFov(visualizer_, boss, kDefaultFov);
     if (boss && boss->GetEngine()) {
-        if (auto ppm = boss->GetEngine()->GetPostProcessManager()) {
+        auto* engine = boss->GetEngine();
+        engine->SetTimeScale(1.0f);
+        if (auto ppm = engine->GetPostProcessManager()) {
+            ppm->RemoveActiveMode(Irufemi::PostProcessMode::LightningCataclysm);
             ppm->SetOutlineMuted(false);
         }
     }

@@ -16,11 +16,11 @@
 #include "Framework/Component/Collider/SphereColliderComponent.h"
 #include "Core/Utility/Log.h"
 #include "Effects/EffectManagerComponent.h"
-#include "Framework/Prefab/PrefabManager.h"
+#include "Framework/Prefab/PrefabUtility.h"
 #include <iostream>
 #include <algorithm>
 #include <limits>
-BossBulletManagerComponent::BossBulletManagerComponent() {}
+BossBulletManagerComponent::BossBulletManagerComponent() = default;
 
 void BossBulletManagerComponent::Initialize() {
     if (!gameObject_) {
@@ -40,35 +40,16 @@ void BossBulletManagerComponent::Initialize() {
 
     std::string modelToLoad = bulletModelPath_;
 
-    // プレハブパス指定がある場合、プレハブ定義からモデルパスやパラメータを解決
+    // プレハブパス指定がある場合、PrefabUtility 経由でモデルパスやパラメータを解決
     if (!bulletPrefabPath_.empty()) {
-        if (auto engine = GetEngine()) {
-            if (auto pm = engine->GetPrefabManager()) {
-                if (auto jsonPtr = pm->GetPrefabJson(bulletPrefabPath_)) {
-                    const auto& j = *jsonPtr;
-                    if (j.contains("components") && j["components"].is_array()) {
-                        for (const auto& compJson : j["components"]) {
-                            std::string type = compJson.value("type", "");
-                            if (type == "MeshRendererComponent" && compJson.contains("data")) {
-                                std::string modelPath = compJson["data"].value("modelPath", "");
-                                if (!modelPath.empty()) {
-                                    modelToLoad = modelPath;
-                                }
-                            } else if (type == "SphereColliderComponent" && compJson.contains("data")) {
-                                hitRadius_ = compJson["data"].value("radius", hitRadius_);
-                            } else if (type == "TransformComponent" && compJson.contains("data")) {
-                                if (compJson["data"].contains("scale") && compJson["data"]["scale"].is_array() &&
-                                    compJson["data"]["scale"].size() >= 3) {
-                                    bulletScale_.x = compJson["data"]["scale"][0].get<float>();
-                                    bulletScale_.y = compJson["data"]["scale"][1].get<float>();
-                                    bulletScale_.z = compJson["data"]["scale"][2].get<float>();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        auto metrics = Irufemi::PrefabUtility::ExtractMetrics(bulletPrefabPath_);
+        if (!metrics.modelPath.empty()) {
+            modelToLoad = metrics.modelPath;
         }
+        if (metrics.hasSphereCollider && metrics.colliderRadius > 0.0f) {
+            hitRadius_ = metrics.colliderRadius;
+        }
+        bulletScale_ = metrics.baseScale;
     }
 
     // バッチレンダラに弾モデルを設定し、弾色（紫色等）を反映
@@ -192,6 +173,7 @@ void BossBulletManagerComponent::Update() {
         prefetchedColliders_.clear();
         cm->QueryAABB(clusterAABB, prefetchedColliders_);
 
+        const uint32_t envLayerMask = cm->GetLayerMask("Environment");
         targetProxies_.reserve(prefetchedColliders_.size());
         for (auto col : prefetchedColliders_) {
             if (!col) {
@@ -206,7 +188,7 @@ void BossBulletManagerComponent::Update() {
             auto healthComp = obj->GetComponent<PlayerHealthComponent>();
             auto destructibleComp = obj->GetComponent<DestructibleEnvironmentComponent>();
             auto debrisComp = obj->GetComponent<DebrisComponent>();
-            bool isEnv = (cm && (col->GetLayer() & cm->GetLayerMask("Environment")) != 0);
+            bool isEnv = ((col->GetLayer() & envLayerMask) != 0);
 
             // 自機シールド（Orbiting）以外のガレキは判定除外
             if (debrisComp && debrisComp->GetState() != DebrisState::Orbiting) {
@@ -358,6 +340,8 @@ void BossBulletManagerComponent::SpawnBullet(const Irufemi::Vector3& position, c
         data.lifeTimer = defaultLifeTime_;
         bulletDataList_[vid] = data;
         activeVirtualIds_.push_back(vid);
+    } else if (vid >= 0) {
+        vm->RemoveVirtualInstance(vid);
     }
 }
 

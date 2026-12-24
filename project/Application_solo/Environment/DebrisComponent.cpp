@@ -617,28 +617,27 @@ void DebrisComponent::SetState(DebrisState newState, bool forceVisualUpdate) {
             uint32_t maskPlayer = cm->GetLayerMask("Player");
             uint32_t maskEnvironment = cm->GetLayerMask("Environment");
 
-            struct StateCollisionConfig {
-                uint32_t layer;
-                uint32_t mask;
-                bool resetAuthority;
-            };
-
-            // 状態連動コリジョン設定テーブル:
+            // 状態連動コリジョン設定（ゼロアロケーション）:
             // Idle/Pulled は mask=0 で衝突無効、Thrown 時のみ敵・地形・ボスシールドへ当たり判定を有効化する。
-            const std::unordered_map<DebrisState, StateCollisionConfig> kStateConfigs = {
-                {DebrisState::Idle, {neutralLayer, 0, false}},
-                {DebrisState::Pulled, {neutralLayer, 0, false}},
-                {DebrisState::Orbiting, {playerLayer, maskEnemy, false}},
-                {DebrisState::Thrown, {playerLayer, maskEnemy | maskEnvironment | enemyLayer, true}},
-                {DebrisState::BossOrbiting, {enemyLayer, maskPlayer | playerLayer, false}},
-            };
-
-            if (auto it = kStateConfigs.find(state_); it != kStateConfigs.end()) {
-                collider->SetLayer(it->second.layer);
-                collider->SetMask(it->second.mask);
-                if (it->second.resetAuthority) {
-                    ResetHitAuthority(); // 投擲開始時に判定権限（Arming）を確実にリセット
-                }
+            switch (state_) {
+            case DebrisState::Idle:
+            case DebrisState::Pulled:
+                collider->SetLayer(neutralLayer);
+                collider->SetMask(0);
+                break;
+            case DebrisState::Orbiting:
+                collider->SetLayer(playerLayer);
+                collider->SetMask(maskEnemy);
+                break;
+            case DebrisState::Thrown:
+                collider->SetLayer(playerLayer);
+                collider->SetMask(maskEnemy | maskEnvironment | enemyLayer);
+                ResetHitAuthority(); // 投擲開始時に判定権限（Arming）を確実にリセット
+                break;
+            case DebrisState::BossOrbiting:
+                collider->SetLayer(enemyLayer);
+                collider->SetMask(maskPlayer | playerLayer);
+                break;
             }
         }
     }

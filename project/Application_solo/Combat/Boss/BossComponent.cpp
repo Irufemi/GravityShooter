@@ -16,7 +16,6 @@
 #include "Combat/ScoreManagerComponent.h"
 #include "Audio/SoundHelper.h"
 #include "Player/TargetableComponent.h"
-#include "Combat/ScoreManagerComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Renderer/Pipeline/PSOManager.h"
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
@@ -24,7 +23,6 @@
 #include <iostream>
 #include "Core/Utility/JsonUtility.h"
 #include "Core/Utility/Log.h"
-#include "Core/Utility/ContainerUtility.h"
 
 void BossComponent::LoadStatusFromJson() {
     if (statusDataPath_.empty()) {
@@ -55,7 +53,7 @@ void BossComponent::LoadStatusFromJson() {
     }
 }
 
-BossComponent::BossComponent() {}
+BossComponent::BossComponent() = default;
 
 void BossComponent::Initialize() {
     // ボス本体は「シールド全剥離でコアが露出した状態（IsCoreExposed）」のみロックオン可能にする述語を登録
@@ -152,7 +150,7 @@ void BossComponent::Start() {
     } else {
         // Waveイベント（SpawnBoss）で呼び出されるまで休眠・非表示で待機
         isCombatActive_ = false;
-        gameObject_->SetActive(false);
+        gameObject_->SetIsActive(false);
     }
 }
 
@@ -163,7 +161,7 @@ void BossComponent::ActivateBossCombat() {
         return;
     }
     isCombatActive_ = true;
-    gameObject_->SetActive(true);
+    gameObject_->SetIsActive(true);
 
     if (auto scene = gameObject_->GetScene()) {
         if (!debrisManager_) {

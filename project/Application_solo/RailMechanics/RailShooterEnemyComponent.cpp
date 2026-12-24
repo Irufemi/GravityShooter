@@ -58,7 +58,7 @@ void RailShooterEnemyComponent::OnRegisterProperties() {
     RegisterProperty("BehaviorType", &behaviorType_);
     RegisterProperty("SpawnProgress", &spawnProgress_);
     RegisterProperty("Speed", &speed_);
-    RegisterProperty("HP", &hp_);
+    RegisterProperty("HP", &maxHp_);
     RegisterProperty("CombatDuration", &combatDuration_);
     RegisterProperty("ShootInterval", &shootInterval_);
     RegisterProperty("TargetDistance", &targetDistance_);
@@ -84,8 +84,10 @@ void RailShooterEnemyComponent::Initialize() {
     if (!gameObject_) {
         return;
     }
-    hp_ = kDefaultHp;
+    hp_ = (maxHp_ > 0) ? maxHp_ : kDefaultHp;
     isActive_ = true;
+    cachedPlayerObj_.reset();
+    cachedPlayerComp_ = nullptr;
     SetBehaviorType(static_cast<EnemyBehaviorType>(behaviorType_));
     ChangeState(std::make_unique<RailShooterEnemyStateApproach>());
     diveRollAngle_ = 0.0f;
@@ -160,9 +162,19 @@ Irufemi::GameObject* RailShooterEnemyComponent::GetPlayerObject() {
     if (!scene) {
         return nullptr;
     }
+    if (auto cached = cachedPlayerObj_.lock()) {
+        if (!cached->IsDestroyed() && cached->GetScene() == scene) {
+            return cached.get();
+        }
+    }
+    cachedPlayerComp_ = nullptr;
     auto player = scene->FindGameObject("Player");
     if (!player) {
         player = scene->FindGameObject("PlayerCart");
+    }
+    if (player) {
+        cachedPlayerObj_ = player;
+        cachedPlayerComp_ = player->GetComponentInChildren<RailShooterPlayerComponent>();
     }
     return player.get();
 }
@@ -258,8 +270,11 @@ void RailShooterEnemyComponent::Update() {
         lastPlayerPos_ = currentPlayerPos;
         hasLastPlayerPos_ = true;
 
-        if (auto* railPlayer = playerObj->GetComponentInChildren<RailShooterPlayerComponent>()) {
-            cachedPlayerFlightState_ = static_cast<int32_t>(railPlayer->GetCurrentFlightState());
+        if (!cachedPlayerComp_) {
+            cachedPlayerComp_ = playerObj->GetComponentInChildren<RailShooterPlayerComponent>();
+        }
+        if (cachedPlayerComp_) {
+            cachedPlayerFlightState_ = static_cast<int32_t>(cachedPlayerComp_->GetCurrentFlightState());
         }
     }
 
@@ -502,7 +517,10 @@ void RailShooterEnemyComponent::Draw() {
     }
 
     Irufemi::Vector3 myPos = transform->GetWorldPosition();
-    float warningRatio = std::clamp(1.0f - (shootTimer_ / sniperTelegraphDuration_), 0.0f, 1.0f);
+    const float warningRatio =
+        (sniperTelegraphDuration_ > kEpsilon)
+            ? std::clamp(1.0f - (shootTimer_ / sniperTelegraphDuration_), 0.0f, 1.0f)
+            : 1.0f;
 
     // ロック固定中は赤と白の超高速パルス点滅で強烈に発射警告
     if (isAimLocked_) {

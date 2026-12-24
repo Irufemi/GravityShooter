@@ -378,27 +378,20 @@ void EnemySpawnerComponent::Update() {
     // 2. アクティブなすべての敵のワールド行列を、該当プレハブのバッチレンダラーへ一括登録
     for (const auto& pair : activeEnemyHandles_) {
         const auto& info = pair.second;
-        if (info.enemyObj && info.enemyObj->GetIsActive()) {
-            const std::string& prefabPath = info.prefabPath;
-            auto poolIt = prefabPools_.find(prefabPath);
-            if (poolIt != prefabPools_.end() && poolIt->second && poolIt->second->batchRenderer) {
-                if (info.transform) {
-                    int32_t effectType = 0;
-                    float effectParam = 0.0f;
-                    bool enableMask = false;
-                    if (info.effectMask) {
-                        enableMask = info.effectMask->GetEnableEffectMask();
-                        effectType = info.effectMask->GetCustomEffectType();
-                        effectParam = info.effectMask->GetCachedEffectParam();
-                        if (enableMask && effectParam == 0.0f) {
-                            info.effectMask->Update();
-                            effectParam = info.effectMask->GetCachedEffectParam();
-                        }
-                    }
-                    poolIt->second->batchRenderer->AddInstanceWorld(info.transform->GetWorldMatrix(), effectType,
-                                                                    effectParam, enableMask);
+        if (info.enemyObj && info.enemyObj->GetIsActive() && info.batchRenderer && info.transform) {
+            int32_t effectType = 0;
+            float effectParam = 0.0f;
+            bool enableMask = false;
+            if (info.effectMask) {
+                enableMask = info.effectMask->GetEnableEffectMask();
+                effectType = info.effectMask->GetCustomEffectType();
+                effectParam = info.effectMask->GetCachedEffectParam();
+                if (enableMask && effectParam == 0.0f) {
+                    info.effectMask->SyncEffectParams();
+                    effectParam = info.effectMask->GetCachedEffectParam();
                 }
             }
+            info.batchRenderer->AddInstanceWorld(info.transform->GetWorldMatrix(), effectType, effectParam, enableMask);
         }
     }
 
@@ -468,7 +461,8 @@ Irufemi::GameObject* EnemySpawnerComponent::SpawnEnemyByPrefab(const std::string
     if (enemy) {
         auto transform = enemy->GetComponent<Irufemi::TransformComponent>();
         auto effectMask = enemy->GetComponent<Irufemi::EffectMaskComponent>();
-        activeEnemyHandles_[enemy->GetInstanceID()] = {enemy.get(), transform, effectMask, prefabPath, handle};
+        activeEnemyHandles_[enemy->GetInstanceID()] = {enemy.get(), transform, effectMask,
+                                                       poolData->batchRenderer.get(), poolData->prefabPath, handle};
 
         if (transform) {
             transform->SetWorldPosition(position);

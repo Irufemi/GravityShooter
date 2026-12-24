@@ -41,6 +41,7 @@ namespace Irufemi {
 class SplineComponent;
 }
 class SplineFollowerComponent;
+class RailShooterPlayerComponent;
 class IEnemyAttackStrategy;
 enum class PlayerFlightState;
 
@@ -374,9 +375,11 @@ public:
     void ResetTelegraph();
 
 private:
-    EnemyBulletManagerComponent* bulletManager_ = nullptr; //!< キャッシュされた弾マネージャー
-    Irufemi::SplineComponent* cachedSpline_ = nullptr;     //!< キャッシュされたレールスプライン
-    SplineFollowerComponent* playerFollower_ = nullptr;    //!< プレイヤーのスプライン追従情報
+    EnemyBulletManagerComponent* bulletManager_ = nullptr;   //!< キャッシュされた弾マネージャー
+    Irufemi::SplineComponent* cachedSpline_ = nullptr;       //!< キャッシュされたレールスプライン
+    SplineFollowerComponent* playerFollower_ = nullptr;      //!< プレイヤーのスプライン追従情報
+    std::weak_ptr<Irufemi::GameObject> cachedPlayerObj_;     //!< プレイヤーGameObjectの弱参照キャッシュ
+    RailShooterPlayerComponent* cachedPlayerComp_ = nullptr; //!< プレイヤーコンポーネントのキャッシュ
     float currentDistanceOffset_ = 85.0f;                  //!< レール上の自機からの現在相対距離 (m)
     Irufemi::Vector2 baseFormationOffset_ = {0.0f, 0.0f};  //!< フォーメーションによる基本XYオフセット
     Irufemi::Vector2 currentLocalOffset_ = {0.0f, 0.0f};   //!< 浮遊サイン波が付加された現在XYオフセット
@@ -421,7 +424,8 @@ private:
     float spawnProgress_ = 0.5f; //!< プレイヤーがどの進行度に達したらアクティブになるか (0.0 ~ 1.0)
     bool isActive_ = false;      //!< 現在活動中かどうか
     float speed_ = 15.0f;        //!< 敵の進入・離脱速度
-    int32_t hp_ = 100;           //!< 耐久力
+    int32_t maxHp_ = 100;        //!< 最大耐久力（プレハブ/インスペクター設定値）
+    int32_t hp_ = 100;           //!< 現在の耐久力
 
     std::function<void(Irufemi::GameObject*)> onDeathCallback_;
     EnemyDespawnListener onDespawnListener_; //!< 退場理由付きライフサイクルリスナー

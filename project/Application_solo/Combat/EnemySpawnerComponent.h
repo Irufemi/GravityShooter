@@ -160,6 +160,7 @@ private:
         Irufemi::GameObject* enemyObj = nullptr;
         Irufemi::TransformComponent* transform = nullptr;
         Irufemi::EffectMaskComponent* effectMask = nullptr;
+        Irufemi::ModelBatchRendererComponent* batchRenderer = nullptr;
         std::string prefabPath;
         Irufemi::ObjectPool<Irufemi::GameObject>::Handle handle;
     };

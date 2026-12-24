@@ -384,6 +384,7 @@ private:
     void ResetAllCaptureRipples();
     void ReserveVoxelPoolsOnce();
     void TrimExcessVirtualInstances(DebrisVariation& var);
+    int32_t SelectWeightedVariationIndex() const;
     std::vector<std::weak_ptr<Irufemi::GameObject>>* GetDebrisList(DebrisState state);
 
     bool hasReservedVoxelPools_ = false; ///< ボクセルプール事前確保済みフラグ（Initialize/Start間の重複防止）

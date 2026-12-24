@@ -525,15 +525,9 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
         Irufemi::Vector3 pos = {spawnBase.x + forward.x * distFwd + right.x * distRight, spawnBase.y + height,
                                 spawnBase.z + forward.z * distFwd + right.z * distRight};
 
-        int32_t randW = static_cast<int32_t>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
-        int32_t selectedIndex = 0;
-        int32_t currentW = 0;
-        for (size_t v = 0; v < variations_.size(); ++v) {
-            currentW += variations_[v].spawnWeight;
-            if (randW <= currentW) {
-                selectedIndex = static_cast<int32_t>(v);
-                break;
-            }
+        int32_t selectedIndex = SelectWeightedVariationIndex();
+        if (selectedIndex < 0) {
+            continue;
         }
 
         auto& var = variations_[selectedIndex];
@@ -542,18 +536,48 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
         }
 
         int32_t vid = var.virtualManager->AddVirtualInstance(pos, {0, 0, 0}, debrisBaseScale_);
-        if (vid >= 0) {
+        if (vid >= 0 && vid < static_cast<int32_t>(var.animDataList.size())) {
             DebrisAnimData anim;
             anim.baseIdleY = pos.y;
             anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase);
             var.animDataList[vid] = anim;
             var.activeIds.push(vid);
+        } else if (vid >= 0) {
+            var.virtualManager->RemoveVirtualInstance(vid);
         }
     }
 
     for (auto& var : variations_) {
         TrimExcessVirtualInstances(var);
     }
+}
+
+int32_t DebrisManagerComponent::SelectWeightedVariationIndex() const {
+    if (variations_.empty()) {
+        return -1;
+    }
+    int32_t totalWeight = 0;
+    for (const auto& var : variations_) {
+        if (var.spawnWeight > 0) {
+            totalWeight += var.spawnWeight;
+        }
+    }
+    if (totalWeight <= 0) {
+        return -1;
+    }
+
+    const int32_t randW = static_cast<int32_t>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
+    int32_t currentW = 0;
+    for (size_t v = 0; v < variations_.size(); ++v) {
+        if (variations_[v].spawnWeight <= 0) {
+            continue;
+        }
+        currentW += variations_[v].spawnWeight;
+        if (randW < currentW) {
+            return static_cast<int32_t>(v);
+        }
+    }
+    return static_cast<int32_t>(variations_.size() - 1);
 }
 
 void DebrisManagerComponent::TrimExcessVirtualInstances(DebrisVariation& var) {
@@ -589,22 +613,9 @@ void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, flo
     }
 
     if (selectedIndex < 0) {
-        int32_t totalWeight = 0;
-        for (const auto& var : variations_) {
-            totalWeight += var.spawnWeight;
-        }
-        if (totalWeight <= 0) {
+        selectedIndex = SelectWeightedVariationIndex();
+        if (selectedIndex < 0) {
             return;
-        }
-        int32_t randW = static_cast<int32_t>(Irufemi::Random::GeneratorUint64(0, totalWeight - 1));
-        int32_t currentW = 0;
-        selectedIndex = 0;
-        for (size_t v = 0; v < variations_.size(); ++v) {
-            currentW += variations_[v].spawnWeight;
-            if (randW <= currentW) {
-                selectedIndex = static_cast<int32_t>(v);
-                break;
-            }
         }
     }
 
@@ -630,13 +641,15 @@ void DebrisManagerComponent::SpawnDebrisAt(const Irufemi::Vector3& worldPos, flo
     };
 
     int32_t vid = var.virtualManager->AddVirtualInstance(worldPos, randomRot, finalScale);
-    if (vid >= 0) {
+    if (vid >= 0 && vid < static_cast<int32_t>(var.animDataList.size())) {
         DebrisAnimData anim;
         anim.baseIdleY = worldPos.y;
         anim.idleTimeY = Irufemi::Random::GeneratorFloat(0.0f, kMaxInitialIdlePhase);
         var.animDataList[vid] = anim;
         var.activeIds.push(vid);
         TrimExcessVirtualInstances(var);
+    } else if (vid >= 0) {
+        var.virtualManager->RemoveVirtualInstance(vid);
     }
 }
 
@@ -1761,15 +1774,7 @@ void DebrisManagerComponent::UpdateBossOrbitingDebris(float deltaTime) {
 void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
     float throwSpeed = GetDebrisThrowSpeed();
     float maxDistSq = GetMaxThrowDistanceSq();
-    EffectManagerComponent* effectManager = nullptr;
     auto engine = GetEngine();
-    auto voxelManager = engine ? engine->GetVoxelParticleManager() : nullptr;
-
-    if (gameObject_ && gameObject_->GetScene()) {
-        if (auto go = gameObject_->GetScene()->FindGameObject("EffectManager")) {
-            effectManager = go->GetComponent<EffectManagerComponent>();
-        }
-    }
 
     std::vector<std::weak_ptr<Irufemi::GameObject>> thrownSnapshot;
     {
@@ -1873,6 +1878,9 @@ void DebrisManagerComponent::UpdateThrownDebris(float deltaTime) {
         if (debris->UpdateThrownMovement(throwSpeed, maxDistSq, deltaTime, pos)) {
             debris->PlayBreakEffect(pos);
             MarkForRelease(debris->GetGameObject()->shared_from_this());
+            if (debris->GetVirtualId() >= 0) {
+                MarkForDestroy(debris->GetVirtualId(), debris->GetVariationIndex());
+            }
         }
     }
 }
