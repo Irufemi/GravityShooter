@@ -184,9 +184,12 @@ private:
     };
 
     struct ManagerState {
-        std::unordered_map<SystemKey, SystemContext, SystemKeyHasher> systems;
         /**
-         * @brief システムIDからシステムコンテキストへの高速逆引きマップ (O(1) 解除・更新用)
+         * @brief テクスチャ・描画設定ごとのシステムコンテキスト（Rehash 時のアドレス不変性を保証するため unique_ptr 管理）
+         */
+        std::unordered_map<SystemKey, std::unique_ptr<SystemContext>, SystemKeyHasher> systems;
+        /**
+         * @brief システムIDからシステムコンテキストへの高速逆引きマップ (O(1) 解除・更新用、非所有ポインタ)
          */
         std::unordered_map<uint32_t, SystemContext*> idLookup;
         uint32_t nextSystemId = 1;

@@ -2,51 +2,55 @@
 #include <cstdint>
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
-#include <Windows.h>
-#include <cstdio>
 
 namespace Irufemi {
 
 void GPUParticleManager::Initialize() {
     auto state = state_.Write();
-    state->systems.clear();
     state->idLookup.clear();
+    state->systems.clear();
     state->nextSystemId = 1;
 }
 
 void GPUParticleManager::Update() {
     auto state = state_.Write();
     for (auto& pair : state->systems) {
-        pair.second.system->Update();
+        if (pair.second && pair.second->system) {
+            pair.second->system->Update();
+        }
     }
 }
 
 void GPUParticleManager::Draw() {
     auto state = state_.Write();
     for (auto& pair : state->systems) {
-        pair.second.system->Draw();
+        if (pair.second && pair.second->system) {
+            pair.second->system->Draw();
+        }
     }
 }
 
 void GPUParticleManager::Finalize() {
     auto state = state_.Write();
-    state->systems.clear();
     state->idLookup.clear();
+    state->systems.clear();
     state->nextSystemId = 1;
 }
 
 void GPUParticleManager::ClearAllParticles() {
     auto state = state_.Write();
     for (auto& pair : state->systems) {
-        pair.second.system->Clear();
+        if (pair.second && pair.second->system) {
+            pair.second->system->Clear();
+        }
     }
 }
 
 void GPUParticleManager::WarmUp() {
     auto state = state_.Write();
     for (auto& pair : state->systems) {
-        if (pair.second.system) {
-            pair.second.system->Clear();
+        if (pair.second && pair.second->system) {
+            pair.second->system->Clear();
         }
     }
 }
@@ -57,7 +61,11 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
                                                                       PSOManager::DepthWrite depthWrite) {
     auto state = state_.Write();
     SystemKey key{texturePath, blendMode, isUnscaledTime, enableLighting, depthWrite};
-    auto& ctx = state->systems[key];
+    auto& ctxPtr = state->systems[key];
+    if (!ctxPtr) {
+        ctxPtr = std::make_unique<SystemContext>();
+    }
+    auto& ctx = *ctxPtr;
 
     if (!ctx.system) {
         // Create new system
@@ -69,7 +77,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
         ctx.system->SetEnableLighting(enableLighting);
         ctx.system->SetDepthWrite(depthWrite);
         ctx.system->SetGlobalFields(&state->globalFields);
-        state->idLookup[ctx.systemId] = &ctx;
+        state->idLookup[ctx.systemId] = ctxPtr.get();
     }
 
     uint32_t assignedIndex = 0;
@@ -200,8 +208,10 @@ int32_t GPUParticleManager::GetTotalEmittersUsed() const {
     auto state = state_.Read();
     int32_t totalEmitters = 0;
     for (const auto& pair : state->systems) {
-        // nextIndex はこれまで割り当てた最大のインデックス（サイズ）。そこから解放済みの数を引く
-        totalEmitters += (int32_t)(pair.second.nextIndex - pair.second.freeIndices.size());
+        if (pair.second) {
+            // nextIndex はこれまで割り当てた最大のインデックス（サイズ）。そこから解放済みの数を引く
+            totalEmitters += static_cast<int32_t>(pair.second->nextIndex - pair.second->freeIndices.size());
+        }
     }
     return totalEmitters;
 }
@@ -213,8 +223,11 @@ void GPUParticleManager::ForEachSystemForDebug(
     }
     auto state = state_.Write();
     for (auto& pair : state->systems) {
+        if (!pair.second) {
+            continue;
+        }
         const std::string& textureName = pair.first.texturePath;
-        auto& context = pair.second;
+        auto& context = *pair.second;
         const int32_t activeEmitters = static_cast<int32_t>(context.nextIndex - context.freeIndices.size());
         visitor(textureName, activeEmitters, GPUParticleSystem::kMaxEmitters, context.system.get());
     }

@@ -37,6 +37,7 @@ struct VoxelParticle {
     Irufemi::Vector3 angularVelocity;
     float pad2;
 };
+static_assert(sizeof(VoxelParticle) % 16 == 0, "VoxelParticle size must be 16-byte aligned for GPU StructuredBuffer.");
 
 // HLSL側のVoxelEmitter構造体と一致させる（16バイトアライメント対応）
 struct VoxelEmitter {
@@ -74,6 +75,7 @@ struct VoxelEmitter {
     float swayFrequency = 15.0f;
     float swayAmplitude = 10.0f;
 };
+static_assert(sizeof(VoxelEmitter) % 16 == 0, "VoxelEmitter size must be 16-byte aligned for GPU StructuredBuffer.");
 
 class VoxelParticleSystem : public Irufemi::IComputeTask, public IRenderable {
 public:

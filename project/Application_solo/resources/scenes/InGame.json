@@ -571,8 +571,10 @@
             "Banking Smooth Speed": 6.0,
             "Banking Strength": 4.0,
             "Enable Curve Banking": true,
+            "Enable Rotation Smoothing": false,
             "Is Looping": false,
             "Max Bank Angle (Deg)": 20.0,
+            "Rotation Smooth Speed": 12.0,
             "Speed": 15.0,
             "Target Path": 8865338349013935913
           },
@@ -2683,6 +2685,7 @@
                 0.09000000357627869,
                 0.09000000357627869
               ],
+              "showDebugArea": false,
               "spread": 0.05000000074505806,
               "startScale": [
                 0.05999999865889549,

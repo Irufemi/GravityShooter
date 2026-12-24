@@ -7,7 +7,6 @@
 #include "Framework/Scene/IScene.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Core/System/IrufemiEngine.h"
-#include <Windows.h>
 #include "Platform/Input/InputManager.h"
 #include "Platform/Input/Mouse.h"
 #include "Framework/Scene/SceneSerializer.h"

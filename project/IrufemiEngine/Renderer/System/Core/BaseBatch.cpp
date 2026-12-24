@@ -81,7 +81,7 @@ void BaseBatch::SetInstanceColor(uint32_t index, const Irufemi::Vector4& color) 
         instanceColors_[index] = color;
         MarkInstanceDirty();
     } else {
-        IRUFEMI_ASSERT(false && "BaseBatch::SetInstanceColor: index out of range");
+        IRUFEMI_ASSERT_MSG(false, "BaseBatch::SetInstanceColor: index out of range");
     }
 }
 
@@ -162,7 +162,7 @@ void BaseBatch::UpdateInstance(uint32_t index, const Irufemi::Transform& t) {
         instances_[index] = t;
         MarkInstanceDirty();
     } else {
-        IRUFEMI_ASSERT(false && "BaseBatch::UpdateInstance: index out of range");
+        IRUFEMI_ASSERT_MSG(false, "BaseBatch::UpdateInstance: index out of range");
     }
 }
 
