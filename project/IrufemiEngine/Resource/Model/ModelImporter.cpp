@@ -278,7 +278,10 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
         for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
             const aiFace& face = mesh->mFaces[faceIndex];
-            IRUFEMI_ASSERT(face.mNumIndices == 3);
+            if (face.mNumIndices != 3) {
+                IRUFEMI_WARNING(false, "ModelImporter: Non-triangle face encountered and skipped.");
+                continue;
+            }
             outMesh.indices.push_back(face.mIndices[0]);
             outMesh.indices.push_back(face.mIndices[1]);
             outMesh.indices.push_back(face.mIndices[2]);

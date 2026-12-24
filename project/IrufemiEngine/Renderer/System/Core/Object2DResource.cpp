@@ -9,7 +9,7 @@ namespace Irufemi {
 
 Object2DResource::~Object2DResource() {
     Unmap();
-    if (auto dxCommon = BaseResource::GetDirectXCommon()) {
+    if (auto dxCommon = GetDxCommon()) {
         if (vertexResource_) {
             dxCommon->ReleaseAfterFence(std::move(vertexResource_));
         }
@@ -28,7 +28,7 @@ Object2DResource::~Object2DResource() {
     }
     auto* tm = textureManager_;
     if (!tm) {
-        if (auto dxCommon = BaseResource::GetDirectXCommon()) {
+        if (auto dxCommon = GetDxCommon()) {
             if (auto engine = dxCommon->GetEngine()) {
                 tm = engine->GetTextureManager();
             }
@@ -129,7 +129,7 @@ D3D12_GPU_VIRTUAL_ADDRESS Object2DResource::GetTransformVAddress() const {
     if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
         return 0;
     }
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon || !dxCommon->GetEngine() || !dxCommon->GetEngine()->GetTransformBufferManager()) {
         return 0;
     }
@@ -141,7 +141,7 @@ D3D12_GPU_VIRTUAL_ADDRESS Object2DResource::GetMaterialVAddress() const {
     if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
         return 0;
     }
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon || !dxCommon->GetEngine() || !dxCommon->GetEngine()->GetMaterialBufferManager()) {
         return 0;
     }
@@ -150,7 +150,7 @@ D3D12_GPU_VIRTUAL_ADDRESS Object2DResource::GetMaterialVAddress() const {
 }
 
 void Object2DResource::SyncBeforeDraw() {
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon) {
         return;
     }

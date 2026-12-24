@@ -55,6 +55,9 @@ void DXCommandManager::Initialize(ID3D12Device* device) {
 
     hr = device_->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(uploadFence_.GetAddressOf()));
     ASSERT_IF_FAILED(hr);
+
+    uploadFenceEvent_ = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    IRUFEMI_ASSERT(uploadFenceEvent_ != nullptr);
 }
 
 void DXCommandManager::Finalize() {
@@ -63,6 +66,11 @@ void DXCommandManager::Finalize() {
         for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
             WaitForGPU();
         }
+    }
+
+    if (uploadFenceEvent_) {
+        CloseHandle(uploadFenceEvent_);
+        uploadFenceEvent_ = nullptr;
     }
 
     if (fenceEvent_) {
@@ -180,34 +188,25 @@ void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCo
         }
     }
 
+    auto executeAndWait = [&]() {
+        ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
+        commandQueue_->ExecuteCommandLists(1, ppCommandLists);
+
+        uploadFenceValue_++;
+        commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
+
+        if (uploadFence_->GetCompletedValue() < uploadFenceValue_ && uploadFenceEvent_) {
+            uploadFence_->SetEventOnCompletion(uploadFenceValue_, uploadFenceEvent_);
+            WaitForSingleObject(uploadFenceEvent_, INFINITE);
+        }
+    };
+
     {
         if (profiling) {
             IRUFEMI_PROFILE_CATEGORY("GPU_Sync", std::string("Upload::FenceWait:") + label);
-            ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
-            commandQueue_->ExecuteCommandLists(1, ppCommandLists);
-
-            uploadFenceValue_++;
-            commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
-
-            HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-            if (uploadFence_->GetCompletedValue() < uploadFenceValue_) {
-                uploadFence_->SetEventOnCompletion(uploadFenceValue_, event);
-                WaitForSingleObject(event, INFINITE);
-            }
-            CloseHandle(event);
+            executeAndWait();
         } else {
-            ID3D12CommandList* ppCommandLists[] = {uploadCommandList_.Get()};
-            commandQueue_->ExecuteCommandLists(1, ppCommandLists);
-
-            uploadFenceValue_++;
-            commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
-
-            HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-            if (uploadFence_->GetCompletedValue() < uploadFenceValue_) {
-                uploadFence_->SetEventOnCompletion(uploadFenceValue_, event);
-                WaitForSingleObject(event, INFINITE);
-            }
-            CloseHandle(event);
+            executeAndWait();
         }
     }
 

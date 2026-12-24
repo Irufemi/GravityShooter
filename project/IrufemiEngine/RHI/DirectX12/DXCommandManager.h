@@ -144,6 +144,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> uploadCommandList_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Fence> uploadFence_ = nullptr;
     uint64_t uploadFenceValue_ = 0;
+    HANDLE uploadFenceEvent_ = nullptr;
     GpuProfiler* gpuProfiler_ = nullptr;
 };
 
