@@ -96,16 +96,19 @@ private:
      * @brief スライダーUI要素と設定項目（CVar）をデータ駆動でバインドする定義
      */
     struct SliderBinding {
-        const char* objectName;
-        const char* textName;
-        Irufemi::SliderComponent*& sliderRef;
-        Irufemi::TextRendererComponent*& textRef;
+        const char* objectName = nullptr;
+        const char* textName = nullptr;
+        Irufemi::SliderComponent** sliderRef = nullptr;
+        Irufemi::TextRendererComponent** textRef = nullptr;
 
         std::function<float()> initialValueGetter;
         std::function<void(float, Irufemi::InputManager*)> applyValue;
     };
 
-    std::vector<SliderBinding> GetSliderBindings();
+    void InitSliderBindings();
+    const std::vector<SliderBinding>& GetSliderBindings() const {
+        return sliderBindings_;
+    }
 
     void CacheUIElements();
     void ApplyTransition(float progress);
@@ -146,4 +149,5 @@ private:
 
     // UIの初期化が完了したか
     bool uiBound_ = false;
+    std::vector<SliderBinding> sliderBindings_; ///< 毎フレームのヒープ確保を防ぐバインディングキャッシュ
 };

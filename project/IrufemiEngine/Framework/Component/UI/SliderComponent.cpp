@@ -14,7 +14,7 @@ namespace Irufemi {
 
 void SliderComponent::OnRegisterProperties() {
     RegisterProperty("Hitbox Scale", &hitboxScale_);
-    RegisterProperty("Value", &value_);
+    RegisterProperty("Value", &value_).OnChanged([this]() { isHandleDirty_ = true; });
     RegisterGameObjectRef("Handle Object ID", &handleObjectID_);
 }
 
@@ -30,11 +30,14 @@ void SliderComponent::OnAwake() {
 
 void SliderComponent::Start() {
     ResolveHandleObject();
+    isHandleDirty_ = true;
+    UpdateHandlePosition();
 }
 
 void SliderComponent::SetHandleObjectID(uint64_t id) {
     handleObjectID_ = id;
     ResolveHandleObject();
+    isHandleDirty_ = true;
 }
 
 void SliderComponent::ResolveHandleObject() {
@@ -112,66 +115,58 @@ void SliderComponent::Update() {
         return;
     }
 
-    auto engine = GetEngine();
-    if (!engine) {
-        return;
-    }
-
-    auto input = engine->GetInputManager();
-    auto cameraManager = engine->GetCameraManager();
-    if (!input || !cameraManager || !cameraManager->GetActiveCamera()) {
-        return;
-    }
-
-    Irufemi::Vector2 mousePos = input->GetMousePosition();
-    Irufemi::Vector2 uiPos = cameraManager->GetActiveCamera()->ScreenToUIPosition(mousePos);
-
-    bool isHovered = CheckBounds(uiPos);
-
-    if (input->IsMouseButtonPressed(Mouse::Button::Left)) {
-        if (isHovered) {
-            isDragging_ = true;
+    if (isInteractive_) {
+        auto engine = GetEngine();
+        if (!engine) {
+            return;
         }
-    }
 
-    if (input->IsMouseButtonReleased(Mouse::Button::Left)) {
-        isDragging_ = false;
-    }
+        auto input = engine->GetInputManager();
+        auto cameraManager = engine->GetCameraManager();
+        if (!input || !cameraManager || !cameraManager->GetActiveCamera()) {
+            return;
+        }
 
-    if (isDragging_) {
-        // マウス位置からValueを計算
-        Irufemi::Vector3 pos = GetTransform()->GetWorldPosition();
-        auto* s = backgroundSprite_->GetSprite();
+        Irufemi::Vector2 mousePos = input->GetMousePosition();
+        Irufemi::Vector2 uiPos = cameraManager->GetActiveCamera()->ScreenToUIPosition(mousePos);
 
-        if (s) {
-            Irufemi::Vector2 anchor = s->GetAnchor();
-            float width = s->GetSize().x;
+        bool isHovered = CheckBounds(uiPos);
 
-            float left = pos.x - width * anchor.x;
-            float right = pos.x + width * (1.0f - anchor.x);
+        if (input->IsMouseButtonPressed(Mouse::Button::Left)) {
+            if (isHovered) {
+                isDragging_ = true;
+            }
+        }
 
-            // X座標の割合を計算し、0.0〜1.0にクランプ
-            if (width > 0) {
-                float newValue = (uiPos.x - left) / width;
-                newValue = std::clamp(newValue, 0.0f, 1.0f);
+        if (input->IsMouseButtonReleased(Mouse::Button::Left)) {
+            isDragging_ = false;
+        }
 
-                if (newValue != value_) {
-                    value_ = newValue;
-                    if (onValueChangedCallback_) {
-                        onValueChangedCallback_(value_);
-                    }
+        if (isDragging_) {
+            float newValue = CalculateValueFromPosition(uiPos.x);
+            if (newValue != value_) {
+                value_ = newValue;
+                isHandleDirty_ = true;
+                if (onValueChangedCallback_) {
+                    onValueChangedCallback_(value_);
                 }
             }
         }
     }
 
-    // ツマミ（ハンドル）の位置を更新
-    UpdateHandlePosition();
+    // 値が変化した・または初期化直後の場合のみツマミ（ハンドル）の位置を更新
+    if (isHandleDirty_) {
+        UpdateHandlePosition();
+    }
 }
 
 void SliderComponent::SetValue(float value) {
-    value_ = std::clamp(value, 0.0f, 1.0f);
-    UpdateHandlePosition();
+    float clamped = std::clamp(value, 0.0f, 1.0f);
+    if (clamped != value_ || isHandleDirty_) {
+        value_ = clamped;
+        isHandleDirty_ = true;
+        UpdateHandlePosition();
+    }
 }
 
 void SliderComponent::UpdateHandlePosition() {
@@ -197,8 +192,6 @@ void SliderComponent::UpdateHandlePosition() {
     // 背景の中心からの相対X座標を計算する
     // value=0 なら左端、value=1 なら右端
     float leftLocal = -width * anchor.x;
-    float rightLocal = width * (1.0f - anchor.x);
-
     float targetLocalX = leftLocal + width * value_;
 
     // ハンドルが背景の子オブジェクトである場合、ローカル位置のXを更新する
@@ -206,6 +199,7 @@ void SliderComponent::UpdateHandlePosition() {
     Irufemi::Vector3 localPos = handleTransform->GetPosition();
     localPos.x = targetLocalX;
     handleTransform->SetPosition(localPos);
+    isHandleDirty_ = false;
 }
 
 void SliderComponent::OnDisable() {

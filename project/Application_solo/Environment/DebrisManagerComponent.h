@@ -382,8 +382,11 @@ private:
     void SpawnCaptureRipple(const Irufemi::Vector3& worldPos);
     void UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta);
     void ResetAllCaptureRipples();
+    void ReserveVoxelPoolsOnce();
     void TrimExcessVirtualInstances(DebrisVariation& var);
     std::vector<std::weak_ptr<Irufemi::GameObject>>* GetDebrisList(DebrisState state);
+
+    bool hasReservedVoxelPools_ = false; ///< ボクセルプール事前確保済みフラグ（Initialize/Start間の重複防止）
 
     mutable std::mutex debrisListsMutex_; ///< BaseSceneの並列Update下でのリスト競合防止用ミューテックス
     std::vector<std::weak_ptr<Irufemi::GameObject>> pulledDebris_;

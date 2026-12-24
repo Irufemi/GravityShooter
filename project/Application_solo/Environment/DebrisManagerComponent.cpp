@@ -1,4 +1,5 @@
 #include "Environment/DebrisManagerComponent.h"
+#include <charconv>
 #include <cstdint>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -305,24 +306,25 @@ void DebrisManagerComponent::Initialize() {
         varIndex++;
     }
 
-    // ガレキ破砕用ボクセルモデルを事前確保（エンジン既存のReservePoolを呼び出してロード画面中に完了待機）
-    if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
-        if (auto engine = scene->GetEngine()) {
-            if (auto voxelMgr = engine->GetVoxelParticleManager()) {
-                for (const auto& var : variations_) {
-                    if (!var.modelPath.empty()) {
-                        voxelMgr->ReservePool(var.modelPath, kVoxelResolution, kVoxelPreAllocateCount);
-                    }
-                }
-            }
-        }
-    }
+    // ガレキ破砕用ボクセルモデルを事前確保（1回限定ヘルパーで重複防止）
+    ReserveVoxelPoolsOnce();
 
     // --- コンソールコマンドの登録 (ConsoleCommandSystem) ---
     Irufemi::ConsoleCommandSystem::RegisterCommand(
         "spawn_debris", "自機の前方に指定数のガレキを生成します。使用法: spawn_debris [count=100]",
         [this](const std::vector<std::string>& args) {
-            int32_t count = args.empty() ? kDefaultCommandSpawnCount : std::stoi(args[0]);
+            int32_t count = kDefaultCommandSpawnCount;
+            if (!args.empty()) {
+                const std::string& arg = args[0];
+                int32_t parsed = 0;
+                auto [ptr, ec] = std::from_chars(arg.data(), arg.data() + arg.size(), parsed);
+                if (ec != std::errc{} || ptr != arg.data() + arg.size() || parsed <= 0) {
+                    Irufemi::Log::OutPutLog(std::cerr,
+                                            "[Command] Invalid count '" + arg + "'. Usage: spawn_debris [count>0]\n");
+                    return;
+                }
+                count = parsed;
+            }
             SpawnDebrisInFrontOfPlayer(count);
             Irufemi::Log::OutPutLog(std::cout, "[Command] Spawned " + std::to_string(count) + " debris.\n");
         });
@@ -335,7 +337,10 @@ void DebrisManagerComponent::Initialize() {
                                                    });
 }
 
-void DebrisManagerComponent::Start() {
+void DebrisManagerComponent::ReserveVoxelPoolsOnce() {
+    if (hasReservedVoxelPools_) {
+        return;
+    }
     if (auto scene = gameObject_ ? gameObject_->GetScene() : nullptr) {
         if (auto engine = scene->GetEngine()) {
             if (auto voxelMgr = engine->GetVoxelParticleManager()) {
@@ -344,9 +349,14 @@ void DebrisManagerComponent::Start() {
                         voxelMgr->ReservePool(var.modelPath, kVoxelResolution, kVoxelPreAllocateCount);
                     }
                 }
+                hasReservedVoxelPools_ = true;
             }
         }
     }
+}
+
+void DebrisManagerComponent::Start() {
+    ReserveVoxelPoolsOnce();
 
     // LoadingWait（StepPriming）中にガレキ実体プールを必要分だけ事前生成（プレイ中初回回収時のスパイクを排除）
     int32_t maxOrbitCount = kFallbackMaxOrbitCount;

@@ -5,7 +5,6 @@
 #include <string>
 #include <memory>
 #include <array>
-#include <Windows.h>
 
 class TitleSceneDirectorComponent;
 
@@ -201,7 +200,6 @@ private:
     float idleThreshold_ = 8.0f;                 ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
     float inGameDuration_ = 9.00f;               ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
     float bossCombatShowcaseDuration_ = 5.00f;   ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
-    static constexpr uint8_t kToggleKey = VK_F8; ///< キオスク固定展示トグルキー (F8)
 
     // タイムライン用ターゲット座標キャッシュ
     Irufemi::Vector2 posSweepStart_{640.0f, 650.0f};

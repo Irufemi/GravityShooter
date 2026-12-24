@@ -47,32 +47,38 @@ constexpr float kSliderDirectAdjustSpeed = 0.5f;
 constexpr float kPercentScale = 100.0f;
 } // namespace
 
-std::vector<OptionsScene::SliderBinding> OptionsScene::GetSliderBindings() {
-    return {{"Slider_BGM", "ValueText_BGM", sliderBGM_, valueTextBGM_,
-             []() { return Irufemi::CVarSystem::GetFloat("a.BGMVolume"); },
-             [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.BGMVolume", val); }},
-            {"Slider_SE", "ValueText_SE", sliderSE_, valueTextSE_,
-             []() { return Irufemi::CVarSystem::GetFloat("a.SEVolume"); },
-             [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.SEVolume", val); }},
-            {"Slider_Sensitivity", "ValueText_Sensitivity", sliderSensitivity_, valueTextSensitivity_,
-             []() {
-                 float speed = Irufemi::CVarSystem::GetFloat("i.CursorSpeed");
-                 if (speed <= 0.0f) {
-                     speed = kDefaultCursorSpeed;
-                 }
-                 return std::clamp((speed - kMinCursorSpeed) / (kMaxCursorSpeed - kMinCursorSpeed), 0.0f, 1.0f);
-             },
-             [](float val, InputManager* input) {
-                 float newSpeed = kMinCursorSpeed + val * (kMaxCursorSpeed - kMinCursorSpeed);
-                 Irufemi::CVarSystem::SetFloat("i.CursorSpeed", newSpeed);
-                 if (input) {
-                     input->SetVirtualCursorBaseSpeed(newSpeed);
-                 }
-             }}};
+void OptionsScene::InitSliderBindings() {
+    if (!sliderBindings_.empty()) {
+        return;
+    }
+    sliderBindings_.reserve(3);
+    sliderBindings_.push_back({"Slider_BGM", "ValueText_BGM", &sliderBGM_, &valueTextBGM_,
+                               []() { return Irufemi::CVarSystem::GetFloat("a.BGMVolume"); },
+                               [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.BGMVolume", val); }});
+    sliderBindings_.push_back({"Slider_SE", "ValueText_SE", &sliderSE_, &valueTextSE_,
+                               []() { return Irufemi::CVarSystem::GetFloat("a.SEVolume"); },
+                               [](float val, InputManager*) { Irufemi::CVarSystem::SetFloat("a.SEVolume", val); }});
+    sliderBindings_.push_back(
+        {"Slider_Sensitivity", "ValueText_Sensitivity", &sliderSensitivity_, &valueTextSensitivity_,
+         []() {
+             float speed = Irufemi::CVarSystem::GetFloat("i.CursorSpeed");
+             if (speed <= 0.0f) {
+                 speed = kDefaultCursorSpeed;
+             }
+             return std::clamp((speed - kMinCursorSpeed) / (kMaxCursorSpeed - kMinCursorSpeed), 0.0f, 1.0f);
+         },
+         [](float val, InputManager* input) {
+             float newSpeed = kMinCursorSpeed + val * (kMaxCursorSpeed - kMinCursorSpeed);
+             Irufemi::CVarSystem::SetFloat("i.CursorSpeed", newSpeed);
+             if (input) {
+                 input->SetVirtualCursorBaseSpeed(newSpeed);
+             }
+         }});
 }
 
 void OptionsScene::Initialize(IrufemiEngine* engine) {
     Irufemi::BaseScene::Initialize(engine);
+    InitSliderBindings();
 
     // スライダー数値・UIテキストで使用する文字を非同期（スレッドプール）でバックグラウンド生成
     // メインスレッドの初期ロードを阻害せず、操作時の文字飛びを防止
@@ -207,16 +213,24 @@ void OptionsScene::BindUIComponents() {
         return;
     }
 
-    // スライダー群のバインド（データ駆動テーブルループ）
-    for (auto& binding : GetSliderBindings()) {
+    // スライダー群のバインド（キャッシュ済みデータ駆動テーブルループ）
+    InitSliderBindings();
+    for (const auto& binding : GetSliderBindings()) {
         if (auto obj = FindGameObject(binding.objectName)) {
-            binding.sliderRef = obj->GetComponent<Irufemi::SliderComponent>();
+            auto* slider = obj->GetComponent<Irufemi::SliderComponent>();
             if (binding.sliderRef) {
-                binding.sliderRef->SetValue(binding.initialValueGetter());
+                *binding.sliderRef = slider;
+            }
+            if (slider) {
+                // OptionsScene::UpdateSliderDrag 側でマウス/ゲームパッドを一元制御するため自律ドラッグを無効化
+                slider->SetInteractive(false);
+                slider->SetValue(binding.initialValueGetter());
             }
         }
         if (auto textObj = FindGameObject(binding.textName)) {
-            binding.textRef = textObj->GetComponent<Irufemi::TextRendererComponent>();
+            if (binding.textRef) {
+                *binding.textRef = textObj->GetComponent<Irufemi::TextRendererComponent>();
+            }
         }
     }
 
@@ -257,8 +271,9 @@ void OptionsScene::UpdateVirtualCursor(float deltaTime) {
     // 1. ホバー判定（データ駆動判定）
     Irufemi::Component* currentHovered = nullptr;
     for (const auto& binding : GetSliderBindings()) {
-        if (binding.sliderRef && binding.sliderRef->CheckBounds(cursorPos)) {
-            currentHovered = binding.sliderRef;
+        auto* slider = binding.sliderRef ? *binding.sliderRef : nullptr;
+        if (slider && slider->CheckBounds(cursorPos)) {
+            currentHovered = slider;
             break;
         }
     }
@@ -323,7 +338,7 @@ void OptionsScene::UpdateSliderDrag() {
     float dt = engine->GetRealDeltaTime();
     const auto& cursorPos = input->GetVirtualCursorPosition();
 
-    auto bindings = GetSliderBindings();
+    const auto& bindings = GetSliderBindings();
 
     // =========================================================================
     // A. 十字キー左右による微調整 (カーソル通過時の誤動作を防ぐためスティック増減は撤廃)
@@ -337,9 +352,10 @@ void OptionsScene::UpdateSliderDrag() {
 
     if (directAdjust != 0.0f) {
         for (const auto& binding : bindings) {
-            if (binding.sliderRef && binding.sliderRef->CheckBounds(cursorPos)) {
-                float val = std::clamp(binding.sliderRef->GetValue() + directAdjust, 0.0f, 1.0f);
-                binding.sliderRef->SetValue(val);
+            auto* slider = binding.sliderRef ? *binding.sliderRef : nullptr;
+            if (slider && slider->CheckBounds(cursorPos)) {
+                float val = std::clamp(slider->GetValue() + directAdjust, 0.0f, 1.0f);
+                slider->SetValue(val);
                 binding.applyValue(val, input);
                 UpdateValueTexts();
                 break;
@@ -355,9 +371,10 @@ void OptionsScene::UpdateSliderDrag() {
 
     if (isActionDown && !isDraggingSlider_) {
         for (const auto& binding : bindings) {
-            if (binding.sliderRef && binding.sliderRef->CheckBounds(cursorPos)) {
+            auto* slider = binding.sliderRef ? *binding.sliderRef : nullptr;
+            if (slider && slider->CheckBounds(cursorPos)) {
                 isDraggingSlider_ = true;
-                draggingSlider_ = binding.sliderRef;
+                draggingSlider_ = slider;
                 break;
             }
         }
@@ -366,7 +383,8 @@ void OptionsScene::UpdateSliderDrag() {
     // ドラッグ中処理（データ駆動による座標計算・値適用）
     if (isActionDown && isDraggingSlider_ && draggingSlider_) {
         for (const auto& binding : bindings) {
-            if (binding.sliderRef == draggingSlider_) {
+            auto* slider = binding.sliderRef ? *binding.sliderRef : nullptr;
+            if (slider == draggingSlider_) {
                 float newValue = draggingSlider_->CalculateValueFromPosition(cursorPos.x);
                 draggingSlider_->SetValue(newValue);
                 binding.applyValue(newValue, input);
@@ -388,9 +406,11 @@ void OptionsScene::UpdateSliderDrag() {
 
 void OptionsScene::UpdateValueTexts() {
     for (const auto& binding : GetSliderBindings()) {
-        if (binding.textRef && binding.sliderRef) {
-            int32_t percent = static_cast<int32_t>(std::round(binding.sliderRef->GetValue() * kPercentScale));
-            binding.textRef->SetText(std::to_wstring(percent) + L"%");
+        auto* slider = binding.sliderRef ? *binding.sliderRef : nullptr;
+        auto* text = binding.textRef ? *binding.textRef : nullptr;
+        if (text && slider) {
+            int32_t percent = static_cast<int32_t>(std::round(slider->GetValue() * kPercentScale));
+            text->SetText(std::to_wstring(percent) + L"%");
         }
     }
 }
