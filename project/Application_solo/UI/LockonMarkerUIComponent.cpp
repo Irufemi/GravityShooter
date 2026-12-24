@@ -51,8 +51,14 @@ void LockonMarkerUIComponent::Initialize() {
     }
 
     if (!markerBatch_) {
-        // 1. SpriteBatch の生成（テクスチャ指定）
+        // 1. SpriteBatch の生成（依存サブシステムを注入してから初期化）
         markerBatch_ = std::make_unique<Irufemi::SpriteBatch>();
+        auto* dx = engine->GetDirectXCommon();
+        markerBatch_->SetDirectXCommon(dx);
+        markerBatch_->SetSrvAllocator(dx ? dx->GetSrvPool() : nullptr);
+        markerBatch_->SetTextureManager(engine->GetTextureManager());
+        markerBatch_->SetDrawManager(engine->GetDrawManager());
+        markerBatch_->SetCameraManager(engine->GetCameraManager());
         markerBatch_->Initialize("resources/reticle.jpg");
 
         // 2. カスタムシェーダー（輝度アルファ抜き）の適用 (名前指定によるホットリロード安全化)

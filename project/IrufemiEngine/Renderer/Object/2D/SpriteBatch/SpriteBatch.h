@@ -149,38 +149,38 @@ public:
     }
 
     /**
-     * @brief TextureManager を設定する。
-     * @param[in] tm 設定する TextureManager の値
+     * @brief TextureManager を設定する（依存性注入用）。
+     * @param[in] tm 設定する TextureManager のポインタ
      */
-    static void SetTextureManager(Irufemi::TextureManager* tm) {
+    void SetTextureManager(Irufemi::TextureManager* tm) {
         textureManager_ = tm;
     }
     /**
-     * @brief DrawManager を設定する。
-     * @param[in] dm 設定する DrawManager の値
+     * @brief DrawManager を設定する（依存性注入用）。
+     * @param[in] dm 設定する DrawManager のポインタ
      */
-    static void SetDrawManager(Irufemi::DrawManager* dm) {
+    void SetDrawManager(Irufemi::DrawManager* dm) {
         drawManager_ = dm;
     }
     /**
-     * @brief CameraManager を設定する。
-     * @param[in] cm 設定する CameraManager の値
+     * @brief CameraManager を設定する（依存性注入用）。
+     * @param[in] cm 設定する CameraManager のポインタ
      */
-    static void SetCameraManager(CameraManager* cm) {
+    void SetCameraManager(CameraManager* cm) {
         cameraManager_ = cm;
     }
     /**
-     * @brief DirectXCommon を設定する。
-     * @param[in] dx 設定する DirectXCommon の値
+     * @brief DirectXCommon を設定する（依存性注入用）。
+     * @param[in] dx 設定する DirectXCommon のポインタ
      */
-    static void SetDirectXCommon(Irufemi::DirectXCommon* dx) {
+    void SetDirectXCommon(Irufemi::DirectXCommon* dx) {
         dx_ = dx;
     }
     /**
-     * @brief SrvAllocator を設定する。
-     * @param[in] pool 設定する SrvAllocator の値
+     * @brief SrvAllocator を設定する（依存性注入用）。
+     * @param[in] pool 設定する DescriptorPool のポインタ
      */
-    static void SetSrvAllocator(Irufemi::DescriptorPool* pool) {
+    void SetSrvAllocator(Irufemi::DescriptorPool* pool) {
         srvPool_ = pool;
     }
 
@@ -236,11 +236,11 @@ private:
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, kMaxFramesInFlight> instancingSrvCPU_{};
     std::array<D3D12_GPU_DESCRIPTOR_HANDLE, kMaxFramesInFlight> instancingSrvGPU_{};
 
-    static TextureManager* textureManager_;
-    static DrawManager* drawManager_;
-    static CameraManager* cameraManager_;
-    static DirectXCommon* dx_;
-    static DescriptorPool* srvPool_;
+    TextureManager* textureManager_ = nullptr;
+    DrawManager* drawManager_ = nullptr;
+    CameraManager* cameraManager_ = nullptr;
+    DirectXCommon* dx_ = nullptr;
+    DescriptorPool* srvPool_ = nullptr;
 };
 
 } // namespace Irufemi

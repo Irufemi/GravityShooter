@@ -6,25 +6,22 @@
 #include "Core/Math/Math.h"
 #include "Renderer/System/Core/Object2DResource.h"
 #include "RHI/DirectX12/DescriptorPool.h"
-#include "../../../../../externals/DirectXTex/d3dx12.h"
 
 namespace Irufemi {
 
-TextureManager* SpriteBatch::textureManager_ = nullptr;
-DrawManager* SpriteBatch::drawManager_ = nullptr;
-CameraManager* SpriteBatch::cameraManager_ = nullptr;
-DirectXCommon* SpriteBatch::dx_ = nullptr;
-DescriptorPool* SpriteBatch::srvPool_ = nullptr;
-
-SpriteBatch::SpriteBatch() {}
+SpriteBatch::SpriteBatch() {
+    instancingSrvIndex_.fill(static_cast<uint32_t>(-1));
+}
 
 SpriteBatch::~SpriteBatch() {
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-        if (instancingSrvIndex_[i] != static_cast<uint32_t>(-1)) {
+        if (srvPool_ && instancingSrvIndex_[i] != static_cast<uint32_t>(-1)) {
             srvPool_->Free(instancingSrvIndex_[i]);
         }
         if (instanceBuffer_[i]) {
-            dx_->ReleaseAfterFence(instanceBuffer_[i]);
+            if (dx_) {
+                dx_->ReleaseAfterFence(instanceBuffer_[i]);
+            }
             instanceBuffer_[i].Reset();
         }
     }
@@ -123,6 +120,9 @@ void SpriteBatch::Update() {
 }
 
 void SpriteBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
+    if (!dx_) {
+        return;
+    }
     uint32_t frameIndex = dx_->GetCurrentBackBufferIndex();
     if (instanceCapacity_[frameIndex] < instanceCount) {
         uint32_t doubled = instanceCapacity_[frameIndex] * 2;
@@ -137,14 +137,8 @@ void SpriteBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
             instanceBuffer_[frameIndex].Reset();
         }
 
-        auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
-        auto desc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(InstanceData) * newCapacity);
-
-        HRESULT hr = dx_->GetDevice()->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-                                                               D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                               IID_PPV_ARGS(&instanceBuffer_[frameIndex]));
-
-        if (SUCCEEDED(hr)) {
+        instanceBuffer_[frameIndex] = dx_->CreateBufferResource(sizeof(InstanceData) * newCapacity);
+        if (instanceBuffer_[frameIndex]) {
             instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&instanceData_[frameIndex]));
             instanceCapacity_[frameIndex] = newCapacity;
 

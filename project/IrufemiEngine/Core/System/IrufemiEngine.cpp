@@ -64,7 +64,6 @@
 #include "Renderer/Object/Skybox/Skybox.h"
 #include "Renderer/Object/2D/Primitive/Primitive2DObject.h"
 #include "Renderer/Object/2D/Sprite/Sprite.h"
-#include "Renderer/Object/2D/SpriteBatch/SpriteBatch.h"
 #include "Renderer/Object/2D/Text/Text.h"
 #include "Renderer/Object/3D/StaticModelObject/StaticModelObject.h"
 #include "Renderer/Object/3D/Primitive/Primitive3DObject.h"
@@ -200,7 +199,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     BaseResource::SetDirectXCommon(dxCommon_.get());
     BaseBatch::SetDirectXCommon(dxCommon_.get());
     Line3DBatch::SetDirectXCommon(dxCommon_.get());
-    SpriteBatch::SetDirectXCommon(dxCommon_.get());
 
     // ScreenCaptureManagerの初期化
     if (screenCaptureManager_) {
@@ -223,7 +221,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
         // 注入
         Texture::SetDescriptorPool(srvPool);
         BaseBatch::SetSrvAllocator(srvPool);
-        SpriteBatch::SetSrvAllocator(srvPool);
         Line3DBatch::SetSrvAllocator(srvPool);
     }
 
@@ -356,7 +353,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
 
     BaseBatch::SetDrawManager(drawManager_.get());
     Line3DBatch::SetDrawManager(drawManager_.get());
-    SpriteBatch::SetDrawManager(drawManager_.get());
 
     GPUParticleSystem::SetDrawManager(drawManager_.get());
     Primitive3DObject::SetDrawManager(drawManager_.get());
@@ -371,7 +367,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     Primitive2DObject::SetTextureManager(textureManager_.get());
 
     BaseBatch::SetTextureManager(textureManager_.get());
-    SpriteBatch::SetTextureManager(textureManager_.get());
 
     GPUParticleSystem::SetTextureManager(textureManager_.get());
     ParticleObject::SetTextureManager(textureManager_.get());
@@ -491,7 +486,6 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // CameraManager設定
     cameraManager_ = std::make_unique<CameraManager>();
     Sprite::SetCameraManager(cameraManager_.get());
-    SpriteBatch::SetCameraManager(cameraManager_.get());
 
     // SceneManager 構築(エンジンは所有のみ)
     sceneManager_ = std::make_unique<SceneManager>(this);
@@ -749,7 +743,6 @@ void IrufemiEngine::Finalize() {
     GpuMesh::dxCommon_ = nullptr;
 
     BaseBatch::SetSrvAllocator(nullptr);
-    SpriteBatch::SetSrvAllocator(nullptr);
     Line3DBatch::SetSrvAllocator(nullptr);
 
     // DebugUI, DrawManager, TextureManager 等のクラスへの静的セットもクリア
@@ -760,7 +753,6 @@ void IrufemiEngine::Finalize() {
     Sprite::SetDrawManager(nullptr);
     Primitive2DObject::SetDrawManager(nullptr);
     BaseBatch::SetDrawManager(nullptr);
-    SpriteBatch::SetDrawManager(nullptr);
 
     GPUParticleSystem::SetDrawManager(nullptr);
     Primitive3DObject::SetDrawManager(nullptr);
@@ -769,7 +761,6 @@ void IrufemiEngine::Finalize() {
     Sprite::SetTextureManager(nullptr);
     Primitive2DObject::SetTextureManager(nullptr);
     BaseBatch::SetTextureManager(nullptr);
-    SpriteBatch::SetTextureManager(nullptr);
 
     GPUParticleSystem::SetTextureManager(nullptr);
     ParticleObject::SetTextureManager(nullptr);
@@ -779,7 +770,6 @@ void IrufemiEngine::Finalize() {
     MeshDesc::SetPrimitiveManager(nullptr);
 
     Sprite::SetCameraManager(nullptr);
-    SpriteBatch::SetCameraManager(nullptr);
     ModelBatch::SetModelManager(nullptr);
 
     GPUParticleSystem::SetEngine(nullptr);
