@@ -16,7 +16,11 @@ class Camera;
 
 class LineResource : public BaseResource {
 public:
+    LineResource() = default;
     virtual ~LineResource();
+
+    LineResource(const LineResource&) = delete;
+    LineResource& operator=(const LineResource&) = delete;
 
     /**
      * @brief CreateResource を実行する。

@@ -8,7 +8,7 @@ namespace Irufemi {
 
 LineResource::~LineResource() {
     Unmap();
-    if (auto dxCommon = BaseResource::GetDirectXCommon()) {
+    if (auto dxCommon = GetDxCommon()) {
         if (auto engine = dxCommon->GetEngine()) {
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
                 engine->GetMaterialBufferManager()->Free(materialCbIndex_);
@@ -89,7 +89,7 @@ D3D12_GPU_VIRTUAL_ADDRESS LineResource::GetMaterialVAddress() const {
     if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
         return 0;
     }
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon || !dxCommon->GetEngine() || !dxCommon->GetEngine()->GetMaterialBufferManager()) {
         return 0;
     }
@@ -101,7 +101,7 @@ D3D12_GPU_VIRTUAL_ADDRESS LineResource::GetTransformVAddress() const {
     if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
         return 0;
     }
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon || !dxCommon->GetEngine() || !dxCommon->GetEngine()->GetTransformBufferManager()) {
         return 0;
     }
@@ -110,7 +110,7 @@ D3D12_GPU_VIRTUAL_ADDRESS LineResource::GetTransformVAddress() const {
 }
 
 void LineResource::SyncBeforeDraw() {
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = GetDxCommon();
     if (!dxCommon) {
         return;
     }

@@ -33,9 +33,12 @@ ResourceHandle ResourceCachePool::AllocateSlot(size_t memorySize) {
         slots_.emplace_back();
     }
 
-    // スロットの初期化（世代は維持または+1）
+    // スロットの初期化（世代 0 および 0xFFFFFFFF は無効世代のためスキップ）
     ResourceSlotMeta& slot = slots_[index];
-    slot.generation++; // 新しい世代へ
+    ++slot.generation;
+    if (slot.generation == 0 || slot.generation == 0xFFFFFFFF) {
+        slot.generation = 1;
+    }
     slot.refCount = 1; // 確保した段階で1とする（確保した人が持つ）
     slot.lastAccessTime = ++currentTimeCounter_;
     slot.memorySize = memorySize;

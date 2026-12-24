@@ -17,6 +17,9 @@ class RenderTexture {
 public:
     RenderTexture() = default;
     ~RenderTexture();
+
+    RenderTexture(const RenderTexture&) = delete;
+    RenderTexture& operator=(const RenderTexture&) = delete;
     // ---------------------------------------------------------
     // Initialize
     // srvFormat: 指定がない(DXGI_FORMAT_UNKNOWN)場合は format と同じ形式で SRV を作成する

@@ -13,11 +13,11 @@ struct ResourceHandle {
     uint32_t generation = 0xFFFFFFFF; // 世代（使い回し時の誤参照防止用）
 
     /**
-     * @brief IsValid かどうかを判定する。
+     * @brief IsValid かどうかを判定する（無効インデックスおよび世代 0 / 0xFFFFFFFF を除外）。
      * @return 判定結果 (true/false)
      */
     bool IsValid() const {
-        return index != 0xFFFFFFFF;
+        return index != 0xFFFFFFFF && generation != 0 && generation != 0xFFFFFFFF;
     }
 
     bool operator==(const ResourceHandle& other) const {
