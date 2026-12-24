@@ -3,6 +3,7 @@
 #include <vector>
 #include <array>
 #include <mutex>
+#include <shared_mutex>
 #include <functional>
 #include <cstddef>
 
@@ -30,7 +31,7 @@ public:
      * @return 確保されたコンポーネントの shared_ptr（カスタムデリータ付き）
      */
     template <typename... Args> std::shared_ptr<T> Create(Args&&... args) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::shared_mutex> lock(mutex_);
 
         // フリーリストから O(1) で空きスロットを取得
         if (!freeList_.empty()) {
@@ -63,10 +64,12 @@ public:
 
     /**
      * @brief 確保されている全てのコンポーネントに対して一括で処理を行う（DODのコア）
-     * @details メモリが連続配置されているため、CPUキャッシュ効率が向上します
+     * @details メモリが連続配置されているため、CPUキャッシュ効率が向上します。
+     *          std::shared_lock により非同期ロード等の Create/Free とのデータ競合を防止します。
+     * @note コールバック関数 f の内部から同一プールの Create() / Free() を再帰的に呼び出さないでください（デッドロック防止）。
      */
     template <typename Func> void ForEach(Func f) {
-        // パフォーマンス最優先のためロックを取らずに実行します（Update専用）
+        std::shared_lock<std::shared_mutex> lock(mutex_);
         for (auto& chunk : chunks_) {
             for (size_t i = 0; i < ChunkSize; ++i) {
                 if (chunk->active[i]) {
@@ -80,7 +83,7 @@ private:
     ComponentPool() = default;
     ~ComponentPool() {
         // プール破棄時の処理（念のため強制的にデストラクタを呼ぶ）
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::shared_mutex> lock(mutex_);
         for (auto& chunk : chunks_) {
             for (size_t i = 0; i < ChunkSize; ++i) {
                 if (chunk->active[i]) {
@@ -99,7 +102,7 @@ private:
      * @brief shared_ptrの参照カウントが0になった時に呼ばれ、メモリを解放状態にする
      */
     void Free(size_t chunkIdx, size_t itemIdx, T* p) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::shared_mutex> lock(mutex_);
         if (chunkIdx >= chunks_.size() || !chunks_[chunkIdx] || !chunks_[chunkIdx]->active[itemIdx]) {
             return; // 既に破棄済み、またはプール終了時の範囲外アクセス・多重デストラクトを防ぐ
         }
@@ -122,7 +125,7 @@ private:
 
     std::vector<std::unique_ptr<Chunk>> chunks_;
     std::vector<Slot> freeList_;
-    std::mutex mutex_;
+    std::shared_mutex mutex_;
 };
 
 /**

@@ -1,5 +1,8 @@
 #include "Core/System/DirectoryWatcher.h"
 #include "Core/Utility/ErrorUtility.h"
+#include "Core/Utility/Log.h"
+#include <iostream>
+#include <string>
 #include <windows.h>
 
 namespace Irufemi {
@@ -54,7 +57,7 @@ DirectoryWatcher::~DirectoryWatcher() {
 }
 
 void DirectoryWatcher::WatchLoop() {
-    alignas(DWORD) char buffer[4096];
+    alignas(DWORD) char buffer[16384];
     DWORD bytesReturned = 0;
     OVERLAPPED overlapped = {};
     overlapped.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
@@ -75,8 +78,28 @@ void DirectoryWatcher::WatchLoop() {
                                                  FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_CREATION,
                                              &bytesReturned, &overlapped, NULL);
 
-        if (!success && GetLastError() != ERROR_IO_PENDING) {
-            break;
+        if (!success) {
+            const DWORD err = GetLastError();
+            if (err == ERROR_NOTIFY_ENUM_DIR) {
+                // 短時間の大量変更によるバッファ溢れ: ログ出力のうえ変更通知して監視を継続
+                Log::OutPutLog(std::cerr,
+                               "[DirectoryWatcher] Warning: Buffer overflow (ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
+                if (WaitForSingleObject(stopEvent_, 200) == WAIT_OBJECT_0) {
+                    break;
+                }
+                if (isRunning_ && onChangeCallback_) {
+                    onChangeCallback_();
+                }
+                continue;
+            }
+            if (err != ERROR_IO_PENDING) {
+                if (err != ERROR_OPERATION_ABORTED && isRunning_) {
+                    Log::OutPutLog(std::cerr,
+                                   "[DirectoryWatcher] Error: ReadDirectoryChangesW failed (code=" +
+                                       std::to_string(err) + "). Stopping watch.\n");
+                }
+                break;
+            }
         }
 
         // 終了イベントまたはI/O完了イベントのいずれかを待機
@@ -98,6 +121,25 @@ void DirectoryWatcher::WatchLoop() {
 
                 if (isRunning_ && onChangeCallback_) {
                     onChangeCallback_();
+                }
+            } else {
+                const DWORD err = GetLastError();
+                if (err == ERROR_NOTIFY_ENUM_DIR) {
+                    Log::OutPutLog(std::cerr,
+                                   "[DirectoryWatcher] Warning: Overlapped buffer overflow (ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
+                    if (WaitForSingleObject(stopEvent_, 200) == WAIT_OBJECT_0) {
+                        break;
+                    }
+                    if (isRunning_ && onChangeCallback_) {
+                        onChangeCallback_();
+                    }
+                    continue;
+                }
+                if (err != ERROR_OPERATION_ABORTED && isRunning_) {
+                    Log::OutPutLog(std::cerr,
+                                   "[DirectoryWatcher] Error: GetOverlappedResult failed (code=" +
+                                       std::to_string(err) + "). Stopping watch.\n");
+                    break;
                 }
             }
         } else {
