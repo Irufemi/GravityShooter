@@ -12,12 +12,19 @@ namespace Irufemi {
 
 void TelemetryGatherer::RegisterMetric(const std::string& name, std::function<float()> fetcher) {
     metrics_.push_back({name, std::move(fetcher)});
+    if (sender_) {
+        metricIds_.push_back(sender_->RegisterScalarMetric(name));
+    }
+    valueScratch_.resize(metrics_.size(), 0.0f);
 }
 
 void TelemetryGatherer::Initialize(IrufemiEngine* engine) {
     if (!engine) {
         return;
     }
+    metrics_.clear();
+    metricIds_.clear();
+    valueScratch_.clear();
     sender_ = engine->GetTelemetrySender();
 
     // ==========================================
@@ -99,12 +106,21 @@ void TelemetryGatherer::DispatchAll() {
         return;
     }
 
-    for (const auto& metric : metrics_) {
-        sender_->SetMetric(metric.name, metric.fetcher());
+    if (metricIds_.size() != metrics_.size()) {
+        metricIds_.clear();
+        metricIds_.reserve(metrics_.size());
+        for (const auto& metric : metrics_) {
+            metricIds_.push_back(sender_->RegisterScalarMetric(metric.name));
+        }
     }
 
-    // 最後にフレームの終了を通知
-    sender_->OnFrameEnd();
+    valueScratch_.resize(metrics_.size());
+    for (size_t i = 0; i < metrics_.size(); ++i) {
+        valueScratch_[i] = metrics_[i].fetcher();
+    }
+
+    // 1回のロックでフラット配列を更新し、送信スレッドへフレーム終了を通知
+    sender_->UpdateScalarMetricsAndFlush(metricIds_, valueScratch_);
 }
 
 } // namespace Irufemi

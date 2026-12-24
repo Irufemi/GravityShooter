@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <thread>
 #include <mutex>
@@ -46,6 +47,21 @@ public:
     void SetMetric(const std::string& key, const nlohmann::json& value);
 
     /**
+     * @brief 高速更新用のスカラーメトリクスキーを事前登録し、インデックスIDを取得します。
+     * @param key データの名前（例: "System/FPS"）
+     * @return フラット配列上のインデックスID
+     */
+    uint32_t RegisterScalarMetric(const std::string& key);
+
+    /**
+     * @brief 事前登録済みスカラーメトリクスを一括更新し、送信スレッドへフレーム終了を通知します。
+     * @details メインスレッド側での文字列ハッシュ探索・JSON構築および複数回ロックを完全に排除します。
+     * @param ids RegisterScalarMetric で取得したインデックスID配列
+     * @param values ids に対応する最新の浮動小数点値配列
+     */
+    void UpdateScalarMetricsAndFlush(const std::vector<uint32_t>& ids, const std::vector<float>& values);
+
+    /**
      * @brief 一発限りのイベントログを記録します。
      * @param message ログメッセージ
      */
@@ -69,6 +85,8 @@ private:
 
     // メインスレッドから書き込まれるデータ
     nlohmann::json currentMetrics_;
+    std::vector<std::string> scalarMetricNames_;
+    std::vector<float> scalarMetricValues_;
     std::vector<std::string> pendingEvents_;
 
     // UDP通信用データ (WinSock依存を隠蔽するためPimplを使用)

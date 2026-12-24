@@ -59,15 +59,16 @@ struct Frustum {
         planes[kFar].normal.z = m[2][3] - m[2][2];
         planes[kFar].distance = -(m[3][3] - m[3][2]);
 
-        // 各平面の正規化 (距離を含めて法線の長さで割る)
+        // 各平面の正規化 (距離を含めて法線の逆数で乗算)
         for (auto& plane : planes) {
             float length = std::sqrt(plane.normal.x * plane.normal.x + plane.normal.y * plane.normal.y +
                                      plane.normal.z * plane.normal.z);
             if (length > 0.0f) {
-                plane.normal.x /= length;
-                plane.normal.y /= length;
-                plane.normal.z /= length;
-                plane.distance /= length;
+                const float invLength = 1.0f / length;
+                plane.normal.x *= invLength;
+                plane.normal.y *= invLength;
+                plane.normal.z *= invLength;
+                plane.distance *= invLength;
             }
         }
     }

@@ -81,6 +81,37 @@ void TelemetrySender::SetMetric(const std::string& key, const nlohmann::json& va
     currentMetrics_[key] = value;
 }
 
+uint32_t TelemetrySender::RegisterScalarMetric(const std::string& key) {
+    std::lock_guard<std::mutex> lock(dataMutex_);
+    for (size_t i = 0; i < scalarMetricNames_.size(); ++i) {
+        if (scalarMetricNames_[i] == key) {
+            return static_cast<uint32_t>(i);
+        }
+    }
+    const uint32_t id = static_cast<uint32_t>(scalarMetricNames_.size());
+    scalarMetricNames_.push_back(key);
+    scalarMetricValues_.push_back(0.0f);
+    return id;
+}
+
+void TelemetrySender::UpdateScalarMetricsAndFlush(const std::vector<uint32_t>& ids, const std::vector<float>& values) {
+    if (!isRunning_) {
+        return;
+    }
+    const size_t count = (ids.size() < values.size()) ? ids.size() : values.size();
+    {
+        std::lock_guard<std::mutex> lock(dataMutex_);
+        for (size_t i = 0; i < count; ++i) {
+            const uint32_t id = ids[i];
+            if (id < scalarMetricValues_.size()) {
+                scalarMetricValues_[id] = values[i];
+            }
+        }
+        triggerSend_ = true;
+    }
+    cv_.notify_one();
+}
+
 void TelemetrySender::LogEvent(const std::string& message) {
     if (!isRunning_) {
         return;
@@ -102,6 +133,9 @@ void TelemetrySender::OnFrameEnd() {
 }
 
 void TelemetrySender::ThreadLoop() {
+    std::vector<std::string> cachedScalarNames;
+    std::vector<float> scalarValuesToSend;
+
     while (isRunning_) {
         nlohmann::json metricsToSend;
         std::vector<std::string> eventsToSend;
@@ -115,8 +149,12 @@ void TelemetrySender::ThreadLoop() {
                 break;
             }
 
-            // 送信用のデータをコピー
+            // 送信用のデータをコピー（スカラー配列はフラットコピーでロック時間を最小化）
             metricsToSend = currentMetrics_;
+            if (cachedScalarNames.size() != scalarMetricNames_.size()) {
+                cachedScalarNames = scalarMetricNames_;
+            }
+            scalarValuesToSend = scalarMetricValues_;
             eventsToSend = std::move(pendingEvents_);
 
             // イベントログキューをクリア
@@ -127,6 +165,13 @@ void TelemetrySender::ThreadLoop() {
         // UDPソケットが無効ならスキップ
         if (networkData_->udpSocket_ == INVALID_SOCKET) {
             continue;
+        }
+
+        // ロック解放後のワーカースレッド上でスカラーメトリクスをJSONへ統合
+        const size_t scalarCount =
+            (cachedScalarNames.size() < scalarValuesToSend.size()) ? cachedScalarNames.size() : scalarValuesToSend.size();
+        for (size_t i = 0; i < scalarCount; ++i) {
+            metricsToSend[cachedScalarNames[i]] = scalarValuesToSend[i];
         }
 
         // イベントをメトリクスに追加して送信

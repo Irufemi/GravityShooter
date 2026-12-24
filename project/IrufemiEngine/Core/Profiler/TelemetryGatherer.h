@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <functional>
@@ -43,6 +44,8 @@ private:
     void RegisterMetric(const std::string& name, std::function<float()> fetcher);
 
     std::vector<MetricBinding> metrics_;
+    std::vector<uint32_t> metricIds_;
+    std::vector<float> valueScratch_;
     TelemetrySender* sender_ = nullptr;
 };
 
