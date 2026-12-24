@@ -5,6 +5,7 @@
 #include "Framework/Component/TransformComponent.h"
 #include "Physics/CollisionManager.h"
 #include "Core/Math/MathFunction.h"
+#include <DirectXMath.h>
 
 namespace Irufemi {
 
@@ -36,19 +37,25 @@ Irufemi::AABB AABBColliderComponent::GetWorldAABB() const {
 
         Irufemi::Vector3 center = worldPos + worldOffset;
 
-        // ローカル軸ごとのサイズベクトルをワールド空間に変換
-        Irufemi::Vector3 rightSize = transform->GetWorldRight() * (localSize_.x * worldScale.x);
-        Irufemi::Vector3 upSize = transform->GetWorldUp() * (localSize_.y * worldScale.y);
-        Irufemi::Vector3 forwardSize = transform->GetWorldForward() * (localSize_.z * worldScale.z);
+        // ローカル軸ごとのサイズベクトルをワールド空間に変換し、SIMDで3軸一括の絶対値和を算出
+        const Irufemi::Vector3 rightSize = transform->GetWorldRight() * (localSize_.x * worldScale.x);
+        const Irufemi::Vector3 upSize = transform->GetWorldUp() * (localSize_.y * worldScale.y);
+        const Irufemi::Vector3 forwardSize = transform->GetWorldForward() * (localSize_.z * worldScale.z);
 
-        // 各ワールド軸（X, Y, Z）への射影の絶対値の和がAABBのサイズ（extent）になる
-        Irufemi::Vector3 extent;
-        extent.x = std::abs(rightSize.x) + std::abs(upSize.x) + std::abs(forwardSize.x);
-        extent.y = std::abs(rightSize.y) + std::abs(upSize.y) + std::abs(forwardSize.y);
-        extent.z = std::abs(rightSize.z) + std::abs(upSize.z) + std::abs(forwardSize.z);
+        const DirectX::XMVECTOR c = DirectX::XMVectorSet(center.x, center.y, center.z, 0.0f);
+        const DirectX::XMVECTOR r = DirectX::XMVectorSet(rightSize.x, rightSize.y, rightSize.z, 0.0f);
+        const DirectX::XMVECTOR u = DirectX::XMVectorSet(upSize.x, upSize.y, upSize.z, 0.0f);
+        const DirectX::XMVECTOR f = DirectX::XMVectorSet(forwardSize.x, forwardSize.y, forwardSize.z, 0.0f);
+        const DirectX::XMVECTOR extent = DirectX::XMVectorAdd(
+            DirectX::XMVectorAdd(DirectX::XMVectorAbs(r), DirectX::XMVectorAbs(u)), DirectX::XMVectorAbs(f));
 
-        aabb.min = {center.x - extent.x, center.y - extent.y, center.z - extent.z};
-        aabb.max = {center.x + extent.x, center.y + extent.y, center.z + extent.z};
+        DirectX::XMFLOAT3 minF{};
+        DirectX::XMFLOAT3 maxF{};
+        DirectX::XMStoreFloat3(&minF, DirectX::XMVectorSubtract(c, extent));
+        DirectX::XMStoreFloat3(&maxF, DirectX::XMVectorAdd(c, extent));
+
+        aabb.min = {minF.x, minF.y, minF.z};
+        aabb.max = {maxF.x, maxF.y, maxF.z};
     } else {
         aabb.min = {localOffset_.x - localSize_.x, localOffset_.y - localSize_.y, localOffset_.z - localSize_.z};
         aabb.max = {localOffset_.x + localSize_.x, localOffset_.y + localSize_.y, localOffset_.z + localSize_.z};

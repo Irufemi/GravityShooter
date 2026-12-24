@@ -3,6 +3,7 @@
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Matrix4x4.h"
 #include "Core/Math/Geometry/AABB.h"
+#include <DirectXMath.h>
 #include <cmath>
 #include <array>
 
@@ -28,18 +29,21 @@ struct OBB {
      * @return OBBを内包するワールドAABB
      */
     [[nodiscard]] AABB ToAABB() const {
-        AABB aabb;
-        Vector3 extents;
-        extents.x = std::abs(orientations[0].x * size.x) + std::abs(orientations[1].x * size.y) +
-                    std::abs(orientations[2].x * size.z);
-        extents.y = std::abs(orientations[0].y * size.x) + std::abs(orientations[1].y * size.y) +
-                    std::abs(orientations[2].y * size.z);
-        extents.z = std::abs(orientations[0].z * size.x) + std::abs(orientations[1].z * size.y) +
-                    std::abs(orientations[2].z * size.z);
+        const DirectX::XMVECTOR c = DirectX::XMVectorSet(center.x, center.y, center.z, 0.0f);
+        const DirectX::XMVECTOR rx = DirectX::XMVectorScale(
+            DirectX::XMVectorSet(orientations[0].x, orientations[0].y, orientations[0].z, 0.0f), size.x);
+        const DirectX::XMVECTOR ry = DirectX::XMVectorScale(
+            DirectX::XMVectorSet(orientations[1].x, orientations[1].y, orientations[1].z, 0.0f), size.y);
+        const DirectX::XMVECTOR rz = DirectX::XMVectorScale(
+            DirectX::XMVectorSet(orientations[2].x, orientations[2].y, orientations[2].z, 0.0f), size.z);
+        const DirectX::XMVECTOR extents = DirectX::XMVectorAdd(
+            DirectX::XMVectorAdd(DirectX::XMVectorAbs(rx), DirectX::XMVectorAbs(ry)), DirectX::XMVectorAbs(rz));
 
-        aabb.min = {center.x - extents.x, center.y - extents.y, center.z - extents.z};
-        aabb.max = {center.x + extents.x, center.y + extents.y, center.z + extents.z};
-        return aabb;
+        DirectX::XMFLOAT3 minF{};
+        DirectX::XMFLOAT3 maxF{};
+        DirectX::XMStoreFloat3(&minF, DirectX::XMVectorSubtract(c, extents));
+        DirectX::XMStoreFloat3(&maxF, DirectX::XMVectorAdd(c, extents));
+        return AABB{{minF.x, minF.y, minF.z}, {maxF.x, maxF.y, maxF.z}};
     }
 
     /**

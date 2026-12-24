@@ -4,7 +4,7 @@
 #include "Core/Math/Vector3.h"
 
 namespace Irufemi {
-// AABB(Axis Sligned Bounding Box)
+// AABB (Axis-Aligned Bounding Box)
 /**
  * @class AABB
  * @brief Axis-Aligned Bounding Box (軸平行境界箱) を表す構造体
