@@ -247,98 +247,114 @@ void CollisionManager::CheckAllCollisions() {
         }
     }
 
-    // --- Broad Phase & Narrow Phase & Resolution ---
-    // BVHの更新が終わったため、判定自体はリードロック（Shared Lock）で行う
-    std::shared_lock<std::shared_mutex> sharedLock(collidersMutex_);
-    std::vector<ColliderComponent*> potentialHits;
+    // --- Broad Phase & Narrow Phase ---
+    // コールバック内からの再入（unique_lock 取得）によるデッドロックを防ぐため、
+    // shared_lock 内では判定とイベント収集のみを行い、ロック解放後にディスパッチ・押し戻しを実行する。
+    struct DeferredHitEvent {
+        ColliderComponent* colA = nullptr;
+        ColliderComponent* colB = nullptr;
+        Irufemi::Collision::CollisionResult result{};
+        bool isNewHit = false;
+    };
+    std::vector<DeferredHitEvent> hitEvents;
+    std::vector<std::pair<ColliderComponent*, ColliderComponent*>> exitEvents;
 
-    for (size_t i = 0; i < colliders_.size(); ++i) {
-        ColliderComponent* colA = colliders_[i];
-        if (!colA) {
-            continue;
-        }
-        auto goA = colA->GetGameObject();
-        if (!goA || !goA->GetIsActive()) {
-            continue;
-        }
+    {
+        std::shared_lock<std::shared_mutex> sharedLock(collidersMutex_);
 
-        potentialHits.clear();
-        dynamicBVH_.Query(colA->GetBoundingBox(), potentialHits);
-
-        for (ColliderComponent* colB : potentialHits) {
-            if (!colB || colA == colB) {
+        for (size_t i = 0; i < colliders_.size(); ++i) {
+            ColliderComponent* colA = colliders_[i];
+            if (!colA) {
                 continue;
             }
-            auto goB = colB->GetGameObject();
-            if (!goB || !goB->GetIsActive()) {
-                continue;
-            }
-
-            // 重複判定を防ぐため、アドレスが小さい方から大きい方へのみ判定を行う
-            if (colA >= colB) {
+            auto goA = colA->GetGameObject();
+            if (!goA || !goA->GetIsActive()) {
                 continue;
             }
 
-            // フィルタリング:
-            // どちらかが Trigger の場合は、相手をマスクしている側がいれば検知可能とする
-            bool colAHitsB = (colA->GetMask() & colB->GetLayer()) != 0;
-            bool colBHitsA = (colB->GetMask() & colA->GetLayer()) != 0;
+            potentialHitsBuffer_.clear();
+            dynamicBVH_.Query(colA->GetBoundingBox(), potentialHitsBuffer_);
 
-            if (colA->IsTrigger() || colB->IsTrigger()) {
-                if (!colAHitsB && !colBHitsA) {
+            for (ColliderComponent* colB : potentialHitsBuffer_) {
+                if (!colB || colA == colB) {
                     continue;
                 }
-            } else {
-                if (!colAHitsB || !colBHitsA) {
+                auto goB = colB->GetGameObject();
+                if (!goB || !goB->GetIsActive()) {
                     continue;
                 }
-            }
 
-            // 静的オブジェクト同士の判定は不要（動かないため、計算負荷を削減）
-            if (colA->IsStatic() && colB->IsStatic()) {
-                continue;
-            }
+                // 重複判定を防ぐため、アドレスが小さい方から大きい方へのみ判定を行う
+                if (colA >= colB) {
+                    continue;
+                }
 
-            // アドレスでソートしてペアを作成 (colA < colB is guaranteed)
-            auto pairKey = std::make_pair(colA, colB);
+                // フィルタリング:
+                // どちらかが Trigger の場合は、相手をマスクしている側がいれば検知可能とする
+                bool colAHitsB = (colA->GetMask() & colB->GetLayer()) != 0;
+                bool colBHitsA = (colB->GetMask() & colA->GetLayer()) != 0;
 
-            // --- Narrow Phase (判定ディスパッチ) ---
-            Irufemi::Collision::CollisionResult result;
-            CheckNarrowPhase(colA, colB, result);
+                if (colA->IsTrigger() || colB->IsTrigger()) {
+                    if (!colAHitsB && !colBHitsA) {
+                        continue;
+                    }
+                } else {
+                    if (!colAHitsB || !colBHitsA) {
+                        continue;
+                    }
+                }
 
-            if (result.isHit) {
-                currentCollisions_.insert(pairKey);
+                // 静的オブジェクト同士の判定は不要（動かないため、計算負荷を削減）
+                if (colA->IsStatic() && colB->IsStatic()) {
+                    continue;
+                }
 
-                // --- コールバック呼び出し (Enter / Stay) ---
-                bool isNewHit = (previousCollisions_.find(pairKey) == previousCollisions_.end());
-                DispatchCollisionEvents(colA, colB, result, isNewHit);
+                // アドレスでソートしてペアを作成 (colA < colB is guaranteed)
+                auto pairKey = std::make_pair(colA, colB);
 
-                // --- 押し戻し処理 (Kinematic Resolution) ---
-                ResolveKinematicCollision(colA, colB, result);
+                // --- Narrow Phase (判定ディスパッチ) ---
+                Irufemi::Collision::CollisionResult result;
+                CheckNarrowPhase(colA, colB, result);
+
+                if (result.isHit) {
+                    currentCollisions_.insert(pairKey);
+                    bool isNewHit = (previousCollisions_.find(pairKey) == previousCollisions_.end());
+                    hitEvents.push_back({colA, colB, result, isNewHit});
+                }
             }
         }
+
+        // --- 離脱ペア収集 (Exit) ---
+        for (const auto& pair : previousCollisions_) {
+            if (currentCollisions_.find(pair) == currentCollisions_.end()) {
+                exitEvents.push_back(pair);
+            }
+        }
+    } // sharedLock 解放
+
+    // --- コールバック呼び出し (Enter / Stay) & 押し戻し処理 ---
+    for (const auto& ev : hitEvents) {
+        DispatchCollisionEvents(ev.colA, ev.colB, ev.result, ev.isNewHit);
+        ResolveKinematicCollision(ev.colA, ev.colB, ev.result);
     }
 
     // --- 離脱処理 (Exit) ---
-    for (const auto& pair : previousCollisions_) {
-        // 前フレームでは当たっていたが、今フレームでは当たっていない
-        if (currentCollisions_.find(pair) == currentCollisions_.end()) {
-            ColliderComponent* colA = pair.first;
-            ColliderComponent* colB = pair.second;
+    for (const auto& pair : exitEvents) {
+        ColliderComponent* colA = pair.first;
+        ColliderComponent* colB = pair.second;
 
-            if (colA) {
-                colA->DispatchCollisionExit(colB);
-            }
-            if (colB) {
-                colB->DispatchCollisionExit(colA);
-            }
+        if (colA) {
+            colA->DispatchCollisionExit(colB);
+        }
+        if (colB) {
+            colB->DispatchCollisionExit(colA);
+        }
 
-            if (colA && colA->GetGameObject()) {
-                colA->GetGameObject()->SendCollisionExit(colB ? colB->GetGameObject() : nullptr);
-            }
-            if (colB && colB->GetGameObject()) {
-                colB->GetGameObject()->SendCollisionExit(colA ? colA->GetGameObject() : nullptr);
-            }
+        if (colA && colA->GetGameObject()) {
+            colA->GetGameObject()->SendCollisionExit(colB ? colB->GetGameObject() : nullptr);
+        }
+        if (colB && colB->GetGameObject()) {
+            colB->GetGameObject()->SendCollisionExit(colA ? colA->GetGameObject() : nullptr);
         }
     }
 
@@ -371,16 +387,7 @@ void CollisionManager::DrawDebug(GameObject* selectedObject) {
             continue;
         }
         auto go = collider->GetGameObject();
-        if (!go) {
-            continue;
-        }
-        if (reinterpret_cast<uintptr_t>(go) < 0x1000) {
-            Log::OutPutLog(std::cerr, "[CollisionManager] CRITICAL ERROR: Caught invalid GameObject pointer (0x" +
-                                          std::format("{:X}", reinterpret_cast<uintptr_t>(go)) +
-                                          ") in CollisionManager!\n");
-            continue;
-        }
-        if (!go->GetIsActive()) {
+        if (!go || !go->GetIsActive()) {
             continue;
         }
 
@@ -468,13 +475,16 @@ void CollisionManager::DrawDebug(GameObject* selectedObject) {
     } // end for colliders_
 
     // Raycastのデバッグ描画（コライダーの描画フラグとは独立して描画）
-    for (const auto& r : debugRays_) {
-        Irufemi::Vector3 dir = Irufemi::Math::Normalize(r.ray.diff);
-        float drawDist = r.distance > 1000.0f ? 1000.0f : r.distance;
-        Irufemi::Vector3 endPoint = r.ray.origin + dir * drawDist;
-        debugLine_->AddInstance(r.ray.origin, endPoint, r.color);
+    {
+        std::lock_guard<std::mutex> rayLock(debugRaysMutex_);
+        for (const auto& r : debugRays_) {
+            Irufemi::Vector3 dir = Irufemi::Math::Normalize(r.ray.diff);
+            float drawDist = r.distance > 1000.0f ? 1000.0f : r.distance;
+            Irufemi::Vector3 endPoint = r.ray.origin + dir * drawDist;
+            debugLine_->AddInstance(r.ray.origin, endPoint, r.color);
+        }
+        debugRays_.clear();
     }
-    debugRays_.clear();
 
     debugLine_->Update();
     debugLine_->Draw();
@@ -520,9 +530,9 @@ void CollisionManager::RenameLayer(int32_t index, const std::string& name) {
 }
 
 uint32_t CollisionManager::GetLayerMask(const std::string& name) const {
-    for (size_t i = 0; i < layerNames_.size(); ++i) {
+    for (size_t i = 0; i < layerNames_.size() && i < 32; ++i) {
         if (layerNames_[i] == name) {
-            return 1 << i;
+            return 1u << i;
         }
     }
     return 0; // Not found
@@ -535,7 +545,8 @@ bool CollisionManager::Raycast(const Irufemi::Ray& ray, RaycastHit& hitInfo, flo
 
     std::shared_lock<std::shared_mutex> lock(collidersMutex_);
 
-    std::vector<ColliderComponent*> potentialHits;
+    thread_local std::vector<ColliderComponent*> potentialHits;
+    potentialHits.clear();
     dynamicBVH_.RaycastQuery(ray, maxDistance, potentialHits);
 
     for (ColliderComponent* collider : potentialHits) {
@@ -543,16 +554,7 @@ bool CollisionManager::Raycast(const Irufemi::Ray& ray, RaycastHit& hitInfo, flo
             continue;
         }
         auto go = collider->GetGameObject();
-        if (!go) {
-            continue;
-        }
-        if (reinterpret_cast<uintptr_t>(go) < 0x1000) {
-            Log::OutPutLog(std::cerr, "[CollisionManager] CRITICAL ERROR: Caught invalid GameObject pointer (0x" +
-                                          std::format("{:X}", reinterpret_cast<uintptr_t>(go)) +
-                                          ") in CollisionManager!\n");
-            continue;
-        }
-        if (!go->GetIsActive()) {
+        if (!go || !go->GetIsActive()) {
             continue;
         }
 
@@ -605,6 +607,7 @@ void CollisionManager::QueryAABB(const Irufemi::AABB& aabb, std::vector<Collider
 }
 
 void CollisionManager::DrawDebugRay(const Irufemi::Ray& ray, float distance, const Irufemi::Vector4& color) {
+    std::lock_guard<std::mutex> rayLock(debugRaysMutex_);
     debugRays_.push_back({ray, distance, color});
 }
 

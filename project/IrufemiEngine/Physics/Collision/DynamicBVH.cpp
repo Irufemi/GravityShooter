@@ -1,7 +1,7 @@
 #include "Physics/Collision/DynamicBVH.h"
+#include "Core/Utility/ErrorUtility.h"
 #include <algorithm>
 #include <cmath>
-#include <cassert>
 #include <array>
 
 namespace Irufemi {
@@ -56,13 +56,13 @@ void DynamicBVH::FreeNode(int32_t nodeId) {
 
 AABB DynamicBVH::MergeAABB(const AABB& a, const AABB& b) const {
     AABB result;
-    result.min.x = std::min(a.min.x, b.min.x);
-    result.min.y = std::min(a.min.y, b.min.y);
-    result.min.z = std::min(a.min.z, b.min.z);
+    result.min.x = (std::min)(a.min.x, b.min.x);
+    result.min.y = (std::min)(a.min.y, b.min.y);
+    result.min.z = (std::min)(a.min.z, b.min.z);
 
-    result.max.x = std::max(a.max.x, b.max.x);
-    result.max.y = std::max(a.max.y, b.max.y);
-    result.max.z = std::max(a.max.z, b.max.z);
+    result.max.x = (std::max)(a.max.x, b.max.x);
+    result.max.y = (std::max)(a.max.y, b.max.y);
+    result.max.z = (std::max)(a.max.z, b.max.z);
     return result;
 }
 
@@ -106,7 +106,7 @@ int32_t DynamicBVH::Insert(ColliderComponent* collider, const AABB& aabb) {
 }
 
 void DynamicBVH::Remove(int32_t nodeId) {
-    if (nodeId == -1) {
+    if (nodeId < 0 || static_cast<size_t>(nodeId) >= nodes_.size()) {
         return;
     }
     RemoveLeaf(nodeId);
@@ -234,12 +234,18 @@ void DynamicBVH::InsertLeaf(int32_t leafIndex) {
 }
 
 void DynamicBVH::RemoveLeaf(int32_t leafIndex) {
+    if (leafIndex < 0 || static_cast<size_t>(leafIndex) >= nodes_.size()) {
+        return;
+    }
     if (leafIndex == rootIndex_) {
         rootIndex_ = -1;
         return;
     }
 
     int32_t parent = nodes_[leafIndex].parentIndex;
+    if (parent < 0 || static_cast<size_t>(parent) >= nodes_.size()) {
+        return; // 二重削除や未挿入ノードからの範囲外アクセスを防止
+    }
     int32_t grandParent = nodes_[parent].parentIndex;
     int32_t sibling =
         (nodes_[parent].leftChildIndex == leafIndex) ? nodes_[parent].rightChildIndex : nodes_[parent].leftChildIndex;
@@ -348,6 +354,8 @@ void DynamicBVH::Query(const AABB& testAabb, std::vector<ColliderComponent*>& ou
                 if (stackCount + 2 <= static_cast<int32_t>(stack.size())) {
                     stack[stackCount++] = nodes_[index].leftChildIndex;
                     stack[stackCount++] = nodes_[index].rightChildIndex;
+                } else {
+                    IRUFEMI_ASSERT_MSG(false, "DynamicBVH::Query: traversal stack overflow (depth > 256).");
                 }
             }
         }
@@ -363,15 +371,12 @@ void DynamicBVH::RaycastQuery(const Ray& ray, float maxDistance, std::vector<Col
     int32_t stackCount = 0;
     stack[stackCount++] = rootIndex_;
 
-    // 簡単なAABB vs Ray の判定距離格納用
-    float unusedDistance = 0.0f;
-
     while (stackCount > 0) {
         int32_t index = stack[--stackCount];
 
-        // ノードのAABBとRayが交差するか
-        // (AABBに対するレイキャストは枝刈り目的のため、正確な距離よりも交差するかどうかが重要)
-        if (Collision::IsCollision(ray, nodes_[index].aabb, unusedDistance)) {
+        // ノードのAABBとRayが maxDistance 以内で交差するか枝刈り判定
+        float hitDist = 0.0f;
+        if (Collision::IsCollision(ray, nodes_[index].aabb, hitDist) && hitDist <= maxDistance) {
 
             if (nodes_[index].IsLeaf()) {
                 if (nodes_[index].collider) {
@@ -381,6 +386,8 @@ void DynamicBVH::RaycastQuery(const Ray& ray, float maxDistance, std::vector<Col
                 if (stackCount + 2 <= static_cast<int32_t>(stack.size())) {
                     stack[stackCount++] = nodes_[index].leftChildIndex;
                     stack[stackCount++] = nodes_[index].rightChildIndex;
+                } else {
+                    IRUFEMI_ASSERT_MSG(false, "DynamicBVH::RaycastQuery: traversal stack overflow (depth > 256).");
                 }
             }
         }

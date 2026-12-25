@@ -1,16 +1,12 @@
 #include "Combat/DroneManagerComponent.h"
 #include <cstdint>
 #include "Framework/GameObject/GameObject.h"
-#include "Framework/Component/VirtualEntity/VirtualEntityManagerComponent.h"
-#include "Renderer/Object/Batch/ModelBatch.h"
 #include "Framework/Component/Renderer/ModelBatchRendererComponent.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Core/Math/MathFunction.h"
 #include "Core/Math/Random/Random.h"
 #include "Core/System/IrufemiEngine.h"
-#include "Combat/Boss/BossComponent.h"
 #include "Combat/BossBulletManagerComponent.h"
-#include "Renderer/System/Core/BaseModel.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/Scene/SceneSerializer.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
@@ -31,7 +27,7 @@ template <typename T> std::shared_ptr<T> FindComponentShared(Irufemi::GameObject
 }
 } // namespace
 
-DroneManagerComponent::DroneManagerComponent() {}
+DroneManagerComponent::DroneManagerComponent() = default;
 
 DroneManagerComponent::~DroneManagerComponent() {
     RecallAllDrones();

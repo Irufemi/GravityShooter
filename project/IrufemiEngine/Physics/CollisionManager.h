@@ -169,8 +169,9 @@ private:
     Irufemi::DebugPrimitiveRenderer* debugPrimitiveRenderer_ = nullptr;
     bool isInitialized_ = false; ///< 初期化済みフラグ（多重初期化・多重ディスクI/O防止用）
 
-    // --- デバッグ用キャッシュ ---
-    std::vector<Irufemi::ColliderComponent*> debugRemoveList_; ///< DrawDebug時の削除リスト（ヒープ割当回避用）
+    // --- デバッグ・クエリ用キャッシュ ---
+    std::vector<Irufemi::ColliderComponent*> debugRemoveList_;    ///< DrawDebug時の削除リスト（ヒープ割当回避用）
+    std::vector<Irufemi::ColliderComponent*> potentialHitsBuffer_; ///< CheckAllCollisions用再利用バッファ
 
     // レイヤー名（最大32個）
     std::vector<std::string> layerNames_;
@@ -184,6 +185,7 @@ private:
         float distance;
         Irufemi::Vector4 color;
     };
+    std::mutex debugRaysMutex_;
     std::vector<DebugRayInfo> debugRays_;
 
     // 前フレームの衝突ペアを保持（Enter / Stay / Exit 用）

@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <vector>
 #include <string>
+#include <string_view>
 
 namespace Irufemi {
 
 // 一時リソースの仮想ハンドル
-typedef uint32_t TransientResourceHandle;
+using TransientResourceHandle = uint32_t;
 constexpr TransientResourceHandle kInvalidHandle = 0xFFFFFFFF;
 
 struct TransientResourceDesc {
@@ -85,7 +86,7 @@ public:
     /**
      * @brief 名前から TransientResourceHandle を検索する
      */
-    TransientResourceHandle FindTransientResource(const std::string& name) const {
+    TransientResourceHandle FindTransientResource(std::string_view name) const {
         for (size_t i = 0; i < transientDescs_.size(); ++i) {
             if (transientDescs_[i].name == name) {
                 return static_cast<TransientResourceHandle>(i);

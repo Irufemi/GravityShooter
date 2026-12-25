@@ -126,11 +126,15 @@ ResourceHandle TextureManager::LoadTexture(const std::string& name) {
         if (index < textureResources_.size() && textureResources_[index]) {
             textureResources_[index].reset(); // テクスチャの破棄（VRAM解放）
         }
+        std::erase_if(nameToHandleMap_, [index](const auto& pair) { return pair.second.index == index; });
     });
 
     // サイズを推定（仮に1MBとしておき、メタデータ取得後に更新）
     size_t estimatedSize = 1024 * 1024;
     ResourceHandle handle = texturePool_.AllocateSlot(estimatedSize);
+    if (!handle.IsValid()) {
+        return handle;
+    }
 
     // vectorのサイズを必要に応じて拡張
     if (handle.index >= textureResources_.size()) {
@@ -204,10 +208,12 @@ ResourceHandle TextureManager::RegisterExternalTexture(const std::string& name,
 }
 
 void TextureManager::ReleaseTexture(ResourceHandle handle) {
+    std::lock_guard<std::mutex> lock(mutex_);
     texturePool_.ReleaseSlot(handle);
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::Resolve(ResourceHandle handle) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (!texturePool_.IsValid(handle)) {
         return whiteTextureHandle_;
     }
@@ -215,7 +221,6 @@ D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::Resolve(ResourceHandle handle) const
     // 使用されたことをプールに通知（LRUアクセス時刻の更新）
     const_cast<TextureManager*>(this)->texturePool_.TouchSlot(handle);
 
-    std::lock_guard<std::mutex> lock(mutex_);
     if (handle.index < textureResources_.size() && textureResources_[handle.index]) {
         return textureResources_[handle.index]->GetTextureSrvHandleGPU();
     }
@@ -223,6 +228,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::Resolve(ResourceHandle handle) const
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::ResolveCubeMap(ResourceHandle handle) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (!texturePool_.IsValid(handle)) {
         return whiteCubeMapHandle_;
     }
@@ -230,7 +236,6 @@ D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::ResolveCubeMap(ResourceHandle handle
     // 使用されたことをプールに通知（LRUアクセス時刻の更新）
     const_cast<TextureManager*>(this)->texturePool_.TouchSlot(handle);
 
-    std::lock_guard<std::mutex> lock(mutex_);
     if (handle.index < textureResources_.size() && textureResources_[handle.index]) {
         if (textureResources_[handle.index]->GetStatus() == Texture::LoadingStatus::Loaded) {
             if (textureResources_[handle.index]->IsCubemap()) {
@@ -242,6 +247,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::ResolveCubeMap(ResourceHandle handle
 }
 
 uint32_t TextureManager::GetSrvIndex(ResourceHandle handle) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (!texturePool_.IsValid(handle)) {
         return GetWhiteTextureSrvIndex();
     }
@@ -249,7 +255,6 @@ uint32_t TextureManager::GetSrvIndex(ResourceHandle handle) const {
     // 使用されたことをプールに通知（LRUアクセス時刻の更新）
     const_cast<TextureManager*>(this)->texturePool_.TouchSlot(handle);
 
-    std::lock_guard<std::mutex> lock(mutex_);
     if (handle.index < textureResources_.size() && textureResources_[handle.index]) {
         return textureResources_[handle.index]->GetSrvIndex();
     }
@@ -265,10 +270,10 @@ uint32_t TextureManager::GetWhiteCubeMapSrvIndex() const {
 }
 
 const Texture* TextureManager::GetTextureObject(ResourceHandle handle) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (!texturePool_.IsValid(handle)) {
         return nullptr;
     }
-    std::lock_guard<std::mutex> lock(mutex_);
     if (handle.index < textureResources_.size()) {
         return textureResources_[handle.index].get();
     }
@@ -285,20 +290,35 @@ Texture::LoadingStatus TextureManager::GetTextureStatus(const std::string& name)
 }
 
 const DirectX::ScratchImage* TextureManager::GetScratchImage(const std::string& name) const {
+    if (name.empty()) {
+        return nullptr;
+    }
     ResourceHandle handle;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = nameToHandleMap_.find(name);
-        if (it != nameToHandleMap_.end() && texturePool_.IsValid(it->second)) {
-            return textureResources_[it->second.index]->GetScratchImage();
+        if (it != nameToHandleMap_.end() && texturePool_.IsValid(it->second) &&
+            it->second.index < textureResources_.size() && textureResources_[it->second.index]) {
+            const auto& tex = textureResources_[it->second.index];
+            if (tex->GetStatus() == Texture::LoadingStatus::Loaded) {
+                return tex->GetScratchImage();
+            }
+            return nullptr;
         }
     }
 
-    // キャッシュになければロード (同期的に動く)
+    // キャッシュになければロードを要求（非同期ロード未完了時や無効ハンドル時は安全に nullptr を返す）
     handle = const_cast<TextureManager*>(this)->LoadTexture(name);
+    if (!handle.IsValid()) {
+        return nullptr;
+    }
 
     std::lock_guard<std::mutex> lock(mutex_);
-    return textureResources_[handle.index]->GetScratchImage();
+    if (handle.index < textureResources_.size() && textureResources_[handle.index] &&
+        textureResources_[handle.index]->GetStatus() == Texture::LoadingStatus::Loaded) {
+        return textureResources_[handle.index]->GetScratchImage();
+    }
+    return nullptr;
 }
 
 std::vector<std::string> TextureManager::GetTextureNames() const {

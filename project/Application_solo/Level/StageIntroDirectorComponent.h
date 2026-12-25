@@ -7,11 +7,9 @@
 
 namespace Irufemi {
 class TransformComponent;
-}
-class RailShooterPlayerComponent;
-namespace Irufemi {
 class CameraComponent;
-}
+} // namespace Irufemi
+class RailShooterPlayerComponent;
 
 /**
  * @class StageIntroDirectorComponent
