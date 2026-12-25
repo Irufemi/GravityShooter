@@ -52,11 +52,15 @@ void SceneViewPanel::Draw() {
     if (engine && engine->GetMainRenderTexture()) {
         auto mainTexture = engine->GetMainRenderTexture();
 
-        float targetWidth = 1280.0f;
-        float targetHeight = 720.0f;
+        const float targetWidth = static_cast<float>(engine->GetGameResolutionWidth());
+        const float targetHeight = static_cast<float>(engine->GetGameResolutionHeight());
 
-        // パネルの大きさを取得して画像をフィットさせる（16:9を維持する）
+        // パネルの大きさを取得して画像をフィットさせる（アスペクト比を維持する）
         ImVec2 avail = ImGui::GetContentRegionAvail();
+        if (avail.x <= 0.0f || avail.y <= 0.0f || targetWidth <= 0.0f || targetHeight <= 0.0f) {
+            ImGui::End();
+            return;
+        }
         float aspect = targetWidth / targetHeight;
         ImVec2 size;
         if (avail.x / avail.y > aspect) {
@@ -333,7 +337,8 @@ void SceneViewPanel::DrawToolbar(ImVec2 minPos, ImVec2 maxPos) {
         ImGui::SameLine();
 
         // Collider Draw
-        bool* drawCollider = engine->GetCollisionManager()->GetIsDrawDebugLinePtr();
+        auto* cm = engine->GetCollisionManager();
+        bool* drawCollider = cm ? cm->GetIsDrawDebugLinePtr() : nullptr;
         if (drawCollider) {
             bool isActive = *drawCollider;
             if (isActive) {
@@ -563,16 +568,8 @@ void SceneViewPanel::DrawImGuizmo(ImVec2 minPos, ImVec2 size) {
                 wasUsingGizmo_ = isUsingGizmo;
 
                 if (manipulated) {
-                    Irufemi::Vector3 pos, rot, mscale;
-                    ImGuizmo::DecomposeMatrixToComponents(&world.m[0][0], &pos.x, &rot.x, &mscale.x);
-
-                    rot.x = rot.x * Irufemi::Math::PI / 180.0f;
-                    rot.y = rot.y * Irufemi::Math::PI / 180.0f;
-                    rot.z = rot.z * Irufemi::Math::PI / 180.0f;
-
-                    transform->SetPosition(pos);
-                    transform->SetRotation(rot);
-                    transform->SetScale(mscale);
+                    // 親を持つ子オブジェクトでも座標が破綻しないよう、ワールド行列をそのまま設定する
+                    transform->SetWorldMatrix(world);
                 }
             }
         }
@@ -636,8 +633,11 @@ void SceneViewPanel::HandlePicking(ImVec2 mousePos, ImVec2 minPos, ImVec2 maxPos
         GameObject* closestObj = nullptr;
         float closestDist = 1000.0f;
 
-        float targetWidth = 1280.0f;
-        float targetHeight = 720.0f;
+        if (!engine) {
+            return;
+        }
+        float targetWidth = static_cast<float>(engine->GetGameResolutionWidth());
+        float targetHeight = static_cast<float>(engine->GetGameResolutionHeight());
         if (auto camera = engine->GetCameraManager()->GetActiveCamera()) {
             targetWidth = camera->GetViewportWidth();
             targetHeight = camera->GetViewportHeight();

@@ -475,6 +475,12 @@ void EditorManager::EnterPrefabMode(const std::string& prefabPath) {
         dxCommon->WaitForGPU();
     }
     baseScene->ClearGameObjects();
+    if (auto cm = engine_->GetCollisionManager()) {
+        cm->Clear();
+    }
+    if (auto debugRenderer = engine_->GetDebugPrimitiveRenderer()) {
+        debugRenderer->ClearInstances();
+    }
 
     // 3. Prefabの読み込み
     editingPrefabRoot_ = SceneSerializer::LoadPrefab(prefabPathCopy);
@@ -622,6 +628,12 @@ void EditorManager::ExitPrefabMode(bool saveChanges) {
         dxCommon->WaitForGPU();
     }
     baseScene->ClearGameObjects();
+    if (auto cm = engine_->GetCollisionManager()) {
+        cm->Clear();
+    }
+    if (auto debugRenderer = engine_->GetDebugPrimitiveRenderer()) {
+        debugRenderer->ClearInstances();
+    }
 
     // 3. バックアップから元のメインシーンを完全復元
     SceneSerializer::Load(scene, "temp/.temp_prefab_backup");

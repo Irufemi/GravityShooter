@@ -8,7 +8,6 @@
 #include "Framework/Component/UI/ButtonComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Framework/Scene/SceneTransition.h"
-#include <array>
 
 void SceneTransitionButtonComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
@@ -69,23 +68,25 @@ void SceneTransitionButtonComponent::Update() {
         transitionTimer_ -= dt;
 
         if (GetTransform()) {
+            auto* spr = sprite_->GetSprite();
             float timePassed = transitionDelay_ - transitionTimer_;
             if (timePassed <= clickAnimDuration_ && clickAnimDuration_ > 0.0f) {
                 // アニメーション中は少し縮小する（0.9倍）
                 GetTransform()->SetScale(originalScale_ * 0.9f);
 
                 // 高速フラッシュ演出
-                bool isVisible = animator_.GetFlashVisibility(40.0f);
-                if (isVisible) {
-                    sprite_->GetSprite()->SetColor({0.5f, 0.5f, 0.5f, 1.0f}); // clickColor (fallback)
-                } else {
-                    // 非表示状態（アルファ0）
-                    sprite_->GetSprite()->SetColor({0.5f, 0.5f, 0.5f, 0.0f});
+                if (spr) {
+                    const Irufemi::Vector4 baseColor =
+                        hasOriginalColor_ ? originalColor_ : Irufemi::Vector4{0.5f, 0.5f, 0.5f, 1.0f};
+                    bool isVisible = animator_.GetFlashVisibility(40.0f);
+                    spr->SetColor({baseColor.x, baseColor.y, baseColor.z, isVisible ? baseColor.w : 0.0f});
                 }
             } else {
                 // アニメーションが終わったら元のスケールと色に戻す
                 GetTransform()->SetScale(originalScale_);
-                sprite_->GetSprite()->SetColor({0.5f, 0.5f, 0.5f, 1.0f});
+                if (spr && hasOriginalColor_) {
+                    spr->SetColor(originalColor_);
+                }
             }
         }
 
@@ -123,6 +124,10 @@ void SceneTransitionButtonComponent::Update() {
         button_->SetInteractable(false);
         if (GetTransform()) {
             originalScale_ = GetTransform()->GetScale();
+        }
+        if (auto* spr = sprite_->GetSprite()) {
+            originalColor_ = spr->GetColor();
+            hasOriginalColor_ = true;
         }
     }
 }

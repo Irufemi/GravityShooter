@@ -3,16 +3,13 @@
 #include <string>
 #include "Framework/UI/UIAnimator.h"
 #include "Core/Math/Vector3.h"
+#include "Core/Math/Vector4.h"
 
 namespace Irufemi {
 class ButtonComponent;
-}
-namespace Irufemi {
 class TransformComponent;
-}
-namespace Irufemi {
 class SpriteRendererComponent;
-}
+} // namespace Irufemi
 
 /**
  * @class SceneTransitionButtonComponent
@@ -53,6 +50,8 @@ private:
     bool isTransitionCommitted_ = false; ///< LoadScene発行済みロック（フェード中の二重押下防止）
     float transitionTimer_ = 0.0f;
     Irufemi::Vector3 originalScale_ = {1.0f, 1.0f, 1.0f};
+    Irufemi::Vector4 originalColor_ = {1.0f, 1.0f, 1.0f, 1.0f};
+    bool hasOriginalColor_ = false;
 
     Irufemi::ButtonComponent* button_ = nullptr;
     Irufemi::SpriteRendererComponent* sprite_ = nullptr;

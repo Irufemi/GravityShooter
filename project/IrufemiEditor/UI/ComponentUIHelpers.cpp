@@ -42,9 +42,13 @@ std::shared_ptr<Component> GetSharedComponent(GameObject* go, Component* comp) {
 }
 
 void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, uint32_t& layer, uint32_t& mask) {
+    if (!comp) {
+        return;
+    }
     auto* go = comp->GetGameObject();
     auto* scene = go ? go->GetScene() : nullptr;
-    auto* cm = scene ? scene->GetEngine()->GetCollisionManager() : nullptr;
+    auto* engine = scene ? scene->GetEngine() : nullptr;
+    auto* cm = engine ? engine->GetCollisionManager() : nullptr;
     if (!cm) {
         return;
     }
@@ -682,15 +686,17 @@ bool IsValidPrefabPath(const std::string& path) {
     }
     std::filesystem::path p(path);
     std::string ext = p.extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (ext != ".json" && ext != ".prefab") {
         return false;
     }
     // 毎フレームの同期ディスクアクセス（exists / is_regular_file）を排除するためのキャッシュ
     static std::unordered_map<std::string, bool> sPathCache;
-    static uint32_t sFrameCounter = 0;
-    if (++sFrameCounter >= 60) {
-        sFrameCounter = 0;
+    static int32_t sLastClearFrame = -1;
+    const int32_t currentFrame = ImGui::GetFrameCount();
+    if (sLastClearFrame < 0 || (currentFrame - sLastClearFrame) >= 60) {
+        sLastClearFrame = currentFrame;
         sPathCache.clear();
     }
 

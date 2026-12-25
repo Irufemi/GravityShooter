@@ -35,11 +35,9 @@ enum class DespawnReason {
 
 namespace Irufemi {
 class GameObject;
-}
-class EnemyBulletManagerComponent;
-namespace Irufemi {
 class SplineComponent;
-}
+} // namespace Irufemi
+class EnemyBulletManagerComponent;
 class SplineFollowerComponent;
 class RailShooterPlayerComponent;
 class IEnemyAttackStrategy;

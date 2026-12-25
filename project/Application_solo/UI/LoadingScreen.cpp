@@ -206,7 +206,9 @@ void LoadingScreen::Initialize(Irufemi::IrufemiEngine* engine) {
 void LoadingScreen::Update(float deltaTime) {
     animationTimer_ += deltaTime;
 
-    camera_->Update();
+    if (camera_) {
+        camera_->Update();
+    }
     if (bgSprite_) {
         bgSprite_->Update();
     }

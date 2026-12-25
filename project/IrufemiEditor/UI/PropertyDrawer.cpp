@@ -308,7 +308,8 @@ public:
         }
 
         std::string lowerName = prop.name;
-        std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+        std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
         bool isModel = (lowerName.find("model") != std::string::npos || lowerName.find("mesh") != std::string::npos);
         bool isTexture =
@@ -468,7 +469,8 @@ public:
                 std::replace(droppedPathStr.begin(), droppedPathStr.end(), '\\', '/');
 
                 std::string lowerPath = droppedPathStr;
-                std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), ::tolower);
+                std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
                 size_t resPos = lowerPath.find("resources/");
                 if (resPos != std::string::npos) {
@@ -476,9 +478,21 @@ public:
                 }
 
                 std::string oldVal = *str;
-                *str = droppedPathStr;
-                actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                    oldVal, droppedPathStr, [str](const std::string& v) { *str = v; }));
+                if (actionManager) {
+                    auto onChanged = prop.onChanged;
+                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
+                        oldVal, droppedPathStr, [str, onChanged](const std::string& v) {
+                            *str = v;
+                            if (onChanged) {
+                                onChanged();
+                            }
+                        }));
+                } else {
+                    *str = droppedPathStr;
+                    if (prop.onChanged) {
+                        prop.onChanged();
+                    }
+                }
             }
             ImGui::EndDragDropTarget();
         }
