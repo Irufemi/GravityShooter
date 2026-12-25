@@ -3,7 +3,6 @@
 #include "Renderer/System/Core/BaseBatch.h"
 #include "Renderer/Camera/CameraManager.h"
 #include "Core/Shape/Sphere.h"
-#include <cassert>
 #include <cstring>
 #include "Core/Math/Math.h"
 #include "Physics/Collision/Collision.h"
@@ -263,12 +262,20 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
         IRUFEMI_ASSERT(srvPool);
         if (outputInstanceSrvIndex_[frameIndex] == UINT32_MAX) {
             uint32_t idx = srvPool->Allocate();
+            IRUFEMI_ASSERT_MSG(idx != DescriptorPool::kInvalid, "BaseBatch: outputInstanceSrv allocate failed");
+            if (idx == DescriptorPool::kInvalid) {
+                return;
+            }
             outputInstanceSrvIndex_[frameIndex] = idx;
             outputInstanceSrvCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
             outputInstanceSrvGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
         }
         if (outputInstanceUavIndex_[frameIndex] == UINT32_MAX) {
             uint32_t idx = srvPool->Allocate();
+            IRUFEMI_ASSERT_MSG(idx != DescriptorPool::kInvalid, "BaseBatch: outputInstanceUav allocate failed");
+            if (idx == DescriptorPool::kInvalid) {
+                return;
+            }
             outputInstanceUavIndex_[frameIndex] = idx;
             outputInstanceUavCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
             outputInstanceUavGPU_[frameIndex] = srvPool->GetGPUHandle(idx);
@@ -310,6 +317,10 @@ void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
 
         if (indirectCommandUavIndex_[frameIndex] == UINT32_MAX) {
             uint32_t idx = srvPool->Allocate();
+            IRUFEMI_ASSERT_MSG(idx != DescriptorPool::kInvalid, "BaseBatch: indirectCommandUav allocate failed");
+            if (idx == DescriptorPool::kInvalid) {
+                return;
+            }
             indirectCommandUavIndex_[frameIndex] = idx;
             indirectCommandUavCPU_[frameIndex] = srvPool->GetCPUHandle(idx);
             indirectCommandUavGPU_[frameIndex] = srvPool->GetGPUHandle(idx);

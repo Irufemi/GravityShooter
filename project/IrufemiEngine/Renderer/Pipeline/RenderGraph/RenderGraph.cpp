@@ -47,9 +47,15 @@ void RenderGraph::InitializeTransientResourceManager(DirectXCommon* dxCommon) {
 }
 
 void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engine) {
-    auto* dxCommon = drawManager ? drawManager->GetDxCommon() : nullptr;
+    if (!engine || !drawManager) {
+        return;
+    }
+    auto* dxCommon = drawManager->GetDxCommon();
     auto* cmdList = dxCommon ? dxCommon->GetCommandList() : nullptr;
     auto* device = dxCommon ? dxCommon->GetDevice() : nullptr;
+    if (!dxCommon || !cmdList || !device) {
+        return;
+    }
 
     if (transientResourceManager_) {
         transientResourceManager_->ResetForFrame();
@@ -67,21 +73,21 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
 
 #ifdef EditorMode
     rc.isEditorMode = true;
-    if (engine && engine->GetMainRenderTexture()) {
+    if (engine->GetMainRenderTexture()) {
         rc.outputResource = engine->GetMainRenderTexture()->GetResource();
         rc.outputRTV = engine->GetMainRenderTexture()->GetRtvHandle();
     }
-    rc.viewport.Width = static_cast<float>(engine ? engine->GetGameResolutionWidth() : 1280);
-    rc.viewport.Height = static_cast<float>(engine ? engine->GetGameResolutionHeight() : 720);
+    rc.viewport.Width = static_cast<float>(engine->GetGameResolutionWidth());
+    rc.viewport.Height = static_cast<float>(engine->GetGameResolutionHeight());
     rc.viewport.TopLeftX = 0.0f;
     rc.viewport.TopLeftY = 0.0f;
     rc.viewport.MinDepth = 0.0f;
     rc.viewport.MaxDepth = 1.0f;
 
     rc.scissorRect.left = 0;
-    rc.scissorRect.right = engine ? engine->GetGameResolutionWidth() : 1280;
+    rc.scissorRect.right = engine->GetGameResolutionWidth();
     rc.scissorRect.top = 0;
-    rc.scissorRect.bottom = engine ? engine->GetGameResolutionHeight() : 720;
+    rc.scissorRect.bottom = engine->GetGameResolutionHeight();
 #else
     rc.isEditorMode = false;
     rc.outputResource = nullptr;
@@ -277,8 +283,10 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
                 bool isBuffer = (tDesc.desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER);
                 resourceStates_[lifetimes[i].physicalResource] = {actualState, isBuffer};
 
+#if defined(_DEBUG)
                 std::wstring wname = ConvertString(tDesc.name);
                 lifetimes[i].physicalResource->SetName(wname.c_str());
+#endif
 
                 // RenderTextureラッパーも初期化
                 transientRenderTextures_[i]->InitializeFromResource(drawManager->GetDxCommon(),
@@ -293,6 +301,8 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
     uint32_t frameExecutedPasses = 0;
     uint32_t frameTransitionBarriers = 0;
     uint32_t frameAliasingBarriers = 0;
+    std::vector<D3D12_RESOURCE_BARRIER> barriers;
+    barriers.reserve(16);
     for (size_t passIdx = 0; passIdx < passes_.size(); ++passIdx) {
         if (!passAlive[passIdx]) {
             continue; // Dead Pass Elimination により不要と判定されたパスをスキップ
@@ -300,7 +310,7 @@ void RenderGraph::Execute(Irufemi::DrawManager* drawManager, IrufemiEngine* engi
         ++frameExecutedPasses;
 
         auto& pass = passes_[passIdx];
-        std::vector<D3D12_RESOURCE_BARRIER> barriers;
+        barriers.clear();
 
         // このパスで最初に使われる Transient Resource に対するエイリアシングバリア
         // DirectX 12 公式仕様（Simple Model）:

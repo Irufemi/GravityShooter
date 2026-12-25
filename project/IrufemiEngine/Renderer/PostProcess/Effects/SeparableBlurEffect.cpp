@@ -60,9 +60,6 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
                                          ? manager->UploadSmoothingDirection({0.0f, 1.0f}, 1)
                                          : manager->UploadGaussianDirection({0.0f, 1.0f}, 1);
 
-    commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
-    float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
     manager->DrawSinglePass(commandList, mode_, blurH, targetHandle, writeToScreen, psoV, cbvV);
 }
 
@@ -136,7 +133,11 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
                 }
                 targetRtv = outTex->GetRtvHandle();
             } else {
-                targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
+                auto* mainTex = rc.engine ? rc.engine->GetMainRenderTexture() : nullptr;
+                if (!mainTex) {
+                    return;
+                }
+                targetRtv = mainTex->GetRtvHandle();
             }
 
             ID3D12PipelineState* psoV = (mode_ == PostProcessManager::Mode::Smoothing)
@@ -147,9 +148,6 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
                                                  ? manager->UploadSmoothingDirection({0.0f, 1.0f}, 1)
                                                  : manager->UploadGaussianDirection({0.0f, 1.0f}, 1);
 
-            cmdList->OMSetRenderTargets(1, &targetRtv, false, nullptr);
-            float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-            cmdList->ClearRenderTargetView(targetRtv, clearColor, 0, nullptr);
             manager->DrawSinglePass(cmdList, mode_, blurIntermediateTex, targetRtv, writeToScreen, psoV, cbvV);
         });
 }

@@ -4,6 +4,7 @@
 #include "Renderer/Data/RenderContext.h"
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "RHI/DirectX12/DirectXUtils.h"
@@ -39,10 +40,13 @@ void LightShaftsEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon
     cbDesc.SampleDesc.Count = 1;
     cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
-    device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                    nullptr, IID_PPV_ARGS(&constantBuffer_));
+    HRESULT hr =
+        device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                        nullptr, IID_PPV_ARGS(&constantBuffer_));
+    ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create constantBuffer_");
     if (constantBuffer_) {
-        constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
+        hr = constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
+        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to map constantBuffer_");
         if (mappedParams_) {
             *mappedParams_ = params_;
         }
@@ -80,16 +84,20 @@ void LightShaftsEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon
         lsDesc.SampleDesc.Count = 1;
 
         lsDesc.PS = {lsExtractPS->GetBufferPointer(), lsExtractPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&extractPSO_));
+        hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&extractPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create extractPSO_");
 
         lsDesc.PS = {lsRadialBlurPS->GetBufferPointer(), lsRadialBlurPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&radialBlurPSO_));
+        hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&radialBlurPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create radialBlurPSO_");
 
         lsDesc.PS = {lsCombinePS->GetBufferPointer(), lsCombinePS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&combinePSO_));
+        hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&combinePSO_));
+        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create combinePSO_");
 
         lsDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&finalCombinePSO_));
+        hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&finalCombinePSO_));
+        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create finalCombinePSO_");
     }
 }
 

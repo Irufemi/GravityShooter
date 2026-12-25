@@ -13,8 +13,6 @@
 #include <algorithm>
 #include <cmath>
 #include <d3d12.h>
-#include <dxcapi.h>
-#include <iostream>
 #include <string>
 #include <wrl/client.h>
 
@@ -272,12 +270,12 @@ void PostProcessManager::SetCustomEffectParams(uint32_t slot, const CustomEffect
     }
 }
 
-const PostProcessManager::CustomEffectParams& PostProcessManager::GetCustomEffectParams(uint32_t slot) const {
-    static const CustomEffectParams defaultParams{};
+PostProcessManager::CustomEffectParams PostProcessManager::GetCustomEffectParams(uint32_t slot) const {
+    std::lock_guard<std::mutex> lock(customParamsMutex_);
     if (slot < kMaxCustomEffectParams) {
         return persistentCustomParams_[slot];
     }
-    return defaultParams;
+    return CustomEffectParams{};
 }
 
 void PostProcessManager::ResetCustomEffectSlots() {
@@ -322,15 +320,20 @@ void PostProcessManager::CreateConstantBuffers() {
     bindlessCB_ = CreateBuffer(sizeof(BindlessParams) * kMaxPostProcessBufferEntries);
     customEffectParamsCB_ = CreateBuffer(sizeof(CustomEffectParams) * kMaxCustomEffectParams);
 
-    bindlessCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedBindless_));
-    combinedCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCombined_));
-    customEffectParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCustomEffectParams_));
+    HRESULT hr = bindlessCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedBindless_));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map bindlessCB_");
+    hr = combinedCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCombined_));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map combinedCB_");
+    hr = customEffectParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCustomEffectParams_));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map customEffectParamsCB_");
 
     smoothingCB_ = CreateBuffer(kSeparableBlurCBStride * kSeparableBlurCBSlots);
-    smoothingCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedSmoothing_));
+    hr = smoothingCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedSmoothing_));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map smoothingCB_");
 
     gaussianCB_ = CreateBuffer(kSeparableBlurCBStride * kSeparableBlurCBSlots);
-    gaussianCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedGaussian_));
+    hr = gaussianCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedGaussian_));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map gaussianCB_");
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> PostProcessManager::CreateBuffer(size_t size) {
@@ -347,8 +350,9 @@ Microsoft::WRL::ComPtr<ID3D12Resource> PostProcessManager::CreateBuffer(size_t s
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-    device_->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                     nullptr, IID_PPV_ARGS(&buffer));
+    HRESULT hr = device_->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+                                                  D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&buffer));
+    ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: CreateCommittedResource failed");
     return buffer;
 }
 
@@ -395,11 +399,13 @@ void PostProcessManager::CreatePSOs() {
 
         // 中間パス用 (_UNORM)
         desc.RTVFormats[0] = rtvFormat_;
-        device_->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&psos_[static_cast<uint32_t>(s.mode)]));
+        HRESULT hr = device_->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&psos_[static_cast<uint32_t>(s.mode)]));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create intermediate PSO");
 
         // 最終パス用 (_SRGB)
         desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device_->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&finalPsos_[static_cast<uint32_t>(s.mode)]));
+        hr = device_->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&finalPsos_[static_cast<uint32_t>(s.mode)]));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create final PSO");
     }
 
     // --- 統合ポストプロセス (Uber-Shader) 用 PSO ---
@@ -422,10 +428,12 @@ void PostProcessManager::CreatePSOs() {
 
         // 中間パス用
         combinedDesc.RTVFormats[0] = rtvFormat_;
-        device_->CreateGraphicsPipelineState(&combinedDesc, IID_PPV_ARGS(&combinedPSO_));
+        HRESULT hr = device_->CreateGraphicsPipelineState(&combinedDesc, IID_PPV_ARGS(&combinedPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create combinedPSO_");
         // 最終パス用
         combinedDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device_->CreateGraphicsPipelineState(&combinedDesc, IID_PPV_ARGS(&finalCombinedPSO_));
+        hr = device_->CreateGraphicsPipelineState(&combinedDesc, IID_PPV_ARGS(&finalCombinedPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create finalCombinedPSO_");
     }
 
     // --- 分離可能フィルタ用 PSO ---
@@ -450,16 +458,20 @@ void PostProcessManager::CreatePSOs() {
         // BoxBlur PSO
         sepDesc.RTVFormats[0] = rtvFormat_;
         sepDesc.PS = {boxBlurPS->GetBufferPointer(), boxBlurPS->GetBufferSize()};
-        device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&smoothingBlurPSO_));
+        HRESULT hr = device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&smoothingBlurPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create smoothingBlurPSO_");
         sepDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&finalSmoothingBlurPSO_));
+        hr = device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&finalSmoothingBlurPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create finalSmoothingBlurPSO_");
 
         // GaussianFilter PSO
         sepDesc.RTVFormats[0] = rtvFormat_;
         sepDesc.PS = {gaussianPS->GetBufferPointer(), gaussianPS->GetBufferSize()};
-        device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&gaussianBlurPSO_));
+        hr = device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&gaussianBlurPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create gaussianBlurPSO_");
         sepDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&finalGaussianBlurPSO_));
+        hr = device_->CreateGraphicsPipelineState(&sepDesc, IID_PPV_ARGS(&finalGaussianBlurPSO_));
+        ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to create finalGaussianBlurPSO_");
     }
 
     // 各自律エフェクトの初期化（自己完結 PSO / CBV の作成）
@@ -476,7 +488,7 @@ void PostProcessManager::Draw(ID3D12GraphicsCommandList* commandList, RenderText
         BeginFrame();
     }
 
-    const std::vector<Mode>& modesToDraw = (layer == Layer::PreUI) ? activePreUI_ : activePostUI_;
+    const std::vector<Mode> modesToDraw = GetActiveModes(layer);
     combinedParams_.useMask = (layer == Layer::PreUI) ? 1 : 0;
 
     if (runner_) {
@@ -548,7 +560,7 @@ PostProcessManager::GetActiveCustomPasses(Layer layer) const {
 
 void PostProcessManager::ExecuteCustomPass(ID3D12GraphicsCommandList* commandList, const CustomPostProcessPass& pass,
                                            RenderTexture* srcTexture, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle) {
-    if (!commandList || !pass.pso || !dxCommon_ || !engine_) {
+    if (!commandList || !pass.pso || !dxCommon_ || !engine_ || !mappedBindless_ || !bindlessCB_) {
         return;
     }
 
@@ -612,6 +624,9 @@ D3D12_GPU_VIRTUAL_ADDRESS PostProcessManager::AllocateBindlessParams(uint32_t ma
 void PostProcessManager::DrawSinglePass(ID3D12GraphicsCommandList* commandList, Mode mode, RenderTexture* srcTexture,
                                         D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, bool isFinalPass,
                                         ID3D12PipelineState* psoOverride, D3D12_GPU_VIRTUAL_ADDRESS cbvOverride) {
+    if (!commandList || !dxCommon_ || !mappedBindless_ || !bindlessCB_) {
+        return;
+    }
     uint32_t modeIdx = static_cast<uint32_t>(mode);
     if (!psoOverride && (modeIdx >= psos_.size() || !psos_[modeIdx])) {
         return;
@@ -651,7 +666,7 @@ void PostProcessManager::DrawSinglePass(ID3D12GraphicsCommandList* commandList, 
                                                        bindlessBufferOffset_ * sizeof(BindlessParams));
 
     if (cbvOverride != 0) {
-        commandList->SetGraphicsRootConstantBufferView(0, cbvOverride);
+        commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Material), cbvOverride);
     }
 
     commandList->DrawInstanced(3, 1, 0, 0);

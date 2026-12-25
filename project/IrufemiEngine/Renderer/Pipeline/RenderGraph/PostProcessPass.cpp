@@ -15,12 +15,15 @@ namespace Irufemi {
 void PostProcessPass::Setup(RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
     auto* drawManager = rc.drawManager;
     auto* engine = rc.engine;
-    if (!engine) {
+    if (!engine || !drawManager) {
         return;
     }
     auto ppMgr = engine->GetPostProcessManager();
-    const auto& activeModes = ppMgr->GetActiveModes();
     auto mainRenderTex = engine->GetMainRenderTexture();
+    if (!ppMgr || !mainRenderTex) {
+        return;
+    }
+    const auto& activeModes = ppMgr->GetActiveModes();
 
     // 自身に書き戻すため、最終的な出力先として RENDER_TARGET を要求する
     builder.RequireState(mainRenderTex->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);

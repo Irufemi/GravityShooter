@@ -391,7 +391,7 @@ public:
      * @param slot スロット番号
      * @return 設定されているパラメータ
      */
-    const CustomEffectParams& GetCustomEffectParams(uint32_t slot) const;
+    CustomEffectParams GetCustomEffectParams(uint32_t slot) const;
 
     /**
      * @brief すべてのカスタムエフェクトスロットを初期化する
@@ -625,7 +625,7 @@ private:
     std::vector<Mode> activePostUI_;
     std::vector<PostProcessModeInfo> pendingPostUI_;
 
-    std::mutex customParamsMutex_;
+    mutable std::mutex customParamsMutex_;
     std::array<CustomEffectParams, kMaxCustomEffectParams> persistentCustomParams_{};
     std::array<bool, kMaxCustomEffectParams> slotOccupied_{};
     std::unordered_map<uint64_t, uint32_t> objectToSlotMap_;
