@@ -7,7 +7,6 @@
 namespace Irufemi {
 class SplineComponent;
 }
-class Line3DBatch;
 
 /**
  * @class SplineFollowerComponent

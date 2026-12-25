@@ -16,7 +16,7 @@ class TransformComponent;
  * @class ModelBatchRendererComponent
  * @brief インスタンシング（バッチ）描画を行うためのレンダラーコンポーネント
  * @details 同一3Dモデルの複数インスタンスを一括でGPU描画（バッチ描画）します。
- *          デフォルトで描画後にインスタンスを自動クリアするため、毎フレーム AddInstance() で登録して使用します。
+ *          SetAutoClearEveryFrame(true) を指定した場合は描画後にインスタンスを自動クリアします（デフォルト: false）。
  */
 class ModelBatchRendererComponent : public Component {
 public:
@@ -117,13 +117,6 @@ public:
     }
 
     /**
-     * @brief バッチ描画するインスタンスを追加します
-     * @param[in] t インスタンスのローカルトランスフォーム
-     * @param[in] effectType 適用するエフェクトタイプ（シェーダー側で解釈）
-     * @param[in] effectParam エフェクトパラメータ
-     * @param[in] enableMask マスク描画を有効にするか
-     */
-    /**
      * @brief バッチ描画のベースカラーを設定します
      * @param[in] color RGBAカラー
      */
@@ -219,6 +212,7 @@ private:
     std::unique_ptr<Irufemi::ModelBatch> batch_;        ///< 実際のバッチ描画を担うクラス
     std::string modelName_ = "plane.obj";               ///< 読み込むモデル名
     Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f}; ///< ベースマテリアルカラー
+    float saturation_ = 1.0f;                           ///< ベース彩度乗数
     bool useGPUCulling_ = false;                        ///< GPUカリングの有効フラグ
     bool autoClearEveryFrame_ = false; ///< 描画後にインスタンスを自動クリアするかどうか（デフォルト: false）
 };

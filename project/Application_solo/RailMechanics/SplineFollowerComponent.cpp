@@ -4,25 +4,23 @@
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Core/System/IrufemiEngine.h"
-#include "Renderer/Object/Line/LineClass.h"
+#include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
-constexpr float kPi = 3.14159265359f;
-constexpr float kTwoPi = 6.28318530718f;
-constexpr float kDegToRad = kPi / 180.0f;
 constexpr float kBankLookAheadDistance = 2.0f;
 constexpr float kMinBankSampleDistance = 0.1f;
 
 float WrapAngleRadians(float angle) {
-    while (angle > kPi) {
-        angle -= kTwoPi;
+    if (!std::isfinite(angle)) {
+        return 0.0f;
     }
-    while (angle < -kPi) {
-        angle += kTwoPi;
+    float wrapped = std::fmod(angle + Irufemi::Math::PI, Irufemi::Math::TwoPI);
+    if (wrapped < 0.0f) {
+        wrapped += Irufemi::Math::TwoPI;
     }
-    return angle;
+    return wrapped - Irufemi::Math::PI;
 }
 } // namespace
 
@@ -121,7 +119,7 @@ float SplineFollowerComponent::ComputeTargetBankRoll(float dist) const {
     const float deltaYaw = WrapAngleRadians(yawAhead - yawNow);
     const float curvature = deltaYaw / sampleDist; // rad/m
 
-    const float maxBankRad = (std::max)(0.0f, maxBankAngleDeg_) * kDegToRad;
+    const float maxBankRad = Irufemi::Math::ToRadian((std::max)(0.0f, maxBankAngleDeg_));
     // 左手座標系（+Z前方・+X右）で右カーブ（deltaYaw > 0）時に右翼を下げる（負のZ回転）
     return std::clamp(-curvature * bankingStrength_, -maxBankRad, maxBankRad);
 }

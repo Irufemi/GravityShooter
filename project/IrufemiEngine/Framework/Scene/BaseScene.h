@@ -17,7 +17,6 @@ class IrufemiEngine;
 class DebugCamera;
 class Camera;
 class CameraManager;
-class OrbitCameraController;
 struct DirectionalLight;
 struct PointLight;
 struct SpotLight;
@@ -133,6 +132,7 @@ public:
      * @brief 生ポインタから該当する shared_ptr の GameObject を探して返す
      */
     std::shared_ptr<GameObject> FindGameObject(GameObject* ptr) {
+        std::lock_guard<std::recursive_mutex> lock(sceneMutex_);
         for (auto& obj : gameObjects_) {
             if (obj.get() == ptr) {
                 return obj;

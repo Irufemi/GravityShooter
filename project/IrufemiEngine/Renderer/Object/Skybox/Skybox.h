@@ -11,11 +11,8 @@
 #include "Core/Math/Transform.h"
 #include "Core/Math/Matrix4x4.h"
 #include "Core/Math/Vector4.h"
-#include <vector>
-#include <array>
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/ConstantBuffer.h"
-#include "RHI/DirectX12/DeferredResource.h"
 #include "Core/System/ResourceHandle.h"
 
 #include "Renderer/System/Core/IRenderable.h"
@@ -30,7 +27,6 @@ class Camera;
  * @brief スカイボックスの描画を管理するクラス
  */
 class Skybox : public IRenderable, public MultiBufferSyncState {
-public:
 public: // メンバ関数
     // コンストラクタ
     Skybox();
@@ -133,29 +129,30 @@ private: // メンバ変数(resource)
         Irufemi::Matrix4x4 World;
         Irufemi::Matrix4x4 WorldInverseTranspose;
     };
+    static_assert(sizeof(SkyboxTransformationMatrix) % 16 == 0,
+                  "SkyboxTransformationMatrix must be 16-byte aligned for HLSL CBV.");
     SkyboxTransformationMatrix transformationMatrix_{};
     Irufemi::ConstantBuffer<SkyboxTransformationMatrix> transformationBuffer_;
 
     // Material
     struct SkyboxMaterial {
-        Irufemi::Vector4 color;
-        float intensity;
-        uint32_t textureIndex; // [Bindless]
-        uint32_t padding[2];
+        Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
+        float intensity = 1.0f;
+        uint32_t textureIndex = 0; // [Bindless]
+        uint32_t padding[2] = {0, 0};
     };
+    static_assert(sizeof(SkyboxMaterial) % 16 == 0, "SkyboxMaterial must be 16-byte aligned for HLSL CBV.");
+    SkyboxMaterial materialData_{};
     Irufemi::ConstantBuffer<SkyboxMaterial> materialBuffer_;
 
     // texture
     Irufemi::ResourceHandle textureHandle_;
     int32_t selectedTextureIndex_ = 0;
 
-    // カメラ(ポインタ参照)
-
     // engine(ポインタ参照)
     static IrufemiEngine* engine_;
 
     // 行列更新の最適化用
-    bool isDirty_ = true;
     Irufemi::Matrix4x4 lastViewMatrix_ = {};
     Irufemi::Matrix4x4 lastProjectionMatrix_ = {};
 };

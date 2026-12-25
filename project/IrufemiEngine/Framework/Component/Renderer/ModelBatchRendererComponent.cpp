@@ -11,8 +11,8 @@
 
 namespace Irufemi {
 
-ModelBatchRendererComponent::ModelBatchRendererComponent() {}
-ModelBatchRendererComponent::~ModelBatchRendererComponent() {}
+ModelBatchRendererComponent::ModelBatchRendererComponent() = default;
+ModelBatchRendererComponent::~ModelBatchRendererComponent() = default;
 
 void ModelBatchRendererComponent::LoadModel(const std::string& filename) {
     modelName_ = filename;
@@ -27,6 +27,7 @@ void ModelBatchRendererComponent::LoadModel(const std::string& filename) {
         }
         batch_->Initialize(modelName_);
         batch_->SetColor(color_);
+        batch_->SetSaturation(saturation_);
     }
 }
 
@@ -51,6 +52,7 @@ void ModelBatchRendererComponent::OnAwake() {
     }
 
     batch_->SetColor(color_);
+    batch_->SetSaturation(saturation_);
     // キャッシュされたGPUカリング設定を反映
     batch_->SetUseGPUCulling(useGPUCulling_);
 }
@@ -166,8 +168,9 @@ void ModelBatchRendererComponent::SetColor(const Irufemi::Vector4& color) {
 }
 
 void ModelBatchRendererComponent::SetSaturation(float saturation) {
+    saturation_ = saturation;
     if (batch_) {
-        batch_->SetSaturation(saturation);
+        batch_->SetSaturation(saturation_);
     }
 }
 

@@ -17,7 +17,7 @@ namespace Irufemi {
 
 IrufemiEngine* Skybox::engine_ = nullptr;
 
-Skybox::Skybox() {}
+Skybox::Skybox() = default;
 
 Skybox::~Skybox() {
     if (engine_ && engine_->GetTextureManager() && textureHandle_.IsValid()) {
@@ -26,8 +26,14 @@ Skybox::~Skybox() {
 }
 
 void Skybox::Initialize(const std::string& textureName) {
+    if (!engine_) {
+        return;
+    }
     // PrimitiveManager からスカイボックス用の共有 GPU バッファ（VBV / IBV）を取得
     PrimitiveManager* primitiveManager = engine_->GetPrimitiveManager();
+    if (!primitiveManager) {
+        return;
+    }
     const PrimitiveResource& primitiveRes = primitiveManager->GetStandardResource(Irufemi::PrimitiveType::Skybox);
     vertexBufferView_ = primitiveRes.vertexBufferView;
     indexBufferView_ = primitiveRes.indexBufferView;
@@ -36,8 +42,6 @@ void Skybox::Initialize(const std::string& textureName) {
     CreateResource();
     MapResource();
 
-    // フラグ更新
-    isDirty_ = false;
     if (Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera()) {
         lastViewMatrix_ = activeCam->GetViewMatrix();
         lastProjectionMatrix_ = activeCam->GetPerspectiveFovMatrix();
@@ -73,8 +77,6 @@ void Skybox::Update() {
     // シェーダー側でgCameraを使用するようになったためWVPの計算を省略
     transformationMatrix_.WVP = Irufemi::Math::MakeIdentity4x4();
     transformationMatrix_.World = worldMatrix;
-    // フラグ更新
-    isDirty_ = false;
     MarkAsDirty();
     if (Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera()) {
         lastViewMatrix_ = activeCam->GetViewMatrix();
@@ -125,10 +127,14 @@ void Skybox::Draw() {
     engine_->ApplyPSO("Skybox");
 
     uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
+    auto* matRes = materialBuffer_.GetResource(frameIndex);
+    auto* transRes = transformationBuffer_.GetResource(frameIndex);
+    if (!matRes || !transRes) {
+        return;
+    }
     // [Bindless] gpuHandle を渡さない
-    drawManager->SubmitSkybox(vertexBufferView_, indexBufferView_,
-                              materialBuffer_.GetResource(frameIndex)->GetGPUVirtualAddress(),
-                              transformationBuffer_.GetResource(frameIndex)->GetGPUVirtualAddress(), indexCount_);
+    drawManager->SubmitSkybox(vertexBufferView_, indexBufferView_, matRes->GetGPUVirtualAddress(),
+                              transRes->GetGPUVirtualAddress(), indexCount_);
 }
 
 void Skybox::Debug() {
@@ -158,9 +164,12 @@ void Skybox::Debug() {
                     textureHandle_ = textureManager->LoadTexture(selectedName);
                 }
             }
-            uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
-            if (materialBuffer_[frameIndex]) {
-                ImGui::SliderFloat("Intensity", &materialBuffer_[frameIndex]->intensity, 0.0f, 10.0f);
+            if (ImGui::SliderFloat("Intensity", &materialData_.intensity, 0.0f, 10.0f)) {
+                for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                    if (materialBuffer_[i]) {
+                        materialBuffer_[i]->intensity = materialData_.intensity;
+                    }
+                }
             }
         }
     }
@@ -176,11 +185,13 @@ void Skybox::CreateResource() {
 }
 
 void Skybox::MapResource() {
+    materialData_.color = {1.0f, 1.0f, 1.0f, 1.0f};
+    materialData_.intensity = 1.0f;
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         if (materialBuffer_[i]) {
             // 初期値
-            materialBuffer_[i]->color = {1.0f, 1.0f, 1.0f, 1.0f};
-            materialBuffer_[i]->intensity = 1.0f;
+            materialBuffer_[i]->color = materialData_.color;
+            materialBuffer_[i]->intensity = materialData_.intensity;
         }
         if (transformationBuffer_[i]) {
             // 初期行列

@@ -44,7 +44,9 @@ bool WinApp::Initialize(HINSTANCE hInstance, int32_t width, int32_t height, cons
     isShown_ = false;
 
     // システムタイマーの分解能を上げる
-    timeBeginPeriod(1);
+    if (!timerPeriodSet_) {
+        timerPeriodSet_ = (timeBeginPeriod(1) == TIMERR_NOERROR);
+    }
 
     // 起動時ホワイトフラッシュ防止用のダーク背景ブラシを生成
     if (!backgroundBrush_) {
@@ -145,6 +147,10 @@ void WinApp::Finalize() {
         DeleteObject(backgroundBrush_);
         backgroundBrush_ = nullptr;
     }
+    if (timerPeriodSet_) {
+        timeEndPeriod(1);
+        timerPeriodSet_ = false;
+    }
     isShown_ = false;
 }
 
@@ -230,10 +236,16 @@ LRESULT WinApp::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         UINT dwSize = 0;
         GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, nullptr, &dwSize, sizeof(RAWINPUTHEADER));
         if (dwSize > 0) {
-            std::vector<BYTE> lpb(dwSize);
-            if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, lpb.data(), &dwSize,
+            alignas(RAWINPUT) BYTE stackBuf[128];
+            std::vector<BYTE> heapBuf;
+            BYTE* bufPtr = stackBuf;
+            if (dwSize > sizeof(stackBuf)) {
+                heapBuf.resize(dwSize);
+                bufPtr = heapBuf.data();
+            }
+            if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, bufPtr, &dwSize,
                                 sizeof(RAWINPUTHEADER)) == dwSize) {
-                RAWINPUT* raw = reinterpret_cast<RAWINPUT*>(lpb.data());
+                RAWINPUT* raw = reinterpret_cast<RAWINPUT*>(bufPtr);
                 if (raw->header.dwType == RIM_TYPEMOUSE) {
                     if (inputManager_) {
                         if (auto* mouse = inputManager_->GetMouse()) {
@@ -333,15 +345,14 @@ LRESULT WinApp::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
         HDROP hDrop = reinterpret_cast<HDROP>(wParam);
         UINT fileCount = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
         if (fileCount > 0) {
-            // 最初のファイルだけ取得
-            wchar_t filePathW[MAX_PATH];
-            DragQueryFileW(hDrop, 0, filePathW, MAX_PATH);
-
-            // ワイド文字からマルチバイト文字(UTF-8想定、またはShiftJIS)に変換
-            char filePathA[MAX_PATH];
-            WideCharToMultiByte(CP_UTF8, 0, filePathW, -1, filePathA, MAX_PATH, nullptr, nullptr);
-
-            droppedFilePath_ = filePathA;
+            // 最初のファイルの必要文字数を取得して UTF-8 へ安全変換（日本語パス切り捨て防止）
+            UINT requiredChars = DragQueryFileW(hDrop, 0, nullptr, 0);
+            if (requiredChars > 0) {
+                std::wstring filePathW(requiredChars + 1, L'\0');
+                UINT copied = DragQueryFileW(hDrop, 0, filePathW.data(), requiredChars + 1);
+                filePathW.resize(copied);
+                droppedFilePath_ = ConvertString(filePathW);
+            }
         }
         DragFinish(hDrop);
         return 0;
@@ -366,23 +377,26 @@ LONG WINAPI WinApp::ExportDump(EXCEPTION_POINTERS* exception) {
                      time.wDay, time.wHour, time.wMinute);
     HANDLE dumpFileHandle =
         CreateFileW(filePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE | FILE_SHARE_READ, 0, CREATE_ALWAYS, 0, 0);
-    // processId(このexeのId)とクラッシュ(例外)の発生したthreadIdを取得
-    DWORD processId = GetCurrentProcessId();
-    DWORD threadId = GetCurrentThreadId();
-    // 設定情報を入力
-    MINIDUMP_EXCEPTION_INFORMATION minidumpInformation{0};
-    minidumpInformation.ThreadId = threadId;
-    minidumpInformation.ExceptionPointers = exception;
-    minidumpInformation.ClientPointers = TRUE;
-    // Dumpを出力。MiniDumpNormalは最低限の情報を出力するフラグ
-    MiniDumpWriteDump(GetCurrentProcess(), processId, dumpFileHandle, MiniDumpNormal, &minidumpInformation, nullptr,
-                      nullptr);
+    if (dumpFileHandle != INVALID_HANDLE_VALUE) {
+        // processId(このexeのId)とクラッシュ(例外)の発生したthreadIdを取得
+        DWORD processId = GetCurrentProcessId();
+        DWORD threadId = GetCurrentThreadId();
+        // 設定情報を入力
+        MINIDUMP_EXCEPTION_INFORMATION minidumpInformation{0};
+        minidumpInformation.ThreadId = threadId;
+        minidumpInformation.ExceptionPointers = exception;
+        minidumpInformation.ClientPointers = TRUE;
+        // Dumpを出力。MiniDumpNormalは最低限の情報を出力するフラグ
+        MiniDumpWriteDump(GetCurrentProcess(), processId, dumpFileHandle, MiniDumpNormal, &minidumpInformation, nullptr,
+                          nullptr);
+        CloseHandle(dumpFileHandle);
+    }
     // ほかに関連づけられているSEH例外ハンドラがあれば実行。通常はプロセスを終了する
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
 void WinApp::SetDisplayMode(DisplayMode mode) {
-    if (displayMode_ == mode) {
+    if (!hwnd_ || displayMode_ == mode) {
         return;
     }
 
