@@ -14,7 +14,8 @@ namespace Irufemi {
 
 Animation AnimationImporter::Import(const std::string& fullPath) {
     Animation animation;
-    if (!std::filesystem::exists(fullPath)) {
+    std::error_code ec;
+    if (!std::filesystem::exists(fullPath, ec) || ec) {
         Log::OutPutLog(std::cerr, "[AnimationImporter] Error: File does not exist: " + fullPath + "\n");
         return {};
     }
@@ -31,13 +32,14 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
         return {};
     }
     aiAnimation* animationAssimp = scene->mAnimations[0];
-    double ticksPerSecond = animationAssimp->mTicksPerSecond != 0.0 ? animationAssimp->mTicksPerSecond : 1.0;
+    double ticksPerSecond = (animationAssimp->mTicksPerSecond > 0.0) ? animationAssimp->mTicksPerSecond : 1.0;
     animation.duration = float(animationAssimp->mDuration / ticksPerSecond);
 
     for (uint32_t channelIndex = 0; channelIndex < animationAssimp->mNumChannels; ++channelIndex) {
         aiNodeAnim* nodeAnimationAssimp = animationAssimp->mChannels[channelIndex];
         NodeAnimation& nodeAnimation = animation.nodeAnimations[nodeAnimationAssimp->mNodeName.C_Str()];
 
+        nodeAnimation.translate.keyframes.reserve(nodeAnimationAssimp->mNumPositionKeys);
         for (uint32_t keyIndex = 0; keyIndex < nodeAnimationAssimp->mNumPositionKeys; ++keyIndex) {
             aiVectorKey& keyAssimp = nodeAnimationAssimp->mPositionKeys[keyIndex];
             Keyframe<Irufemi::Vector3> keyframe;
@@ -46,6 +48,7 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
             nodeAnimation.translate.keyframes.push_back(keyframe);
         }
 
+        nodeAnimation.rotate.keyframes.reserve(nodeAnimationAssimp->mNumRotationKeys);
         for (uint32_t keyIndex = 0; keyIndex < nodeAnimationAssimp->mNumRotationKeys; ++keyIndex) {
             aiQuatKey& keyAssimp = nodeAnimationAssimp->mRotationKeys[keyIndex];
             Keyframe<Irufemi::Quaternion> keyframe;
@@ -55,6 +58,7 @@ Animation AnimationImporter::Import(const std::string& fullPath) {
             nodeAnimation.rotate.keyframes.push_back(keyframe);
         }
 
+        nodeAnimation.scale.keyframes.reserve(nodeAnimationAssimp->mNumScalingKeys);
         for (uint32_t keyIndex = 0; keyIndex < nodeAnimationAssimp->mNumScalingKeys; ++keyIndex) {
             aiVectorKey& keyAssimp = nodeAnimationAssimp->mScalingKeys[keyIndex];
             Keyframe<Irufemi::Vector3> keyframe;

@@ -41,12 +41,15 @@ VoxelParticleManager::EmitterHandle VoxelParticleManager::RegisterEmitter(const 
     }
 
     // 返却済みスロット（freeIndices）があれば O(1) で再利用し、無ければ新規インデックスを払い出す
+    // 非同期初期化完了前は maxInstances_ が初期値(1)のままのため、完了前は理論上限まで仮払い出しを許容する
+    const uint32_t effectiveMaxInstances =
+        context.system->IsReady() ? context.system->GetMaxInstances() : VoxelParticleSystem::kMaxSupportedInstances;
     uint32_t index = 0;
     if (!context.freeIndices.empty()) {
         index = context.freeIndices.back();
         context.freeIndices.pop_back();
     } else {
-        if (context.nextIndex >= context.system->GetMaxInstances()) {
+        if (context.nextIndex >= effectiveMaxInstances) {
             return EmitterHandle{}; // 上限に達した場合は無効なハンドルを返す
         }
         index = context.nextIndex++;
@@ -133,10 +136,9 @@ void VoxelParticleManager::UpdateEmitterData(const EmitterHandle& handle, const 
     }
 }
 
-const VoxelEmitter& VoxelParticleManager::GetEmitterData(const EmitterHandle& handle) const {
-    static const VoxelEmitter dummy{};
+VoxelEmitter VoxelParticleManager::GetEmitterData(const EmitterHandle& handle) const {
     if (!handle.IsValid()) {
-        return dummy;
+        return VoxelEmitter{};
     }
 
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -148,7 +150,7 @@ const VoxelEmitter& VoxelParticleManager::GetEmitterData(const EmitterHandle& ha
             return context->system->GetEmitterData(handle.emitterIndex);
         }
     }
-    return dummy;
+    return VoxelEmitter{};
 }
 
 void VoxelParticleManager::Update(float deltaTime) {
@@ -181,6 +183,9 @@ void VoxelParticleManager::Update(float deltaTime) {
 }
 
 void VoxelParticleManager::Draw() {
+    if (!engine_) {
+        return;
+    }
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     for (auto& pair : systems_) {
         if (pair.second && pair.second->system) {

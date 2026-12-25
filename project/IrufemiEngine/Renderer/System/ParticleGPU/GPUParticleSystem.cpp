@@ -37,6 +37,8 @@ TextureManager* GPUParticleSystem::textureManager_ = nullptr;
 IrufemiEngine* GPUParticleSystem::engine_ = nullptr;
 
 GPUParticleSystem::GPUParticleSystem() {
+    std::fill_n(emittersSrvIndex_, kMaxFramesInFlight, DescriptorPool::kInvalid);
+    std::fill_n(fieldsSrvIndex_, kMaxFramesInFlight, DescriptorPool::kInvalid);
     emittersData_.emplace_back();
 }
 
@@ -44,17 +46,32 @@ GPUParticleSystem::~GPUParticleSystem() {
     if (dxCommon_) {
         uint64_t fv = dxCommon_->GetCurrentFrameFenceValue();
         if (auto* srvPool = dxCommon_->GetSrvPool()) {
-            for (int32_t i = 0; i < 3; ++i) {
-                srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
-                srvPool->FreeAfterFence(fieldsSrvIndex_[i], fv);
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                if (emittersSrvIndex_[i] != DescriptorPool::kInvalid) {
+                    srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
+                }
+                if (fieldsSrvIndex_[i] != DescriptorPool::kInvalid) {
+                    srvPool->FreeAfterFence(fieldsSrvIndex_[i], fv);
+                }
             }
-            srvPool->FreeAfterFence(perFrameSrvIndex_, fv);
-            srvPool->FreeAfterFence(particleUavIndex_, fv);
-            srvPool->FreeAfterFence(particleSrvIndex_, fv);
-            srvPool->FreeAfterFence(freeListIndexUavIndex_, fv);
-            srvPool->FreeAfterFence(freeListUavIndex_, fv);
-            srvPool->FreeAfterFence(sortIndex_, fv);
-            srvPool->FreeAfterFence(sortSrvIndex_, fv);
+            if (particleUavIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(particleUavIndex_, fv);
+            }
+            if (particleSrvIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(particleSrvIndex_, fv);
+            }
+            if (freeListIndexUavIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(freeListIndexUavIndex_, fv);
+            }
+            if (freeListUavIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(freeListUavIndex_, fv);
+            }
+            if (sortIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(sortIndex_, fv);
+            }
+            if (sortSrvIndex_ != DescriptorPool::kInvalid) {
+                srvPool->FreeAfterFence(sortSrvIndex_, fv);
+            }
         }
         for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
             dxCommon_->ReleaseAfterFence(emittersResource_[i]);
@@ -339,13 +356,13 @@ void GPUParticleSystem::SyncBeforeDraw() {
     if (engine_) {
         if (Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera()) {
             perViewBuffer_[frameIndex]->viewProjection = activeCam->GetViewProjectionMatrix3D();
-            Irufemi::Matrix4x4 backToFrontMatrix_ = Irufemi::Math::MakeRotateYMatrix(0.0f);
-            Irufemi::Matrix4x4 billboardMatrix_ =
-                Irufemi::Math::Multiply(backToFrontMatrix_, activeCam->GetCameraMatrix());
-            billboardMatrix_.m[3][0] = 0.0f;
-            billboardMatrix_.m[3][1] = 0.0f;
-            billboardMatrix_.m[3][2] = 0.0f;
-            perViewBuffer_[frameIndex]->billboardMatrix = billboardMatrix_;
+            Irufemi::Matrix4x4 backToFrontMatrix = Irufemi::Math::MakeRotateYMatrix(0.0f);
+            Irufemi::Matrix4x4 billboardMatrix =
+                Irufemi::Math::Multiply(backToFrontMatrix, activeCam->GetCameraMatrix());
+            billboardMatrix.m[3][0] = 0.0f;
+            billboardMatrix.m[3][1] = 0.0f;
+            billboardMatrix.m[3][2] = 0.0f;
+            perViewBuffer_[frameIndex]->billboardMatrix = billboardMatrix;
             perViewBuffer_[frameIndex]->worldPosition = activeCam->GetTranslate();
             perViewBuffer_[frameIndex]->cameraNear = activeCam->GetNearZ();
             perViewBuffer_[frameIndex]->cameraFar = activeCam->GetFarZ();
@@ -353,8 +370,9 @@ void GPUParticleSystem::SyncBeforeDraw() {
     }
 
     // 同一フレーム内で複数回呼び出された場合は無駄な転送を防ぐ
-    // 特に、DispatchCompute後のburstCount=0の再転送（バグ）を防ぐ効果がある
-    if (lastUpdateFrame_ == frameIndex) {
+    // （単調増加するフェンス値で判定し、リサイズ直後など同一 frameIndex が連続する状況での誤スキップを防止）
+    const uint64_t currentFenceValue = dxCommon_->GetCurrentFrameFenceValue();
+    if (lastUpdateFenceValue_ == currentFenceValue) {
         return;
     }
 
@@ -362,18 +380,23 @@ void GPUParticleSystem::SyncBeforeDraw() {
         emittersData_.emplace_back();
     }
 
-    memcpy(emittersMappedData_[frameIndex], emittersData_.data(), sizeof(GPUParticleEmitter) * emittersData_.size());
+    const size_t copyCount = (std::min)(emittersData_.size(), static_cast<size_t>(kMaxEmitters));
+    if (emittersMappedData_[frameIndex] && copyCount > 0) {
+        std::memcpy(emittersMappedData_[frameIndex], emittersData_.data(), sizeof(GPUParticleEmitter) * copyCount);
+    }
 
     // 今回のburstCountをクリアする前に、DispatchComputeShadersを実行する。
 
-    if (globalFields_ && !globalFields_->empty()) {
-        uint32_t count = (std::min)(static_cast<uint32_t>(globalFields_->size()), kMaxFields);
-        memcpy(fieldsMappedData_[frameIndex], globalFields_->data(), sizeof(ParticleField) * count);
-        if (count < kMaxFields) {
-            memset(fieldsMappedData_[frameIndex] + count, 0, sizeof(ParticleField) * (kMaxFields - count));
+    if (fieldsMappedData_[frameIndex]) {
+        if (globalFields_ && !globalFields_->empty()) {
+            uint32_t count = (std::min)(static_cast<uint32_t>(globalFields_->size()), kMaxFields);
+            std::memcpy(fieldsMappedData_[frameIndex], globalFields_->data(), sizeof(ParticleField) * count);
+            if (count < kMaxFields) {
+                std::memset(fieldsMappedData_[frameIndex] + count, 0, sizeof(ParticleField) * (kMaxFields - count));
+            }
+        } else {
+            std::memset(fieldsMappedData_[frameIndex], 0, sizeof(ParticleField) * kMaxFields);
         }
-    } else {
-        memset(fieldsMappedData_[frameIndex], 0, sizeof(ParticleField) * kMaxFields);
     }
 
     // [Bindless] テクスチャインデックスの反映
@@ -386,7 +409,7 @@ void GPUParticleSystem::SyncBeforeDraw() {
     perFrameBuffer_.Update(*perFrameData_, frameIndex);
     materialBuffer_.Update(cpuMaterialData_, frameIndex);
 
-    lastUpdateFrame_ = frameIndex;
+    lastUpdateFenceValue_ = currentFenceValue;
 }
 
 void GPUParticleSystem::Setup(RenderGraphBuilder& builder) {
@@ -429,20 +452,18 @@ void GPUParticleSystem::Draw() {
     if (engine_) {
         if (Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera()) {
             perViewBuffer_[frameIndex]->viewProjection = activeCam->GetViewProjectionMatrix3D();
-            Irufemi::Matrix4x4 backToFrontMatrix_ = Irufemi::Math::MakeRotateYMatrix(0.0f);
-            Irufemi::Matrix4x4 billboardMatrix_ =
-                Irufemi::Math::Multiply(backToFrontMatrix_, activeCam->GetCameraMatrix());
-            billboardMatrix_.m[3][0] = 0.0f;
-            billboardMatrix_.m[3][1] = 0.0f;
-            billboardMatrix_.m[3][2] = 0.0f;
-            perViewBuffer_[frameIndex]->billboardMatrix = billboardMatrix_;
+            Irufemi::Matrix4x4 backToFrontMatrix = Irufemi::Math::MakeRotateYMatrix(0.0f);
+            Irufemi::Matrix4x4 billboardMatrix =
+                Irufemi::Math::Multiply(backToFrontMatrix, activeCam->GetCameraMatrix());
+            billboardMatrix.m[3][0] = 0.0f;
+            billboardMatrix.m[3][1] = 0.0f;
+            billboardMatrix.m[3][2] = 0.0f;
+            perViewBuffer_[frameIndex]->billboardMatrix = billboardMatrix;
             perViewBuffer_[frameIndex]->worldPosition = activeCam->GetTranslate();
             perViewBuffer_[frameIndex]->cameraNear = activeCam->GetNearZ();
             perViewBuffer_[frameIndex]->cameraFar = activeCam->GetFarZ();
         }
     }
-
-    ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
 
     // 現在のステートを退避
     Irufemi::BlendMode oldBlend = engine_->GetBlend();
@@ -543,14 +564,14 @@ void GPUParticleSystem::Debug() {
     // Blend Mode
     const char* blendNames[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen", "Premultiplied"};
     int32_t currentBlend = (int32_t)selectedBlend_;
-    if (ImGui::Combo("Blend Mode", &currentBlend, blendNames, 7)) {
+    if (ImGui::Combo("Blend Mode", &currentBlend, blendNames, IM_ARRAYSIZE(blendNames))) {
         SetBlendMode((Irufemi::BlendMode)currentBlend);
     }
 
     // Primitive
     const char* primitiveNames[] = {"Triangle", "Plane", "Cube", "Cylinder", "Sphere", "Tetra", "Circle", "Ring"};
     int32_t currentPrim = (int32_t)primitiveType_;
-    if (ImGui::Combo("Particle Mesh", &currentPrim, primitiveNames, 8)) {
+    if (ImGui::Combo("Particle Mesh", &currentPrim, primitiveNames, IM_ARRAYSIZE(primitiveNames))) {
         SetPrimitive((Irufemi::PrimitiveType)currentPrim);
     }
 
@@ -589,13 +610,13 @@ void GPUParticleSystem::SetSphereEmitter(const Irufemi::Vector3& pos, float radi
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 0;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->radius = radius;
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 0;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->radius = radius;
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetHemisphereEmitter(const Irufemi::Vector3& pos, float radius, float emissionRate,
@@ -603,13 +624,13 @@ void GPUParticleSystem::SetHemisphereEmitter(const Irufemi::Vector3& pos, float 
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 5;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->radius = radius;
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 5;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->radius = radius;
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetBeamEmitter(const Irufemi::Vector3& pos, const Irufemi::Vector3& direction, float radius,
@@ -617,18 +638,18 @@ void GPUParticleSystem::SetBeamEmitter(const Irufemi::Vector3& pos, const Irufem
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 1;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->directionX = direction.x;
-    emitter_->directionY = direction.y;
-    emitter_->directionZ = direction.z;
-    emitter_->radius = radius;
-    emitter_->velocity = velocity;
-    emitter_->spread = spread;
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 1;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->directionX = direction.x;
+    emitter->directionY = direction.y;
+    emitter->directionZ = direction.z;
+    emitter->radius = radius;
+    emitter->velocity = velocity;
+    emitter->spread = spread;
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetEmit(bool emit, uint32_t emitterIndex) {
@@ -641,33 +662,33 @@ void GPUParticleSystem::SetParticleScale(const Irufemi::Vector3& startMin, const
                                          const Irufemi::Vector3& endMin, const Irufemi::Vector3& endMax,
                                          uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->startScaleMinX = startMin.x;
-        emitter_->startScaleMinY = startMin.y;
-        emitter_->startScaleMinZ = startMin.z;
-        emitter_->startScaleMaxX = startMax.x;
-        emitter_->startScaleMaxY = startMax.y;
-        emitter_->startScaleMaxZ = startMax.z;
-        emitter_->endScaleMinX = endMin.x;
-        emitter_->endScaleMinY = endMin.y;
-        emitter_->endScaleMinZ = endMin.z;
-        emitter_->endScaleMaxX = endMax.x;
-        emitter_->endScaleMaxY = endMax.y;
-        emitter_->endScaleMaxZ = endMax.z;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->startScaleMinX = startMin.x;
+        emitter->startScaleMinY = startMin.y;
+        emitter->startScaleMinZ = startMin.z;
+        emitter->startScaleMaxX = startMax.x;
+        emitter->startScaleMaxY = startMax.y;
+        emitter->startScaleMaxZ = startMax.z;
+        emitter->endScaleMinX = endMin.x;
+        emitter->endScaleMinY = endMin.y;
+        emitter->endScaleMinZ = endMin.z;
+        emitter->endScaleMaxX = endMax.x;
+        emitter->endScaleMaxY = endMax.y;
+        emitter->endScaleMaxZ = endMax.z;
     }
 }
 
 void GPUParticleSystem::SetMidScale(const Irufemi::Vector3& midMin, const Irufemi::Vector3& midMax, float midPoint,
                                     uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->midScaleMinX = midMin.x;
-        emitter_->midScaleMinY = midMin.y;
-        emitter_->midScaleMinZ = midMin.z;
-        emitter_->midScaleMaxX = midMax.x;
-        emitter_->midScaleMaxY = midMax.y;
-        emitter_->midScaleMaxZ = midMax.z;
-        emitter_->midPoint = midPoint;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->midScaleMinX = midMin.x;
+        emitter->midScaleMinY = midMin.y;
+        emitter->midScaleMinZ = midMin.z;
+        emitter->midScaleMaxX = midMax.x;
+        emitter->midScaleMaxY = midMax.y;
+        emitter->midScaleMaxZ = midMax.z;
+        emitter->midPoint = midPoint;
     }
 }
 
@@ -675,47 +696,47 @@ void GPUParticleSystem::SetParticleColor(const Irufemi::Vector4& startMin, const
                                          const Irufemi::Vector4& endMin, const Irufemi::Vector4& endMax,
                                          uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->startColorMinR = startMin.x;
-        emitter_->startColorMinG = startMin.y;
-        emitter_->startColorMinB = startMin.z;
-        emitter_->startColorMinA = startMin.w;
-        emitter_->startColorMaxR = startMax.x;
-        emitter_->startColorMaxG = startMax.y;
-        emitter_->startColorMaxB = startMax.z;
-        emitter_->startColorMaxA = startMax.w;
-        emitter_->endColorMinR = endMin.x;
-        emitter_->endColorMinG = endMin.y;
-        emitter_->endColorMinB = endMin.z;
-        emitter_->endColorMinA = endMin.w;
-        emitter_->endColorMaxR = endMax.x;
-        emitter_->endColorMaxG = endMax.y;
-        emitter_->endColorMaxB = endMax.z;
-        emitter_->endColorMaxA = endMax.w;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->startColorMinR = startMin.x;
+        emitter->startColorMinG = startMin.y;
+        emitter->startColorMinB = startMin.z;
+        emitter->startColorMinA = startMin.w;
+        emitter->startColorMaxR = startMax.x;
+        emitter->startColorMaxG = startMax.y;
+        emitter->startColorMaxB = startMax.z;
+        emitter->startColorMaxA = startMax.w;
+        emitter->endColorMinR = endMin.x;
+        emitter->endColorMinG = endMin.y;
+        emitter->endColorMinB = endMin.z;
+        emitter->endColorMinA = endMin.w;
+        emitter->endColorMaxR = endMax.x;
+        emitter->endColorMaxG = endMax.y;
+        emitter->endColorMaxB = endMax.z;
+        emitter->endColorMaxA = endMax.w;
     }
 }
 
 void GPUParticleSystem::SetMidColor(const Irufemi::Vector4& midMin, const Irufemi::Vector4& midMax, float midPoint,
                                     uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->midColorMinR = midMin.x;
-        emitter_->midColorMinG = midMin.y;
-        emitter_->midColorMinB = midMin.z;
-        emitter_->midColorMinA = midMin.w;
-        emitter_->midColorMaxR = midMax.x;
-        emitter_->midColorMaxG = midMax.y;
-        emitter_->midColorMaxB = midMax.z;
-        emitter_->midColorMaxA = midMax.w;
-        emitter_->midPoint = midPoint;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->midColorMinR = midMin.x;
+        emitter->midColorMinG = midMin.y;
+        emitter->midColorMinB = midMin.z;
+        emitter->midColorMinA = midMin.w;
+        emitter->midColorMaxR = midMax.x;
+        emitter->midColorMaxG = midMax.y;
+        emitter->midColorMaxB = midMax.z;
+        emitter->midColorMaxA = midMax.w;
+        emitter->midPoint = midPoint;
     }
 }
 
 void GPUParticleSystem::SetParticleLife(float minLife, float maxLife, uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->minLife = minLife;
-        emitter_->maxLife = maxLife;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->minLife = minLife;
+        emitter->maxLife = maxLife;
     }
 }
 
@@ -762,14 +783,14 @@ void GPUParticleSystem::SetRingEmitter(const Irufemi::Vector3& pos, float radius
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 2;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->radius = radius;
-    emitter_->spread = thickness; // spreadをthicknessとして流用
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 2;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->radius = radius;
+    emitter->spread = thickness; // spreadをthicknessとして流用
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetCylinderEmitter(const Irufemi::Vector3& pos, const Irufemi::Vector3& direction, float radius,
@@ -777,17 +798,17 @@ void GPUParticleSystem::SetCylinderEmitter(const Irufemi::Vector3& pos, const Ir
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 3;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->directionX = direction.x;
-    emitter_->directionY = direction.y;
-    emitter_->directionZ = direction.z;
-    emitter_->radius = radius;
-    emitter_->velocity = height; // velocityをheightとして流用
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 3;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->directionX = direction.x;
+    emitter->directionY = direction.y;
+    emitter->directionZ = direction.z;
+    emitter->radius = radius;
+    emitter->velocity = height; // velocityをheightとして流用
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetBoxEmitter(const Irufemi::Vector3& pos, const Irufemi::Vector3& size, float emissionRate,
@@ -795,15 +816,15 @@ void GPUParticleSystem::SetBoxEmitter(const Irufemi::Vector3& pos, const Irufemi
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 4;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->areaSizeX = size.x;
-    emitter_->areaSizeY = size.y;
-    emitter_->areaSizeZ = size.z;
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 4;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->areaSizeX = size.x;
+    emitter->areaSizeY = size.y;
+    emitter->areaSizeZ = size.z;
+    emitter->emissionRate = emissionRate;
 }
 
 void GPUParticleSystem::SetMeshEmitter(const Irufemi::Vector3& pos, D3D12_GPU_VIRTUAL_ADDRESS vbAddress,
@@ -811,16 +832,16 @@ void GPUParticleSystem::SetMeshEmitter(const Irufemi::Vector3& pos, D3D12_GPU_VI
     if (emitterIndex >= emittersData_.size()) {
         return;
     }
-    auto* emitter_ = &emittersData_[emitterIndex];
-    emitter_->type = 6;
-    emitter_->translateX = pos.x;
-    emitter_->translateY = pos.y;
-    emitter_->translateZ = pos.z;
-    emitter_->emissionRate = emissionRate;
+    auto* emitter = &emittersData_[emitterIndex];
+    emitter->type = 6;
+    emitter->translateX = pos.x;
+    emitter->translateY = pos.y;
+    emitter->translateZ = pos.z;
+    emitter->emissionRate = emissionRate;
 
-    emitter_->meshWorldMatrix = Irufemi::Math::MakeTranslateMatrix(pos);
-    emitter_->meshSampleCount = vertexCount;
-    emitter_->useMeshSampleIndices = 0;
+    emitter->meshWorldMatrix = Irufemi::Math::MakeTranslateMatrix(pos);
+    emitter->meshSampleCount = vertexCount;
+    emitter->useMeshSampleIndices = 0;
 
     if (meshEmitterSources_.size() <= emitterIndex) {
         meshEmitterSources_.resize(emitterIndex + 1);
@@ -833,27 +854,27 @@ void GPUParticleSystem::SetMeshEmitter(const Irufemi::Vector3& pos, D3D12_GPU_VI
 
 void GPUParticleSystem::SetTextureAtlas(uint32_t rows, uint32_t cols, uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->atlasRows = rows;
-        emitter_->atlasCols = cols;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->atlasRows = rows;
+        emitter->atlasCols = cols;
     }
 }
 
 void GPUParticleSystem::SetGroundCollision(float height, float bounce, uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->groundHeight = height;
-        emitter_->bounce = bounce;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->groundHeight = height;
+        emitter->bounce = bounce;
     }
 }
 
 void GPUParticleSystem::SetAttractor(const Irufemi::Vector3& pos, float strength, uint32_t emitterIndex) {
     if (emitterIndex < emittersData_.size()) {
-        auto* emitter_ = &emittersData_[emitterIndex];
-        emitter_->attractorPosX = pos.x;
-        emitter_->attractorPosY = pos.y;
-        emitter_->attractorPosZ = pos.z;
-        emitter_->attractorStrength = strength;
+        auto* emitter = &emittersData_[emitterIndex];
+        emitter->attractorPosX = pos.x;
+        emitter->attractorPosY = pos.y;
+        emitter->attractorPosZ = pos.z;
+        emitter->attractorStrength = strength;
     }
 }
 
@@ -1073,7 +1094,6 @@ void GPUParticleSystem::DispatchComputeShaders(ID3D12GraphicsCommandList* comman
                                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
     needsUpdateCS_ = false;
-    isCsDispatchedThisFrame_ = true;
 }
 
 void GPUParticleSystem::CreateBuffersAndViews() {
@@ -1082,9 +1102,11 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     // Emitter および Irufemi::PerFrame の定数バッファを初期化
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         emittersResource_[i] = dxCommon_->CreateBufferResource(sizeof(GPUParticleEmitter) * kMaxEmitters);
-        emittersResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));
+        HRESULT hrEmitter = emittersResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));
+        IRUFEMI_ASSERT_HR(hrEmitter, "Failed to map GPU particle emitter buffer");
 
         emittersSrvIndex_[i] = srvPool->Allocate();
+        IRUFEMI_ASSERT(emittersSrvIndex_[i] != DescriptorPool::kInvalid);
         D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
         srvDesc.Format = DXGI_FORMAT_UNKNOWN;
         srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
@@ -1100,9 +1122,11 @@ void GPUParticleSystem::CreateBuffersAndViews() {
 
         // Field Resource Initialization
         fieldsResource_[i] = dxCommon_->CreateBufferResource(sizeof(ParticleField) * kMaxFields);
-        fieldsResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&fieldsMappedData_[i]));
+        HRESULT hrField = fieldsResource_[i]->Map(0, nullptr, reinterpret_cast<void**>(&fieldsMappedData_[i]));
+        IRUFEMI_ASSERT_HR(hrField, "Failed to map GPU particle field buffer");
 
         fieldsSrvIndex_[i] = srvPool->Allocate();
+        IRUFEMI_ASSERT(fieldsSrvIndex_[i] != DescriptorPool::kInvalid);
         D3D12_SHADER_RESOURCE_VIEW_DESC fieldSrvDesc{};
         fieldSrvDesc.Format = DXGI_FORMAT_UNKNOWN;
         fieldSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
@@ -1129,6 +1153,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     // 2. 1に対してUAV等のViewを作る
     // UAV
     particleUavIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(particleUavIndex_ != DescriptorPool::kInvalid);
     particleUavHandleCPU_ = srvPool->GetCPUHandle(particleUavIndex_);
     particleUavHandleGPU_ = srvPool->GetGPUHandle(particleUavIndex_);
     D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{};
@@ -1142,6 +1167,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
 
     // SRV
     particleSrvIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(particleSrvIndex_ != DescriptorPool::kInvalid);
     particleSrvHandleCPU_ = srvPool->GetCPUHandle(particleSrvIndex_);
     particleSrvHandleGPU_ = srvPool->GetGPUHandle(particleSrvIndex_);
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -1157,6 +1183,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     freeListIndexResource_ = dxCommon_->CreateUAVBufferResource(sizeof(int32_t));
     // UAV
     freeListIndexUavIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(freeListIndexUavIndex_ != DescriptorPool::kInvalid);
     freeListIndexUavHandleCPU_ = srvPool->GetCPUHandle(freeListIndexUavIndex_);
     freeListIndexUavHandleGPU_ = srvPool->GetGPUHandle(freeListIndexUavIndex_);
     D3D12_UNORDERED_ACCESS_VIEW_DESC freeListIndexUavDesc{};
@@ -1172,6 +1199,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     freeListResource_ = dxCommon_->CreateUAVBufferResource(sizeof(int32_t) * kMaxParticles);
     // UAV
     freeListUavIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(freeListUavIndex_ != DescriptorPool::kInvalid);
     freeListUavHandleCPU_ = srvPool->GetCPUHandle(freeListUavIndex_);
     freeListUavHandleGPU_ = srvPool->GetGPUHandle(freeListUavIndex_);
     D3D12_UNORDERED_ACCESS_VIEW_DESC freeListUavDesc{};
@@ -1186,6 +1214,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
     // sortResource
     sortResource_ = dxCommon_->CreateUAVBufferResource((sizeof(float) + sizeof(uint32_t)) * kMaxParticles);
     sortIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(sortIndex_ != DescriptorPool::kInvalid);
     sortUavHandleCPU_ = srvPool->GetCPUHandle(sortIndex_);
     sortUavHandleGPU_ = srvPool->GetGPUHandle(sortIndex_);
     // UAV
@@ -1199,6 +1228,7 @@ void GPUParticleSystem::CreateBuffersAndViews() {
 
     // SRV
     sortSrvIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(sortSrvIndex_ != DescriptorPool::kInvalid);
     sortSrvHandleCPU_ = srvPool->GetCPUHandle(sortSrvIndex_);
     sortSrvHandleGPU_ = srvPool->GetGPUHandle(sortSrvIndex_);
     D3D12_SHADER_RESOURCE_VIEW_DESC sortSrvDesc{};
@@ -1223,6 +1253,11 @@ void GPUParticleSystem::CreateBuffersAndViews() {
 }
 
 void GPUParticleSystem::AllocateOrResetEmitterSlot(uint32_t index) {
+    if (index >= kMaxEmitters) {
+        Log::OutPutLog(std::cerr, "[GPUParticleSystem] Warning: Emitter slot index out of range: " +
+                                      std::to_string(index) + "\n");
+        return;
+    }
     if (index >= emittersData_.size()) {
         emittersData_.resize(index + 1);
     }

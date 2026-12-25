@@ -149,6 +149,8 @@ public:
 private:
     GPUParticleManager(const GPUParticleManager&) = delete;
     GPUParticleManager& operator=(const GPUParticleManager&) = delete;
+    GPUParticleManager(GPUParticleManager&&) = delete;
+    GPUParticleManager& operator=(GPUParticleManager&&) = delete;
 
     struct SystemContext {
         uint32_t systemId = 0;
@@ -174,12 +176,15 @@ private:
 
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
-            std::size_t h1 = std::hash<std::string>()(k.texturePath);
-            std::size_t h2 = std::hash<int32_t>()(static_cast<int32_t>(k.blendMode));
-            std::size_t h3 = std::hash<bool>()(k.isUnscaledTime);
-            std::size_t h4 = std::hash<bool>()(k.enableLighting);
-            std::size_t h5 = std::hash<int32_t>()(static_cast<int32_t>(k.depthWrite));
-            return h1 ^ (h2 << 1) ^ (h3 << 2) ^ (h4 << 3) ^ (h5 << 4);
+            std::size_t seed = std::hash<std::string>()(k.texturePath);
+            auto hashCombine = [](std::size_t& s, std::size_t h) {
+                s ^= h + 0x9e3779b9 + (s << 6) + (s >> 2);
+            };
+            hashCombine(seed, std::hash<int32_t>()(static_cast<int32_t>(k.blendMode)));
+            hashCombine(seed, std::hash<bool>()(k.isUnscaledTime));
+            hashCombine(seed, std::hash<bool>()(k.enableLighting));
+            hashCombine(seed, std::hash<int32_t>()(static_cast<int32_t>(k.depthWrite)));
+            return seed;
         }
     };
 

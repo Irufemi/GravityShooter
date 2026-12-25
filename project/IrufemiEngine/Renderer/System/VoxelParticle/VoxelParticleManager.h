@@ -86,10 +86,10 @@ public:
      */
     void UpdateEmitterData(const EmitterHandle& handle, const VoxelEmitter& data);
     /**
-     * @brief EmitterData を取得する。
+     * @brief EmitterData を値コピーで取得する（スレッドセーフ）。
      * @return 取得された EmitterData
      */
-    const VoxelEmitter& GetEmitterData(const EmitterHandle& handle) const;
+    VoxelEmitter GetEmitterData(const EmitterHandle& handle) const;
 
     /**
      * @brief 事前に指定されたモデルのパーティクルシステムをロード・確保する

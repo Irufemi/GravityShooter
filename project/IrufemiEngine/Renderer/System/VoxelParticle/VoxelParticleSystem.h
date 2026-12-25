@@ -59,10 +59,14 @@ struct VoxelEmitter {
     uint32_t particleType = 0;
 
     // 衝突判定用 (OBB近似)
-    Irufemi::Vector3 collisionCenter;
+    Irufemi::Vector3 collisionCenter = {0.0f, 0.0f, 0.0f};
     uint32_t useCollision = 0;
-    Irufemi::Vector4 collisionOrientations[3];
-    Irufemi::Vector3 collisionSize;
+    Irufemi::Vector4 collisionOrientations[3] = {
+        {1.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 1.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 1.0f, 0.0f},
+    };
+    Irufemi::Vector3 collisionSize = {0.0f, 0.0f, 0.0f};
     float pad2 = 0.0f;
 
     // --- Material / Expression parameters (ハードコード排除用) ---
@@ -91,7 +95,9 @@ public:
     };
 
 public:
-    VoxelParticleSystem() = default;
+    static constexpr uint32_t kMaxSupportedInstances = 32; ///< 同時稼働エミッターの理論上限
+
+    VoxelParticleSystem();
     ~VoxelParticleSystem();
 
     /**
@@ -226,14 +232,14 @@ private:
     uint32_t particleUavIndex_ = 0xFFFFFFFF;
     uint32_t particleSrvIndex_ = 0xFFFFFFFF;
 
-    // インスタンシング用のエミッターバッファ（StructuredBuffer, トリプルバッファリング）
+    // インスタンシング用のエミッターバッファ（StructuredBuffer, マルチバッファリング）
     uint32_t maxInstances_ = 1;
     std::vector<VoxelEmitter> emittersData_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> emittersBuffer_[3];
-    VoxelEmitter* emittersMappedData_[3] = {nullptr, nullptr, nullptr};
-    uint32_t emittersSrvIndex_[3] = {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF};
-    D3D12_CPU_DESCRIPTOR_HANDLE emittersSrvHandleCPU_[3]{};
-    D3D12_GPU_DESCRIPTOR_HANDLE emittersSrvHandleGPU_[3]{};
+    Microsoft::WRL::ComPtr<ID3D12Resource> emittersBuffer_[kMaxFramesInFlight];
+    VoxelEmitter* emittersMappedData_[kMaxFramesInFlight] = {};
+    uint32_t emittersSrvIndex_[kMaxFramesInFlight] = {};
+    D3D12_CPU_DESCRIPTOR_HANDLE emittersSrvHandleCPU_[kMaxFramesInFlight]{};
+    D3D12_GPU_DESCRIPTOR_HANDLE emittersSrvHandleGPU_[kMaxFramesInFlight]{};
 
     // メッシュビュー
     D3D12_VERTEX_BUFFER_VIEW cubeVertexBufferView_{};
@@ -256,12 +262,14 @@ private:
     VoxelPerFrame perFrameData_{};
 
     struct VoxelSystemCb {
-        uint32_t voxelCount;
-        uint32_t pad[3];
+        uint32_t voxelCount = 0;
+        uint32_t pad[3] = {};
     };
+    static_assert(sizeof(VoxelSystemCb) == 16, "VoxelSystemCb size must be 16 bytes for ConstantBuffer alignment.");
     Irufemi::ConstantBuffer<VoxelSystemCb> voxelSystemCbBuffer_;
     VoxelSystemCb voxelSystemCbData_{};
 
+    float totalTime_ = 0.0f;
     uint32_t voxelCount_ = 0;
     bool needsInitialize_ = true;
 

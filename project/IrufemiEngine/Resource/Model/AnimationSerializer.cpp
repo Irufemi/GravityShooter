@@ -124,7 +124,7 @@ bool AnimationSerializer::Serialize(const std::string& filepath, const Animation
         WriteNodeAnimation(ofs, pair.second);
     }
 
-    return true;
+    return !ofs.fail();
 }
 
 bool AnimationSerializer::Deserialize(const std::string& filepath, Animation& outAnimation,

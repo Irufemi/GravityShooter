@@ -12,11 +12,10 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/StringUtility.h"
 #include "Core/Utility/FileSystem.h"
+#include <cctype>
 #include <filesystem>
 #include "Resource/Model/AnimationImporter.h"
 #include "Resource/Model/AnimationSerializer.h"
-#include "Core/Utility/Log.h"
-#include <iostream>
 
 namespace Irufemi {
 
@@ -133,37 +132,56 @@ std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string
 void AnimationManager::OnDirectoryChanged() {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (auto& [path, cached] : cache_) {
-        if (cached.sourceFilePath.empty()) {
-            continue;
+    struct ReloadTarget {
+        std::string cacheKey;
+        std::string sourceFilePath;
+        uint64_t newLastWriteTime = 0;
+    };
+    std::vector<ReloadTarget> targets;
+
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [path, cached] : cache_) {
+            if (cached.sourceFilePath.empty()) {
+                continue;
+            }
+
+            std::error_code ec;
+            if (std::filesystem::exists(cached.sourceFilePath, ec)) {
+                auto lastWrite = std::filesystem::last_write_time(cached.sourceFilePath, ec);
+                if (ec) {
+                    continue;
+                }
+                uint64_t currentLwt =
+                    std::chrono::duration_cast<std::chrono::seconds>(lastWrite.time_since_epoch()).count();
+
+                if (currentLwt > cached.lastLoadTime) {
+                    targets.push_back({path, cached.sourceFilePath, currentLwt});
+                }
+            }
+        }
+    }
+
+    // 重いインポート・シリアライズ処理はロック外で実行し、他スレッドのロード要求をブロックしない
+    for (const auto& target : targets) {
+        Log::OutPutLog(std::cout, "[AnimationManager] Hot-Reloading: " + target.sourceFilePath + "\n");
+
+        std::string binPathStr = StringUtility::GetCacheFilePath(target.sourceFilePath, "animation", ".anim.ibin");
+        std::filesystem::path binPathFs(binPathStr);
+        if (binPathFs.has_parent_path()) {
+            std::error_code ecDir;
+            std::filesystem::create_directories(binPathFs.parent_path(), ecDir);
         }
 
-        std::error_code ec;
-        if (std::filesystem::exists(cached.sourceFilePath, ec)) {
-            auto lastWrite = std::filesystem::last_write_time(cached.sourceFilePath, ec);
-            uint64_t currentLwt =
-                std::chrono::duration_cast<std::chrono::seconds>(lastWrite.time_since_epoch()).count();
+        auto newAnim = std::make_shared<Animation>(AnimationImporter::Import(target.sourceFilePath));
+        if (newAnim->duration > 0.0f) {
+            AnimationSerializer::Serialize(binPathStr, *newAnim, target.newLastWriteTime);
+        }
 
-            if (currentLwt > cached.lastLoadTime) {
-                Log::OutPutLog(std::cout, "[AnimationManager] Hot-Reloading: " + cached.sourceFilePath);
-
-                std::string binPathStr =
-                    StringUtility::GetCacheFilePath(cached.sourceFilePath, "animation", ".anim.ibin");
-                std::filesystem::path binPathFs(binPathStr);
-                if (binPathFs.has_parent_path()) {
-                    std::filesystem::create_directories(binPathFs.parent_path());
-                }
-                std::string binPath = binPathStr;
-
-                auto newAnim = std::make_shared<Animation>(AnimationImporter::Import(cached.sourceFilePath));
-                if (newAnim->duration > 0.0f) {
-                    AnimationSerializer::Serialize(binPath, *newAnim, currentLwt);
-                }
-
-                cached.animation = newAnim;
-                cached.lastLoadTime = currentLwt;
-            }
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (auto it = cache_.find(target.cacheKey); it != cache_.end()) {
+            it->second.animation = std::move(newAnim);
+            it->second.lastLoadTime = target.newLastWriteTime;
         }
     }
 }
@@ -211,7 +229,8 @@ template <typename TKey> auto CalculateKeyframeValueInternal(const std::vector<T
     size_t upperIdx = FindUpperKeyframeIndex(keyframes, time);
     const auto& prev = keyframes[upperIdx - 1];
     const auto& next = keyframes[upperIdx];
-    float t = (time - prev.time) / (next.time - prev.time);
+    const float denom = next.time - prev.time;
+    const float t = (denom > 1e-6f) ? ((time - prev.time) / denom) : 0.0f;
     return InterpolateKeyframeValue(prev.value, next.value, t);
 }
 } // namespace
@@ -669,6 +688,10 @@ SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, co
         totalVertices += mesh.vertices.size();
     }
 
+    if (!dxCommon_ || totalVertices == 0 || skeleton.joints.empty()) {
+        return skinCluster;
+    }
+
     // --- Input Vertex Buffer の作成 ---
     skinCluster.inputVertexResource = dxCommon_->CreateBufferResource(sizeof(VertexData) * totalVertices);
     VertexData* mappedInputVertices = nullptr;
@@ -770,6 +793,9 @@ SkinCluster AnimationManager::CreateSkinCluster(const SkeletonData& skeleton, co
         }
         skinCluster.inverseBindPoseMatrices[(*it).second] = jointWeight.second.inverseBindPoseMatrix;
         for (const auto& vertexWeight : jointWeight.second.vertexWeights) {
+            if (vertexWeight.vertexIndex >= totalVertices) {
+                continue;
+            }
             auto& currentInfluence = skinCluster.mappedInfluence[vertexWeight.vertexIndex];
             for (uint32_t index = 0; index < kNumMaxInfluence; ++index) {
                 if (currentInfluence.weights[index] == 0.0f) {
@@ -860,7 +886,8 @@ void AnimationManager::RefreshAvailableAnimations() {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(rootDir_)) {
             if (entry.is_regular_file()) {
                 auto ext = entry.path().extension().string();
-                std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+                std::transform(ext.begin(), ext.end(), ext.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 if (ext == ".gltf" || ext == ".glb") {
                     // Create relative path from rootDir_
                     std::string relativePath = std::filesystem::relative(entry.path(), rootDir_).string();

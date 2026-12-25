@@ -29,6 +29,10 @@ namespace Irufemi {
 
 IrufemiEngine* VoxelParticleSystem::engine_ = nullptr;
 
+VoxelParticleSystem::VoxelParticleSystem() {
+    std::fill_n(emittersSrvIndex_, kMaxFramesInFlight, DescriptorPool::kInvalid);
+}
+
 VoxelParticleSystem::~VoxelParticleSystem() {
     // 実行中の非同期ボクセル化タスクが ModelManager 等へアクセスし続けるのを防ぐため確実に完了待機
     if (initializeFuture_.valid()) {
@@ -41,20 +45,29 @@ VoxelParticleSystem::~VoxelParticleSystem() {
         if (auto* dxCommon = engine_->GetDirectXCommon()) {
             uint64_t fv = dxCommon->GetCurrentFrameFenceValue();
             if (auto* srvPool = dxCommon->GetSrvPool()) {
-                srvPool->FreeAfterFence(voxelSrvIndex_, fv);
-                srvPool->FreeAfterFence(particleUavIndex_, fv);
-                srvPool->FreeAfterFence(particleSrvIndex_, fv);
-                for (int32_t i = 0; i < 3; ++i) {
-                    srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
+                if (voxelSrvIndex_ != DescriptorPool::kInvalid) {
+                    srvPool->FreeAfterFence(voxelSrvIndex_, fv);
+                }
+                if (particleUavIndex_ != DescriptorPool::kInvalid) {
+                    srvPool->FreeAfterFence(particleUavIndex_, fv);
+                }
+                if (particleSrvIndex_ != DescriptorPool::kInvalid) {
+                    srvPool->FreeAfterFence(particleSrvIndex_, fv);
+                }
+                for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                    if (emittersSrvIndex_[i] != DescriptorPool::kInvalid) {
+                        srvPool->FreeAfterFence(emittersSrvIndex_[i], fv);
+                    }
                 }
             }
             dxCommon->ReleaseAfterFence(voxelBuffer_);
             dxCommon->ReleaseAfterFence(particleBuffer_);
             dxCommon->ReleaseAfterFence(cubeVertexBuffer_);
             dxCommon->ReleaseAfterFence(cubeIndexBuffer_);
-            for (int32_t i = 0; i < 3; ++i) {
-                if (emittersMappedData_[i]) {
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                if (emittersMappedData_[i] && emittersBuffer_[i]) {
                     emittersBuffer_[i]->Unmap(0, nullptr);
+                    emittersMappedData_[i] = nullptr;
                 }
                 dxCommon->ReleaseAfterFence(emittersBuffer_[i]);
             }
@@ -76,6 +89,16 @@ void VoxelParticleSystem::Initialize(const std::string& modelName, const Irufemi
     // 2. ボクセル化タスクは ModelManager::threadPool_ (4スレッド) ではなくエンジン汎用 ThreadPool へ分離投入し、
     //    モデルロードワーカーの枯渇による Thread Pool Starvation Deadlock を構造的に根絶する
     auto voxelTask = [asyncData, modelName, resolution, modelManager, modelHandle]() {
+        struct ModelHandleGuard {
+            ModelManager* mgr;
+            ResourceHandle handle;
+            ~ModelHandleGuard() {
+                if (mgr && handle.IsValid()) {
+                    mgr->ReleaseModel(handle);
+                }
+            }
+        } releaseGuard{modelManager, modelHandle};
+
         try {
             auto vModel = modelManager->GetVoxelizedModel(modelName, resolution);
             if (!vModel || vModel->voxels.empty()) {
@@ -125,8 +148,8 @@ void VoxelParticleSystem::FinishInitialization() {
     if (maxInstances_ == 0) {
         maxInstances_ = 1;
     }
-    if (maxInstances_ > 32) {
-        maxInstances_ = 32;
+    if (maxInstances_ > kMaxSupportedInstances) {
+        maxInstances_ = kMaxSupportedInstances;
     }
 
     emittersData_.resize(maxInstances_);
@@ -186,9 +209,8 @@ void VoxelParticleSystem::Update(float deltaTime) {
 
     UpdateBuffers();
 
-    static float totalTime = 0.0f;
-    totalTime += deltaTime;
-    perFrameData_.time = totalTime;
+    totalTime_ += deltaTime;
+    perFrameData_.time = totalTime_;
     perFrameData_.deltaTime = deltaTime;
 
     uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
@@ -361,18 +383,24 @@ void VoxelParticleSystem::CreateCubeMesh(float sizeX, float sizeY, float sizeZ) 
 
     cubeVertexBuffer_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertices.size());
     VertexData* vertexData = nullptr;
-    cubeVertexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
-    std::memcpy(vertexData, vertices.data(), sizeof(VertexData) * vertices.size());
-    cubeVertexBuffer_->Unmap(0, nullptr);
+    HRESULT hrVb = cubeVertexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+    IRUFEMI_ASSERT_HR(hrVb, "Failed to map voxel cube vertex buffer");
+    if (SUCCEEDED(hrVb) && vertexData) {
+        std::memcpy(vertexData, vertices.data(), sizeof(VertexData) * vertices.size());
+        cubeVertexBuffer_->Unmap(0, nullptr);
+    }
     cubeVertexBufferView_.BufferLocation = cubeVertexBuffer_->GetGPUVirtualAddress();
     cubeVertexBufferView_.SizeInBytes = sizeof(VertexData) * static_cast<UINT>(vertices.size());
     cubeVertexBufferView_.StrideInBytes = sizeof(VertexData);
 
     cubeIndexBuffer_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * indices.size());
     uint32_t* indexData = nullptr;
-    cubeIndexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&indexData));
-    std::memcpy(indexData, indices.data(), sizeof(uint32_t) * indices.size());
-    cubeIndexBuffer_->Unmap(0, nullptr);
+    HRESULT hrIb = cubeIndexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&indexData));
+    IRUFEMI_ASSERT_HR(hrIb, "Failed to map voxel cube index buffer");
+    if (SUCCEEDED(hrIb) && indexData) {
+        std::memcpy(indexData, indices.data(), sizeof(uint32_t) * indices.size());
+        cubeIndexBuffer_->Unmap(0, nullptr);
+    }
     cubeIndexBufferView_.BufferLocation = cubeIndexBuffer_->GetGPUVirtualAddress();
     cubeIndexBufferView_.SizeInBytes = sizeof(uint32_t) * static_cast<UINT>(indices.size());
     cubeIndexBufferView_.Format = DXGI_FORMAT_R32_UINT;
@@ -385,11 +413,15 @@ void VoxelParticleSystem::CreateResources() {
 
     voxelBuffer_ = dxCommon->CreateBufferResource(sizeof(Irufemi::Voxel) * voxelCount_);
     Irufemi::Voxel* voxelData = nullptr;
-    voxelBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&voxelData));
-    std::memcpy(voxelData, voxelModel_->voxels.data(), sizeof(Irufemi::Voxel) * voxelCount_);
-    voxelBuffer_->Unmap(0, nullptr);
+    HRESULT hrVoxel = voxelBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&voxelData));
+    IRUFEMI_ASSERT_HR(hrVoxel, "Failed to map voxel buffer");
+    if (SUCCEEDED(hrVoxel) && voxelData) {
+        std::memcpy(voxelData, voxelModel_->voxels.data(), sizeof(Irufemi::Voxel) * voxelCount_);
+        voxelBuffer_->Unmap(0, nullptr);
+    }
 
     voxelSrvIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(voxelSrvIndex_ != DescriptorPool::kInvalid);
     voxelSrvHandleCPU_ = srvPool->GetCPUHandle(voxelSrvIndex_);
     voxelSrvHandleGPU_ = srvPool->GetGPUHandle(voxelSrvIndex_);
 
@@ -406,6 +438,7 @@ void VoxelParticleSystem::CreateResources() {
     particleBuffer_ = dxCommon->CreateUAVBufferResource(sizeof(VoxelParticle) * totalVoxels);
 
     particleUavIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(particleUavIndex_ != DescriptorPool::kInvalid);
     particleUavHandleCPU_ = srvPool->GetCPUHandle(particleUavIndex_);
     particleUavHandleGPU_ = srvPool->GetGPUHandle(particleUavIndex_);
 
@@ -418,6 +451,7 @@ void VoxelParticleSystem::CreateResources() {
     device->CreateUnorderedAccessView(particleBuffer_.Get(), nullptr, &particleUavDesc, particleUavHandleCPU_);
 
     particleSrvIndex_ = srvPool->Allocate();
+    IRUFEMI_ASSERT(particleSrvIndex_ != DescriptorPool::kInvalid);
     particleSrvHandleCPU_ = srvPool->GetCPUHandle(particleSrvIndex_);
     particleSrvHandleGPU_ = srvPool->GetGPUHandle(particleSrvIndex_);
 
@@ -430,11 +464,13 @@ void VoxelParticleSystem::CreateResources() {
     particleSrvDesc.Buffer.StructureByteStride = sizeof(VoxelParticle);
     device->CreateShaderResourceView(particleBuffer_.Get(), &particleSrvDesc, particleSrvHandleCPU_);
 
-    for (int32_t i = 0; i < 3; ++i) {
+    for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         emittersBuffer_[i] = dxCommon->CreateBufferResource(sizeof(VoxelEmitter) * maxInstances_);
-        emittersBuffer_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));
+        HRESULT hrEmitter = emittersBuffer_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));
+        IRUFEMI_ASSERT_HR(hrEmitter, "Failed to map voxel emitter buffer");
 
         emittersSrvIndex_[i] = srvPool->Allocate();
+        IRUFEMI_ASSERT(emittersSrvIndex_[i] != DescriptorPool::kInvalid);
         emittersSrvHandleCPU_[i] = srvPool->GetCPUHandle(emittersSrvIndex_[i]);
         emittersSrvHandleGPU_[i] = srvPool->GetGPUHandle(emittersSrvIndex_[i]);
 

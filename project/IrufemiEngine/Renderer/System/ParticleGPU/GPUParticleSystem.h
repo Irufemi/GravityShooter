@@ -58,6 +58,7 @@ struct ParticleCS {
     Vector3 midScale;   ///< 中間スケール
     float midPoint;     ///< 中間タイミング (0.0~1.0)
 };
+static_assert(sizeof(ParticleCS) % 16 == 0, "ParticleCS must be 16-byte aligned for GPU StructuredBuffer.");
 
 /**
  * @struct GPUParticleEmitter
@@ -205,6 +206,7 @@ struct ParticleField {
 
     bool operator==(const ParticleField& other) const = default;
 };
+static_assert(sizeof(ParticleField) % 16 == 0, "ParticleField must be 16-byte aligned for GPU StructuredBuffer.");
 
 /**
  * @class GPUParticleSystem
@@ -746,21 +748,18 @@ private:
     D3D12_CPU_DESCRIPTOR_HANDLE perFrameSrvHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE perFrameSrvHandleGPU_{};
 
-    ParticleCS* particleData_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Resource> particleResource_;
     D3D12_CPU_DESCRIPTOR_HANDLE particleUavHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE particleUavHandleGPU_{};
     D3D12_CPU_DESCRIPTOR_HANDLE particleSrvHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE particleSrvHandleGPU_{};
 
-    int32_t* freeListIndex_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Resource> freeListIndexResource_;
     D3D12_CPU_DESCRIPTOR_HANDLE freeListIndexUavHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE freeListIndexUavHandleGPU_{};
     D3D12_CPU_DESCRIPTOR_HANDLE freeListIndexSrvHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE freeListIndexSrvHandleGPU_{};
 
-    int32_t* freeList_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Resource> freeListResource_;
     D3D12_CPU_DESCRIPTOR_HANDLE freeListUavHandleCPU_{};
     D3D12_GPU_DESCRIPTOR_HANDLE freeListUavHandleGPU_{};
@@ -776,7 +775,6 @@ private:
     uint32_t sortSrvIndex_ = 0xFFFFFFFF;
 
     ConstantBuffer<PerView> perViewBuffer_;
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
     D3D12_INDEX_BUFFER_VIEW indexBufferView_{};          // NEW: インデックスバッファ
     uint32_t indexCount_ = 0;                            // NEW: インデックス数
@@ -799,7 +797,6 @@ private:
     ResourceHandle textureHandle_;
     int32_t selectedTextureIndex_ = 0;
 
-    uint32_t perFrameSrvIndex_ = 0xFFFFFFFF;
     uint32_t particleUavIndex_ = 0xFFFFFFFF;
     uint32_t particleSrvIndex_ = 0xFFFFFFFF;
     uint32_t freeListIndexUavIndex_ = 0xFFFFFFFF;
@@ -814,8 +811,7 @@ private:
     bool isUnscaledTime_ = false;
 
     // --- State tracking for multiple pass rendering ---
-    bool isCsDispatchedThisFrame_ = false;
-    uint32_t lastUpdateFrame_ = static_cast<uint32_t>(-1);
+    uint64_t lastUpdateFenceValue_ = UINT64_MAX;
 
     BlendMode selectedBlend_ = BlendMode::kBlendModeAdd;
     PSOManager::DepthWrite selectedDepth_ = PSOManager::DepthWrite::Disable;
