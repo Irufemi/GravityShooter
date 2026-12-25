@@ -194,8 +194,6 @@ private:
     float inGameTimer_ = 0.0f;  ///< InGameデモタイマー（秒）
     float combatTimer_ = 0.0f;  ///< イントロ完了後の通常交戦タイマー（秒）
     float resultTimer_ = 0.0f;  ///< Resultデモタイマー（秒）
-    bool particleShowcaseTargetIsClear_ =
-        true; ///< ParticleShowcase時の実演ターゲット（true: ボス撃破クリア実演 / false: 自機撃墜ゲームオーバー実演）
 
     float idleThreshold_ = 8.0f;                 ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
     float inGameDuration_ = 9.00f;               ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
@@ -212,7 +210,7 @@ private:
     bool hasTriggeredDemoPulse_ = false; ///< デモ中の重力光彩パルス発火済みフラグ
 
     // --- デモ案内HUD表示用 ---
-    std::shared_ptr<Irufemi::GameObject> demoHudObj_;
+    std::weak_ptr<Irufemi::GameObject> demoHudObj_;
     Irufemi::TextRendererComponent* demoHudText_ = nullptr;
     float demoHudBlinkTimer_ = 0.0f;
 };

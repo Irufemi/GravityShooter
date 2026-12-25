@@ -167,7 +167,26 @@ void WriteNode(std::ofstream& ofs, const Node& node) {
     }
 }
 
-bool ReadNode(std::ifstream& ifs, Node& node, uint64_t fileSize) {
+constexpr uint32_t kMaxNodeDepth = 128;
+
+bool ReadHeaderFromStream(std::ifstream& ifs, ModelSerializer::Header& outHeader) {
+    if (!ReadPOD(ifs, outHeader)) {
+        return false;
+    }
+    if (outHeader.magic != ModelSerializer::kMagicNumber) {
+        return false;
+    }
+    if (outHeader.version != ModelSerializer::kVersion) {
+        return false;
+    }
+    return true;
+}
+
+bool ReadNode(std::ifstream& ifs, Node& node, uint64_t fileSize, uint32_t depth = 0) {
+    if (depth > kMaxNodeDepth) {
+        Log::OutPutLog(std::cerr, "[ModelSerializer] Error: Node hierarchy depth limit exceeded.\n");
+        return false;
+    }
     if (!ReadPOD(ifs, node.transform)) {
         return false;
     }
@@ -196,7 +215,7 @@ bool ReadNode(std::ifstream& ifs, Node& node, uint64_t fileSize) {
 
     node.children.resize(childrenCount);
     for (uint32_t i = 0; i < childrenCount; ++i) {
-        if (!ReadNode(ifs, node.children[i], fileSize)) {
+        if (!ReadNode(ifs, node.children[i], fileSize, depth + 1)) {
             return false;
         }
     }
@@ -244,7 +263,7 @@ bool ModelSerializer::Serialize(const std::string& filepath, const ObjModel& mod
     WritePOD(ofs, model.boundingSphere);
     WritePOD(ofs, model.boundingBox);
 
-    return true;
+    return !ofs.fail();
 }
 
 bool ModelSerializer::Deserialize(const std::string& filepath, ObjModel& outModel, uint64_t& outSourceLastWriteTime) {
@@ -254,15 +273,19 @@ bool ModelSerializer::Deserialize(const std::string& filepath, ObjModel& outMode
         return false;
     }
 
-    Header header;
-    if (!ReadHeader(filepath, header)) {
-        return false; // ヘッダーチェック
-    }
-
     // ファイルサイズを一度だけ計算してキャッシュ
     ifs.seekg(0, std::ios::end);
-    uint64_t fileSize = static_cast<uint64_t>(ifs.tellg());
-    ifs.seekg(sizeof(Header), std::ios::beg); // ヘッダーの次から読み込む
+    const std::streampos endPos = ifs.tellg();
+    if (endPos == std::streampos(-1) || static_cast<uint64_t>(endPos) < sizeof(Header)) {
+        return false;
+    }
+    const uint64_t fileSize = static_cast<uint64_t>(endPos);
+    ifs.seekg(0, std::ios::beg);
+
+    Header header;
+    if (!ReadHeaderFromStream(ifs, header)) {
+        return false; // ヘッダーチェック
+    }
 
     outSourceLastWriteTime = header.sourceLastWriteTime;
 
@@ -274,6 +297,18 @@ bool ModelSerializer::Deserialize(const std::string& filepath, ObjModel& outMode
 
     auto currentPos = ifs.tellg();
     if (currentPos == std::streampos(-1) || static_cast<uint64_t>(currentPos) > fileSize) {
+        return false;
+    }
+
+    // メッシュ1つあたりの最小シリアライズサイズで上限バリデーション
+    constexpr uint64_t kMinMeshSize =
+        sizeof(uint32_t) * 2 + // vertices数 + indices数
+        sizeof(Vector4) + sizeof(Vector3) * 2 + sizeof(float) * 5 + sizeof(bool) * 2 + sizeof(int32_t) +
+        sizeof(Matrix4x4) +    // ObjMaterial の POD フィールド群
+        sizeof(uint32_t) * 3;  // textureFilePath + normalMapFilePath + nodeName の各文字列長
+    const uint64_t remainingForMeshes = fileSize - static_cast<uint64_t>(currentPos);
+    if (static_cast<uint64_t>(meshCount) > remainingForMeshes / kMinMeshSize) {
+        Log::OutPutLog(std::cerr, "[ModelSerializer] Error: Mesh count validation failed.\n");
         return false;
     }
 
@@ -303,6 +338,19 @@ bool ModelSerializer::Deserialize(const std::string& filepath, ObjModel& outMode
     if (!ReadPOD(ifs, skinCount)) {
         return false;
     }
+
+    currentPos = ifs.tellg();
+    if (currentPos == std::streampos(-1) || static_cast<uint64_t>(currentPos) > fileSize) {
+        return false;
+    }
+    // スキンクラスター1つあたり最低でも key長(4B) + inverseBindPoseMatrix + vertexWeights数(4B) が必要
+    constexpr uint64_t kMinSkinSize = sizeof(uint32_t) + sizeof(Matrix4x4) + sizeof(uint32_t);
+    const uint64_t remainingForSkins = fileSize - static_cast<uint64_t>(currentPos);
+    if (static_cast<uint64_t>(skinCount) > remainingForSkins / kMinSkinSize) {
+        Log::OutPutLog(std::cerr, "[ModelSerializer] Error: Skin cluster count validation failed.\n");
+        return false;
+    }
+
     outModel.skinClusterData.clear();
     for (uint32_t i = 0; i < skinCount; ++i) {
         std::string key;
@@ -342,17 +390,7 @@ bool ModelSerializer::ReadHeader(const std::string& filepath, Header& outHeader)
         return false;
     }
 
-    if (!ReadPOD(ifs, outHeader)) {
-        return false;
-    }
-    if (outHeader.magic != kMagicNumber) {
-        return false;
-    }
-    if (outHeader.version != kVersion) {
-        return false;
-    }
-
-    return true;
+    return ReadHeaderFromStream(ifs, outHeader);
 }
 
 } // namespace Irufemi

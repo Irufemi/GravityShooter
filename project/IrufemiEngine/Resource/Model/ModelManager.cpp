@@ -171,7 +171,7 @@ ResourceHandle ModelManager::LoadModel(const std::string& filename) {
                    std::format("[ModelManager] [Thread:{}] Request async load: {}", GetCurrentThreadId(), filename));
 
     auto managedModelPtr = managedModel;
-    const_cast<ModelManager*>(this)->EnqueueTask([managedModelPtr, fullPath, handle, this]() {
+    EnqueueTask([managedModelPtr, fullPath, handle, this]() {
         LoadInternal(managedModelPtr, fullPath);
         modelPool_.SetLoaded(handle, true);
     });
@@ -242,9 +242,11 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
             }
         }
 
-        // GPUリソース生成
-        managedModel->gpuMeshes.reserve(managedModel->cpuModel->meshes.size());
-        managedModel->gpuMaterials.reserve(managedModel->cpuModel->meshes.size());
+        // GPUリソース生成（ホットリロード時の描画スレッド競合を避けるためローカル配列へ構築してから差し替える）
+        std::vector<std::shared_ptr<GpuMesh>> newGpuMeshes;
+        std::vector<std::shared_ptr<GpuMaterial>> newGpuMaterials;
+        newGpuMeshes.reserve(managedModel->cpuModel->meshes.size());
+        newGpuMaterials.reserve(managedModel->cpuModel->meshes.size());
 
         for (const auto& cpuMesh : managedModel->cpuModel->meshes) {
             auto gpuMesh = std::make_shared<GpuMesh>();
@@ -264,9 +266,15 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
                 gpuMesh->vertexBufferView.SizeInBytes = static_cast<UINT>(vbSize);
                 gpuMesh->vertexBufferView.StrideInBytes = sizeof(VertexData);
                 VertexData* vbData = nullptr;
-                gpuMesh->vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vbData));
-                std::memcpy(vbData, cpuMesh.vertices.data(), vbSize);
-                gpuMesh->vertexResource->Unmap(0, nullptr);
+                HRESULT hr = gpuMesh->vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vbData));
+                IRUFEMI_ASSERT_HR(hr, "Failed to map vertex buffer resource");
+                if (SUCCEEDED(hr) && vbData) {
+                    std::memcpy(vbData, cpuMesh.vertices.data(), vbSize);
+                    gpuMesh->vertexResource->Unmap(0, nullptr);
+                } else {
+                    Log::OutPutLog(std::cerr, "[ModelManager] Failed to map vertex buffer resource!");
+                    continue;
+                }
 
                 gpuMesh->srvIndex = dxCommon_->GetSrvPool()->Allocate();
                 IRUFEMI_ASSERT(gpuMesh->srvIndex != DescriptorPool::kInvalid);
@@ -292,39 +300,59 @@ void ModelManager::LoadInternal(std::shared_ptr<ManagedModel> managedModel, cons
                     gpuMesh->indexBufferView.SizeInBytes = static_cast<UINT>(ibSize);
                     gpuMesh->indexBufferView.Format = DXGI_FORMAT_R32_UINT;
                     uint32_t* ibData = nullptr;
-                    gpuMesh->indexResource->Map(0, nullptr, reinterpret_cast<void**>(&ibData));
-                    std::memcpy(ibData, cpuMesh.indices.data(), ibSize);
-                    gpuMesh->indexResource->Unmap(0, nullptr);
+                    HRESULT hr = gpuMesh->indexResource->Map(0, nullptr, reinterpret_cast<void**>(&ibData));
+                    IRUFEMI_ASSERT_HR(hr, "Failed to map index buffer resource");
+                    if (SUCCEEDED(hr) && ibData) {
+                        std::memcpy(ibData, cpuMesh.indices.data(), ibSize);
+                        gpuMesh->indexResource->Unmap(0, nullptr);
+                    } else {
+                        Log::OutPutLog(std::cerr, "[ModelManager] Failed to map index buffer resource!");
+                    }
                 } else {
                     Log::OutPutLog(std::cerr, "[ModelManager] Failed to create index buffer resource!");
                 }
             }
-            managedModel->gpuMeshes.push_back(std::move(gpuMesh));
+            newGpuMeshes.push_back(std::move(gpuMesh));
 
             // Materialリソース生成
             auto gpuMaterial = std::make_shared<GpuMaterial>(textureManager_);
             gpuMaterial->materialResource = dxCommon_->CreateBufferResource(sizeof(Material));
-            Material* materialData = nullptr;
-            gpuMaterial->materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
-
-            materialData->color = cpuMesh.material.color;
-            materialData->enableLighting = cpuMesh.material.enableLighting;
-            materialData->uvTransform = cpuMesh.material.uvTransform;
-            materialData->metallic = cpuMesh.material.metallic;
-            materialData->roughness = cpuMesh.material.roughness;
-            materialData->hasTexture = !cpuMesh.material.textureFilePath.empty();
-            materialData->environmentCoefficient = 0.0f;
-            materialData->lightingMode = cpuMesh.material.enableLighting ? 3 : 0;
-            if (materialData->color.w <= 0.0f) {
-                materialData->color.w = 1.0f;
+            if (gpuMaterial->materialResource) {
+                Material* materialData = nullptr;
+                HRESULT hr = gpuMaterial->materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+                IRUFEMI_ASSERT_HR(hr, "Failed to map material buffer resource");
+                if (SUCCEEDED(hr) && materialData) {
+                    materialData->color = cpuMesh.material.color;
+                    materialData->enableLighting = cpuMesh.material.enableLighting;
+                    materialData->uvTransform = cpuMesh.material.uvTransform;
+                    materialData->metallic = cpuMesh.material.metallic;
+                    materialData->roughness = cpuMesh.material.roughness;
+                    materialData->hasTexture = !cpuMesh.material.textureFilePath.empty();
+                    materialData->environmentCoefficient = 0.0f;
+                    materialData->lightingMode = cpuMesh.material.enableLighting ? 3 : 0;
+                    if (materialData->color.w <= 0.0f) {
+                        materialData->color.w = 1.0f;
+                    }
+                    gpuMaterial->materialResource->Unmap(0, nullptr);
+                } else {
+                    Log::OutPutLog(std::cerr, "[ModelManager] Failed to map material buffer resource!");
+                }
+            } else {
+                Log::OutPutLog(std::cerr, "[ModelManager] Failed to create material buffer resource!");
             }
 
-            if (materialData->hasTexture) {
+            if (!cpuMesh.material.textureFilePath.empty() && textureManager_) {
                 gpuMaterial->textureHandle = textureManager_->LoadTexture(cpuMesh.material.textureFilePath);
             } else {
                 gpuMaterial->textureHandle = ResourceHandle();
             }
-            managedModel->gpuMaterials.push_back(std::move(gpuMaterial));
+            newGpuMaterials.push_back(std::move(gpuMaterial));
+        }
+
+        {
+            std::lock_guard<std::recursive_mutex> lock(mutex_);
+            managedModel->gpuMeshes.swap(newGpuMeshes);
+            managedModel->gpuMaterials.swap(newGpuMaterials);
         }
 
         // NOTE: テクスチャのロード完了待機はここで行わず、IrufemiEngine::IsAssetLoading() の
@@ -482,12 +510,8 @@ void ModelManager::OnDirectoryChanged() {
 
     for (auto model : modelsToReload) {
         Log::OutPutLog(std::cout, "[ModelManager] Hot-Reloading: " + model->sourceFilePath);
-        // Criticalタスクとして積むことで、Sceneの更新を止めて安全にリソースをスワップする
-        EnqueueTask(true, [this, model]() {
-            model->gpuMeshes.clear();
-            model->gpuMaterials.clear();
-            LoadInternal(model, model->sourceFilePath);
-        });
+        // Criticalタスクとして積み、LoadInternal内で新GPUリソースを構築してから一括スワップする
+        EnqueueTask(true, [this, model]() { LoadInternal(model, model->sourceFilePath); });
     }
 }
 
@@ -671,6 +695,9 @@ Irufemi::Vector3 Barycentric(const Irufemi::Vector3& p, const Irufemi::Vector3& 
     float d20 = Irufemi::Math::Dot(v2, v0);
     float d21 = Irufemi::Math::Dot(v2, v1);
     float denom = d00 * d11 - d01 * d01;
+    if (std::abs(denom) < 1e-12f) {
+        return {1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 3.0f};
+    }
     float v = (d11 * d20 - d01 * d21) / denom;
     float w = (d00 * d21 - d01 * d20) / denom;
     float u = 1.0f - v - w;
@@ -685,8 +712,13 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
     // Step 1: 3軸（X/Y/Z）2D軸別グリッドバケット加速によるレイキャスト奇偶判定（2/3 多数決）
     // Step 2: 生成数0個時（羽・薄板装甲・オープンメッシュ等）のみ、各三角形重心をグリッドへサンプリング
     // Step 3: それでも0個なら AABB 中心へ1個保証（Voxelization FAILED を構造的に根絶）
+    const Irufemi::Vector3Int safeResolution = {
+        (std::max)(1, resolution.x),
+        (std::max)(1, resolution.y),
+        (std::max)(1, resolution.z),
+    };
     VoxelizedModel result;
-    result.resolution = resolution;
+    result.resolution = safeResolution;
 
     // 1. Irufemi::AABB(バウンディングボックス)の計算
     result.aabbMin = {(std::numeric_limits<float>::max)(), (std::numeric_limits<float>::max)(),
@@ -707,7 +739,8 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
     Irufemi::Vector3 aabbSize = {result.aabbMax.x - result.aabbMin.x, result.aabbMax.y - result.aabbMin.y,
                                  result.aabbMax.z - result.aabbMin.z};
-    Irufemi::Vector3 voxelSize = {aabbSize.x / resolution.x, aabbSize.y / resolution.y, aabbSize.z / resolution.z};
+    Irufemi::Vector3 voxelSize = {aabbSize.x / safeResolution.x, aabbSize.y / safeResolution.y,
+                                  aabbSize.z / safeResolution.z};
     const float invVoxelX = (voxelSize.x > 1e-6f) ? (1.0f / voxelSize.x) : 0.0f;
     const float invVoxelY = (voxelSize.y > 1e-6f) ? (1.0f / voxelSize.y) : 0.0f;
     const float invVoxelZ = (voxelSize.z > 1e-6f) ? (1.0f / voxelSize.z) : 0.0f;
@@ -753,9 +786,9 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
         }
     }
 
-    const int32_t resX = resolution.x;
-    const int32_t resY = resolution.y;
-    const int32_t resZ = resolution.z;
+    const int32_t resX = safeResolution.x;
+    const int32_t resY = safeResolution.y;
+    const int32_t resZ = safeResolution.z;
     std::vector<std::vector<uint32_t>> gridX(static_cast<size_t>(resY) * resZ); // X+レイ用 (y, z)
     std::vector<std::vector<uint32_t>> gridY(static_cast<size_t>(resX) * resZ); // Y+レイ用 (x, z)
     std::vector<std::vector<uint32_t>> gridZ(static_cast<size_t>(resX) * resY); // Z+レイ用 (x, y)
@@ -996,37 +1029,40 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
                                     Irufemi::Vector2 deltaUV1 = uv1 - uv0;
                                     Irufemi::Vector2 deltaUV2 = uv2 - uv0;
 
-                                    float f = 1.0f / (deltaUV1.x * deltaUV2.y - deltaUV2.x * deltaUV1.y);
+                                    const float uvDet = deltaUV1.x * deltaUV2.y - deltaUV2.x * deltaUV1.y;
+                                    if (std::abs(uvDet) > 1e-8f) {
+                                        const float f = 1.0f / uvDet;
 
-                                    Irufemi::Vector3 tangent;
-                                    tangent.x = f * (deltaUV2.y * edge1.x - deltaUV1.y * edge2.x);
-                                    tangent.y = f * (deltaUV2.y * edge1.y - deltaUV1.y * edge2.y);
-                                    tangent.z = f * (deltaUV2.y * edge1.z - deltaUV1.y * edge2.z);
-                                    tangent = Irufemi::Math::Normalize(tangent);
+                                        Irufemi::Vector3 tangent;
+                                        tangent.x = f * (deltaUV2.y * edge1.x - deltaUV1.y * edge2.x);
+                                        tangent.y = f * (deltaUV2.y * edge1.y - deltaUV1.y * edge2.y);
+                                        tangent.z = f * (deltaUV2.y * edge1.z - deltaUV1.y * edge2.z);
+                                        tangent = Irufemi::Math::Normalize(tangent);
 
-                                    // グラム・シュミットの直交化を用いてTangentを再直交化
-                                    tangent = Irufemi::Math::Normalize(
-                                        tangent - newVoxel.normal * Irufemi::Math::Dot(tangent, newVoxel.normal));
+                                        // グラム・シュミットの直交化を用いてTangentを再直交化
+                                        tangent = Irufemi::Math::Normalize(
+                                            tangent - newVoxel.normal * Irufemi::Math::Dot(tangent, newVoxel.normal));
 
-                                    // Bitangentの計算 (NormalとTangentの外積に、UV方向による符号を掛ける)
-                                    Irufemi::Vector3 bitangent = Irufemi::Math::Cross(newVoxel.normal, tangent);
-                                    if (f < 0.0f) {
-                                        bitangent.x *= -1.0f;
-                                        bitangent.y *= -1.0f;
-                                        bitangent.z *= -1.0f;
+                                        // Bitangentの計算 (NormalとTangentの外積に、UV方向による符号を掛ける)
+                                        Irufemi::Vector3 bitangent = Irufemi::Math::Cross(newVoxel.normal, tangent);
+                                        if (f < 0.0f) {
+                                            bitangent.x *= -1.0f;
+                                            bitangent.y *= -1.0f;
+                                            bitangent.z *= -1.0f;
+                                        }
+
+                                        // 3. Tangent SpaceからLocal Spaceへの変換行列で合成
+                                        // Matrix TBN( tangent, bitangent, newVoxel.normal )
+                                        Irufemi::Vector3 localNormal;
+                                        localNormal.x = tangent.x * sampledNormal.x + bitangent.x * sampledNormal.y +
+                                                        newVoxel.normal.x * sampledNormal.z;
+                                        localNormal.y = tangent.y * sampledNormal.x + bitangent.y * sampledNormal.y +
+                                                        newVoxel.normal.y * sampledNormal.z;
+                                        localNormal.z = tangent.z * sampledNormal.x + bitangent.z * sampledNormal.y +
+                                                        newVoxel.normal.z * sampledNormal.z;
+
+                                        newVoxel.normal = Irufemi::Math::Normalize(localNormal);
                                     }
-
-                                    // 3. Tangent SpaceからLocal Spaceへの変換行列で合成
-                                    // Matrix TBN( tangent, bitangent, newVoxel.normal )
-                                    Irufemi::Vector3 localNormal;
-                                    localNormal.x = tangent.x * sampledNormal.x + bitangent.x * sampledNormal.y +
-                                                    newVoxel.normal.x * sampledNormal.z;
-                                    localNormal.y = tangent.y * sampledNormal.x + bitangent.y * sampledNormal.y +
-                                                    newVoxel.normal.y * sampledNormal.z;
-                                    localNormal.z = tangent.z * sampledNormal.x + bitangent.z * sampledNormal.y +
-                                                    newVoxel.normal.z * sampledNormal.z;
-
-                                    newVoxel.normal = Irufemi::Math::Normalize(localNormal);
                                 }
                             }
                         }
@@ -1088,7 +1124,7 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
         for (const auto& mesh : model.meshes) {
             size_t faceCount = mesh.indices.empty() ? mesh.vertices.size() : mesh.indices.size();
-            for (size_t i = 0; i < faceCount; i += 3) {
+            for (size_t i = 0; i + 2 < faceCount; i += 3) {
                 VertexData v0 = mesh.indices.empty() ? mesh.vertices[i] : mesh.vertices[mesh.indices[i]];
                 VertexData v1 = mesh.indices.empty() ? mesh.vertices[i + 1] : mesh.vertices[mesh.indices[i + 1]];
                 VertexData v2 = mesh.indices.empty() ? mesh.vertices[i + 2] : mesh.vertices[mesh.indices[i + 2]];
@@ -1103,13 +1139,13 @@ VoxelizedModel ModelManager::VoxelizeModel(const ObjModel& model, const Irufemi:
 
                 int32_t gx =
                     std::clamp(static_cast<int32_t>((centroid.x - result.aabbMin.x) / (std::max)(voxelSize.x, 0.0001f)),
-                               0, resolution.x - 1);
+                               0, safeResolution.x - 1);
                 int32_t gy =
                     std::clamp(static_cast<int32_t>((centroid.y - result.aabbMin.y) / (std::max)(voxelSize.y, 0.0001f)),
-                               0, resolution.y - 1);
+                               0, safeResolution.y - 1);
                 int32_t gz =
                     std::clamp(static_cast<int32_t>((centroid.z - result.aabbMin.z) / (std::max)(voxelSize.z, 0.0001f)),
-                               0, resolution.z - 1);
+                               0, safeResolution.z - 1);
 
                 uint64_t key = getCellKey(gx, gy, gz);
                 if (occupiedCells.find(key) != occupiedCells.end()) {

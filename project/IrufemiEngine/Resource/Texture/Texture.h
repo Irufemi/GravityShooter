@@ -174,6 +174,7 @@ protected:
 
     static uint32_t index_;          // 互換用
     uint32_t srvIndex_ = UINT32_MAX; // allocator で確保した index
+    bool ownsSrv_ = true;            // 自身が確保した SRV スロットの所有権を持つか（外部リソース時は false）
 
     std::atomic<LoadingStatus> status_{LoadingStatus::Pending};
 

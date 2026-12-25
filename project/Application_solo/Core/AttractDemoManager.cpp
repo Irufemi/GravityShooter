@@ -32,13 +32,24 @@
 using namespace Irufemi;
 
 namespace {
-// 初期カーソル・ボタン・スイープデフォルト座標
-const Irufemi::Vector2 kInitialSweepStartPos = {640.0f, 650.0f};
-const Irufemi::Vector2 kDefaultStartButtonPos = {640.0f, 420.0f};
-const Irufemi::Vector2 kDefaultHowToPlayButtonPos = {640.0f, 490.0f};
-const Irufemi::Vector2 kDefaultOptionsButtonPos = {640.0f, 560.0f};
-const Irufemi::Vector2 kDefaultSweepRightPos = {820.0f, 310.0f};
+// 初期カーソル・ボタン・スイープデフォルト座標比率（UI論理解像度に対する正規化比率）
+constexpr Irufemi::Vector2 kInitialSweepStartRatio = {0.5f, 650.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultStartButtonRatio = {0.5f, 420.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultHowToPlayButtonRatio = {0.5f, 490.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultOptionsButtonRatio = {0.5f, 560.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultSweepRightRatio = {820.0f / 1280.0f, 310.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultSweepCenterRatio = {0.5f, 210.0f / 720.0f};
+constexpr Irufemi::Vector2 kDefaultSweepLeftRatio = {460.0f / 1280.0f, 330.0f / 720.0f};
 constexpr float kDebrisSweepOffsetX = 40.0f;
+
+// UI論理解像度から正規化比率を実座標へ変換
+inline Irufemi::Vector2 ResolveUIPos(const Irufemi::IrufemiEngine* engine, const Irufemi::Vector2& ratio) {
+    if (!engine) {
+        return {0.0f, 0.0f};
+    }
+    const Irufemi::Vector2 uiRes = engine->GetUIResolution();
+    return {uiRes.x * ratio.x, uiRes.y * ratio.y};
+}
 
 // タイトルデモタイムライン・遷移時間
 constexpr float kTitleFadeTransitionDuration = 0.3f;
@@ -150,11 +161,19 @@ void AttractDemoManager::OnInitialize(IrufemiEngine* engine) {
     combatTimer_ = 0.0f;
     resultTimer_ = 0.0f;
 
+    // 現在のUI論理解像度からタイムライン基準座標を初期化
+    posSweepStart_ = ResolveUIPos(engine_, kInitialSweepStartRatio);
+    posSweepRight_ = ResolveUIPos(engine_, kDefaultSweepRightRatio);
+    posSweepCenter_ = ResolveUIPos(engine_, kDefaultSweepCenterRatio);
+    posSweepLeft_ = ResolveUIPos(engine_, kDefaultSweepLeftRatio);
+    posHowToPlay_ = ResolveUIPos(engine_, kDefaultHowToPlayButtonRatio);
+    posOptions_ = ResolveUIPos(engine_, kDefaultOptionsButtonRatio);
+    posStart_ = ResolveUIPos(engine_, kDefaultStartButtonRatio);
+
     // 起動時デモが有効な場合、第1フレームが始まる前にあらかじめ初期カーソル位置を設定
     // （メインループの更新順序の隙間による画面中央からの瞬間ワープ外力を物理的に根絶）
     if (isKioskLoopMode_) {
         isDemoPlaying_ = true;
-        posSweepStart_ = kInitialSweepStartPos;
         if (auto input = engine_->GetInputManager()) {
             input->SetVirtualCursorPosition(posSweepStart_);
             if (auto mouse = input->GetMouse()) {
@@ -731,7 +750,8 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
     float waitDuration =
         (demoMode_ == DemoMode::ClearShowcase) ? kResultClearWaitDuration : kResultGameOverWaitDuration;
     if (demoMode_ == DemoMode::ParticleShowcase) {
-        waitDuration = particleShowcaseTargetIsClear_ ? kResultClearWaitDuration : kResultParticleGameOverWaitDuration;
+        waitDuration = AttractDemoManager::IsParticleShowcaseTargetClear() ? kResultClearWaitDuration
+                                                                           : kResultParticleGameOverWaitDuration;
     }
 
     if (resultTimer_ >= waitDuration) {
@@ -745,7 +765,6 @@ void AttractDemoManager::UpdateResultScene(float deltaTime) {
         if (demoMode_ == DemoMode::ParticleShowcase) {
             // パーティクル実演モード：次回周回用にクリア実演とゲームオーバー実演を交互に切り替え
             AttractDemoManager::ToggleParticleShowcaseTarget();
-            particleShowcaseTargetIsClear_ = AttractDemoManager::IsParticleShowcaseTargetClear();
             // タイトルへ滑らかに帰還し、タイトル演出〜出撃演出から再スタート（完全アトラクトループ）
             sm->TransitionTo(GameScenes::Title, Irufemi::SceneTransition::Type::RadialBlur, kResultTransitionDuration,
                              EaseType::EaseInCubic, kResultTransitionColor);
@@ -768,13 +787,16 @@ void AttractDemoManager::StartTitleDemo() {
     hasTriggeredDemoPulse_ = false;
     isAttractModeActive_ = true;
 
-    // 各ボタンの最新スクリーン座標を取得・キャッシュ
-    posStart_ = GetButtonCenter("Btn_Start", kDefaultStartButtonPos);
-    posHowToPlay_ = GetButtonCenter("Btn_HowToPlay", kDefaultHowToPlayButtonPos);
-    posOptions_ = GetButtonCenter("Btn_Options", kDefaultOptionsButtonPos);
+    // 各ボタン・スイープ基準点の最新スクリーン座標を取得・キャッシュ
+    posSweepStart_ = ResolveUIPos(engine_, kInitialSweepStartRatio);
+    posSweepCenter_ = ResolveUIPos(engine_, kDefaultSweepCenterRatio);
+    posSweepLeft_ = ResolveUIPos(engine_, kDefaultSweepLeftRatio);
+    posStart_ = GetButtonCenter("Btn_Start", ResolveUIPos(engine_, kDefaultStartButtonRatio));
+    posHowToPlay_ = GetButtonCenter("Btn_HowToPlay", ResolveUIPos(engine_, kDefaultHowToPlayButtonRatio));
+    posOptions_ = GetButtonCenter("Btn_Options", ResolveUIPos(engine_, kDefaultOptionsButtonRatio));
 
     // 画面手前にいるガレキの最新スクリーン座標を取得し、必中かすめポイントとして動的設定
-    posSweepRight_ = kDefaultSweepRightPos;
+    posSweepRight_ = ResolveUIPos(engine_, kDefaultSweepRightRatio);
     if (auto sm = engine_->GetSceneManager()) {
         if (auto currentScene = dynamic_cast<Irufemi::BaseScene*>(sm->GetCurrentScene())) {
             TitleSceneDirectorComponent* dirComp = nullptr;
@@ -814,8 +836,8 @@ void AttractDemoManager::StopTitleDemo() {
     hasSubmitted_ = false;
     hasTriggeredDemoPulse_ = false;
     isAttractModeActive_ = (isKioskLoopMode_ || isDemoInGame_);
-    if (demoHudObj_ && !isAttractModeActive_) {
-        demoHudObj_->SetActive(false);
+    if (auto hudObj = demoHudObj_.lock(); hudObj && !isAttractModeActive_) {
+        hudObj->SetActive(false);
     }
 
     // 仮想マウスの上書きを解除して手動マウスへ復帰
@@ -837,8 +859,8 @@ void AttractDemoManager::StopAllDemo(bool returnToTitle) {
     inGameTimer_ = 0.0f;
     isKioskModeActive_ = false;
     isAttractModeActive_ = false;
-    if (demoHudObj_) {
-        demoHudObj_->SetActive(false);
+    if (auto hudObj = demoHudObj_.lock()) {
+        hudObj->SetActive(false);
     }
 
     // 仮想マウス解除
@@ -914,8 +936,8 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
     bool isDemoActive = isAttractModeActive_;
 
     if (!isDemoActive) {
-        if (demoHudObj_) {
-            demoHudObj_->SetActive(false);
+        if (auto hudObj = demoHudObj_.lock()) {
+            hudObj->SetActive(false);
         }
         demoHudBlinkTimer_ = 0.0f;
         return;
@@ -925,17 +947,20 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
     const Irufemi::Vector2 uiRes = engine_->GetUIResolution();
 
     // シーン遷移や未初期化時に現在のシーンへHUDを生成・バインド
-    if (!demoHudObj_ || demoHudObj_->GetScene() != baseScene) {
+    auto hudObj = demoHudObj_.lock();
+    if (!hudObj || hudObj->GetScene() != baseScene) {
+        demoHudText_ = nullptr;
         if (auto existing = baseScene->FindGameObject("DemoAttractHUD")) {
+            hudObj = existing;
             demoHudObj_ = existing;
             demoHudText_ = existing->GetComponent<Irufemi::TextRendererComponent>();
         } else {
-            auto hudObj = std::make_shared<Irufemi::GameObject>("DemoAttractHUD");
-            baseScene->AddGameObject(hudObj);
-            hudObj->SetIsSerializable(false); // シーン保存汚染を防止
-            hudObj->SetHideInHierarchy(true);
+            auto newHudObj = std::make_shared<Irufemi::GameObject>("DemoAttractHUD");
+            baseScene->AddGameObject(newHudObj);
+            newHudObj->SetIsSerializable(false); // シーン保存汚染を防止
+            newHudObj->SetHideInHierarchy(true);
 
-            auto textComp = hudObj->AddComponent<Irufemi::TextRendererComponent>();
+            auto textComp = newHudObj->AddComponent<Irufemi::TextRendererComponent>();
             if (textComp) {
                 textComp->SetFontId("NotoSansJP-Bold");
                 textComp->SetText(L"AUTO DEMO   |   PRESS ANY KEY");
@@ -946,17 +971,18 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
                 textComp->SetColor(kDemoHudInitialColor);
                 demoHudText_ = textComp.get();
             }
-            hudObj->Initialize();
-            demoHudObj_ = hudObj;
+            newHudObj->Initialize();
+            hudObj = newHudObj;
+            demoHudObj_ = newHudObj;
         }
     }
 
-    if (!demoHudObj_ || !demoHudText_) {
+    if (!hudObj || !demoHudText_) {
         return;
     }
 
     // スコアHUDとの重なりを防止し、画面上部中央に配置
-    if (auto t = demoHudObj_->GetTransform()) {
+    if (auto t = hudObj->GetTransform()) {
         t->SetPosition({uiRes.x * 0.5f, kDemoHudTopMarginY, 0.0f});
     }
 
@@ -965,7 +991,7 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
     demoHudText_->SetLayer(Irufemi::UILayer::SystemOverlay);
     demoHudText_->SetSortingOrder(kDemoHudSortingOrder);
 
-    demoHudObj_->SetActive(true);
+    hudObj->SetActive(true);
     demoHudBlinkTimer_ += deltaTime * kDemoHudBlinkSpeed;
 
     // サイン波による優雅なアルファ脈動（0.30〜0.85）
@@ -997,11 +1023,11 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
 }
 
 void AttractDemoManager::CleanupDemoHud() {
-    if (demoHudObj_) {
-        demoHudObj_->Destroy();
-        demoHudObj_.reset();
-        demoHudText_ = nullptr;
+    if (auto hudObj = demoHudObj_.lock()) {
+        hudObj->Destroy();
     }
+    demoHudObj_.reset();
+    demoHudText_ = nullptr;
 }
 
 void AttractDemoManager::TriggerDemoGameLaunch(Irufemi::BaseScene* currentScene, TitleSceneDirectorComponent* dirComp) {

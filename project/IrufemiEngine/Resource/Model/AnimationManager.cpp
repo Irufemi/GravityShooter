@@ -443,11 +443,20 @@ void AnimationManager::BlendAnimation(SkeletonPose& skeleton, const Animation& a
 
 void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
                                             const BoneMask& mask, float layerWeight, bool applyRootTranslation) {
-    if (!skeleton.data || layerWeight <= 0.0f || !mask.IsValid()) {
+    if (!mask.IsValid()) {
+        return;
+    }
+    ApplyOverlayAnimation(skeleton, layerAnim, layerTime, &mask, layerWeight, applyRootTranslation);
+}
+
+void AnimationManager::ApplyOverlayAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
+                                             const BoneMask* mask, float layerWeight, bool applyRootTranslation) {
+    if (!skeleton.data || layerWeight <= 0.0f) {
         return;
     }
 
-    float clampedLayerWeight = std::clamp(layerWeight, 0.0f, 1.0f);
+    const float clampedLayerWeight = std::clamp(layerWeight, 0.0f, 1.0f);
+    const bool useMask = (mask != nullptr && mask->IsValid());
 
     for (const auto& [nodeName, nodeAnim] : layerAnim.nodeAnimations) {
         auto it = skeleton.data->jointMap.find(nodeName);
@@ -455,8 +464,8 @@ void AnimationManager::ApplyMaskedAnimation(SkeletonPose& skeleton, const Animat
             continue;
         }
 
-        size_t jointIndex = static_cast<size_t>(it->second);
-        float boneWeight = mask.GetWeight(jointIndex) * clampedLayerWeight;
+        const size_t jointIndex = static_cast<size_t>(it->second);
+        const float boneWeight = (useMask ? mask->GetWeight(jointIndex) : 1.0f) * clampedLayerWeight;
         if (boneWeight <= 0.0f) {
             continue;
         }

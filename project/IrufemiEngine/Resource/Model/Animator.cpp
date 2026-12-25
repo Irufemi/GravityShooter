@@ -138,8 +138,8 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
             continue;
         }
 
+        const float layerDeltaTime = deltaTime * layer.playbackSpeed;
         if (layer.animation && layer.animation->duration > 0.0f) {
-            float layerDeltaTime = deltaTime * layer.playbackSpeed;
             layer.time += layerDeltaTime;
             if (layer.isLooping) {
                 if (layer.time >= layer.animation->duration) {
@@ -151,33 +151,63 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
             }
         }
 
-        float currentLayerWeight = layer.weight;
-        if (layer.isBlending) {
-            layer.fadeTimer += rawDeltaTime;
-            float blendRatio = layer.fadeDuration > 0.0f ? (layer.fadeTimer / layer.fadeDuration) : 1.0f;
-            if (blendRatio >= 1.0f) {
-                layer.isBlending = false;
-                layer.previousAnimation.reset();
-            } else if (layer.previousAnimation) {
-                if (!layer.animation) {
-                    currentLayerWeight *= (1.0f - blendRatio);
+        // ブレンド中（クロスフェード／フェードアウト）の旧アニメーション時刻も進行させる
+        if (layer.isBlending && layer.previousAnimation && layer.previousAnimation->duration > 0.0f) {
+            layer.previousTime += layerDeltaTime;
+            if (layer.previousIsLooping) {
+                if (layer.previousTime >= layer.previousAnimation->duration) {
+                    layer.previousTime = std::fmod(layer.previousTime, layer.previousAnimation->duration);
                 }
+            } else {
+                layer.previousTime = (std::min)(layer.previousTime, layer.previousAnimation->duration);
             }
         }
 
-        const Animation* activeAnim = layer.animation ? layer.animation.get() : layer.previousAnimation.get();
-        float activeTime = layer.animation ? layer.time : layer.previousTime;
-        if (activeAnim) {
-            if (layer.blendMode == LayerBlendMode::Additive) {
-                const BoneMask* maskPtr = layer.mask.IsValid() ? &layer.mask : nullptr;
-                AnimationManager::ApplyAdditiveAnimation(targetPose, *activeAnim, activeTime, maskPtr,
-                                                         currentLayerWeight, false);
-            } else if (layer.mask.IsValid()) {
-                AnimationManager::ApplyMaskedAnimation(targetPose, *activeAnim, activeTime, layer.mask,
-                                                       currentLayerWeight, false);
-            } else {
-                AnimationManager::ApplyAnimation(targetPose, *activeAnim, activeTime, false);
+        const float currentLayerWeight = layer.weight;
+        float blendRatio = 1.0f;
+        if (layer.isBlending) {
+            layer.fadeTimer += rawDeltaTime;
+            blendRatio =
+                (layer.fadeDuration > 0.0f) ? std::clamp(layer.fadeTimer / layer.fadeDuration, 0.0f, 1.0f) : 1.0f;
+            if (blendRatio >= 1.0f) {
+                layer.isBlending = false;
+                layer.previousAnimation.reset();
+                layer.previousIsLooping = false;
             }
+        }
+
+        const BoneMask* maskPtr = layer.mask.IsValid() ? &layer.mask : nullptr;
+        auto applyLayerPose = [&](const Animation& anim, float time, float weight) {
+            if (weight <= 0.0f) {
+                return;
+            }
+            if (layer.blendMode == LayerBlendMode::Additive) {
+                AnimationManager::ApplyAdditiveAnimation(targetPose, anim, time, maskPtr, weight, false);
+            } else {
+                AnimationManager::ApplyOverlayAnimation(targetPose, anim, time, maskPtr, weight, false);
+            }
+        };
+
+        if (layer.isBlending && layer.previousAnimation && layer.animation) {
+            // レイヤー内クロスフェード: 旧アニメーション → 新アニメーションへ滑らかに遷移
+            if (layer.blendMode == LayerBlendMode::Additive) {
+                applyLayerPose(*layer.previousAnimation, layer.previousTime, currentLayerWeight * (1.0f - blendRatio));
+                applyLayerPose(*layer.animation, layer.time, currentLayerWeight * blendRatio);
+            } else {
+                // Override 合成で (1-w)B + w((1-r)P + rC) を一時ポーズ確保なしで厳密計算
+                const float currW = currentLayerWeight * blendRatio;
+                const float denom = 1.0f - currW;
+                const float prevW =
+                    (denom > 1e-6f) ? std::clamp((currentLayerWeight * (1.0f - blendRatio)) / denom, 0.0f, 1.0f) : 0.0f;
+                applyLayerPose(*layer.previousAnimation, layer.previousTime, prevW);
+                applyLayerPose(*layer.animation, layer.time, currW);
+            }
+        } else if (layer.isBlending && layer.previousAnimation && !layer.animation) {
+            // レイヤーフェードアウト
+            applyLayerPose(*layer.previousAnimation, layer.previousTime, currentLayerWeight * (1.0f - blendRatio));
+        } else if (layer.animation) {
+            // 通常適用
+            applyLayerPose(*layer.animation, layer.time, currentLayerWeight);
         }
     }
 
@@ -239,14 +269,14 @@ void Animator::Debug([[maybe_unused]] const char* objName) {
         ImGui::Text("Current Animation: %s", currentAnimationName_.c_str());
         ImGui::SliderFloat("Playback Speed", &playbackSpeed_, 0.0f, 3.0f);
         ImGui::Checkbox("Loop", &isLooping_);
-        if (currentAnimation_) {
+        if (currentAnimation_ && engine_ && engine_->GetDebugUI()) {
             engine_->GetDebugUI()->DebugAnimationControl(*currentAnimation_, animationTime_);
         }
         if (ImGui::Button("Reset Time")) {
             animationTime_ = 0.0f;
         }
-        if (isBlending_) {
-            ImGui::ProgressBar(fadeTimer_ / fadeDuration_, ImVec2(0.0f, 0.0f), "Blending...");
+        if (isBlending_ && fadeDuration_ > 0.0f) {
+            ImGui::ProgressBar(std::clamp(fadeTimer_ / fadeDuration_, 0.0f, 1.0f), ImVec2(0.0f, 0.0f), "Blending...");
         }
         ImGui::TreePop();
     }
@@ -260,7 +290,7 @@ void Animator::PlayLayer(LayerIndex layerIndex, const std::string& filename, boo
         return;
     }
 
-    if (!engine_ || !engine_->GetAnimationManager()) {
+    if (layerIndex >= kMaxLayers || !engine_ || !engine_->GetAnimationManager()) {
         return;
     }
 
@@ -307,6 +337,9 @@ void Animator::StopLayer(LayerIndex layerIndex, float fadeDuration) {
         auto& layer = layers_[layerIndex];
         if (fadeDuration <= 0.0f) {
             layer.isPlaying = false;
+            layer.isBlending = false;
+            layer.previousAnimation.reset();
+            layer.previousIsLooping = false;
             layer.animation.reset();
             layer.animationName.clear();
         } else {
@@ -323,6 +356,9 @@ void Animator::StopLayer(LayerIndex layerIndex, float fadeDuration) {
 }
 
 void Animator::SetLayerMask(LayerIndex layerIndex, const BoneMask& mask) {
+    if (layerIndex >= kMaxLayers) {
+        return;
+    }
     if (layers_.size() <= layerIndex) {
         layers_.resize(layerIndex + 1);
     }
@@ -330,6 +366,9 @@ void Animator::SetLayerMask(LayerIndex layerIndex, const BoneMask& mask) {
 }
 
 void Animator::SetLayerWeight(LayerIndex layerIndex, float weight) {
+    if (layerIndex >= kMaxLayers) {
+        return;
+    }
     if (layers_.size() <= layerIndex) {
         layers_.resize(layerIndex + 1);
     }
@@ -337,6 +376,9 @@ void Animator::SetLayerWeight(LayerIndex layerIndex, float weight) {
 }
 
 void Animator::SetLayerBlendMode(LayerIndex layerIndex, LayerBlendMode mode) {
+    if (layerIndex >= kMaxLayers) {
+        return;
+    }
     if (layers_.size() <= layerIndex) {
         layers_.resize(layerIndex + 1);
     }

@@ -5,6 +5,8 @@
 #include <assimp/postprocess.h>
 #include <assimp/material.h>
 #include "Core/Utility/ErrorUtility.h"
+#include <array>
+#include <cctype>
 #include <filesystem>
 #include <algorithm>
 #include <limits>
@@ -122,6 +124,41 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     std::vector<ObjMaterial> convertedMaterials(scene->mNumMaterials);
 
+    // 同一ディレクトリ内のフォールバック用ファイル一覧をループ外で1回のみキャッシュ
+    const std::filesystem::path modelDir = std::filesystem::path(filePath).parent_path();
+    struct DirFileEntry {
+        std::string lowerName;
+        std::string normalizedPath;
+    };
+    std::vector<DirFileEntry> cachedDirFiles;
+    bool dirFilesScanned = false;
+    auto ensureDirFilesScanned = [&]() {
+        if (dirFilesScanned) {
+            return;
+        }
+        dirFilesScanned = true;
+        std::error_code ec;
+        if (!std::filesystem::exists(modelDir, ec) || !std::filesystem::is_directory(modelDir, ec)) {
+            return;
+        }
+        for (const auto& entry : std::filesystem::directory_iterator(modelDir, ec)) {
+            if (!entry.is_regular_file(ec)) {
+                continue;
+            }
+            std::string lowerName = entry.path().filename().string();
+            std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            std::string normalizedPath = entry.path().string();
+            std::replace(normalizedPath.begin(), normalizedPath.end(), '\\', '/');
+            cachedDirFiles.push_back({std::move(lowerName), std::move(normalizedPath)});
+        }
+    };
+
+    static constexpr std::array<aiTextureType, 4> kColorTextureTypes = {
+        aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_UNKNOWN, aiTextureType_EMISSIVE};
+    static constexpr std::array<aiTextureType, 3> kNormalTextureTypes = {
+        aiTextureType_NORMALS, aiTextureType_HEIGHT, aiTextureType_NORMAL_CAMERA};
+
     for (uint32_t i = 0; i < scene->mNumMaterials; ++i) {
         const aiMaterial* m = scene->mMaterials[i];
         ObjMaterial out{};
@@ -139,16 +176,13 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         out.uvTransform = Irufemi::Math::MakeAffineMatrix({1.0f, 1.0f, 1.0f}, Irufemi::Vector3{0, 0, 0}, {0, 0, 0});
 
         // 1. BaseColor / Diffuse テクスチャの探索 (あらゆるTextureTypeを網羅)
-        std::vector<aiTextureType> colorTypes = {aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_UNKNOWN,
-                                                 aiTextureType_EMISSIVE};
-        for (auto tt : colorTypes) {
+        for (auto tt : kColorTextureTypes) {
             if (m->GetTextureCount(tt) > 0) {
                 aiString texPath;
                 if (m->GetTexture(tt, 0, &texPath) == aiReturn_SUCCESS) {
                     std::string p = texPath.C_Str();
                     if (!p.empty() && p[0] != '*') {
-                        std::filesystem::path modelPath(filePath);
-                        std::filesystem::path texturePath = modelPath.parent_path() / p;
+                        std::filesystem::path texturePath = modelDir / p;
                         if (std::filesystem::exists(texturePath)) {
                             out.textureFilePath = texturePath.string();
                             std::replace(out.textureFilePath.begin(), out.textureFilePath.end(), '\\', '/');
@@ -160,16 +194,13 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         }
 
         // 2. Normal Map の探索
-        std::vector<aiTextureType> normalTypes = {aiTextureType_NORMALS, aiTextureType_HEIGHT,
-                                                  aiTextureType_NORMAL_CAMERA};
-        for (auto nt : normalTypes) {
+        for (auto nt : kNormalTextureTypes) {
             if (m->GetTextureCount(nt) > 0) {
                 aiString texPath;
                 if (m->GetTexture(nt, 0, &texPath) == aiReturn_SUCCESS) {
                     std::string p = texPath.C_Str();
                     if (!p.empty() && p[0] != '*') {
-                        std::filesystem::path modelPath(filePath);
-                        std::filesystem::path texturePath = modelPath.parent_path() / p;
+                        std::filesystem::path texturePath = modelDir / p;
                         if (std::filesystem::exists(texturePath)) {
                             out.normalMapFilePath = texturePath.string();
                             std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
@@ -182,35 +213,25 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
         // 3. ディレクトリ内の同名/PBRテクスチャの自動フォールバック検出 (Tripo /
         // Mixamo等でマテリアルリンクが外れていた場合の安全網)
-        std::filesystem::path modelDir = std::filesystem::path(filePath).parent_path();
-        if (out.textureFilePath.empty() && std::filesystem::exists(modelDir)) {
-            for (const auto& entry : std::filesystem::directory_iterator(modelDir)) {
-                if (entry.is_regular_file()) {
-                    std::string fname = entry.path().filename().string();
-                    std::string lowerName = fname;
-                    std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-                    if (lowerName.find("basecolor") != std::string::npos ||
-                        lowerName.find("base_color") != std::string::npos ||
-                        lowerName.find("diffuse") != std::string::npos ||
-                        lowerName.find("albedo") != std::string::npos) {
-                        out.textureFilePath = entry.path().string();
-                        std::replace(out.textureFilePath.begin(), out.textureFilePath.end(), '\\', '/');
-                        break;
-                    }
+        if (out.textureFilePath.empty()) {
+            ensureDirFilesScanned();
+            for (const auto& entry : cachedDirFiles) {
+                if (entry.lowerName.find("basecolor") != std::string::npos ||
+                    entry.lowerName.find("base_color") != std::string::npos ||
+                    entry.lowerName.find("diffuse") != std::string::npos ||
+                    entry.lowerName.find("albedo") != std::string::npos) {
+                    out.textureFilePath = entry.normalizedPath;
+                    break;
                 }
             }
         }
-        if (out.normalMapFilePath.empty() && std::filesystem::exists(modelDir)) {
-            for (const auto& entry : std::filesystem::directory_iterator(modelDir)) {
-                if (entry.is_regular_file()) {
-                    std::string fname = entry.path().filename().string();
-                    std::string lowerName = fname;
-                    std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-                    if (lowerName.find("normal") != std::string::npos || lowerName.find("norm") != std::string::npos) {
-                        out.normalMapFilePath = entry.path().string();
-                        std::replace(out.normalMapFilePath.begin(), out.normalMapFilePath.end(), '\\', '/');
-                        break;
-                    }
+        if (out.normalMapFilePath.empty()) {
+            ensureDirFilesScanned();
+            for (const auto& entry : cachedDirFiles) {
+                if (entry.lowerName.find("normal") != std::string::npos ||
+                    entry.lowerName.find("norm") != std::string::npos) {
+                    out.normalMapFilePath = entry.normalizedPath;
+                    break;
                 }
             }
         }

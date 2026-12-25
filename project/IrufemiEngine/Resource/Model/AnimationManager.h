@@ -180,6 +180,19 @@ public: // 静的ヘルパ
                                      const BoneMask& mask, float layerWeight = 1.0f, bool applyRootTranslation = false);
 
     /**
+     * @brief オーバーレイ（Override）アニメーションをSkeletonPoseに重み付きで適用する
+     * @param[in,out] skeleton 対象のSkeletonPose（すでにベースアニメーションが適用された状態）
+     * @param[in] layerAnim オーバーレイするレイヤーアニメーション
+     * @param[in] layerTime レイヤーアニメーションの再生時刻
+     * @param[in] mask 対象ボーンマスク（nullptrまたは無効マスクの場合は全ボーンへ適用）
+     * @param[in] layerWeight レイヤー全体の重み（0.0〜1.0）
+     * @param[in] applyRootTranslation ルート移動を適用するか
+     */
+    static void ApplyOverlayAnimation(SkeletonPose& skeleton, const Animation& layerAnim, float layerTime,
+                                      const BoneMask* mask = nullptr, float layerWeight = 1.0f,
+                                      bool applyRootTranslation = false);
+
+    /**
      * @brief 加算（Additive）アニメーションをSkeletonPoseに加算合成する（UE5 Additive Animation 準拠）
      * @details
      * 対象アニメーションの基準時刻（t=0）からの差分（回転・平行移動）を抽出し、ベースポーズに乗算・加算します。

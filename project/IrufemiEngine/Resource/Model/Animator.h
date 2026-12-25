@@ -32,6 +32,7 @@ public:
     void Play(const std::string& filename, bool loop = true, float fadeDuration = 0.0f);
 
     using LayerIndex = uint32_t;
+    static constexpr LayerIndex kMaxLayers = 16; ///< レイヤー数の上限（過大 resize 防止）
 
     /**
      * @enum LayerBlendMode

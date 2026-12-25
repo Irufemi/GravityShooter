@@ -15,7 +15,7 @@ uint32_t Texture::index_ = 0;
 DescriptorPool* Texture::srvPool_ = nullptr;
 ID3D12Resource* Texture::whiteResource_ = nullptr;
 
-Texture::Texture() {
+Texture::Texture() : srvIndex_(DescriptorPool::kInvalid), ownsSrv_(true) {
     // コンストラクタでSRV枠を確保し、初期状態として白テクスチャを割り当てておく
     if (srvPool_) {
         srvIndex_ = srvPool_->Allocate();
@@ -37,11 +37,11 @@ Texture::Texture() {
 }
 
 Texture::~Texture() {
-    if (srvPool_ && srvIndex_ != UINT32_MAX && dxCommon_) {
+    if (ownsSrv_ && srvPool_ && srvIndex_ != DescriptorPool::kInvalid && dxCommon_) {
         // GPU が参照し終わるまで遅延解放
         srvPool_->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
-        srvIndex_ = UINT32_MAX;
     }
+    srvIndex_ = DescriptorPool::kInvalid;
 }
 
 void Texture::Initialize(const std::string& filePath) {
@@ -97,6 +97,13 @@ void Texture::InitializeFromMemory(const std::string& name, const uint32_t* pixe
     this->filePath_ = name;
     this->width_ = width;
     this->height_ = height;
+
+    if (!pixels || width == 0 || height == 0 || !dxCommon_) {
+        Log::OutPutLog(std::cerr, "[Texture] Invalid memory texture parameters for '" + filePath_ + "'\n");
+        status_.store(LoadingStatus::Failed);
+        return;
+    }
+
     status_.store(LoadingStatus::Loading);
 
     try {
@@ -104,8 +111,17 @@ void Texture::InitializeFromMemory(const std::string& name, const uint32_t* pixe
         HRESULT hr = mipImages_.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, width, height, 1, 1);
         IRUFEMI_ASSERT_HR(hr, "Failed to initialize 2D texture memory");
 
-        // ピクセルデータのコピー
-        memcpy(mipImages_.GetImage(0, 0, 0)->pixels, pixels, width * height * sizeof(uint32_t));
+        // ピクセルデータのコピー（rowPitch のアライメント差異に対応するため行単位でコピー）
+        const DirectX::Image* img = mipImages_.GetImage(0, 0, 0);
+        if (!img || !img->pixels) {
+            status_.store(LoadingStatus::Failed);
+            return;
+        }
+        const size_t srcRowBytes = static_cast<size_t>(width) * sizeof(uint32_t);
+        const auto* srcBytes = reinterpret_cast<const uint8_t*>(pixels);
+        for (size_t y = 0; y < static_cast<size_t>(height); ++y) {
+            std::memcpy(img->pixels + y * img->rowPitch, srcBytes + y * srcRowBytes, srcRowBytes);
+        }
 
         const DirectX::TexMetadata& metadata = mipImages_.GetMetadata();
         textureResource_ = dxCommon_->CreateTextureResource(metadata);
@@ -140,6 +156,13 @@ void Texture::InitializeCubeFromMemory(const std::string& name, const uint32_t* 
     this->filePath_ = name;
     this->width_ = width;
     this->height_ = height;
+
+    if (!pixels || width == 0 || height == 0 || !dxCommon_) {
+        Log::OutPutLog(std::cerr, "[Texture] Invalid cubemap texture parameters for '" + filePath_ + "'\n");
+        status_.store(LoadingStatus::Failed);
+        return;
+    }
+
     status_.store(LoadingStatus::Loading);
 
     try {
@@ -147,10 +170,20 @@ void Texture::InitializeCubeFromMemory(const std::string& name, const uint32_t* 
         HRESULT hr = mipImages_.InitializeCube(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, width, height, 1, 1);
         IRUFEMI_ASSERT_HR(hr, "Failed to initialize CubeMap texture memory");
 
-        // 6面分のピクセルデータのコピー
+        // 6面分のピクセルデータのコピー（rowPitch のアライメント差異に対応するため行単位でコピー）
+        const size_t srcRowBytes = static_cast<size_t>(width) * sizeof(uint32_t);
+        const size_t faceBytes = srcRowBytes * static_cast<size_t>(height);
+        const auto* srcBytes = reinterpret_cast<const uint8_t*>(pixels);
         for (size_t i = 0; i < 6; ++i) {
             const DirectX::Image* img = mipImages_.GetImage(0, i, 0);
-            memcpy(img->pixels, pixels + (i * width * height), width * height * sizeof(uint32_t));
+            if (!img || !img->pixels) {
+                status_.store(LoadingStatus::Failed);
+                return;
+            }
+            const uint8_t* faceSrc = srcBytes + i * faceBytes;
+            for (size_t y = 0; y < static_cast<size_t>(height); ++y) {
+                std::memcpy(img->pixels + y * img->rowPitch, faceSrc + y * srcRowBytes, srcRowBytes);
+            }
         }
 
         const DirectX::TexMetadata& metadata = mipImages_.GetMetadata();
@@ -189,13 +222,14 @@ void Texture::InitializeFromExternalResource(const std::string& name, Microsoft:
     this->filePath_ = name;
     this->textureResource_ = resource;
 
-    // Textureコンストラクタで確保済みの古いsrvIndexを解放する
-    if (srvPool_ && srvIndex_ != UINT32_MAX && dxCommon_) {
+    // Textureコンストラクタで確保済みの古いsrvIndexを解放する（所有権がある場合のみ）
+    if (ownsSrv_ && srvPool_ && srvIndex_ != DescriptorPool::kInvalid && dxCommon_) {
         srvPool_->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
     }
 
-    // 新しいインデックスとハンドルを保持
+    // 外部所有のSRVインデックスとハンドルを保持（デストラクタでの二重解放を防ぐ）
     this->srvIndex_ = srvIndex;
+    this->ownsSrv_ = false;
     this->textureSrvHandleGPU_ = srvHandle;
     this->textureSrvHandleCPU_.ptr = 0;
 
