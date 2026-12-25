@@ -18,7 +18,7 @@ enum class PlayerFlightState;
 class PlayerThrusterVisualizerComponent : public Irufemi::Component {
 public:
     PlayerThrusterVisualizerComponent() = default;
-    ~PlayerThrusterVisualizerComponent() override = default;
+    ~PlayerThrusterVisualizerComponent() override;
 
     void Initialize() override;
     void Start() override;
@@ -124,6 +124,7 @@ private:
         Irufemi::Vector4 params = {0.0f, 0.0f, 0.0f,
                                    0.0f}; //!< x: intensity, y: maxRadiusUV, z: angleRad, w: chromaticRatio
     };
+    static_assert(sizeof(ShiftRiftCBData) % 16 == 0, "ShiftRiftCBData must be 16-byte aligned for HLSL CBV.");
 
     Irufemi::ConstantBuffer<ShiftRiftCBData> shiftRiftCB_;
     bool isShiftRiftActive_ = false;

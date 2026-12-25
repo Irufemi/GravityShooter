@@ -49,9 +49,6 @@ public:
     void NotifyDeathSequenceFinished();
 
     /**
-     * @brief 被弾時のイベントリスナーを追加する
-     */
-    /**
      * @brief 被弾時に呼ばれるイベントリスナーを登録する
      * @param[in] callback 呼び出される関数オブジェクト
      * @return 登録解除用のリスナーID (ListenerId)
@@ -71,10 +68,21 @@ public:
 
     /**
      * @brief 体力変動（現在値/最大値）のイベントリスナーを追加する
+     * @param[in] callback 呼び出される関数オブジェクト
+     * @return 登録解除用のリスナーID (ListenerId)
      */
-    void AddOnHealthChangedListener(std::function<void(int32_t currentHp, int32_t maxHp)> callback) {
-        onHealthChangedListeners_.push_back(std::move(callback));
+    ListenerId AddOnHealthChangedListener(std::function<void(int32_t currentHp, int32_t maxHp)> callback) {
+        ListenerId id = ++nextHealthChangedListenerId_;
+        onHealthChangedListeners_.push_back({id, std::move(callback)});
+        return id;
     }
+
+    /**
+     * @brief 登録済みの体力変動リスナーをIDで解除する
+     * @param[in] id AddOnHealthChangedListener が返却した ListenerId
+     * @return 正常に解除できた場合 true
+     */
+    bool RemoveOnHealthChangedListener(ListenerId id);
 
     /**
      * @brief プレイヤー死亡時のイベントリスナーを追加する（マルチキャスト）
@@ -190,6 +198,11 @@ private:
         std::function<void(int32_t damage)> callback;
     };
 
+    struct HealthChangedListenerEntry {
+        ListenerId id;
+        std::function<void(int32_t currentHp, int32_t maxHp)> callback;
+    };
+
     struct PlayerDiedListenerEntry {
         ListenerId id;
         std::function<void()> callback;
@@ -199,7 +212,8 @@ private:
 
     std::vector<DamageTakenListenerEntry> onDamageTakenListeners_;
     ListenerId nextDamageTakenListenerId_ = 0;
-    std::vector<std::function<void(int32_t currentHp, int32_t maxHp)>> onHealthChangedListeners_;
+    std::vector<HealthChangedListenerEntry> onHealthChangedListeners_;
+    ListenerId nextHealthChangedListenerId_ = 0;
     std::vector<PlayerDiedListenerEntry> onPlayerDiedListeners_;
     ListenerId nextPlayerDiedListenerId_ = 0;
     std::function<void()> onDeathSequenceFinished_;

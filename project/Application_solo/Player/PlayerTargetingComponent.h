@@ -30,6 +30,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
     void OnRegisterProperties() override;
 
     std::string GetComponentName() const override {
@@ -155,7 +156,10 @@ private:
     std::unordered_map<uint64_t, TargetVisibilityCache> visibilityCache_;
     std::vector<TargetableComponent*>
         targetSnapshotBuffer_; ///< 毎フレームのヒープ確保を排除する再利用スナップショットバッファ
+    std::vector<std::shared_ptr<Irufemi::GameObject>> confirmedTargetsBuffer_; ///< SyncTargets 受け渡し用再利用バッファ
+    std::vector<uint64_t> currentTargetIdsBuffer_;                             ///< ハイライト判定用再利用バッファ
 
+    void CleanupAsyncTasksAndHighlights();
     void UpdateHoverTarget();
     void TryFindLockonMarkerUI();
 

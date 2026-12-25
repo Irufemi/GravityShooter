@@ -23,10 +23,6 @@
 #include "Core/AttractDemoManager.h"
 #include "Renderer/PostProcess/PostProcessManager.h"
 
-#ifdef EditorMode
-#include "Core/EditorManager.h"
-#endif
-
 #include <cmath>
 #include <algorithm>
 #include <array>
@@ -486,10 +482,11 @@ void TitleMenuControllerComponent::HandleSelectionInput() {
             }
         }
         if (bestIdx >= 0) {
-            pressedButtonIndex_ = bestIdx;
+            // 押下即時レスポンスで決定を確定させ、解放時の二重発火を防止するため pressedButtonIndex_ は残さない
+            pressedButtonIndex_ = -1;
             currentIndex_ = bestIdx;
             nav_.SetSelectedIndex(currentIndex_);
-            isCursorSubmit = true; // 押下即時レスポンスを確保
+            isCursorSubmit = true;
         }
     }
 
@@ -721,8 +718,12 @@ void TitleMenuControllerComponent::SetMenuVisible(bool visible) {
                 text->SetColor(kTitleTextBaseColor);
             }
             if (auto t = titleObj->GetTransform()) {
-                float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : kFallbackScreenCenter.x;
-                t->SetPosition({centerX, kTitleTextPosY, 0.0f});
+                if (titleTextStartPos_.x != 0.0f || titleTextStartPos_.y != 0.0f) {
+                    t->SetPosition(titleTextStartPos_);
+                } else {
+                    float centerX = GetEngine() ? (GetEngine()->GetGameResolution().x * 0.5f) : kFallbackScreenCenter.x;
+                    t->SetPosition({centerX, kTitleTextPosY, 0.0f});
+                }
             }
         }
     }
@@ -803,9 +804,9 @@ void TitleMenuControllerComponent::UpdateScreenFlash(float deltaTime) {
     }
 
     if (flashTimer_ <= 0.0f) {
-        // フラッシュ終了: モードを解除し強度を完全ゼロ化
+        // フラッシュ終了: PostUI レイヤーのモードを確実に解除し強度を完全ゼロ化
         pp->EditFadeParams().intensity = 0.0f;
-        pp->RemoveActiveMode(PostProcessMode::Fade);
+        pp->RemoveActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PostUI);
     } else {
         float t = std::clamp(flashTimer_ / kFlashDuration, 0.0f, 1.0f);
         float alpha = t * t * kFlashMaxIntensity; // 2次減衰で鋭い光のキレ味を表現

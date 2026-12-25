@@ -44,6 +44,14 @@ const Irufemi::Vector4 kLockonHighlightColor = {1.0f, 1.0f, 0.0f, 1.0f};
 } // namespace
 
 PlayerTargetingComponent::~PlayerTargetingComponent() {
+    CleanupAsyncTasksAndHighlights();
+}
+
+void PlayerTargetingComponent::OnDestroy() {
+    CleanupAsyncTasksAndHighlights();
+}
+
+void PlayerTargetingComponent::CleanupAsyncTasksAndHighlights() {
     // 破棄時に未完了の非同期レイキャストが残っている場合、シーン/CollisionManager 破棄との競合を防ぐため完了待機する
     for (auto& [id, cache] : visibilityCache_) {
         if (cache.pendingTask && cache.pendingTask->valid()) {
@@ -82,6 +90,14 @@ void PlayerTargetingComponent::TryFindLockonMarkerUI() {
         return;
     }
     if (auto scene = gameObject_->GetScene()) {
+        // まずは O(1) 名前検索を試行
+        if (auto namedObj = scene->FindGameObject("LockonMarkerUI")) {
+            if (auto ui = namedObj->GetComponent<LockonMarkerUIComponent>()) {
+                lockonMarkerUI_ = ui->weak_from_this();
+                return;
+            }
+        }
+        // 未検出時のみ全走査へフォールバック
         for (const auto& obj : scene->GetGameObjectsSnapshot()) {
             if (auto ui = obj->GetComponent<LockonMarkerUIComponent>()) {
                 lockonMarkerUI_ = ui->weak_from_this();
@@ -144,9 +160,8 @@ void PlayerTargetingComponent::Update() {
 
     if (auto markerUI = lockonMarkerUI_.lock()) {
         markerUI->SetMaxLockonCount(maxLockonCount_);
-        std::vector<std::shared_ptr<Irufemi::GameObject>> confirmedTargets(queuedTargets_.begin(),
-                                                                           queuedTargets_.end());
-        markerUI->SyncTargets(confirmedTargets, hoverTarget_);
+        confirmedTargetsBuffer_.assign(queuedTargets_.begin(), queuedTargets_.end());
+        markerUI->SyncTargets(confirmedTargetsBuffer_, hoverTarget_);
     }
 
     // ロックオン・ホバー対象のアウトラインハイライトを同期更新 (Juice)
@@ -423,13 +438,13 @@ Irufemi::Vector3 PlayerTargetingComponent::CalculateAimPoint(float maxDistance) 
 
 void PlayerTargetingComponent::UpdateOutlineHighlights() {
     // 確定ロックオン中のターゲットだけアウトラインを黄色に差し替え、解除時は退避しておいた元の色へ復元する
-    std::unordered_set<uint64_t> currentTargetIds;
+    currentTargetIdsBuffer_.clear();
 
     // 照準ホバー（カーソル近傍）では3Dモデルのアウトライン色は変えず、
     // プレイヤーが右クリックで明示的に確定したロックオンターゲット（queuedTargets_）のみをハイライトする
     for (const auto& target : queuedTargets_) {
         if (target && target->GetIsActive() && !target->IsDestroyed()) {
-            currentTargetIds.insert(target->GetInstanceID());
+            currentTargetIdsBuffer_.push_back(target->GetInstanceID());
         }
     }
 
@@ -438,7 +453,8 @@ void PlayerTargetingComponent::UpdateOutlineHighlights() {
     // 1. 今回ロック解除されたオブジェクトを元の色に戻す
     for (auto it = originalOutlineColors_.begin(); it != originalOutlineColors_.end();) {
         uint64_t id = it->first;
-        if (currentTargetIds.find(id) == currentTargetIds.end()) {
+        if (std::find(currentTargetIdsBuffer_.begin(), currentTargetIdsBuffer_.end(), id) ==
+            currentTargetIdsBuffer_.end()) {
             if (scene) {
                 if (auto obj = scene->FindGameObjectByID(id)) {
                     if (auto maskComp = obj->GetComponent<Irufemi::EffectMaskComponent>()) {

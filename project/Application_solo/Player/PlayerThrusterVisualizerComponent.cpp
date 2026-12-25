@@ -21,22 +21,17 @@
 #include <functional>
 
 namespace {
-constexpr int32_t kGravityDistortionEffectType = 29; // kPostProcessMode_GravityDistortion
-
 constexpr float kGravityShiftScaleMultiplier = 1.75f;
 constexpr float kBoostScaleMultiplier = 1.25f;
 constexpr float kGravityShiftAuraFlashGlow = 3.2f;
 constexpr float kThrusterScaleLerpSpeed = 12.0f;
 
-const Irufemi::Vector4 kShiftRiftPlaneColor = {0.0f, 0.85f, 1.0f, 0.0f};
 constexpr float kShiftRiftSeedIncrement = 1.37f;
 constexpr float kShiftRiftSeedModulo = 100.0f;
 constexpr float kMinDurationSec = 0.001f;
 constexpr float kMinHalfTanFov = 0.05f;
 constexpr float kShiftRiftMinDepth = 0.15f;
-constexpr float kShiftRiftFallbackParam3 = 0.001f;
 constexpr float kShiftRiftMaxRadiusUvRatio = 0.90f;
-constexpr float kShiftRiftSlitModeRollOffset = 10.0f;
 
 constexpr float kFovOffsetEpsilonRad = 0.0001f;
 constexpr float kShiftFovBoostDeg = 4.5f; // 視認性を損なわない控えめなスピード感FOV
@@ -55,6 +50,10 @@ constexpr float kGravityShiftGlowLerpSpeed = 22.0f;
 constexpr float kNormalGlowLerpSpeed = 8.0f;
 constexpr float kAuraGlowIntensityScale = 0.35f;
 } // namespace
+
+PlayerThrusterVisualizerComponent::~PlayerThrusterVisualizerComponent() {
+    OnDestroy();
+}
 
 void PlayerThrusterVisualizerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
@@ -489,13 +488,19 @@ void PlayerThrusterVisualizerComponent::UpdateFlightCameraFeedback(float dt) {
     // 3. 回避時・画面縁シアン重力ビネットの減衰補間（被弾時は被弾演出を優先して即時終了）
     if (shiftVignetteTimer_ > 0.0f || hasCachedBaseVignette_) {
         if (healthComp && healthComp->IsDamageInvincible()) {
-            if (didEnableVignetteMode_) {
-                if (auto engine = GetEngine()) {
-                    if (auto ppm = engine->GetPostProcessManager()) {
+            if (auto engine = GetEngine()) {
+                if (auto ppm = engine->GetPostProcessManager()) {
+                    if (hasCachedBaseVignette_) {
+                        auto& vp = ppm->EditVignetteParams();
+                        vp.color = baseVignetteColor_;
+                        vp.radius = baseVignetteRadius_;
+                        vp.softness = baseVignetteSoftness_;
+                    }
+                    if (didEnableVignetteMode_) {
                         ppm->RemoveActiveMode(Irufemi::PostProcessMode::Vignette);
+                        didEnableVignetteMode_ = false;
                     }
                 }
-                didEnableVignetteMode_ = false;
             }
             shiftVignetteTimer_ = 0.0f;
             hasCachedBaseVignette_ = false;

@@ -18,7 +18,7 @@ void PlayerHealthComponent::LoadStatusFromJson() {
 
     nlohmann::json j;
     if (!Irufemi::JsonUtility::LoadFromFile(statusDataPath_, j)) {
-        Irufemi::Log::OutPutLog(std::cout, "[PlayerHealth] Failed to load status: " + statusDataPath_ + "\n");
+        Irufemi::Log::OutPutLog(std::cerr, "[PlayerHealth] Failed to load status: " + statusDataPath_ + "\n");
         return;
     }
 
@@ -47,6 +47,7 @@ void PlayerHealthComponent::Initialize() {
     invincibilityTimer_ = 0.0f;
     evasionInvincibilityTimer_ = 0.0f;
     onDamageTakenListeners_.clear();
+    onHealthChangedListeners_.clear();
     onPlayerDiedListeners_.clear();
 }
 
@@ -75,7 +76,6 @@ void PlayerHealthComponent::Update() {
         isGodMode_ = !isGodMode_;
         Irufemi::Log::OutPutLog(std::cout, std::string("[PlayerHealth] God Mode ") + (isGodMode_ ? "ON\n" : "OFF\n"));
     }
-#endif
 
     if (auto col = GetCollider()) {
         if (IsInvincible()) {
@@ -84,6 +84,7 @@ void PlayerHealthComponent::Update() {
             col->SetDebugCustomColor(Irufemi::Vector4{0.0f, 1.0f, 1.0f, 1.0f});
         }
     }
+#endif
 
     if (isDead_) {
         if (!hasTriggeredDeathSequenceFinished_) {
@@ -163,9 +164,10 @@ void PlayerHealthComponent::TakeDamage(int32_t damage) {
     hp_ -= damage;
     Irufemi::Log::OutPutLog(std::cout, "[PlayerHealth] Took Damage! HP: " + std::to_string(hp_) + "\n");
 
-    for (const auto& listener : onHealthChangedListeners_) {
-        if (listener) {
-            listener((std::max)(0, hp_), maxHp_);
+    auto healthListenersCopy = onHealthChangedListeners_;
+    for (const auto& entry : healthListenersCopy) {
+        if (entry.callback) {
+            entry.callback((std::max)(0, hp_), maxHp_);
         }
     }
 
@@ -205,23 +207,18 @@ void PlayerHealthComponent::NotifyPlayerDied() {
 }
 
 bool PlayerHealthComponent::RemoveOnDamageTakenListener(ListenerId id) {
-    auto it = std::remove_if(onDamageTakenListeners_.begin(), onDamageTakenListeners_.end(),
-                             [id](const DamageTakenListenerEntry& entry) { return entry.id == id; });
-    if (it != onDamageTakenListeners_.end()) {
-        onDamageTakenListeners_.erase(it, onDamageTakenListeners_.end());
-        return true;
-    }
-    return false;
+    return std::erase_if(onDamageTakenListeners_,
+                         [id](const DamageTakenListenerEntry& entry) { return entry.id == id; }) > 0;
+}
+
+bool PlayerHealthComponent::RemoveOnHealthChangedListener(ListenerId id) {
+    return std::erase_if(onHealthChangedListeners_,
+                         [id](const HealthChangedListenerEntry& entry) { return entry.id == id; }) > 0;
 }
 
 bool PlayerHealthComponent::RemoveOnPlayerDiedListener(ListenerId id) {
-    auto it = std::remove_if(onPlayerDiedListeners_.begin(), onPlayerDiedListeners_.end(),
-                             [id](const PlayerDiedListenerEntry& entry) { return entry.id == id; });
-    if (it != onPlayerDiedListeners_.end()) {
-        onPlayerDiedListeners_.erase(it, onPlayerDiedListeners_.end());
-        return true;
-    }
-    return false;
+    return std::erase_if(onPlayerDiedListeners_,
+                         [id](const PlayerDiedListenerEntry& entry) { return entry.id == id; }) > 0;
 }
 
 void PlayerHealthComponent::NotifyDeathSequenceFinished() {

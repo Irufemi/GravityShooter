@@ -13,13 +13,9 @@ class IPlayerDeathState;
 namespace Irufemi {
 class AnimatorComponent;
 class BaseModel;
-} // namespace Irufemi
-namespace Irufemi {
 class CameraShakeComponent;
-}
-namespace Irufemi {
 class ScreenEffectComponent;
-}
+} // namespace Irufemi
 
 /**
  * @class PlayerDamageVisualizerComponent
