@@ -33,8 +33,8 @@ public:
     /**
      * @class ReadGuard
      * @brief 読み取り専用アクセスを提供するRAII共有ロックガード（Proxy）
-     * @warning Get() / operator* で取得した参照をこのガードの生存期間外へ保持しないでください（Use-Outside-Lock 防止）。
-     *          原則として WithRead() の使用を推奨します。
+     * @warning Get() / operator* で取得した参照をこのガードの生存期間外へ保持しないでください（Use-Outside-Lock
+     * 防止）。 原則として WithRead() の使用を推奨します。
      */
     class ReadGuard {
     public:
@@ -58,8 +58,8 @@ public:
     /**
      * @class WriteGuard
      * @brief 読み書きアクセスを提供するRAII排他ロックガード（Proxy）
-     * @warning Get() / operator* で取得した参照をこのガードの生存期間外へ保持しないでください（Use-Outside-Lock 防止）。
-     *          原則として WithWrite() の使用を推奨します。
+     * @warning Get() / operator* で取得した参照をこのガードの生存期間外へ保持しないでください（Use-Outside-Lock
+     * 防止）。 原則として WithWrite() の使用を推奨します。
      */
     class WriteGuard {
     public:

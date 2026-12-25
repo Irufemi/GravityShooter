@@ -168,8 +168,8 @@ void TelemetrySender::ThreadLoop() {
         }
 
         // ロック解放後のワーカースレッド上でスカラーメトリクスをJSONへ統合
-        const size_t scalarCount =
-            (cachedScalarNames.size() < scalarValuesToSend.size()) ? cachedScalarNames.size() : scalarValuesToSend.size();
+        const size_t scalarCount = (cachedScalarNames.size() < scalarValuesToSend.size()) ? cachedScalarNames.size()
+                                                                                          : scalarValuesToSend.size();
         for (size_t i = 0; i < scalarCount; ++i) {
             metricsToSend[cachedScalarNames[i]] = scalarValuesToSend[i];
         }

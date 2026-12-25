@@ -260,9 +260,8 @@ void CVarSystem::Save(const std::string& filepath) {
 // Existence Check
 // ---------------------------------------------------------
 bool CVarSystem::HasCVar(const std::string& name) {
-    return GetSynchronizedRegistry().WithRead([&](const RegistryType& reg) -> bool {
-        return reg.find(name) != reg.end();
-    });
+    return GetSynchronizedRegistry().WithRead(
+        [&](const RegistryType& reg) -> bool { return reg.find(name) != reg.end(); });
 }
 
 } // namespace Irufemi

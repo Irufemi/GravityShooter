@@ -61,7 +61,8 @@ template <typename T> void WriteCurve(std::ofstream& ofs, const AnimationCurve<T
     }
 }
 
-template <typename T> [[nodiscard]] bool ReadCurve(std::ifstream& ifs, AnimationCurve<T>& curve, std::streampos fileSize) {
+template <typename T>
+[[nodiscard]] bool ReadCurve(std::ifstream& ifs, AnimationCurve<T>& curve, std::streampos fileSize) {
     uint32_t size = 0;
     if (!ReadPOD(ifs, size)) {
         curve.keyframes.clear();

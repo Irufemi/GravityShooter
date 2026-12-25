@@ -27,10 +27,11 @@ void FogComponent::Start() {
                     continue;
                 }
                 if (auto* otherFog = obj->GetComponent<FogComponent>(); otherFog && otherFog->IsFogEnabled()) {
-                    Log::OutPutLog(std::cerr,
-                                   "[FogComponent] Warning: Multiple active FogComponents detected in the same scene ('" +
-                                       gameObject_->GetName() + "' and '" + obj->GetName() +
-                                       "'). Global fog settings may conflict.\n");
+                    Log::OutPutLog(
+                        std::cerr,
+                        "[FogComponent] Warning: Multiple active FogComponents detected in the same scene ('" +
+                            gameObject_->GetName() + "' and '" + obj->GetName() +
+                            "'). Global fog settings may conflict.\n");
                     break;
                 }
             }

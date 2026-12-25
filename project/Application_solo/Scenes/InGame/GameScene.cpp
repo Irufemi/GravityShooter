@@ -157,9 +157,9 @@ void GameScene::SetHUDActiveForScene(Irufemi::BaseScene* scene, bool active) {
     if (auto lockon = scene->FindGameObject("LockonMarkerUI")) {
         lockon->SetActive(active);
     }
-    const char* kHudObjects[] = {"HUD_ScoreHeader",      "HUD_ScoreText",        "HUD_KillsText",
-                                 "HUD_HitPopText",       "HUD_HitPopScore",      "HUD_ControlGuideContainer",
-                                 "HUD_DebrisPullHint",   "HUD_PlayerStatusRoot", "HUD_CenterBanner",
+    const char* kHudObjects[] = {"HUD_ScoreHeader",    "HUD_ScoreText",        "HUD_KillsText",
+                                 "HUD_HitPopText",     "HUD_HitPopScore",      "HUD_ControlGuideContainer",
+                                 "HUD_DebrisPullHint", "HUD_PlayerStatusRoot", "HUD_CenterBanner",
                                  "HUD_CenterSubBanner"};
     for (const char* name : kHudObjects) {
         if (auto obj = scene->FindGameObject(name)) {

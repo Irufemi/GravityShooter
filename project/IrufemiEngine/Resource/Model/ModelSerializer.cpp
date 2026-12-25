@@ -304,8 +304,8 @@ bool ModelSerializer::Deserialize(const std::string& filepath, ObjModel& outMode
     constexpr uint64_t kMinMeshSize =
         sizeof(uint32_t) * 2 + // vertices数 + indices数
         sizeof(Vector4) + sizeof(Vector3) * 2 + sizeof(float) * 5 + sizeof(bool) * 2 + sizeof(int32_t) +
-        sizeof(Matrix4x4) +    // ObjMaterial の POD フィールド群
-        sizeof(uint32_t) * 3;  // textureFilePath + normalMapFilePath + nodeName の各文字列長
+        sizeof(Matrix4x4) +   // ObjMaterial の POD フィールド群
+        sizeof(uint32_t) * 3; // textureFilePath + normalMapFilePath + nodeName の各文字列長
     const uint64_t remainingForMeshes = fileSize - static_cast<uint64_t>(currentPos);
     if (static_cast<uint64_t>(meshCount) > remainingForMeshes / kMinMeshSize) {
         Log::OutPutLog(std::cerr, "[ModelSerializer] Error: Mesh count validation failed.\n");

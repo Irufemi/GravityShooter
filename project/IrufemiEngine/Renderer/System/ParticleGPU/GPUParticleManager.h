@@ -177,9 +177,7 @@ private:
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.texturePath);
-            auto hashCombine = [](std::size_t& s, std::size_t h) {
-                s ^= h + 0x9e3779b9 + (s << 6) + (s >> 2);
-            };
+            auto hashCombine = [](std::size_t& s, std::size_t h) { s ^= h + 0x9e3779b9 + (s << 6) + (s >> 2); };
             hashCombine(seed, std::hash<int32_t>()(static_cast<int32_t>(k.blendMode)));
             hashCombine(seed, std::hash<bool>()(k.isUnscaledTime));
             hashCombine(seed, std::hash<bool>()(k.enableLighting));
@@ -190,7 +188,8 @@ private:
 
     struct ManagerState {
         /**
-         * @brief テクスチャ・描画設定ごとのシステムコンテキスト（Rehash 時のアドレス不変性を保証するため unique_ptr 管理）
+         * @brief テクスチャ・描画設定ごとのシステムコンテキスト（Rehash 時のアドレス不変性を保証するため unique_ptr
+         * 管理）
          */
         std::unordered_map<SystemKey, std::unique_ptr<SystemContext>, SystemKeyHasher> systems;
         /**

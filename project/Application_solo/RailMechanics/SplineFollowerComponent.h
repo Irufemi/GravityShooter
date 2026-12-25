@@ -138,19 +138,19 @@ private:
     /// @brief 指定距離へ位置・姿勢を更新する（immediate == true でロール補間を即時反映）
     void UpdatePoseAtDistance(float dist, float dt, bool immediate);
 
-    float currentDistance_ = 0.0f;                   ///< ルート（軌道）上の進み具合 (m)
-    float speed_ = 10.0f;                            ///< 自動前進するスピード (m/s)
-    float speedMultiplier_ = 1.0f;                   ///< 演出用の一時的スピード倍率（標準: 1.0）
-    bool isLooping_ = false;                         ///< 終端到達時に始点へループするか
-    bool enableCurveBanking_ = true;                 ///< カーブ曲率に応じたロール（Banking on Curve）を有効にするか
-    float bankingStrength_ = 4.0f;                   ///< 水平曲率に対するロール倍率
-    float maxBankAngleDeg_ = 20.0f;                  ///< 最大バンク角（度・カメラ酔い防止クランプ）
-    float bankingSmoothSpeed_ = 6.0f;                ///< バンク角の指数平滑化追従速度
-    float currentBankRoll_ = 0.0f;                   ///< 現在のロール角 (rad)
-    bool enableRotationSmoothing_ = false;           ///< 接線方向（Pitch/Yaw）の回転スムージングを有効にするか
-    float rotationSmoothSpeed_ = 12.0f;              ///< 回転スムージングの指数平滑化追従速度
-    float currentPitch_ = 0.0f;                      ///< 現在のピッチ角 (rad)
-    float currentYaw_ = 0.0f;                        ///< 現在のヨー角 (rad)
-    uint64_t targetPathID_ = 0;                       ///< 追従対象のオブジェクトID
+    float currentDistance_ = 0.0f;                     ///< ルート（軌道）上の進み具合 (m)
+    float speed_ = 10.0f;                              ///< 自動前進するスピード (m/s)
+    float speedMultiplier_ = 1.0f;                     ///< 演出用の一時的スピード倍率（標準: 1.0）
+    bool isLooping_ = false;                           ///< 終端到達時に始点へループするか
+    bool enableCurveBanking_ = true;                   ///< カーブ曲率に応じたロール（Banking on Curve）を有効にするか
+    float bankingStrength_ = 4.0f;                     ///< 水平曲率に対するロール倍率
+    float maxBankAngleDeg_ = 20.0f;                    ///< 最大バンク角（度・カメラ酔い防止クランプ）
+    float bankingSmoothSpeed_ = 6.0f;                  ///< バンク角の指数平滑化追従速度
+    float currentBankRoll_ = 0.0f;                     ///< 現在のロール角 (rad)
+    bool enableRotationSmoothing_ = false;             ///< 接線方向（Pitch/Yaw）の回転スムージングを有効にするか
+    float rotationSmoothSpeed_ = 12.0f;                ///< 回転スムージングの指数平滑化追従速度
+    float currentPitch_ = 0.0f;                        ///< 現在のピッチ角 (rad)
+    float currentYaw_ = 0.0f;                          ///< 現在のヨー角 (rad)
+    uint64_t targetPathID_ = 0;                        ///< 追従対象のオブジェクトID
     std::weak_ptr<Irufemi::GameObject> cachedPathObj_; ///< 追従対象スプラインの GameObject 弱参照
 };

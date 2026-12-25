@@ -12,8 +12,8 @@
 namespace Irufemi {
 
 CameraShakeComponent::CameraShakeComponent() {
-    perlinNoise_ = std::make_shared<Irufemi::PerlinNoise>(
-        static_cast<unsigned int>(Irufemi::Random::GenerateUint64(0, UINT_MAX)));
+    perlinNoise_ =
+        std::make_shared<Irufemi::PerlinNoise>(static_cast<unsigned int>(Irufemi::Random::GenerateUint64(0, UINT_MAX)));
 }
 
 CameraShakeComponent::~CameraShakeComponent() = default;

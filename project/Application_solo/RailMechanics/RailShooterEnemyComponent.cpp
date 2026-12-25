@@ -517,10 +517,9 @@ void RailShooterEnemyComponent::Draw() {
     }
 
     Irufemi::Vector3 myPos = transform->GetWorldPosition();
-    const float warningRatio =
-        (sniperTelegraphDuration_ > kEpsilon)
-            ? std::clamp(1.0f - (shootTimer_ / sniperTelegraphDuration_), 0.0f, 1.0f)
-            : 1.0f;
+    const float warningRatio = (sniperTelegraphDuration_ > kEpsilon)
+                                   ? std::clamp(1.0f - (shootTimer_ / sniperTelegraphDuration_), 0.0f, 1.0f)
+                                   : 1.0f;
 
     // ロック固定中は赤と白の超高速パルス点滅で強烈に発射警告
     if (isAimLocked_) {

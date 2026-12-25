@@ -152,8 +152,7 @@ public: // メンバ関数
      * @param[out] outDepth クリップ空間深度 Z [0.0, 1.0] の出力先（任意）
      * @return カメラの視錐台深度範囲内（0.0 < Z < 1.0）にある場合は true、背面・範囲外の場合は false
      */
-    bool WorldToUIPosition(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUIPos,
-                           float* outDepth = nullptr);
+    bool WorldToUIPosition(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUIPos, float* outDepth = nullptr);
 
     // セッター
 

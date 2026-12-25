@@ -82,8 +82,9 @@ void DirectoryWatcher::WatchLoop() {
             const DWORD err = GetLastError();
             if (err == ERROR_NOTIFY_ENUM_DIR) {
                 // 短時間の大量変更によるバッファ溢れ: ログ出力のうえ変更通知して監視を継続
-                Log::OutPutLog(std::cerr,
-                               "[DirectoryWatcher] Warning: Buffer overflow (ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
+                Log::OutPutLog(
+                    std::cerr,
+                    "[DirectoryWatcher] Warning: Buffer overflow (ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
                 if (WaitForSingleObject(stopEvent_, 200) == WAIT_OBJECT_0) {
                     break;
                 }
@@ -94,9 +95,8 @@ void DirectoryWatcher::WatchLoop() {
             }
             if (err != ERROR_IO_PENDING) {
                 if (err != ERROR_OPERATION_ABORTED && isRunning_) {
-                    Log::OutPutLog(std::cerr,
-                                   "[DirectoryWatcher] Error: ReadDirectoryChangesW failed (code=" +
-                                       std::to_string(err) + "). Stopping watch.\n");
+                    Log::OutPutLog(std::cerr, "[DirectoryWatcher] Error: ReadDirectoryChangesW failed (code=" +
+                                                  std::to_string(err) + "). Stopping watch.\n");
                 }
                 break;
             }
@@ -125,8 +125,8 @@ void DirectoryWatcher::WatchLoop() {
             } else {
                 const DWORD err = GetLastError();
                 if (err == ERROR_NOTIFY_ENUM_DIR) {
-                    Log::OutPutLog(std::cerr,
-                                   "[DirectoryWatcher] Warning: Overlapped buffer overflow (ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
+                    Log::OutPutLog(std::cerr, "[DirectoryWatcher] Warning: Overlapped buffer overflow "
+                                              "(ERROR_NOTIFY_ENUM_DIR). Retrying watch.\n");
                     if (WaitForSingleObject(stopEvent_, 200) == WAIT_OBJECT_0) {
                         break;
                     }
@@ -136,9 +136,8 @@ void DirectoryWatcher::WatchLoop() {
                     continue;
                 }
                 if (err != ERROR_OPERATION_ABORTED && isRunning_) {
-                    Log::OutPutLog(std::cerr,
-                                   "[DirectoryWatcher] Error: GetOverlappedResult failed (code=" +
-                                       std::to_string(err) + "). Stopping watch.\n");
+                    Log::OutPutLog(std::cerr, "[DirectoryWatcher] Error: GetOverlappedResult failed (code=" +
+                                                  std::to_string(err) + "). Stopping watch.\n");
                     break;
                 }
             }

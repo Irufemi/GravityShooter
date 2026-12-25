@@ -73,11 +73,11 @@ public:
     }
 
     // 出撃シーケンスのステージ分割定数（Accelerate以降の3.55秒がスラスター遠ざかり音と完全同期）
-    static constexpr float kDurationCharge = 0.95f;     ///< [Phase 1: 蓄勢] 振り返り旋回・飛行フォーム移行・タメ
-    static constexpr float kDurationAccelerate = 1.80f; ///< [Phase 2: 咆哮] アフターバーナー急加速
-    static constexpr float kDurationBreak = 1.30f;      ///< [Phase 3: 重力の壁突入] 正面壁激突・深層潜行
-    static constexpr float kDurationAfterglow = 0.45f;  ///< [Phase 4: 余韻] 事象の地平線突破・暗転完了
-    static constexpr float kDurationFreeze = 0.15f;     ///< 臨界蓄圧（マイクロフリーズ・真空の静寂）時間 (約9フレーム)
+    static constexpr float kDurationCharge = 0.95f;      ///< [Phase 1: 蓄勢] 振り返り旋回・飛行フォーム移行・タメ
+    static constexpr float kDurationAccelerate = 1.80f;  ///< [Phase 2: 咆哮] アフターバーナー急加速
+    static constexpr float kDurationBreak = 1.30f;       ///< [Phase 3: 重力の壁突入] 正面壁激突・深層潜行
+    static constexpr float kDurationAfterglow = 0.45f;   ///< [Phase 4: 余韻] 事象の地平線突破・暗転完了
+    static constexpr float kDurationFreeze = 0.15f;      ///< 臨界蓄圧（マイクロフリーズ・真空の静寂）時間 (約9フレーム)
     static constexpr float kTotalLaunchDuration = 4.50f; ///< 全体演出長 (秒)
 
     /**

@@ -132,9 +132,9 @@ private:
 
     // シリアライズ・インスペクター編集用プロパティ
     float fovAngleY_ = 45.0f * std::numbers::pi_v<float> / 180.0f; ///< 垂直視野角 (ラジアン)
-    float nearZ_ = 0.1f;                              ///< 近クリップ面
-    float farZ_ = 1000.0f;                            ///< 遠クリップ面
-    bool makeActive_ = true;                          ///< 起動時に自動でアクティブカメラにするか
+    float nearZ_ = 0.1f;                                           ///< 近クリップ面
+    float farZ_ = 1000.0f;                                         ///< 遠クリップ面
+    bool makeActive_ = true;                                       ///< 起動時に自動でアクティブカメラにするか
 
     Irufemi::Vector3 positionOffset_{0.0f, 0.0f, 0.0f}; ///< Shake等による座標オフセット
     Irufemi::Vector3 rotationOffset_{0.0f, 0.0f, 0.0f}; ///< Shake等による回転オフセット

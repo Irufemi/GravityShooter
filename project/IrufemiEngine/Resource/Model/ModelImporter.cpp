@@ -154,10 +154,10 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         }
     };
 
-    static constexpr std::array<aiTextureType, 4> kColorTextureTypes = {
-        aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_UNKNOWN, aiTextureType_EMISSIVE};
-    static constexpr std::array<aiTextureType, 3> kNormalTextureTypes = {
-        aiTextureType_NORMALS, aiTextureType_HEIGHT, aiTextureType_NORMAL_CAMERA};
+    static constexpr std::array<aiTextureType, 4> kColorTextureTypes = {aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE,
+                                                                        aiTextureType_UNKNOWN, aiTextureType_EMISSIVE};
+    static constexpr std::array<aiTextureType, 3> kNormalTextureTypes = {aiTextureType_NORMALS, aiTextureType_HEIGHT,
+                                                                         aiTextureType_NORMAL_CAMERA};
 
     for (uint32_t i = 0; i < scene->mNumMaterials; ++i) {
         const aiMaterial* m = scene->mMaterials[i];

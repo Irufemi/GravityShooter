@@ -320,7 +320,7 @@ protected:
     Irufemi::Vector3 pushbackMask_ = {1.0f, 1.0f, 1.0f}; ///< 1.0 なら押し戻し有効, 0.0 なら無効
 
     // BVH (空間分割) 連携
-    int32_t bvhNodeId_ = -1; //!< 自身が登録されている Irufemi::DynamicBVH 内のノードインデックス
+    int32_t bvhNodeId_ = -1;    //!< 自身が登録されている Irufemi::DynamicBVH 内のノードインデックス
     bool isRegistered_ = false; //!< CollisionManager への登録済みフラグ（多重登録・不要な解除を防止）
 
     /**

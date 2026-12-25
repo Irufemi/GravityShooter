@@ -1678,7 +1678,8 @@ void DebrisManagerComponent::UpdateOrbitingDebris(float deltaTime, const Irufemi
     activeOrbitObjs.reserve(orbitingSnapshot.size());
     for (const auto& weakObj : orbitingSnapshot) {
         if (auto obj = weakObj.lock(); obj && !obj->IsDestroyed()) {
-            if (auto* debris = obj->GetComponent<DebrisComponent>(); debris && debris->GetState() == DebrisState::Orbiting) {
+            if (auto* debris = obj->GetComponent<DebrisComponent>();
+                debris && debris->GetState() == DebrisState::Orbiting) {
                 activeOrbitObjs.push_back(std::move(obj));
             }
         }

@@ -170,7 +170,7 @@ private:
     bool isInitialized_ = false; ///< 初期化済みフラグ（多重初期化・多重ディスクI/O防止用）
 
     // --- デバッグ・クエリ用キャッシュ ---
-    std::vector<Irufemi::ColliderComponent*> debugRemoveList_;    ///< DrawDebug時の削除リスト（ヒープ割当回避用）
+    std::vector<Irufemi::ColliderComponent*> debugRemoveList_;     ///< DrawDebug時の削除リスト（ヒープ割当回避用）
     std::vector<Irufemi::ColliderComponent*> potentialHitsBuffer_; ///< CheckAllCollisions用再利用バッファ
 
     // レイヤー名（最大32個）

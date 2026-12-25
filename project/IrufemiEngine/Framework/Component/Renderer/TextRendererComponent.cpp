@@ -175,10 +175,12 @@ void TextRendererComponent::OnRegisterProperties() {
     RegisterProperty("fontId", &fontId_).OnChanged([this]() { SetFontId(fontId_); });
     RegisterProperty("baseScale", &baseScale_).OnChanged([this]() { SetBaseScale(baseScale_); });
     RegisterProperty("color", &color_).OnChanged([this]() { SetColor(color_); });
-    RegisterProperty("alignment", &alignmentInt_)
-        .OnChanged([this]() { SetAlignment(static_cast<TextAlignment>(alignmentInt_)); });
-    RegisterProperty("verticalAlignment", &verticalAlignmentInt_)
-        .OnChanged([this]() { SetVerticalAlignment(static_cast<TextVerticalAlignment>(verticalAlignmentInt_)); });
+    RegisterProperty("alignment", &alignmentInt_).OnChanged([this]() {
+        SetAlignment(static_cast<TextAlignment>(alignmentInt_));
+    });
+    RegisterProperty("verticalAlignment", &verticalAlignmentInt_).OnChanged([this]() {
+        SetVerticalAlignment(static_cast<TextVerticalAlignment>(verticalAlignmentInt_));
+    });
     RegisterProperty("isTopMost", &isTopMost_).OnChanged([this]() { SetTopMost(isTopMost_); });
 }
 

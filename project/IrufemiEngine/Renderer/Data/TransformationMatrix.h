@@ -13,7 +13,6 @@ struct TransformationMatrix {
     Matrix4x4 world;
     Matrix4x4 WorldInverseTranspose;
 };
-static_assert(sizeof(TransformationMatrix) == 192,
-              "TransformationMatrix must be 192 bytes for 16-byte alignment");
+static_assert(sizeof(TransformationMatrix) == 192, "TransformationMatrix must be 192 bytes for 16-byte alignment");
 
 } // namespace Irufemi

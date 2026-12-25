@@ -195,9 +195,9 @@ private:
     float combatTimer_ = 0.0f;  ///< イントロ完了後の通常交戦タイマー（秒）
     float resultTimer_ = 0.0f;  ///< Resultデモタイマー（秒）
 
-    float idleThreshold_ = 8.0f;                 ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
-    float inGameDuration_ = 9.00f;               ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
-    float bossCombatShowcaseDuration_ = 5.00f;   ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
+    float idleThreshold_ = 8.0f;               ///< 自動デモ開始までの無操作秒数（外部JSONで上書き可能）
+    float inGameDuration_ = 9.00f;             ///< 本編デモ映像の表示秒数（外部JSONで上書き可能）
+    float bossCombatShowcaseDuration_ = 5.00f; ///< ボス対峙・通常交戦の展示秒数（外部JSONで上書き可能）
 
     // タイムライン用ターゲット座標キャッシュ
     Irufemi::Vector2 posSweepStart_{640.0f, 650.0f};

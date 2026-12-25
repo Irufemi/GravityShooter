@@ -461,8 +461,8 @@ Irufemi::GameObject* EnemySpawnerComponent::SpawnEnemyByPrefab(const std::string
     if (enemy) {
         auto transform = enemy->GetComponent<Irufemi::TransformComponent>();
         auto effectMask = enemy->GetComponent<Irufemi::EffectMaskComponent>();
-        activeEnemyHandles_[enemy->GetInstanceID()] = {enemy.get(), transform, effectMask,
-                                                       poolData->batchRenderer.get(), poolData->prefabPath, handle};
+        activeEnemyHandles_[enemy->GetInstanceID()] = {
+            enemy.get(), transform, effectMask, poolData->batchRenderer.get(), poolData->prefabPath, handle};
 
         if (transform) {
             transform->SetWorldPosition(position);

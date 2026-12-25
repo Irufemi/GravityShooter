@@ -378,9 +378,9 @@ private:
     SplineFollowerComponent* playerFollower_ = nullptr;      //!< プレイヤーのスプライン追従情報
     std::weak_ptr<Irufemi::GameObject> cachedPlayerObj_;     //!< プレイヤーGameObjectの弱参照キャッシュ
     RailShooterPlayerComponent* cachedPlayerComp_ = nullptr; //!< プレイヤーコンポーネントのキャッシュ
-    float currentDistanceOffset_ = 85.0f;                  //!< レール上の自機からの現在相対距離 (m)
-    Irufemi::Vector2 baseFormationOffset_ = {0.0f, 0.0f};  //!< フォーメーションによる基本XYオフセット
-    Irufemi::Vector2 currentLocalOffset_ = {0.0f, 0.0f};   //!< 浮遊サイン波が付加された現在XYオフセット
+    float currentDistanceOffset_ = 85.0f;                    //!< レール上の自機からの現在相対距離 (m)
+    Irufemi::Vector2 baseFormationOffset_ = {0.0f, 0.0f};    //!< フォーメーションによる基本XYオフセット
+    Irufemi::Vector2 currentLocalOffset_ = {0.0f, 0.0f};     //!< 浮遊サイン波が付加された現在XYオフセット
 
     // スナイパー用AOE予兆（Telegraphing）パラメータ
     float sniperTelegraphDuration_ = 1.0f;                            //!< 射撃前の予兆レーザー照射時間（秒）

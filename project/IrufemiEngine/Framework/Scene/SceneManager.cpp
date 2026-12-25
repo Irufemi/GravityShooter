@@ -322,7 +322,8 @@ void SceneManager::ProcessTransitionPhase(bool& isLoading) {
     } else if (transitionPhase_ == TransitionPhase::Initializing) {
         // バックグラウンドでのシーン破棄・初期化完了待ち
         if (!initFuture_.valid()) {
-            // フェイルセーフ: 非同期タスクが起動されなかった場合（未登録シーン等）に Initializing で永久停止しないよう安全復帰
+            // フェイルセーフ: 非同期タスクが起動されなかった場合（未登録シーン等）に Initializing
+            // で永久停止しないよう安全復帰
             Log::OutPutLog(std::cerr,
                            "[SceneManager] Warning: TransitionPhase::Initializing entered with invalid initFuture_. "
                            "Recovering to None.\n");

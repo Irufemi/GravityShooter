@@ -76,7 +76,8 @@ public:
      * @brief 確保されている全てのコンポーネントに対して一括で処理を行う（DODのコア）
      * @details メモリが連続配置されているため、CPUキャッシュ効率が向上します。
      *          std::shared_lock により非同期ロード等の Create/Free とのデータ競合を防止します。
-     * @note コールバック関数 f の内部から同一プールの Create() / Free() を再帰的に呼び出さないでください（デッドロック防止）。
+     * @note コールバック関数 f の内部から同一プールの Create() / Free()
+     * を再帰的に呼び出さないでください（デッドロック防止）。
      */
     template <typename Func> void ForEach(Func f) {
         std::shared_lock<std::shared_mutex> lock(mutex_);

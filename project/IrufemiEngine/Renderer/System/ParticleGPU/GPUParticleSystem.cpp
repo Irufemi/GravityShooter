@@ -1254,8 +1254,8 @@ void GPUParticleSystem::CreateBuffersAndViews() {
 
 void GPUParticleSystem::AllocateOrResetEmitterSlot(uint32_t index) {
     if (index >= kMaxEmitters) {
-        Log::OutPutLog(std::cerr, "[GPUParticleSystem] Warning: Emitter slot index out of range: " +
-                                      std::to_string(index) + "\n");
+        Log::OutPutLog(std::cerr,
+                       "[GPUParticleSystem] Warning: Emitter slot index out of range: " + std::to_string(index) + "\n");
         return;
     }
     if (index >= emittersData_.size()) {

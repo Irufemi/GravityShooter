@@ -145,17 +145,17 @@ static uint8_t LookupVKFromDIK(uint8_t dik) {
         // ※ NUMPAD Enter は DIKで 0x9C。VKは VK_RETURN と同じ扱いになる点に注意
         table[0x9C /*DIK_NUMPADENTER*/] = VK_RETURN;
         // --- OEMキー(記号系) ---
-        table[0x0D /*DIK_MINUS*/] = VK_OEM_MINUS;       // '-' '_'
-        table[0x0C /*DIK_EQUALS*/] = VK_OEM_PLUS;       // '=' '+'
-        table[0x1A /*DIK_LBRACKET*/] = VK_OEM_4;        // '[' '{'
-        table[0x1B /*DIK_RBRACKET*/] = VK_OEM_6;        // ']' '}'
-        table[0x2B /*DIK_BACKSLASH*/] = VK_OEM_5;       // '\\' '|'
-        table[0x27 /*DIK_SEMICOLON*/] = VK_OEM_1;       // ';' ':'
-        table[0x28 /*DIK_APOSTROPHE*/] = VK_OEM_7;      // '\'' '"'
-        table[0x33 /*DIK_COMMA*/] = VK_OEM_COMMA;       // ',' '<'
-        table[0x34 /*DIK_PERIOD*/] = VK_OEM_PERIOD;     // '.' '>'
-        table[0x35 /*DIK_SLASH*/] = VK_OEM_2;           // '/' '?'
-        table[0x29 /*DIK_GRAVE*/] = VK_OEM_3;           // '`' '~'
+        table[0x0D /*DIK_MINUS*/] = VK_OEM_MINUS;   // '-' '_'
+        table[0x0C /*DIK_EQUALS*/] = VK_OEM_PLUS;   // '=' '+'
+        table[0x1A /*DIK_LBRACKET*/] = VK_OEM_4;    // '[' '{'
+        table[0x1B /*DIK_RBRACKET*/] = VK_OEM_6;    // ']' '}'
+        table[0x2B /*DIK_BACKSLASH*/] = VK_OEM_5;   // '\\' '|'
+        table[0x27 /*DIK_SEMICOLON*/] = VK_OEM_1;   // ';' ':'
+        table[0x28 /*DIK_APOSTROPHE*/] = VK_OEM_7;  // '\'' '"'
+        table[0x33 /*DIK_COMMA*/] = VK_OEM_COMMA;   // ',' '<'
+        table[0x34 /*DIK_PERIOD*/] = VK_OEM_PERIOD; // '.' '>'
+        table[0x35 /*DIK_SLASH*/] = VK_OEM_2;       // '/' '?'
+        table[0x29 /*DIK_GRAVE*/] = VK_OEM_3;       // '`' '~'
         // --- 日本語配列系 ---
         table[0x7B /*DIK_CONVERT*/] = VK_CONVERT;
         table[0x79 /*DIK_NOCONVERT*/] = VK_NONCONVERT;

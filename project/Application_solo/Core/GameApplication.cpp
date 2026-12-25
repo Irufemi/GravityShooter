@@ -384,8 +384,7 @@ void GameApplication::Run() {
         }
 
         auto hasOption = [&normalizedOptions](std::wstring_view optionName) {
-            return std::find(normalizedOptions.begin(), normalizedOptions.end(), optionName) !=
-                   normalizedOptions.end();
+            return std::find(normalizedOptions.begin(), normalizedOptions.end(), optionName) != normalizedOptions.end();
         };
 
         if (hasOption(L"cook-assets")) {
