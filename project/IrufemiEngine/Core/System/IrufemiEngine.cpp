@@ -424,8 +424,8 @@ void IrufemiEngine::Initialize(const std::wstring& title, int32_t clientWidth, i
     // ノイズテクスチャのロードとハンドル設定
     noise0Handle_ = textureManager_->LoadTexture("resources/noise0.png");
     noise1Handle_ = textureManager_->LoadTexture("resources/noise1.png");
-    postProcessManager_->SetDissolveNoiseIndex(0, textureManager_->GetTextureObject(noise0Handle_)->GetSrvIndex());
-    postProcessManager_->SetDissolveNoiseIndex(1, textureManager_->GetTextureObject(noise1Handle_)->GetSrvIndex());
+    postProcessManager_->SetDissolveNoiseIndex(0, textureManager_->GetSrvIndex(noise0Handle_));
+    postProcessManager_->SetDissolveNoiseIndex(1, textureManager_->GetSrvIndex(noise1Handle_));
 
     // --- 深度バッファの SRV 作成とマネージャーへの設定 ---
     depthSrvIndex_ = dxCommon_->GetSrvPool()->Allocate();
@@ -708,15 +708,16 @@ void IrufemiEngine::Finalize() {
         animationManager_.reset();
     }
     if (modelManager_) {
+        modelManager_->Finalize();
         modelManager_.reset();
     }
-    if (noise0Handle_.IsValid()) {
-        textureManager_->ReleaseTexture(noise0Handle_);
-    }
-    if (noise1Handle_.IsValid()) {
-        textureManager_->ReleaseTexture(noise1Handle_);
-    }
     if (textureManager_) {
+        if (noise0Handle_.IsValid()) {
+            textureManager_->ReleaseTexture(noise0Handle_);
+        }
+        if (noise1Handle_.IsValid()) {
+            textureManager_->ReleaseTexture(noise1Handle_);
+        }
         textureManager_.reset();
     }
     if (fontManager_) {
@@ -775,7 +776,7 @@ void IrufemiEngine::Finalize() {
     GPUParticleSystem::SetEngine(nullptr);
     BaseModel::SetIrufemiEngine(nullptr);
     Skybox::SetEngine(nullptr);
-    GPUParticleSystem::SetDXCommon(dxCommon_.get());
+    GPUParticleSystem::SetDXCommon(nullptr);
     VoxelParticleSystem::SetEngine(nullptr);
     if (gpuParticleManager_) {
         gpuParticleManager_->Finalize();
@@ -786,9 +787,6 @@ void IrufemiEngine::Finalize() {
         collisionManager_.reset();
     }
 
-    if (voxelParticleManager_) {
-        voxelParticleManager_.reset();
-    }
     Primitive2DObject::SetEngine(nullptr);
     Line3DBatch::SetEngine(nullptr);
     Primitive3DObject::SetEngine(nullptr);
@@ -810,16 +808,7 @@ void IrufemiEngine::Finalize() {
         inputManager_.reset();
     }
 
-    // 5.5 Dynamic Constant Buffers
-    // (DirectX基盤に依存するため、dxCommon_より先に破棄)
-    if (materialBufferManager_) {
-        materialBufferManager_.reset();
-    }
-    if (transformBufferManager_) {
-        transformBufferManager_.reset();
-    }
-
-    // 6. DirectX基盤
+    // 7. DirectX基盤
     if (dxCommon_) {
         if (dxCommon_->GetSrvPool() && depthSrvIndex_ != 0xFFFFFFFF) {
             dxCommon_->GetSrvPool()->FreeAfterFence(depthSrvIndex_, dxCommon_->GetCurrentFrameFenceValue());
@@ -829,7 +818,7 @@ void IrufemiEngine::Finalize() {
         dxCommon_.reset();
     }
 
-    // 1. エディタとUI (描画マネージャ等に依存)
+    // 8. 画面キャプチャ・UI・OSウィンドウ
     if (screenCaptureManager_) {
         screenCaptureManager_->Finalize();
         screenCaptureManager_.reset();
@@ -839,23 +828,11 @@ void IrufemiEngine::Finalize() {
         ui_.reset();
     }
 
-    // 7. OS・ウィンドウ
     if (winApp_) {
         winApp_.reset();
     }
 
     Irufemi::CVarSystem::Save("resources/settings_local.json");
-
-    Sprite::SetTextureManager(nullptr);
-    Sprite::SetDrawManager(nullptr);
-    Sprite::SetCameraManager(nullptr);
-
-    Line3DBatch::SetDirectXCommon(nullptr);
-    Line3DBatch::SetDrawManager(nullptr);
-
-    if (modelManager_) {
-        modelManager_->Finalize();
-    }
 
     SceneSerializer::SetPrefabManager(nullptr);
     if (prefabManager_) {
@@ -985,7 +962,7 @@ void IrufemiEngine::Execute() {
         postProcessManager_->ClearCustomEffectParams();
         sceneManager_->Update();
         // ローディング画面のアニメーション進行（Update相当）は描画時にまとめて行います
-        totalTime_ += deltaTime_;
+        // ※ totalTime_ は StartFrame() にて実時間基準で更新済みのためここでは二重加算しない
         sceneTransition_->Update(deltaTime_);
         postProcessManager_->Update(gameTime_);
 
@@ -1248,6 +1225,20 @@ void IrufemiEngine::ApplyPendingResize() {
 
     // 1. スワップチェーン、深度バッファのリサイズ (安全なフレーム境界で実行)
     dxCommon_->ResizeSwapChain(width, height);
+
+    // 深度バッファ再生成に伴い、depthSrvIndex_ の SRV を新しい深度リソースへ再バインド
+    if (dxCommon_->GetSrvPool() && dxCommon_->GetDepthStencilResource() && depthSrvIndex_ != 0xFFFFFFFF) {
+        D3D12_SHADER_RESOURCE_VIEW_DESC depthSrvDesc{};
+        depthSrvDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+        depthSrvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        depthSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        depthSrvDesc.Texture2D.MipLevels = 1;
+        dxCommon_->GetDevice()->CreateShaderResourceView(dxCommon_->GetDepthStencilResource(), &depthSrvDesc,
+                                                         dxCommon_->GetSrvPool()->GetCPUHandle(depthSrvIndex_));
+        if (postProcessManager_) {
+            postProcessManager_->SetDepthSrvIndex(depthSrvIndex_);
+        }
+    }
 
     if (normalTexture_) {
         postProcessManager_->SetNormalSrvIndex(normalTexture_->GetSrvIndex());

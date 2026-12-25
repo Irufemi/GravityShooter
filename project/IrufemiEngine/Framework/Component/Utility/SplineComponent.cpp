@@ -399,7 +399,7 @@ void SplineComponent::UpdateWaypointsFromChildren() {
     if (!gameObject_) {
         return;
     }
-    auto children = gameObject_->GetChildren();
+    const auto& children = gameObject_->GetChildren();
 
     if (!children.empty()) {
         bool changed = false;
@@ -461,6 +461,31 @@ float SplineComponent::GetTotalLength() const {
     return totalLength_;
 }
 
+float SplineComponent::DistanceToT(float distance) const {
+    if (distance <= 0.0f) {
+        return 0.0f;
+    }
+    if (distance >= totalLength_ || distanceLUT_.size() < 2) {
+        return 1.0f;
+    }
+
+    const size_t numSamples = distanceLUT_.size() - 1;
+    // distanceLUT_ は単調増加のため std::lower_bound で O(log N) 探索
+    auto it = std::lower_bound(distanceLUT_.begin(), distanceLUT_.end(), distance);
+    if (it == distanceLUT_.begin()) {
+        return 0.0f;
+    }
+    if (it == distanceLUT_.end()) {
+        return 1.0f;
+    }
+
+    const size_t upperIdx = static_cast<size_t>(std::distance(distanceLUT_.begin(), it));
+    const size_t lowerIdx = upperIdx - 1;
+    const float diff = distanceLUT_[upperIdx] - distanceLUT_[lowerIdx];
+    const float ratio = (diff > 0.0001f) ? ((distance - distanceLUT_[lowerIdx]) / diff) : 0.0f;
+    return (static_cast<float>(lowerIdx) + ratio) / static_cast<float>(numSamples);
+}
+
 Irufemi::Vector3 SplineComponent::GetPointAtDistance(float distance) const {
     if (waypoints_.empty()) {
         return {0.0f, 0.0f, 0.0f};
@@ -469,27 +494,14 @@ Irufemi::Vector3 SplineComponent::GetPointAtDistance(float distance) const {
         return waypoints_[0];
     }
 
-    float t = 0.0f;
     if (distance < 0.0f) {
         // 始点より手前の負の距離（イントロ疾走区間）：始点から接線逆方向へ線形外挿
         Irufemi::Vector3 startPos = GetPointAt(0.0f);
         Irufemi::Vector3 startTangent = GetTangentAt(0.0f);
         return {startPos.x + startTangent.x * distance, startPos.y + startTangent.y * distance,
                 startPos.z + startTangent.z * distance};
-    } else if (distance >= totalLength_) {
-        t = 1.0f;
-    } else {
-        int32_t numSamples = static_cast<int32_t>(distanceLUT_.size()) - 1;
-        for (int32_t i = 0; i < numSamples; ++i) {
-            if (distanceLUT_[i] <= distance && distance <= distanceLUT_[i + 1]) {
-                float diff = distanceLUT_[i + 1] - distanceLUT_[i];
-                float ratio = (diff > 0.0001f) ? ((distance - distanceLUT_[i]) / diff) : 0.0f;
-                t = (static_cast<float>(i) + ratio) / static_cast<float>(numSamples);
-                break;
-            }
-        }
     }
-    return GetPointAt(t);
+    return GetPointAt(DistanceToT(distance));
 }
 
 Irufemi::Vector3 SplineComponent::GetTangentAtDistance(float distance) const {
@@ -501,23 +513,7 @@ Irufemi::Vector3 SplineComponent::GetTangentAtDistance(float distance) const {
         return GetTangentAt(0.0f);
     }
 
-    float t = 0.0f;
-    if (distance <= 0.0f) {
-        t = 0.0f;
-    } else if (distance >= totalLength_) {
-        t = 1.0f;
-    } else {
-        int32_t numSamples = static_cast<int32_t>(distanceLUT_.size()) - 1;
-        for (int32_t i = 0; i < numSamples; ++i) {
-            if (distanceLUT_[i] <= distance && distance <= distanceLUT_[i + 1]) {
-                float diff = distanceLUT_[i + 1] - distanceLUT_[i];
-                float ratio = (diff > 0.0001f) ? ((distance - distanceLUT_[i]) / diff) : 0.0f;
-                t = (static_cast<float>(i) + ratio) / static_cast<float>(numSamples);
-                break;
-            }
-        }
-    }
-    return GetTangentAt(t);
+    return GetTangentAt(DistanceToT(distance));
 }
 
 } // namespace Irufemi

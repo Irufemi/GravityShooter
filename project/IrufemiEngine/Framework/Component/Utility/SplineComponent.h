@@ -215,6 +215,9 @@ private:
     /// @brief ウェイポイント数に合わせてベジェ接線ハンドル配列長を安全に同期する
     void EnsureBezierTangentCount();
 
+    /// @brief スプライン上の距離を二分探索 (O(log N)) で正規化パラメータ t (0.0〜1.0) へ変換する
+    float DistanceToT(float distance) const;
+
     std::vector<Irufemi::Vector3> waypoints_;   ///< スプラインの制御点
     int32_t curveType_ = 0;                     ///< 曲線タイプ (0: CatmullRom, 1: CubicBezier)
     std::vector<Irufemi::Vector3> inTangents_;  ///< 各ウェイポイントの入力側相対接線ハンドル

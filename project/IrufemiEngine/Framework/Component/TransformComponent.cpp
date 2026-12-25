@@ -152,7 +152,6 @@ void TransformComponent::SetWorldScale(const Irufemi::Vector3& worldScale) {
                 float pSignY = 1.0f;
                 float pSignZ = 1.0f;
                 if (inheritScale_) {
-                    Irufemi::Vector3 pScale = parentT->GetWorldScale();
                     pSignX = std::copysign(1.0f, pScale.x);
                     pSignY = std::copysign(1.0f, pScale.y);
                     pSignZ = std::copysign(1.0f, pScale.z);

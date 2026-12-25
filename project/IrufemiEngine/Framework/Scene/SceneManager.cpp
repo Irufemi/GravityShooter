@@ -522,8 +522,9 @@ void SceneManager::Update() {
     bool isLoading = UpdateLoadStatus();
 
 #if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
-    // デバッグ用の即時リロード機能 (一線級エンジンのConsole Command / CheatManagerに相当)
-    if (engine_->GetInputManager()->IsKeyPressed('R')) {
+    // デバッグ用の即時リロード機能（ゲームプレイの R キー「ロックオン解除」と競合しないよう Ctrl+Shift+R に限定）
+    if (auto* input = engine_->GetInputManager();
+        input && input->IsKeyDown(VK_CONTROL) && input->IsKeyDown(VK_SHIFT) && input->IsKeyPressed('R')) {
         const Key& currentScene = GetCurrent();
         // ロード中や遷移中でなければリロード要求を発行
         if (!currentScene.empty() && !isLoading && pending_.empty() && transitionPhase_ == TransitionPhase::None) {
@@ -670,6 +671,7 @@ void SceneManager::StartAsyncInitialize(const Key& next) {
             rit->scene->Finalize();
         }
         sceneStack_.clear();
+        SceneSerializer::ClearCache();
         auto msTeardown =
             std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - tTeardown0).count();
         Log::OutPutLog(
