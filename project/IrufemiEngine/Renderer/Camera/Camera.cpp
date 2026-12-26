@@ -98,6 +98,37 @@ void Camera::UpdateViewportMatrix() {
     viewportMatrix_ = Irufemi::Math::MakeViewportMatrix(leftTop_.x, leftTop_.y, width_, height_, minDepth_, maxDepth_);
 }
 
+void Camera::SetViewMatrix(const Irufemi::Matrix4x4& viewMatrix) {
+    viewMatrix_ = viewMatrix;
+    isDirtyTransform_ = false;
+    if (isDirtyProjection_) {
+        UpdatePerspectiveFovMatrix();
+        UpdateOrthographicMatrix();
+        UpdateViewportMatrix();
+        isDirtyProjection_ = false;
+    }
+    RebuildViewProjectionAndFrustum();
+}
+
+void Camera::SetPerspectiveFovMatrix(const Irufemi::Matrix4x4& perspectiveFovMatrix) {
+    perspectiveFovMatrix_ = perspectiveFovMatrix;
+    isDirtyProjection_ = false;
+    if (isDirtyTransform_) {
+        MakeWorldMatrix();
+        MakeViewMatrix();
+        isDirtyTransform_ = false;
+    }
+    RebuildViewProjectionAndFrustum();
+}
+
+void Camera::RebuildViewProjectionAndFrustum() {
+    viewProjectionMatrix3D_ = viewMatrix_ * perspectiveFovMatrix_;
+    viewProjectionMatrix2D_ = viewMatrix_ * orthographicMatrix_;
+
+    // 視錐台の更新
+    frustum_.SetFromViewProjection(viewProjectionMatrix3D_);
+}
+
 // 各行列の更新
 void Camera::UpdateMatrix() {
     bool matrixChanged = false;
@@ -116,11 +147,7 @@ void Camera::UpdateMatrix() {
     }
 
     if (matrixChanged) {
-        viewProjectionMatrix3D_ = viewMatrix_ * perspectiveFovMatrix_;
-        viewProjectionMatrix2D_ = viewMatrix_ * orthographicMatrix_;
-
-        // 視錐台の更新
-        frustum_.SetFromViewProjection(viewProjectionMatrix3D_);
+        RebuildViewProjectionAndFrustum();
     }
 }
 
@@ -150,7 +177,9 @@ bool Camera::WorldToUIPosition(const Irufemi::Vector3& worldPos, Irufemi::Vector
 
 // カメラ行列を取得する
 const Irufemi::Matrix4x4& Camera::GetCameraMatrix() {
-    worldMatrix_ = Irufemi::Math::MakeAffineMatrix(scale_, rotate_, translate_);
+    if (isDirtyTransform_) {
+        UpdateMatrix();
+    }
     return worldMatrix_;
 }
 

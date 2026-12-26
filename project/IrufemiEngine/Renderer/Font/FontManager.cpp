@@ -31,6 +31,7 @@
 #include <vector>
 #include <filesystem>
 #include <algorithm>
+#include <cctype>
 #include <mutex>
 
 namespace Irufemi {
@@ -68,6 +69,10 @@ struct FontManager::Impl {
 
     // FreeType API (FT_Face) 操作保護用ミューテックス (FreeType はスレッドアンセーフなため)
     std::mutex freeTypeMutex;
+
+    // CPUアトラス書き込みおよびGPUアップロード直列化用ミューテックス
+    // (ロック順序は常に atlasUploadMutex -> cache_ の一方向とし、デッドロックを防止)
+    std::mutex atlasUploadMutex;
 
     // アトラスの更新世代番号
     std::atomic<uint64_t> atlasVersion{0};
@@ -130,6 +135,12 @@ void FontManager::Initialize(IrufemiEngine* engine) {
 void FontManager::Finalize() {
     impl_->threadPool.reset(); // スレッドプールの停止を待機
 
+    if (engine_ && engine_->GetTextureManager() && impl_->atlasHandle.IsValid()) {
+        engine_->GetTextureManager()->ReleaseTexture(impl_->atlasHandle);
+        impl_->atlasHandle = ResourceHandle();
+    }
+    impl_->atlasTexture.Reset();
+
     impl_->cache_.WithWrite([](auto& data) {
         for (auto& pair : data.fonts) {
             if (pair.second) {
@@ -150,7 +161,13 @@ bool FontManager::LoadFont(const std::string& fontId, const std::string& ttfPath
     IRUFEMI_PROFILE_CATEGORY("Load", "Font::Load:" + fontId);
     msdfgen::FontHandle* font = msdfgen::loadFont(impl_->ftLibrary, ttfPath.c_str());
     if (font) {
-        impl_->cache_.WithWrite([&](auto& data) { data.fonts[fontId] = font; });
+        impl_->cache_.WithWrite([&](auto& data) {
+            auto it = data.fonts.find(fontId);
+            if (it != data.fonts.end() && it->second) {
+                msdfgen::destroyFont(it->second);
+            }
+            data.fonts[fontId] = font;
+        });
         return true;
     }
     return false;
@@ -169,7 +186,8 @@ void FontManager::LoadAllFromFolder(const std::string& folderPath) {
 
         auto p = entry.path();
         auto ext = p.extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
         if (ext == ".ttf" || ext == ".otf") {
             // ファイル名(拡張子なし)を fontId としてロードする
@@ -192,7 +210,7 @@ std::vector<std::string> FontManager::GetLoadedFontIds() const {
 }
 
 bool FontManager::IsAllLoaded() const {
-    return impl_->taskGroup->IsAllDone();
+    return impl_->taskGroup ? impl_->taskGroup->IsAllDone() : true;
 }
 
 void FontManager::PrecacheText(const std::string& fontId, const std::wstring& text) {
@@ -337,7 +355,10 @@ void FontManager::PrecacheTextInternal(const std::string& fontId, const std::wst
         return;
     }
 
-    // 3. アトラスへのパッキングおよびキャッシュ登録の瞬間のみ、極小スコープでWriteロックを取得
+    // 3. アトラスへのパッキングおよび GPU アップロード区間を atlasUploadMutex で直列化
+    // （cache_.Write() は Step 3 の極小スコープのみで保持し、メインスレッドの GetGlyph() Read ロックを阻害しない）
+    std::lock_guard<std::mutex> atlasLock(impl_->atlasUploadMutex);
+
     bool hasNewGlyphs = false;
     int32_t dirtyMinX = Impl::kAtlasWidth;
     int32_t dirtyMinY = Impl::kAtlasHeight;

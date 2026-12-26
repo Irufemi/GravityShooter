@@ -105,6 +105,9 @@ FluidSimulation2D::~FluidSimulation2D() {
 }
 
 void FluidSimulation2D::Initialize(DirectXCommon* dxCommon, uint32_t width, uint32_t height) {
+    if (!dxCommon || !dxCommon->GetDevice() || width == 0 || height == 0) {
+        return;
+    }
     dxCommon_ = dxCommon;
     width_ = width;
     height_ = height;

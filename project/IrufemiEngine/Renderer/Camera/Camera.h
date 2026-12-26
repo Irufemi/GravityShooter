@@ -175,22 +175,16 @@ public: // メンバ関数
     }
 
     /**
-     * @brief ViewMatrix を設定する。
+     * @brief ViewMatrix を直接設定し、合成行列および視錐台を更新する。
      * @param[in] viewMatrix 設定する ViewMatrix の値
      */
-    void SetViewMatrix(const Irufemi::Matrix4x4& viewMatrix) {
-        this->viewMatrix_ = viewMatrix;
-        this->isDirtyTransform_ = true;
-    }
+    void SetViewMatrix(const Irufemi::Matrix4x4& viewMatrix);
 
     /**
-     * @brief PerspectiveFovMatrix を設定する。
+     * @brief PerspectiveFovMatrix を直接設定し、合成行列および視錐台を更新する。
      * @param[in] perspectiveFovMatrix 設定する PerspectiveFovMatrix の値
      */
-    void SetPerspectiveFovMatrix(const Irufemi::Matrix4x4& perspectiveFovMatrix) {
-        this->perspectiveFovMatrix_ = perspectiveFovMatrix;
-        this->isDirtyProjection_ = true;
-    }
+    void SetPerspectiveFovMatrix(const Irufemi::Matrix4x4& perspectiveFovMatrix);
 
     /**
      * @brief 3D透視投影の深度限界(手前側)を設定する
@@ -421,6 +415,7 @@ public: // メンバ関数
     void UpdateViewportMatrix();
 
 private:
+    void RebuildViewProjectionAndFrustum();
     Irufemi::Frustum frustum_;
 
 public:

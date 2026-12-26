@@ -58,6 +58,7 @@ using namespace RenderPackets;
 
 DrawManager::DrawManager() {
     isAlive_ = std::make_shared<std::atomic<bool>>(true);
+    backBufferStates_.fill(D3D12_RESOURCE_STATE_COMMON);
 }
 
 DrawManager::~DrawManager() {
@@ -192,7 +193,6 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
                                    ~(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1);
     const size_t fogParamsSize = (sizeof(FogParams) + D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1) &
                                  ~(D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT - 1);
-    const uint32_t kMaxLights = 1024;
 
     for (uint32_t i = 0; i < Irufemi::kMaxFramesInFlight; ++i) {
         auto& fr = frameResources_[i];
@@ -200,7 +200,8 @@ void DrawManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommon* dx) 
         // フレーム定数バッファ (PerFrameData + LightCommonData + FogParams)
         fr.frameResource = dxCommon_->CreateBufferResource(perFrameSize + lightCommonSize + fogParamsSize);
         uint8_t* mapped = nullptr;
-        fr.frameResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+        HRESULT mapHr = fr.frameResource->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+        IRUFEMI_ASSERT_HR(mapHr, "DrawManager::Initialize: Failed to map frameResource");
 
         fr.perFrameData = reinterpret_cast<PerFrameData*>(mapped);
         fr.lightCommonData = reinterpret_cast<LightCommonData*>(mapped + perFrameSize);
@@ -305,6 +306,9 @@ void DrawManager::ExecuteComputePasses() {
 }
 
 void DrawManager::Finalize() {
+    if (!dxCommon_) {
+        return;
+    }
     auto* srvPool = dxCommon_->GetSrvPool();
     for (uint32_t i = 0; i < Irufemi::kMaxFramesInFlight; ++i) {
         auto& fr = frameResources_[i];
@@ -334,9 +338,6 @@ void DrawManager::Finalize() {
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         shadowMaps_[i].reset();
     }
-
-    shadowMaps_[0].reset();
-    shadowMaps_[1].reset();
 }
 
 void DrawManager::OnResize(int32_t width, int32_t height) {
@@ -540,16 +541,25 @@ void DrawManager::SetFrameData(const CameraForGPU& camera, float time, float del
 
     cachedPointLights_.clear();
     for (auto* pl : pointLights) {
+        if (!pl || cachedPointLights_.size() >= kMaxLights) {
+            continue;
+        }
         cachedPointLights_.push_back(*pl);
     }
 
     cachedSpotLights_.clear();
     for (auto* sl : spotLights) {
+        if (!sl || cachedSpotLights_.size() >= kMaxLights) {
+            continue;
+        }
         cachedSpotLights_.push_back(*sl);
     }
 
     cachedAreaLights_.clear();
     for (auto* al : areaLights) {
+        if (!al || cachedAreaLights_.size() >= kMaxLights) {
+            continue;
+        }
         cachedAreaLights_.push_back(*al);
     }
 
@@ -573,9 +583,12 @@ void DrawManager::SyncCachedFrameData() {
     if (fr.lightCommonData) {
         // ライト共通データの更新（b1）
         fr.lightCommonData->directionalLight = cachedDirectionalLight_;
-        fr.lightCommonData->pointLightCount = static_cast<int32_t>(cachedPointLights_.size());
-        fr.lightCommonData->spotLightCount = static_cast<int32_t>(cachedSpotLights_.size());
-        fr.lightCommonData->areaLightCount = static_cast<int32_t>(cachedAreaLights_.size());
+        fr.lightCommonData->pointLightCount =
+            static_cast<int32_t>((std::min)(cachedPointLights_.size(), static_cast<size_t>(kMaxLights)));
+        fr.lightCommonData->spotLightCount =
+            static_cast<int32_t>((std::min)(cachedSpotLights_.size(), static_cast<size_t>(kMaxLights)));
+        fr.lightCommonData->areaLightCount =
+            static_cast<int32_t>((std::min)(cachedAreaLights_.size(), static_cast<size_t>(kMaxLights)));
 
         // シャドウマップの行列更新
         ShadowMap* shadowMap = shadowMaps_[dxCommon_->GetFrameIndex()].get();
@@ -599,15 +612,16 @@ void DrawManager::SyncCachedFrameData() {
         }
     }
 
-    // 各 StructuredBuffer へ書き込み
+    // 各 StructuredBuffer へ書き込み（kMaxLights 上限クランプ）
     auto copyLights = [](ID3D12Resource* res, const auto& lightVec) {
         if (!res || lightVec.empty()) {
             return;
         }
+        const size_t count = (std::min)(lightVec.size(), static_cast<size_t>(kMaxLights));
         using LightType = std::remove_pointer_t<typename std::decay_t<decltype(lightVec)>::value_type>;
         LightType* mapped = nullptr;
         if (SUCCEEDED(res->Map(0, nullptr, reinterpret_cast<void**>(&mapped))) && mapped) {
-            for (size_t i = 0; i < lightVec.size(); ++i) {
+            for (size_t i = 0; i < count; ++i) {
                 mapped[i] = lightVec[i];
             }
             res->Unmap(0, nullptr);
@@ -952,7 +966,7 @@ void DrawManager::DrawDebugPrimitive(const RenderPackets::DebugPrimitivePacket& 
 }
 
 void DrawManager::DispatchSkinning(const SkinCluster& skinCluster, const ManagedModel* model, uint32_t numVertices) {
-    if (!model || !model->gpuMeshes[0] || !dxCommon_) {
+    if (!model || model->gpuMeshes.empty() || !model->gpuMeshes[0] || !dxCommon_) {
         return;
     }
 
@@ -1587,12 +1601,13 @@ void DrawManager::BuildRenderGraph(IrufemiEngine* engine) {
     renderGraph_->AddPass(std::make_unique<MainTransparentPass>());
 
     // 2. Pre-UI ポストプロセス（有効時のみサブパスを展開して不要なコピーとバリアを完全カリング）
+    auto* mainTex = engine->GetMainRenderTexture();
     auto ppMgr = engine->GetPostProcessManager();
     const auto& preUiModes =
         ppMgr ? ppMgr->GetActiveModes(PostProcessManager::Layer::PreUI) : std::vector<PostProcessManager::Mode>{};
     const bool hasPreUiCustom = ppMgr && !ppMgr->GetActiveCustomPasses(PostProcessManager::Layer::PreUI).empty();
-    if ((!preUiModes.empty() || hasPreUiCustom) && ppMgr && ppMgr->GetRunner()) {
-        D3D12_RESOURCE_DESC desc = engine->GetMainRenderTexture()->GetResource()->GetDesc();
+    if ((!preUiModes.empty() || hasPreUiCustom) && ppMgr && ppMgr->GetRunner() && mainTex && mainTex->GetResource()) {
+        D3D12_RESOURCE_DESC desc = mainTex->GetResource()->GetDesc();
         auto preUiSrc = renderGraph_->CreateTransientResource("PP_PreUISrc", desc);
         renderGraph_->AddPass(std::make_unique<PostProcessCopyPass>("PP_PreUISrc", preUiSrc));
         ppMgr->GetRunner()->PopulatePasses(renderGraph_.get(), ppMgr, preUiModes, preUiSrc, kInvalidHandle,
@@ -1602,8 +1617,8 @@ void DrawManager::BuildRenderGraph(IrufemiEngine* engine) {
 #ifndef EditorMode
     // 3. スタンドアロン実行時: 3Dシーン（内部解像度
     // 1280x720）をバックバッファ（実機ネイティブ解像度）へ高品質アップスケール転送
-    if (ppMgr && ppMgr->GetRunner()) {
-        D3D12_RESOURCE_DESC desc = engine->GetMainRenderTexture()->GetResource()->GetDesc();
+    if (ppMgr && ppMgr->GetRunner() && mainTex && mainTex->GetResource()) {
+        D3D12_RESOURCE_DESC desc = mainTex->GetResource()->GetDesc();
         auto sceneBlitSrc = renderGraph_->CreateTransientResource("PP_SceneBlitSrc", desc);
         renderGraph_->AddPass(std::make_unique<PostProcessCopyPass>("PP_SceneBlitSrc", sceneBlitSrc));
         ppMgr->GetRunner()->PopulatePasses(renderGraph_.get(), ppMgr, {}, sceneBlitSrc, kInvalidHandle,
@@ -1635,8 +1650,9 @@ void DrawManager::ExecuteRenderQueues(IrufemiEngine* engine) {
         BuildRenderGraph(engine);
 
         // メインレンダリングテクスチャの初期状態を登録 (RenderGraph内で遷移するため)
-        renderGraph_->SetInitialResourceState(engine->GetMainRenderTexture()->GetResource(),
-                                              D3D12_RESOURCE_STATE_RENDER_TARGET);
+        if (auto* mainTex = engine->GetMainRenderTexture()) {
+            renderGraph_->SetInitialResourceState(mainTex->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET);
+        }
         if (engine->GetEffectMaskTexture()) {
             renderGraph_->SetInitialResourceState(engine->GetEffectMaskTexture()->GetResource(),
                                                   D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -1666,8 +1682,9 @@ void DrawManager::ExecuteRenderQueues(IrufemiEngine* engine) {
         }
 
         // 実行後の最終ステート（SRV）を登録
-        renderGraph_->SetFinalResourceState(engine->GetMainRenderTexture()->GetResource(),
-                                            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        if (auto* mainTex = engine->GetMainRenderTexture()) {
+            renderGraph_->SetFinalResourceState(mainTex->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        }
         if (engine->GetEffectMaskTexture()) {
             renderGraph_->SetFinalResourceState(engine->GetEffectMaskTexture()->GetResource(),
                                                 D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -1757,7 +1774,10 @@ D3D12_GPU_VIRTUAL_ADDRESS DrawManager::UpdateAndGetFadeConstantBuffer(const Iruf
         const uint32_t bufferSize = (sizeof(FrameResource::FadeBufferData) + 255) & ~255;
         fr.fadeConstantResource = dxCommon_->CreateBufferResource(bufferSize);
         if (fr.fadeConstantResource) {
-            fr.fadeConstantResource->Map(0, nullptr, reinterpret_cast<void**>(&fr.mappedFadeData));
+            HRESULT hr = fr.fadeConstantResource->Map(0, nullptr, reinterpret_cast<void**>(&fr.mappedFadeData));
+            if (!IRUFEMI_CHECK_HR(hr, "DrawManager::UpdateAndGetFadeConstantBuffer: Failed to map")) {
+                fr.mappedFadeData = nullptr;
+            }
         }
     }
     if (fr.mappedFadeData) {

@@ -70,7 +70,7 @@ Camera* CameraManager::GetActiveCamera() const {
     return activeCameraCache_.load(std::memory_order_acquire);
 }
 
-const std::string& CameraManager::GetActiveCameraName() const {
+std::string CameraManager::GetActiveCameraName() const {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     return activeCameraName_;
 }

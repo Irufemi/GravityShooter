@@ -867,8 +867,11 @@ private:
     Microsoft::WRL::ComPtr<ID3D12CommandSignature> commandSignature_;
     bool vSyncEnabled_ = true;
 
+    // GPU ライト StructuredBuffer の最大要素数
+    static constexpr uint32_t kMaxLights = 1024;
+
     // スワップチェーンバックバッファのステート追跡（リサイズ時のCOMMON初期化・遷移整合性保持）
-    std::array<D3D12_RESOURCE_STATES, 2> backBufferStates_ = {D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON};
+    std::array<D3D12_RESOURCE_STATES, Irufemi::kMaxFramesInFlight> backBufferStates_{};
 };
 
 } // namespace Irufemi

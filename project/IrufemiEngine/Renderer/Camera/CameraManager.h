@@ -54,7 +54,7 @@ public:
      * @brief 現在アクティブなカメラの名前を取得します
      * @return std::string アクティブなカメラの名前
      */
-    const std::string& GetActiveCameraName() const;
+    std::string GetActiveCameraName() const;
 
     /**
      * @brief 指定した名前のカメラを取得します

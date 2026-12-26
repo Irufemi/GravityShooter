@@ -77,6 +77,9 @@ public: // メンバ関数
     FluidSimulation2D() = default;
     ~FluidSimulation2D() override;
 
+    FluidSimulation2D(const FluidSimulation2D&) = delete;
+    FluidSimulation2D& operator=(const FluidSimulation2D&) = delete;
+
     /**
      * @brief 流体シミュレーターの初期化
      * @param[in] dxCommon DirectX 共通基盤へのポインタ
