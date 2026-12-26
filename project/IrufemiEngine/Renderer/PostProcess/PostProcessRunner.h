@@ -1,12 +1,14 @@
 #pragma once
 
 #include "Renderer/PostProcess/PostProcessManager.h"
+#include "Renderer/PostProcess/Effects/IPostProcessEffect.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include <d3d12.h>
 #include <vector>
 #include <memory>
 #include <unordered_map>
 #include <typeindex>
+#include <type_traits>
 
 namespace Irufemi {
 class RenderGraph;
@@ -80,6 +82,7 @@ public:
      * @brief 型指定による自己完結エフェクトの高速安全取得（レジストリパターン）
      */
     template <typename T> T* GetEffect() const {
+        static_assert(std::is_base_of_v<IPostProcessEffect, T>, "T must derive from IPostProcessEffect");
         auto it = effectRegistry_.find(std::type_index(typeid(T)));
         if (it != effectRegistry_.end()) {
             return static_cast<T*>(it->second);

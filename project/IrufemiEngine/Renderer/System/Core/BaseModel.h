@@ -75,11 +75,14 @@ public: // ゲッター・セッター
      * @return 取得された Material
      */
     const Irufemi::ObjMaterial* GetMaterial(size_t meshIndex) const;
-    // 指定したインデックスのメッシュのマテリアルを取得(書き込み可能)
+    // 指定したインデックスのメッシュのマテリアルを取得(書き込み可能・非推奨)
     /**
-     * @brief Material を取得する。
+     * @brief Material を取得する（共有モデルデータを直接指すため書き込み非推奨）。
      * @return 取得された Material
+     * @deprecated 読み取りには const 版 GetMaterial()、書き換えには SetMaterialOverride() を使用してください。
      */
+    [[deprecated("Use const GetMaterial() for reading and SetMaterialOverride() for writing to avoid mutating shared "
+                 "model data.")]]
     Irufemi::ObjMaterial* GetMaterial(size_t meshIndex);
 
     /**

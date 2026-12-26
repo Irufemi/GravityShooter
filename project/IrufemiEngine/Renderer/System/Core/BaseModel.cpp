@@ -3,15 +3,33 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/System/Core/BaseResource.h"
 #include "Resource/Model/ModelManager.h"
+#include <algorithm>
 
 namespace Irufemi {
 
 IrufemiEngine* BaseModel::engine_ = nullptr;
 
 BaseModel::~BaseModel() {
+    auto* engine = GetEngineInstance();
+    if (!engine) {
+        return;
+    }
+
     if (transformCbIndex_ != static_cast<uint32_t>(-1)) {
-        if (auto* engine = GetEngineInstance()) {
-            engine->GetTransformBufferManager()->Free(transformCbIndex_);
+        if (auto* tbm = engine->GetTransformBufferManager()) {
+            tbm->Free(transformCbIndex_);
+        }
+        transformCbIndex_ = static_cast<uint32_t>(-1);
+    }
+
+    if (auto* modelManager = engine->GetObjModelManager()) {
+        if (modelHandle_.IsValid()) {
+            modelManager->ReleaseModel(modelHandle_);
+            modelHandle_ = ResourceHandle();
+        }
+        if (nextModelHandle_.IsValid()) {
+            modelManager->ReleaseModel(nextModelHandle_);
+            nextModelHandle_ = ResourceHandle();
         }
     }
 }
@@ -105,10 +123,7 @@ void BaseModel::UpdateMaterials() {
         mappedData->color.x = cpuMat.color.x * color_.x;
         mappedData->color.y = cpuMat.color.y * color_.y;
         mappedData->color.z = cpuMat.color.z * color_.z;
-        mappedData->color.w = cpuMat.color.w * color_.w;
-        if (mappedData->color.w <= 0.0f) {
-            mappedData->color.w = 1.0f;
-        }
+        mappedData->color.w = std::clamp(cpuMat.color.w * color_.w, 0.0f, 1.0f);
 
         // ライティングの有効状態 (個別上書き優先)
         int32_t finalEnableLighting =

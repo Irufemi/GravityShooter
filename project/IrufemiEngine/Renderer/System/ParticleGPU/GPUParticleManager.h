@@ -117,12 +117,21 @@ public:
     struct FieldHandle {
         static constexpr uint32_t kInvalidIndex = 0xFFFFFFFF;
         uint32_t index = kInvalidIndex;
+        uint32_t generation = 0; ///< スロット世代番号（二重解放・再利用の検知用）
+
         /**
          * @brief IsValid かどうかを判定する。
          * @return 判定結果 (true/false)
          */
         bool IsValid() const {
             return index != kInvalidIndex;
+        }
+
+        bool operator==(const FieldHandle& other) const {
+            return index == other.index && generation == other.generation;
+        }
+        bool operator!=(const FieldHandle& other) const {
+            return !(*this == other);
         }
     };
     /**
@@ -201,6 +210,7 @@ private:
         // グローバルなField管理
         std::vector<ParticleField> globalFields;
         std::vector<uint32_t> freeFieldIndices;
+        std::vector<uint32_t> fieldSlotGenerations;
         uint32_t nextFieldIndex = 0;
     };
 

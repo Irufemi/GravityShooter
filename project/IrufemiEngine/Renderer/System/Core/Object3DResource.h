@@ -1,7 +1,6 @@
 #pragma once
 #include "Renderer/System/Core/BaseResource.h"
 #include <vector>
-#include <atomic>
 #include "RHI/DirectX12/DirectXCommon.h"
 #include <wrl.h>
 #include <d3d12.h>
@@ -40,16 +39,16 @@ public:
     void UpdateTransform(const Camera& camera);
 
     /**
-     * @brief CustomPSO を設定する（生ポインタ指定・下位互換用）。
+     * @brief CustomPSO を設定する（生ポインタ指定・下位互換用、メインスレッド専用）。
      * @param[in] pso 設定する CustomPSO の値
      */
     void SetCustomPSO(ID3D12PipelineState* pso) {
         customPSOName_.clear();
-        cachedPSORevision_.store(0, std::memory_order_release);
-        customPSO_.store(pso, std::memory_order_release);
+        cachedPSORevision_ = 0;
+        customPSO_ = pso;
     }
     /**
-     * @brief CustomPSO を設定する（名前指定・推奨）。
+     * @brief CustomPSO を設定する（名前指定・推奨、メインスレッド専用）。
      * @param[in] psoName 設定する PSO 名（空文字の場合は解除）
      * @param[in] blend ブレンドモード
      * @param[in] depth 深度書き込み設定
@@ -67,33 +66,32 @@ public:
         ResolveCustomPSO();
     }
     /**
-     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す。
+     * @brief 設定されている CustomPSO を解除し、通常のパイプラインに戻す（メインスレッド専用）。
      */
     void ClearCustomPSO() {
         customPSOName_.clear();
-        cachedPSORevision_.store(0, std::memory_order_release);
-        customPSO_.store(nullptr, std::memory_order_release);
+        cachedPSORevision_ = 0;
+        customPSO_ = nullptr;
     }
     /**
-     * @brief CustomPSO を解決・キャッシュする（設定時・リソース生成時・世代更新時に呼出）。
+     * @brief CustomPSO を解決・キャッシュする（設定時・リソース生成時・世代更新時に呼出、メインスレッド専用）。
      */
     void ResolveCustomPSO() const {
         if (customPSOName_.empty()) {
-            cachedPSORevision_.store(0, std::memory_order_release);
-            customPSO_.store(nullptr, std::memory_order_release);
+            cachedPSORevision_ = 0;
+            customPSO_ = nullptr;
             return;
         }
         if (auto* dxCommon = GetDxCommon()) {
             if (auto* pm = dxCommon->GetPSOManager()) {
                 const uint64_t rev = pm->GetCacheRevision();
-                ID3D12PipelineState* resolved = pm->GetPSO(customPSOName_, customBlend_, customDepth_, customCull_);
-                customPSO_.store(resolved, std::memory_order_release);
-                cachedPSORevision_.store(rev, std::memory_order_release);
+                customPSO_ = pm->GetPSO(customPSOName_, customBlend_, customDepth_, customCull_);
+                cachedPSORevision_ = rev;
             }
         }
     }
     /**
-     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1) で返却。ホットリロード時は自動再解決）。
+     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1) で返却。ホットリロード時は自動再解決、メインスレッド専用）。
      * @return 取得された CustomPSO
      */
     ID3D12PipelineState* GetCustomPSO() const {
@@ -101,13 +99,13 @@ public:
             if (auto* dxCommon = GetDxCommon()) {
                 if (auto* pm = dxCommon->GetPSOManager()) {
                     const uint64_t rev = pm->GetCacheRevision();
-                    if (cachedPSORevision_.load(std::memory_order_acquire) != rev) {
+                    if (cachedPSORevision_ != rev) {
                         ResolveCustomPSO();
                     }
                 }
             }
         }
-        return customPSO_.load(std::memory_order_acquire);
+        return customPSO_;
     }
 
     /**
@@ -274,10 +272,11 @@ public:
 
     // --- 外部リソースの借用 (StaticModelObject/AnimationModel等で共有するため) ---
     /**
-     * @brief ExternalTransformCbIndex を設定する。
-     * @param[in] externalCbIndex 設定する ExternalTransformCbIndex の値
+     * @brief ExternalTransformCbIndex を設定する（非所有・読み取り専用借用）。
+     * @note 参照先の変数は必ず本 Object3DResource の破棄より長寿命であること。
+     * @param[in] externalCbIndex 設定する ExternalTransformCbIndex へのポインタ
      */
-    void SetExternalTransformCbIndex(uint32_t* externalCbIndex) {
+    void SetExternalTransformCbIndex(const uint32_t* externalCbIndex) {
         externalTransformCbIndex_ = externalCbIndex;
     }
 
@@ -304,16 +303,16 @@ protected:
     Irufemi::Transform transform_{{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
     Irufemi::TransformationMatrix transformationMatrix_{};
     uint32_t transformCbIndex_ = static_cast<uint32_t>(-1);
-    uint32_t* externalTransformCbIndex_ = nullptr;
+    const uint32_t* externalTransformCbIndex_ = nullptr;
 
     // --- テクスチャ ---
     Irufemi::ResourceHandle textureHandle_;
     Irufemi::ResourceHandle envMapHandle_;
     Irufemi::TextureManager* textureManager_ = nullptr;
 
-    // --- カスタム描画設定 ---
-    mutable std::atomic<ID3D12PipelineState*> customPSO_{nullptr};
-    mutable std::atomic<uint64_t> cachedPSORevision_{0};
+    // --- カスタム描画設定（メインスレッド専用） ---
+    mutable ID3D12PipelineState* customPSO_ = nullptr;
+    mutable uint64_t cachedPSORevision_ = 0;
     std::string customPSOName_ = "";
     Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
     PSOManager::DepthWrite customDepth_ = PSOManager::DepthWrite::Enable;

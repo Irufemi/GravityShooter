@@ -40,7 +40,8 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
                         if (ImGui::Checkbox("Override Material", &hasOverride)) {
                             ObjMaterial initialMat;
                             if (hasOverride) {
-                                if (const ObjMaterial* original = rawObj->GetMaterial(i)) {
+                                if (const ObjMaterial* original =
+                                        static_cast<const BaseModel&>(*rawObj).GetMaterial(i)) {
                                     initialMat = *original;
                                 }
                             }

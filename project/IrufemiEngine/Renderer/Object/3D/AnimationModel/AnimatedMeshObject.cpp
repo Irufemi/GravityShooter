@@ -21,12 +21,7 @@
 namespace Irufemi {
 
 AnimatedMeshObject::AnimatedMeshObject() {}
-AnimatedMeshObject::~AnimatedMeshObject() {
-    if (engine_ && transformCbIndex_ != static_cast<uint32_t>(-1)) {
-        engine_->GetTransformBufferManager()->Free(transformCbIndex_);
-        transformCbIndex_ = static_cast<uint32_t>(-1);
-    }
-}
+AnimatedMeshObject::~AnimatedMeshObject() {}
 
 void AnimatedMeshObject::Initialize(const std::string& filename) {
     filename_ = filename;

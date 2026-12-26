@@ -10,6 +10,10 @@ void GPUParticleManager::Initialize() {
     state->idLookup.clear();
     state->systems.clear();
     state->nextSystemId = 1;
+    state->globalFields.clear();
+    state->freeFieldIndices.clear();
+    state->fieldSlotGenerations.clear();
+    state->nextFieldIndex = 0;
 }
 
 void GPUParticleManager::Update() {
@@ -35,6 +39,10 @@ void GPUParticleManager::Finalize() {
     state->idLookup.clear();
     state->systems.clear();
     state->nextSystemId = 1;
+    state->globalFields.clear();
+    state->freeFieldIndices.clear();
+    state->fieldSlotGenerations.clear();
+    state->nextFieldIndex = 0;
 }
 
 void GPUParticleManager::ClearAllParticles() {
@@ -85,6 +93,9 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
         assignedIndex = ctx.freeIndices.back();
         ctx.freeIndices.pop_back();
     } else {
+        if (ctx.nextIndex >= GPUParticleSystem::kMaxEmitters) {
+            return EmitterHandle{}; // 上限に達した場合は無効ハンドルを返す
+        }
         assignedIndex = ctx.nextIndex++;
     }
 
@@ -167,10 +178,17 @@ GPUParticleManager::FieldHandle GPUParticleManager::RegisterField() {
         assignedIndex = state->freeFieldIndices.back();
         state->freeFieldIndices.pop_back();
     } else {
+        if (state->nextFieldIndex >= GPUParticleSystem::kMaxFields) {
+            return FieldHandle{}; // 上限に達した場合は無効ハンドルを返す
+        }
         assignedIndex = state->nextFieldIndex++;
         if (assignedIndex >= state->globalFields.size()) {
             state->globalFields.resize(assignedIndex + 1);
         }
+    }
+
+    if (assignedIndex >= state->fieldSlotGenerations.size()) {
+        state->fieldSlotGenerations.resize(assignedIndex + 1, 1);
     }
 
     // Initialize slot with disabled field (strength = 0)
@@ -178,6 +196,7 @@ GPUParticleManager::FieldHandle GPUParticleManager::RegisterField() {
 
     FieldHandle handle;
     handle.index = assignedIndex;
+    handle.generation = state->fieldSlotGenerations[assignedIndex];
     return handle;
 }
 
@@ -187,8 +206,11 @@ void GPUParticleManager::UnregisterField(const FieldHandle& handle) {
     }
 
     auto state = state_.Write();
-    if (handle.index < state->globalFields.size()) {
+    if (handle.index < state->globalFields.size() && handle.index < state->fieldSlotGenerations.size() &&
+        state->fieldSlotGenerations[handle.index] == handle.generation) {
         state->globalFields[handle.index].strength = 0.0f; // Disable
+        // 世代番号をインクリメントして二重解放・古いハンドルによる誤操作を防止
+        state->fieldSlotGenerations[handle.index]++;
         state->freeFieldIndices.push_back(handle.index);
     }
 }
@@ -199,7 +221,8 @@ void GPUParticleManager::UpdateFieldData(const FieldHandle& handle, const Partic
     }
 
     auto state = state_.Write();
-    if (handle.index < state->globalFields.size()) {
+    if (handle.index < state->globalFields.size() && handle.index < state->fieldSlotGenerations.size() &&
+        state->fieldSlotGenerations[handle.index] == handle.generation) {
         state->globalFields[handle.index] = data;
     }
 }

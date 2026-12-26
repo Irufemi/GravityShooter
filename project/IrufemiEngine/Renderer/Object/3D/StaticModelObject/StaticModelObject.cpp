@@ -361,14 +361,14 @@ void StaticModelObject::DebugTab() {
             for (size_t i = 0; i < m->cpuModel->meshes.size(); ++i) {
                 std::string materialLabel = "Mesh " + std::to_string(i) + " Material";
                 if (ImGui::TreeNode(materialLabel.c_str())) {
-                    ObjMaterial* mat = GetMaterial(i);
-                    if (mat) {
-                        // unique_id を渡してコントロールIDの衝突を避ける
-                        std::string unique_id = "##" + std::to_string(i);
-                        ui_->DebugObjMaterial(mat, unique_id.c_str());
+                    // 共有モデルデータを直接書き換えず、インスタンス固有のオーバーライド経由で編集する
+                    auto [it, inserted] = materialOverrides_.try_emplace(i, m->cpuModel->meshes[i].material);
+                    // unique_id を渡してコントロールIDの衝突を避ける
+                    std::string unique_id = "##" + std::to_string(i);
+                    ui_->DebugObjMaterial(&it->second, unique_id.c_str());
+                    MarkAsDirty();
 
-                        // ※テクスチャやアセットパスの設定は MeshRendererComponent / InspectorPanel で行われます
-                    }
+                    // ※テクスチャやアセットパスの設定は MeshRendererComponent / InspectorPanel で行われます
                     ImGui::TreePop();
                 }
             }

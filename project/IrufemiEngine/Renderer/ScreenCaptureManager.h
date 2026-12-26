@@ -5,7 +5,6 @@
 #include <string>
 #include <functional>
 #include <vector>
-#include <mutex>
 #include <atomic>
 #include "Core/System/ThreadPool.h"
 #include "Core/Utility/Synchronized.h"
@@ -24,10 +23,10 @@ enum class ScreenCaptureType {
 
 struct ScreenCaptureRequest {
     std::wstring filePath;
-    ScreenCaptureType type;
-    bool isMetadataRequested;
-    bool isAlphaRequested;
-    bool isDepthRequested;
+    ScreenCaptureType type = ScreenCaptureType::SceneOnly;
+    bool isMetadataRequested = false;
+    bool isAlphaRequested = false;
+    bool isDepthRequested = false;
     std::function<void()> onComplete;
 };
 

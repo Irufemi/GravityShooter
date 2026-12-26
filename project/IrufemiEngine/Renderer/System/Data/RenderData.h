@@ -36,7 +36,7 @@ struct PrimitiveTransform {
  * @brief メッシュ形状（頂点・インデックス情報）を管理するデータ
  */
 struct MeshDesc {
-    PrimitiveType type;                         //!< 現在のプリミティブ形状タイプ
+    PrimitiveType type = PrimitiveType::Plane;  //!< 現在のプリミティブ形状タイプ
     std::unique_ptr<Object3DResource> resource; //!< D3D12リソース
 
     /**
