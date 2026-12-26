@@ -3,6 +3,7 @@
 #include "Renderer/PostProcess/Effects/IPostProcessEffect.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/PostProcess/PostProcessParams.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <array>
@@ -32,7 +33,7 @@ public:
     void DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) override;
     void ResolveResources(RenderGraph* renderGraph) override;
     void Reset() override {
-        params_ = DualKawaseBlurParams{};
+        SetParams(DualKawaseBlurParams{});
     }
     void Render(const PostProcessRenderContext& context) override;
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
@@ -46,16 +47,22 @@ public:
     }
     void SetParams(const DualKawaseBlurParams& params) {
         params_ = params;
+        if (constantBuffer_.IsInitialized()) {
+            constantBuffer_.UpdateAll(params_);
+        }
     }
 
     ID3D12Resource* GetConstantBuffer() const {
-        return constantBuffer_.Get();
+        if (!dxCommon_ || !constantBuffer_.IsInitialized()) {
+            return nullptr;
+        }
+        return constantBuffer_.GetResource(dxCommon_->GetFrameIndex());
     }
 
 private:
+    DirectXCommon* dxCommon_ = nullptr;
     DualKawaseBlurParams params_{};
-    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-    DualKawaseBlurParams* mappedParams_ = nullptr;
+    ConstantBuffer<DualKawaseBlurParams> constantBuffer_;
 
     Microsoft::WRL::ComPtr<ID3D12PipelineState> downsamplePSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> upsamplePSO_;

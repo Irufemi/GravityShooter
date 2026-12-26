@@ -7,6 +7,7 @@
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "RHI/DirectX12/DirectXUtils.h"
 #include <algorithm>
@@ -16,34 +17,18 @@ namespace Irufemi {
 
 void KawaseBlurEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon, ID3D12RootSignature* rootSig,
                                   D3D12_SHADER_BYTECODE vsBytecode, DXGI_FORMAT rtvFormat) {
-    if (!device || !rootSig || !vsBytecode.pShaderBytecode) {
+    if (!device || !dxCommon || !rootSig || !vsBytecode.pShaderBytecode) {
         return;
     }
 
-    // 1. 専用定数バッファの生成 (256バイトアライメント)
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+    dxCommon_ = dxCommon;
 
-    D3D12_RESOURCE_DESC cbDesc{};
-    cbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    cbDesc.Width = (sizeof(DualKawaseBlurParams) + 255) & ~255;
-    cbDesc.Height = 1;
-    cbDesc.DepthOrArraySize = 1;
-    cbDesc.MipLevels = 1;
-    cbDesc.SampleDesc.Count = 1;
-    cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                    nullptr, IID_PPV_ARGS(&constantBuffer_));
-    if (constantBuffer_) {
-        constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
-        if (mappedParams_) {
-            *mappedParams_ = params_;
-        }
-    }
+    // 1. マルチバッファ対応定数バッファの生成
+    constantBuffer_.Initialize(dxCommon_);
+    constantBuffer_.UpdateAll(params_);
 
     // 2. 専用PSOの生成
-    auto* shaderManager = dxCommon ? dxCommon->GetShaderManager() : nullptr;
+    auto* shaderManager = dxCommon_->GetShaderManager();
     if (!shaderManager) {
         return;
     }
@@ -68,15 +53,19 @@ void KawaseBlurEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon,
         kwDesc.NumRenderTargets = 1;
         kwDesc.SampleDesc.Count = 1;
 
+        HRESULT hr = S_OK;
         kwDesc.RTVFormats[0] = rtvFormat;
         kwDesc.PS = {kawaseDownPS->GetBufferPointer(), kawaseDownPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&downsamplePSO_));
+        hr = device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&downsamplePSO_));
+        IRUFEMI_ASSERT_HR(hr, "KawaseBlurEffect: Failed to create downsamplePSO_");
 
         kwDesc.PS = {kawaseUpPS->GetBufferPointer(), kawaseUpPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&upsamplePSO_));
+        hr = device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&upsamplePSO_));
+        IRUFEMI_ASSERT_HR(hr, "KawaseBlurEffect: Failed to create upsamplePSO_");
 
         kwDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&finalUpsamplePSO_));
+        hr = device->CreateGraphicsPipelineState(&kwDesc, IID_PPV_ARGS(&finalUpsamplePSO_));
+        IRUFEMI_ASSERT_HR(hr, "KawaseBlurEffect: Failed to create finalUpsamplePSO_");
     }
 }
 
@@ -111,12 +100,13 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
     int32_t iterations = (std::min)(PostProcessManager::kMaxKawaseIterations, (std::max)(1, params_.iterationCount));
     RenderTexture* prevSource = currentSource;
 
-    // パラメータを自身の定数バッファへコピー
-    if (mappedParams_) {
-        *mappedParams_ = params_;
+    // パラメータを現在フレームの定数バッファへ同期
+    D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = 0;
+    if (dxCommon_ && constantBuffer_.IsInitialized()) {
+        const uint32_t frameIndex = dxCommon_->GetFrameIndex();
+        constantBuffer_.Update(params_, frameIndex);
+        cbvGpuAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
     }
-
-    D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
 
     // 1. Downsample Pass Loop
     for (int32_t i = 0; i < iterations; ++i) {
@@ -210,10 +200,11 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
         return;
     }
 
-    D3D12_RESOURCE_DESC kwDesc{};
-    if (auto* d = renderGraph->GetTransientDesc(inputHandle)) {
-        kwDesc = *d;
+    const auto* inputDesc = renderGraph->GetTransientDesc(inputHandle);
+    if (!inputDesc) {
+        return;
     }
+    D3D12_RESOURCE_DESC kwDesc = *inputDesc;
     kwDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
         kwDesc.Width = (std::max<UINT64>)(1, kwDesc.Width / 2);
@@ -254,10 +245,13 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
                 scissorRect.bottom = kwTex->GetHeight();
                 cmdList->RSSetScissorRects(1, &scissorRect);
 
-                if (mappedParams_) {
-                    *mappedParams_ = params_;
+                auto* dxCommon = rc.drawManager->GetDxCommon();
+                D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = 0;
+                if (dxCommon && constantBuffer_.IsInitialized()) {
+                    const uint32_t frameIndex = dxCommon->GetFrameIndex();
+                    constantBuffer_.Update(params_, frameIndex);
+                    cbvGpuAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
                 }
-                D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
                 manager->DrawSinglePass(cmdList, PostProcessManager::Mode::DualKawaseBlur, prevTex,
                                         kwTex->GetRtvHandle(), false, downsamplePSO_.Get(), cbvGpuAddress);
             });
@@ -304,6 +298,9 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
                         tw = outTex->GetWidth();
                         th = outTex->GetHeight();
                     } else {
+                        if (!rc.engine || !rc.engine->GetMainRenderTexture()) {
+                            return;
+                        }
                         targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
                         tw = rc.engine->GetGameResolutionWidth();
                         th = rc.engine->GetGameResolutionHeight();
@@ -330,10 +327,13 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
                 scissorRect.bottom = th;
                 cmdList->RSSetScissorRects(1, &scissorRect);
 
-                if (mappedParams_) {
-                    *mappedParams_ = params_;
+                auto* dxCommon = rc.drawManager->GetDxCommon();
+                D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = 0;
+                if (dxCommon && constantBuffer_.IsInitialized()) {
+                    const uint32_t frameIndex = dxCommon->GetFrameIndex();
+                    constantBuffer_.Update(params_, frameIndex);
+                    cbvGpuAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
                 }
-                D3D12_GPU_VIRTUAL_ADDRESS cbvGpuAddress = constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
                 ID3D12PipelineState* upPso =
                     (isFinalUp && writeToScreen) ? finalUpsamplePSO_.Get() : upsamplePSO_.Get();
                 manager->DrawSinglePass(cmdList, PostProcessManager::Mode::DualKawaseBlur, prevTex, targetRtv,

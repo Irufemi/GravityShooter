@@ -565,6 +565,18 @@ void DirectXCommon::RegisterAllShaders() {
     textBBDesc.shaders = {vsText, psText};
     psoManager_->RegisterShader("TextForBackBuffer", textBBDesc);
 
+    // UIPass の UI3DQueue 用設定（1面 RTV・DSV なし構成と一致させる）
+    PSOManager::PipelineStateDesc ui3dDesc{};
+    ui3dDesc.shaders = {vs3d, ps3d};
+    ui3dDesc.rtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+    ui3dDesc.disableDepthTest = true;
+    ui3dDesc.noDSV = true;
+    psoManager_->RegisterShader("UI3D", ui3dDesc);
+
+    PSOManager::PipelineStateDesc ui3dBBDesc = ui3dDesc;
+    ui3dBBDesc.rtvFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    psoManager_->RegisterShader("UI3DForBackBuffer", ui3dBBDesc);
+
     // 画面遷移フェード（暗転）用オーバーレイ設定
     PSOManager::PipelineStateDesc fadeOverlayDesc = spriteBBDesc;
     fadeOverlayDesc.shaders = {vsFullscreen, psFadeOverlay};

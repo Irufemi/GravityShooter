@@ -3,6 +3,7 @@
 #include "Renderer/PostProcess/Effects/IPostProcessEffect.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/PostProcess/PostProcessParams.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
 #include <d3d12.h>
 #include <wrl/client.h>
 
@@ -37,7 +38,7 @@ public:
     void DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) override;
     void ResolveResources(RenderGraph* renderGraph) override;
     void Reset() override {
-        params_ = LightShaftsParams{};
+        SetParams(LightShaftsParams{});
     }
     void Render(const PostProcessRenderContext& context) override;
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
@@ -64,13 +65,16 @@ public:
         return finalCombinePSO_.Get();
     }
     D3D12_GPU_VIRTUAL_ADDRESS GetConstantBufferAddress() const {
-        return constantBuffer_ ? constantBuffer_->GetGPUVirtualAddress() : 0;
+        if (!dxCommon_ || !constantBuffer_.IsInitialized()) {
+            return 0;
+        }
+        return constantBuffer_.GetGPUVirtualAddress(dxCommon_->GetFrameIndex());
     }
 
 private:
+    DirectXCommon* dxCommon_ = nullptr;
     LightShaftsParams params_{};
-    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-    LightShaftsParams* mappedParams_ = nullptr;
+    ConstantBuffer<LightShaftsParams> constantBuffer_;
 
     Microsoft::WRL::ComPtr<ID3D12PipelineState> extractPSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> radialBlurPSO_;

@@ -41,6 +41,7 @@ void UIPass::Execute(const Irufemi::RenderContext& rc) {
     const char* spritePso = rc.isEditorMode ? "Sprite" : "SpriteForBackBuffer";
     const char* spriteBatchPso = rc.isEditorMode ? "SpriteBatch" : "SpriteBatchForBackBuffer";
     const char* textPso = rc.isEditorMode ? "Text" : "TextForBackBuffer";
+    const char* ui3dPso = rc.isEditorMode ? "UI3D" : "UI3DForBackBuffer";
 
     auto DrawWithPSO = [&](const auto& queue, auto drawFunc, const char* psoName) {
         DrawQueueWithPSO(
@@ -64,7 +65,7 @@ void UIPass::Execute(const Irufemi::RenderContext& rc) {
     DrawWithPSO(drawManager->GetTextQueue(), [&](const auto& p) { drawManager->DrawText(p); }, textPso);
 
     // 8.5 UI 3D Objects (Always drawn on top of Sprites)
-    DrawWithPSO(drawManager->GetUI3DQueue(), [&](const auto& p) { drawManager->DrawStandard3D(p); }, "Object3D");
+    DrawWithPSO(drawManager->GetUI3DQueue(), [&](const auto& p) { drawManager->DrawStandard3D(p); }, ui3dPso);
 
     // 9. Post Custom Draws / Stage AfterUI (全UI描画完了後の最前面カスタム描画)
     const auto& afterUIQueue = drawManager->GetCustomPassQueue(Irufemi::RenderStage::AfterUI);

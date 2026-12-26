@@ -7,6 +7,8 @@
 #include "Core/System/IrufemiEngine.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "RHI/DirectX12/RootSignatureConfig.h"
+#include <algorithm>
+#include <iterator>
 
 namespace Irufemi {
 
@@ -182,15 +184,14 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
         combinedParams.outlineIntensity = 0.0f;
         combinedParams.bdIntensity = 0.0f;
     }
-    combinedParams.effectCount = static_cast<int32_t>(batch.size());
-    for (size_t i = 0; i < batch.size(); ++i) {
+    const size_t count = (std::min)(batch.size(), std::size(combinedParams.effects));
+    combinedParams.effectCount = static_cast<int32_t>(count);
+    for (size_t i = 0; i < count; ++i) {
         combinedParams.effects[i] = static_cast<int32_t>(batch[i]);
     }
 
-    // 2. レンダーターゲットの設定とクリア
+    // 2. レンダーターゲットの設定（フルスクリーン全面上書きのため ClearRenderTargetView は不要）
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
-    float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
 
     // 3. パイプライン・シグネチャ設定
     commandList->SetPipelineState(manager->GetCombinedPSO(writeToScreen));
@@ -211,7 +212,7 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
     bindlessParams.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
 
     uint32_t extraIdx = manager->GetDepthSrvIndex();
-    for (size_t i = 0; i < batch.size(); ++i) {
+    for (size_t i = 0; i < count; ++i) {
         if (PostProcessManager::UsesDepthBuffer(batch[i])) {
             extraIdx = manager->GetDepthSrvIndex();
         } else if (batch[i] == PostProcessManager::Mode::Dissolve) {
@@ -220,14 +221,18 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
         }
     }
     bindlessParams.extraTextureIndex = extraIdx;
-    auto* engine = manager->GetDxCommon()->GetEngine();
-    bindlessParams.maskTextureIndex =
-        engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
-    bindlessParams.materialTextureIndex =
-        engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
-    bindlessParams.velocityTextureIndex =
-        engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
+    auto* dxCommon = manager->GetDxCommon();
+    auto* engine = dxCommon ? dxCommon->GetEngine() : nullptr;
+    if (engine) {
+        bindlessParams.maskTextureIndex =
+            engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
+        bindlessParams.normalTextureIndex =
+            engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+        bindlessParams.materialTextureIndex =
+            engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
+        bindlessParams.velocityTextureIndex =
+            engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
+    }
 
     // 6. 定数バッファのバインド
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
@@ -252,9 +257,8 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
     combinedParams.effectCount = 0;
     combinedParams.useMask = 0;
 
+    // フルスクリーン全面上書きのため ClearRenderTargetView は不要
     commandList->OMSetRenderTargets(1, &targetHandle, false, nullptr);
-    float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    commandList->ClearRenderTargetView(targetHandle, clearColor, 0, nullptr);
 
     commandList->SetPipelineState(manager->GetCombinedPSO(true));
     commandList->SetGraphicsRootSignature(manager->GetRootSignature());
@@ -270,14 +274,18 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
     PostProcessManager::BindlessParams bindlessParams{};
     bindlessParams.mainTextureIndex = currentSource ? currentSource->GetSrvIndex() : 0;
     bindlessParams.extraTextureIndex = manager->GetDepthSrvIndex();
-    auto* engine = manager->GetDxCommon()->GetEngine();
-    bindlessParams.maskTextureIndex =
-        engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-    bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
-    bindlessParams.materialTextureIndex =
-        engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
-    bindlessParams.velocityTextureIndex =
-        engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
+    auto* dxCommon = manager->GetDxCommon();
+    auto* engine = dxCommon ? dxCommon->GetEngine() : nullptr;
+    if (engine) {
+        bindlessParams.maskTextureIndex =
+            engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
+        bindlessParams.normalTextureIndex =
+            engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+        bindlessParams.materialTextureIndex =
+            engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
+        bindlessParams.velocityTextureIndex =
+            engine->GetVelocityTexture() ? engine->GetVelocityTexture()->GetSrvIndex() : 0;
+    }
 
     commandList->SetGraphicsRootConstantBufferView((UINT)RootSlot::LightCommon,
                                                    manager->UploadBindlessCB(bindlessParams));
@@ -363,6 +371,9 @@ void CombinedPostEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMan
             } else if (isBackBuffer) {
                 targetRtv = rc.outputRTV;
             } else {
+                if (!rc.engine || !rc.engine->GetMainRenderTexture()) {
+                    return;
+                }
                 targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
             }
 

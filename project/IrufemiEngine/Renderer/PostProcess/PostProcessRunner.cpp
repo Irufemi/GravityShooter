@@ -75,6 +75,9 @@ void PostProcessRunner::DeclareResources(Irufemi::RenderGraphBuilder& builder, c
     }
 
     size_t layerIdx = static_cast<size_t>(layer);
+    if (layerIdx >= 2) {
+        return;
+    }
     std::string prefix = (layer == PostProcessManager::Layer::PreUI) ? "PP_PreUI_" : "PP_PostUI_";
 
     // 1. ピンポン作業用バッファ2枚の作成（UNORM）
@@ -134,6 +137,9 @@ void PostProcessRunner::ResolveResources(Irufemi::RenderGraph* renderGraph, cons
     }
 
     size_t layerIdx = static_cast<size_t>(layer);
+    if (layerIdx >= 2) {
+        return;
+    }
     workTextures_[layerIdx][0] = (workHandles_[layerIdx][0] != kInvalidHandle)
                                      ? renderGraph->GetTransientRenderTexture(workHandles_[layerIdx][0])
                                      : nullptr;
@@ -185,6 +191,9 @@ RenderTexture* PostProcessRunner::Run(PostProcessManager* manager, ID3D12Graphic
     bool needsFinalPass = isFinalOutput;
 
     size_t layerIdx = static_cast<size_t>(layer);
+    if (layerIdx >= 2) {
+        return nullptr;
+    }
     size_t modeIdx = 0;
     int32_t pingPongIdx = 0;
     bool hasAppliedPreUIMask = false;
@@ -334,11 +343,15 @@ void PostProcessRunner::PopulatePasses(Irufemi::RenderGraph* renderGraph, PostPr
     }
 
     size_t layerIdx = static_cast<size_t>(layer);
-    std::string prefix = (layer == PostProcessManager::Layer::PreUI) ? "PP_PreUI_" : "PP_PostUI_";
-    D3D12_RESOURCE_DESC workDesc{};
-    if (auto* d = renderGraph->GetTransientDesc(srcHandle)) {
-        workDesc = *d;
+    if (layerIdx >= 2) {
+        return;
     }
+    std::string prefix = (layer == PostProcessManager::Layer::PreUI) ? "PP_PreUI_" : "PP_PostUI_";
+    const auto* srcDesc = renderGraph->GetTransientDesc(srcHandle);
+    if (!srcDesc) {
+        return;
+    }
+    D3D12_RESOURCE_DESC workDesc = *srcDesc;
     workDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     workHandles_[layerIdx][0] = renderGraph->GetOrCreateTransientResource(prefix + "Work0", workDesc);
     workHandles_[layerIdx][1] = renderGraph->GetOrCreateTransientResource(prefix + "Work1", workDesc);

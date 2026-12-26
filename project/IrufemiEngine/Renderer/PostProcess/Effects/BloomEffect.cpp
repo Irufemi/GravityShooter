@@ -3,6 +3,7 @@
 #include "Renderer/Data/RenderContext.h"
 #include "Renderer/DrawManager.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/RenderTexture.h"
 #include "RHI/DirectX12/DirectXUtils.h"
@@ -12,53 +13,56 @@
 
 namespace Irufemi {
 
+void BloomEffect::SyncConstantBuffersForFrame(uint32_t frameIndex) {
+    if (!constantBuffers_[0].IsInitialized()) {
+        return;
+    }
+
+    // スロット 0: Extract / Combine 用
+    constantBuffers_[0].Update(params_, frameIndex);
+
+    // スロット 1: BlurH (水平) 用
+    BloomParams blurHParams = params_;
+    blurHParams.direction = {1.0f, 0.0f};
+    constantBuffers_[1].Update(blurHParams, frameIndex);
+
+    // スロット 2: BlurV (垂直) 用
+    BloomParams blurVParams = params_;
+    blurVParams.direction = {0.0f, 1.0f};
+    constantBuffers_[2].Update(blurVParams, frameIndex);
+}
+
 void BloomEffect::SetParams(const BloomParams& params) {
     params_ = params;
-    if (mappedData_) {
-        // スロット 0: Extract / Combine 用
-        auto* pSlot0 = reinterpret_cast<BloomParams*>(mappedData_ + 0);
-        *pSlot0 = params_;
+    if (constantBuffers_[0].IsInitialized()) {
+        constantBuffers_[0].UpdateAll(params_);
 
-        // スロット 1: BlurH (水平) 用
-        auto* pSlot1 = reinterpret_cast<BloomParams*>(mappedData_ + 256);
-        *pSlot1 = params_;
-        pSlot1->direction = {1.0f, 0.0f};
+        BloomParams blurHParams = params_;
+        blurHParams.direction = {1.0f, 0.0f};
+        constantBuffers_[1].UpdateAll(blurHParams);
 
-        // スロット 2: BlurV (垂直) 用
-        auto* pSlot2 = reinterpret_cast<BloomParams*>(mappedData_ + 512);
-        *pSlot2 = params_;
-        pSlot2->direction = {0.0f, 1.0f};
+        BloomParams blurVParams = params_;
+        blurVParams.direction = {0.0f, 1.0f};
+        constantBuffers_[2].UpdateAll(blurVParams);
     }
 }
 
 void BloomEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon, ID3D12RootSignature* rootSig,
                              D3D12_SHADER_BYTECODE vsBytecode, DXGI_FORMAT rtvFormat) {
-    if (!device || !rootSig || !vsBytecode.pShaderBytecode) {
+    if (!device || !dxCommon || !rootSig || !vsBytecode.pShaderBytecode) {
         return;
     }
 
-    // 1. 専用定数バッファの生成 (256バイト × 3スロット: Extract/Combine, BlurH, BlurV)
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+    dxCommon_ = dxCommon;
 
-    D3D12_RESOURCE_DESC cbDesc{};
-    cbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    cbDesc.Width = 256 * 3;
-    cbDesc.Height = 1;
-    cbDesc.DepthOrArraySize = 1;
-    cbDesc.MipLevels = 1;
-    cbDesc.SampleDesc.Count = 1;
-    cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                    nullptr, IID_PPV_ARGS(&constantBuffer_));
-    if (constantBuffer_) {
-        constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedData_));
-        SetParams(params_);
+    // 1. マルチバッファ対応定数バッファの生成 (Extract/Combine, BlurH, BlurV の3スロット)
+    for (auto& cb : constantBuffers_) {
+        cb.Initialize(dxCommon_);
     }
+    SetParams(params_);
 
     // 2. 専用PSOの生成
-    auto* shaderManager = dxCommon ? dxCommon->GetShaderManager() : nullptr;
+    auto* shaderManager = dxCommon_->GetShaderManager();
     if (!shaderManager) {
         return;
     }
@@ -88,26 +92,30 @@ void BloomEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon, ID3D
         bloomDesc.RTVFormats[0] = rtvFormat;
         bloomDesc.SampleDesc.Count = 1;
 
+        HRESULT hr = S_OK;
         bloomDesc.PS = {extractPS->GetBufferPointer(), extractPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&extractPSO_));
+        hr = device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&extractPSO_));
+        IRUFEMI_ASSERT_HR(hr, "BloomEffect: Failed to create extractPSO_");
 
         bloomDesc.PS = {blurPS->GetBufferPointer(), blurPS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&blurHPSO_));
-        device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&blurVPSO_));
+        hr = device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&blurPSO_));
+        IRUFEMI_ASSERT_HR(hr, "BloomEffect: Failed to create blurPSO_");
 
         bloomDesc.PS = {combinePS->GetBufferPointer(), combinePS->GetBufferSize()};
-        device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&combinePSO_));
+        hr = device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&combinePSO_));
+        IRUFEMI_ASSERT_HR(hr, "BloomEffect: Failed to create combinePSO_");
 
         bloomDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&finalCombinePSO_));
+        hr = device->CreateGraphicsPipelineState(&bloomDesc, IID_PPV_ARGS(&finalCombinePSO_));
+        IRUFEMI_ASSERT_HR(hr, "BloomEffect: Failed to create finalCombinePSO_");
     }
 }
 
 void BloomEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) {
     D3D12_RESOURCE_DESC workDesc = baseDesc;
     workDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    extractHandle_ = builder.CreateTransientResource("BloomExtract", workDesc);
-    blurHandle_ = builder.CreateTransientResource("BloomBlur", workDesc);
+    extractHandle_ = builder.CreateTransientResource("Bloom_Extract", workDesc);
+    blurHandle_ = builder.CreateTransientResource("Bloom_Blur", workDesc);
     builder.RequireTransientState(extractHandle_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     builder.RequireTransientState(blurHandle_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 }
@@ -135,6 +143,9 @@ void BloomEffect::Render(const PostProcessRenderContext& context) {
         return;
     }
 
+    if (dxCommon_) {
+        SyncConstantBuffersForFrame(dxCommon_->GetFrameIndex());
+    }
     const D3D12_GPU_VIRTUAL_ADDRESS cbvExtract = GetConstantBufferAddress(0);
     const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurH = GetConstantBufferAddress(1);
     const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurV = GetConstantBufferAddress(2);
@@ -151,7 +162,7 @@ void BloomEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
     manager->DrawSinglePass(commandList, PostProcessManager::Mode::Bloom, bloomExtract, blurH->GetRtvHandle(), false,
-                            blurHPSO_.Get(), cbvBlurH);
+                            blurPSO_.Get(), cbvBlurH);
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
@@ -159,7 +170,7 @@ void BloomEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, blurV->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
     manager->DrawSinglePass(commandList, PostProcessManager::Mode::Bloom, blurH, blurV->GetRtvHandle(), false,
-                            blurVPSO_.Get(), cbvBlurV);
+                            blurPSO_.Get(), cbvBlurV);
     DirectXUtils::TransitionBarrier(commandList, blurV->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
@@ -190,17 +201,14 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
         return;
     }
 
-    D3D12_RESOURCE_DESC desc{};
-    if (auto* d = renderGraph->GetTransientDesc(inputHandle)) {
-        desc = *d;
+    const auto* inputDesc = renderGraph->GetTransientDesc(inputHandle);
+    if (!inputDesc) {
+        return;
     }
+    D3D12_RESOURCE_DESC desc = *inputDesc;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     extractHandle_ = renderGraph->GetOrCreateTransientResource("Bloom_Extract", desc);
     blurHandle_ = renderGraph->GetOrCreateTransientResource("Bloom_Blur", desc);
-
-    const D3D12_GPU_VIRTUAL_ADDRESS cbvExtract = GetConstantBufferAddress(0);
-    const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurH = GetConstantBufferAddress(1);
-    const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurV = GetConstantBufferAddress(2);
 
     // 1. High Luminance Extract Pass
     renderGraph->AddPass(
@@ -209,13 +217,18 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
             builder.RequireTransientState(inputHandle, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             builder.RequireTransientState(extractHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
         },
-        [this, manager, inputHandle, cbvExtract](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager, inputHandle](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* inputTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(inputHandle);
             auto* extractTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(extractHandle_);
             if (!inputTex || !extractTex) {
                 return;
             }
+            const uint32_t frameIndex = dxCommon->GetFrameIndex();
+            SyncConstantBuffersForFrame(frameIndex);
+            const D3D12_GPU_VIRTUAL_ADDRESS cbvExtract =
+                constantBuffers_[0].IsInitialized() ? constantBuffers_[0].GetGPUVirtualAddress(frameIndex) : 0;
             manager->DrawSinglePass(cmdList, PostProcessManager::Mode::Bloom, inputTex, extractTex->GetRtvHandle(),
                                     false, extractPSO_.Get(), cbvExtract);
         });
@@ -227,15 +240,19 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
             builder.RequireTransientState(extractHandle_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             builder.RequireTransientState(blurHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
         },
-        [this, manager, cbvBlurH](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* extractTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(extractHandle_);
             auto* blurTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(blurHandle_);
             if (!extractTex || !blurTex) {
                 return;
             }
+            const uint32_t frameIndex = dxCommon->GetFrameIndex();
+            const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurH =
+                constantBuffers_[1].IsInitialized() ? constantBuffers_[1].GetGPUVirtualAddress(frameIndex) : 0;
             manager->DrawSinglePass(cmdList, PostProcessManager::Mode::Bloom, extractTex, blurTex->GetRtvHandle(),
-                                    false, blurHPSO_.Get(), cbvBlurH);
+                                    false, blurPSO_.Get(), cbvBlurH);
         });
 
     // 3. Vertical Blur Pass
@@ -245,15 +262,19 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
             builder.RequireTransientState(blurHandle_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             builder.RequireTransientState(extractHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
         },
-        [this, manager, cbvBlurV](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* extractTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(extractHandle_);
             auto* blurTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(blurHandle_);
             if (!extractTex || !blurTex) {
                 return;
             }
+            const uint32_t frameIndex = dxCommon->GetFrameIndex();
+            const D3D12_GPU_VIRTUAL_ADDRESS cbvBlurV =
+                constantBuffers_[2].IsInitialized() ? constantBuffers_[2].GetGPUVirtualAddress(frameIndex) : 0;
             manager->DrawSinglePass(cmdList, PostProcessManager::Mode::Bloom, blurTex, extractTex->GetRtvHandle(),
-                                    false, blurVPSO_.Get(), cbvBlurV);
+                                    false, blurPSO_.Get(), cbvBlurV);
         });
 
     // 4. Combine Pass
@@ -270,8 +291,9 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
                                      D3D12_RESOURCE_STATE_RENDER_TARGET);
             }
         },
-        [this, manager, inputHandle, outputHandle, writeToScreen, cbvExtract](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager, inputHandle, outputHandle, writeToScreen](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* inputTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(inputHandle);
             auto* extractTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(extractHandle_);
             D3D12_CPU_DESCRIPTOR_HANDLE targetRtv{};
@@ -282,8 +304,15 @@ void BloomEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManager* m
                 }
                 targetRtv = outTex->GetRtvHandle();
             } else {
+                if (!rc.engine || !rc.engine->GetMainRenderTexture()) {
+                    return;
+                }
                 targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
             }
+
+            const uint32_t frameIndex = dxCommon->GetFrameIndex();
+            const D3D12_GPU_VIRTUAL_ADDRESS cbvExtract =
+                constantBuffers_[0].IsInitialized() ? constantBuffers_[0].GetGPUVirtualAddress(frameIndex) : 0;
 
             cmdList->OMSetRenderTargets(1, &targetRtv, false, nullptr);
             float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};

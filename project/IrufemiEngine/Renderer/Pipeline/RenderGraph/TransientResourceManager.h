@@ -39,6 +39,9 @@ public:
     TransientResourceManager() = default;
     ~TransientResourceManager() = default;
 
+    TransientResourceManager(const TransientResourceManager&) = delete;
+    TransientResourceManager& operator=(const TransientResourceManager&) = delete;
+
     /**
      * @brief 初期化（指定サイズのヒープを確保）
      * @param dxCommon DirectX基盤
@@ -109,13 +112,13 @@ private:
 
     // フレーム内で作成した PlacedResource の保持（キャッシュとして再利用）
     struct CachedResource {
-        D3D12_RESOURCE_DESC desc;
-        uint64_t offset;
-        D3D12_CLEAR_VALUE clearValue;
-        bool hasClearValue;
+        D3D12_RESOURCE_DESC desc{};
+        uint64_t offset = 0;
+        D3D12_CLEAR_VALUE clearValue{};
+        bool hasClearValue = false;
         Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-        bool inUse;
-        uint64_t allocationSize;
+        bool inUse = false;
+        uint64_t allocationSize = 0;
         D3D12_RESOURCE_STATES currentState = D3D12_RESOURCE_STATE_COMMON;
     };
     std::vector<CachedResource> resourcePool_;

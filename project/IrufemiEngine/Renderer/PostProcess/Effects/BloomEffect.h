@@ -3,6 +3,8 @@
 #include "Renderer/PostProcess/Effects/IPostProcessEffect.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
 #include "Renderer/PostProcess/PostProcessParams.h"
+#include "RHI/DirectX12/ConstantBuffer.h"
+#include <array>
 #include <d3d12.h>
 #include <wrl/client.h>
 
@@ -37,7 +39,7 @@ public:
     void DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) override;
     void ResolveResources(RenderGraph* renderGraph) override;
     void Reset() override {
-        params_ = BloomParams{};
+        SetParams(BloomParams{});
     }
     void Render(const PostProcessRenderContext& context) override;
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
@@ -54,11 +56,14 @@ public:
     ID3D12PipelineState* GetExtractPSO() const {
         return extractPSO_.Get();
     }
+    ID3D12PipelineState* GetBlurPSO() const {
+        return blurPSO_.Get();
+    }
     ID3D12PipelineState* GetBlurHPSO() const {
-        return blurHPSO_.Get();
+        return blurPSO_.Get();
     }
     ID3D12PipelineState* GetBlurVPSO() const {
-        return blurVPSO_.Get();
+        return blurPSO_.Get();
     }
     ID3D12PipelineState* GetCombinePSO() const {
         return combinePSO_.Get();
@@ -67,17 +72,22 @@ public:
         return finalCombinePSO_.Get();
     }
     D3D12_GPU_VIRTUAL_ADDRESS GetConstantBufferAddress(size_t slot = 0) const {
-        return constantBuffer_ ? (constantBuffer_->GetGPUVirtualAddress() + slot * 256) : 0;
+        if (!dxCommon_ || slot >= constantBuffers_.size() || !constantBuffers_[slot].IsInitialized()) {
+            return 0;
+        }
+        return constantBuffers_[slot].GetGPUVirtualAddress(dxCommon_->GetFrameIndex());
     }
 
 private:
+    void SyncConstantBuffersForFrame(uint32_t frameIndex);
+
+    DirectXCommon* dxCommon_ = nullptr;
     BloomParams params_{};
-    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
-    uint8_t* mappedData_ = nullptr;
+    // 0: Extract / Combine, 1: BlurH (水平), 2: BlurV (垂直)
+    std::array<ConstantBuffer<BloomParams>, 3> constantBuffers_;
 
     Microsoft::WRL::ComPtr<ID3D12PipelineState> extractPSO_;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blurHPSO_;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> blurVPSO_;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> blurPSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> combinePSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> finalCombinePSO_;
 

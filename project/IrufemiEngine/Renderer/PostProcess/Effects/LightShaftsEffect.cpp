@@ -16,44 +16,25 @@ namespace Irufemi {
 
 void LightShaftsEffect::SetParams(const LightShaftsParams& params) {
     params_ = params;
-    if (mappedParams_) {
-        *mappedParams_ = params_;
+    if (constantBuffer_.IsInitialized()) {
+        constantBuffer_.UpdateAll(params_);
     }
 }
 
 void LightShaftsEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon, ID3D12RootSignature* rootSig,
                                    D3D12_SHADER_BYTECODE vsBytecode, DXGI_FORMAT rtvFormat) {
-    if (!device || !rootSig || !vsBytecode.pShaderBytecode) {
+    if (!device || !dxCommon || !rootSig || !vsBytecode.pShaderBytecode) {
         return;
     }
 
-    // 1. 専用定数バッファの生成 (256バイトアライメント)
-    D3D12_HEAP_PROPERTIES heapProps{};
-    heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+    dxCommon_ = dxCommon;
 
-    D3D12_RESOURCE_DESC cbDesc{};
-    cbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    cbDesc.Width = (sizeof(LightShaftsParams) + 255) & ~255;
-    cbDesc.Height = 1;
-    cbDesc.DepthOrArraySize = 1;
-    cbDesc.MipLevels = 1;
-    cbDesc.SampleDesc.Count = 1;
-    cbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-    HRESULT hr =
-        device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &cbDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                        nullptr, IID_PPV_ARGS(&constantBuffer_));
-    ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create constantBuffer_");
-    if (constantBuffer_) {
-        hr = constantBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&mappedParams_));
-        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to map constantBuffer_");
-        if (mappedParams_) {
-            *mappedParams_ = params_;
-        }
-    }
+    // 1. マルチバッファ対応定数バッファの生成
+    constantBuffer_.Initialize(dxCommon_);
+    constantBuffer_.UpdateAll(params_);
 
     // 2. 専用PSOの生成
-    auto* shaderManager = dxCommon ? dxCommon->GetShaderManager() : nullptr;
+    auto* shaderManager = dxCommon_->GetShaderManager();
     if (!shaderManager) {
         return;
     }
@@ -83,21 +64,22 @@ void LightShaftsEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon
         lsDesc.RTVFormats[0] = rtvFormat;
         lsDesc.SampleDesc.Count = 1;
 
+        HRESULT hr = S_OK;
         lsDesc.PS = {lsExtractPS->GetBufferPointer(), lsExtractPS->GetBufferSize()};
         hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&extractPSO_));
-        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create extractPSO_");
+        IRUFEMI_ASSERT_HR(hr, "LightShaftsEffect: Failed to create extractPSO_");
 
         lsDesc.PS = {lsRadialBlurPS->GetBufferPointer(), lsRadialBlurPS->GetBufferSize()};
         hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&radialBlurPSO_));
-        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create radialBlurPSO_");
+        IRUFEMI_ASSERT_HR(hr, "LightShaftsEffect: Failed to create radialBlurPSO_");
 
         lsDesc.PS = {lsCombinePS->GetBufferPointer(), lsCombinePS->GetBufferSize()};
         hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&combinePSO_));
-        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create combinePSO_");
+        IRUFEMI_ASSERT_HR(hr, "LightShaftsEffect: Failed to create combinePSO_");
 
         lsDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         hr = device->CreateGraphicsPipelineState(&lsDesc, IID_PPV_ARGS(&finalCombinePSO_));
-        ASSERT_IF_FAILED_MSG(hr, "LightShaftsEffect: Failed to create finalCombinePSO_");
+        IRUFEMI_ASSERT_HR(hr, "LightShaftsEffect: Failed to create finalCombinePSO_");
     }
 }
 
@@ -134,7 +116,12 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
         return;
     }
 
-    const D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = GetConstantBufferAddress();
+    D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = 0;
+    if (dxCommon_ && constantBuffer_.IsInitialized()) {
+        const uint32_t frameIndex = dxCommon_->GetFrameIndex();
+        constantBuffer_.Update(params_, frameIndex);
+        cbvAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
+    }
 
     auto SetTextureViewport = [&](RenderTexture* tex) {
         D3D12_VIEWPORT vp{};
@@ -227,17 +214,16 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
         return;
     }
 
-    D3D12_RESOURCE_DESC desc{};
-    if (auto* d = renderGraph->GetTransientDesc(inputHandle)) {
-        desc = *d;
+    const auto* inputDesc = renderGraph->GetTransientDesc(inputHandle);
+    if (!inputDesc) {
+        return;
     }
+    D3D12_RESOURCE_DESC desc = *inputDesc;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     desc.Width = (std::max<UINT64>)(1, desc.Width / 2);
     desc.Height = (std::max<UINT>)(1, desc.Height / 2);
     lsExtractHandle_ = renderGraph->GetOrCreateTransientResource("LS_Extract", desc);
     lsBlurHandle_ = renderGraph->GetOrCreateTransientResource("LS_Blur", desc);
-
-    const D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = GetConstantBufferAddress();
 
     // 1. Light Shafts Extract Pass
     renderGraph->AddPass(
@@ -246,12 +232,20 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             builder.RequireTransientState(inputHandle, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             builder.RequireTransientState(lsExtractHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
         },
-        [this, manager, inputHandle, cbvAddress](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager, inputHandle](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* inputTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(inputHandle);
             auto* lsExtract = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(lsExtractHandle_);
             if (!inputTex || !lsExtract) {
                 return;
+            }
+
+            D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = 0;
+            if (constantBuffer_.IsInitialized()) {
+                const uint32_t frameIndex = dxCommon->GetFrameIndex();
+                constantBuffer_.Update(params_, frameIndex);
+                cbvAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
             }
 
             D3D12_VIEWPORT vp{};
@@ -292,13 +286,17 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             builder.RequireTransientState(lsExtractHandle_, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             builder.RequireTransientState(lsBlurHandle_, D3D12_RESOURCE_STATE_RENDER_TARGET);
         },
-        [this, manager, cbvAddress](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* lsExtract = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(lsExtractHandle_);
             auto* lsBlur = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(lsBlurHandle_);
             if (!lsExtract || !lsBlur) {
                 return;
             }
+
+            D3D12_GPU_VIRTUAL_ADDRESS cbvAddress =
+                constantBuffer_.IsInitialized() ? constantBuffer_.GetGPUVirtualAddress(dxCommon->GetFrameIndex()) : 0;
 
             D3D12_VIEWPORT vp{};
             vp.Width = static_cast<FLOAT>(lsBlur->GetWidth());
@@ -344,13 +342,17 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
                                      D3D12_RESOURCE_STATE_RENDER_TARGET);
             }
         },
-        [this, manager, inputHandle, outputHandle, writeToScreen, cbvAddress](const Irufemi::RenderContext& rc) {
-            auto* cmdList = rc.drawManager->GetDxCommon()->GetCommandList();
+        [this, manager, inputHandle, outputHandle, writeToScreen](const Irufemi::RenderContext& rc) {
+            auto* dxCommon = rc.drawManager->GetDxCommon();
+            auto* cmdList = dxCommon->GetCommandList();
             auto* inputTex = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(inputHandle);
             auto* lsBlur = rc.drawManager->GetRenderGraph()->GetTransientRenderTexture(lsBlurHandle_);
             if (!lsBlur) {
                 return;
             }
+
+            D3D12_GPU_VIRTUAL_ADDRESS cbvAddress =
+                constantBuffer_.IsInitialized() ? constantBuffer_.GetGPUVirtualAddress(dxCommon->GetFrameIndex()) : 0;
 
             D3D12_CPU_DESCRIPTOR_HANDLE targetRtv{};
             D3D12_VIEWPORT outViewport{};
@@ -368,9 +370,11 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
                 outScissor.right = static_cast<LONG>(outTex->GetWidth());
                 outScissor.bottom = static_cast<LONG>(outTex->GetHeight());
             } else {
+                if (!rc.engine || !rc.engine->GetMainRenderTexture()) {
+                    return;
+                }
                 targetRtv = rc.engine->GetMainRenderTexture()->GetRtvHandle();
-                SetupOutputViewport(rc.engine, rc.drawManager->GetDxCommon(), writeToScreen, nullptr, nullptr,
-                                    outViewport, outScissor);
+                SetupOutputViewport(rc.engine, dxCommon, writeToScreen, nullptr, nullptr, outViewport, outScissor);
             }
 
             cmdList->RSSetViewports(1, &outViewport);
