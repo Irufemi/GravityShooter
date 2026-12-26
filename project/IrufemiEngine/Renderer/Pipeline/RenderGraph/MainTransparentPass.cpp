@@ -75,10 +75,14 @@ void MainTransparentPass::Execute(const Irufemi::RenderContext& rc) {
     }
     auto cmdList = engine->GetCommandList();
     auto dxCommon = engine->GetDirectXCommon();
+    auto* mainTex = engine->GetMainRenderTexture();
+    auto* effectMaskTex = engine->GetEffectMaskTexture();
+    if (!cmdList || !dxCommon || !mainTex || !effectMaskTex) {
+        return;
+    }
 
     // 1. ReadOnly DSV をセット (深度リソースの状態遷移は RenderGraph が自動管理)
-    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[2] = {engine->GetMainRenderTexture()->GetRtvHandle(),
-                                                 engine->GetEffectMaskTexture()->GetRtvHandle()};
+    D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[2] = {mainTex->GetRtvHandle(), effectMaskTex->GetRtvHandle()};
     D3D12_CPU_DESCRIPTOR_HANDLE readOnlyDsvHandle = dxCommon->GetReadOnlyDSVCPUDescriptorHandle();
 
     // Transparent 3D (Object3D PSO) は MRT (2 RTV) を使用する

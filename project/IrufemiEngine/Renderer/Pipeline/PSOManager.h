@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <functional>
 #include <shared_mutex>
 #include "Core/Type/BlendMode.h"
 
@@ -146,6 +147,15 @@ public:
     /** @brief 特定の名前（論理名）に関連付けられた PSO キャッシュのみを破棄する */
     void ClearCacheByName(const std::string& name);
 
+    /**
+     * @brief 退避された PSO を GPU フェンス完了後に遅延解放するコールバックを設定する
+     * @param callback フェンス連動遅延解放ハンドラ（nullptr で解除）
+     */
+    void SetDeferredReleaseCallback(std::function<void(Microsoft::WRL::ComPtr<ID3D12PipelineState>)> callback) {
+        std::unique_lock<std::shared_mutex> lock(psoMutex_);
+        deferredReleaseCallback_ = std::move(callback);
+    }
+
     /** @brief ゲームプレイ中によく使われる PSO の組み合わせを事前にコンパイル・キャッシュします */
     void PreWarmCommonPSOs(ThreadPool* threadPool = nullptr);
 
@@ -193,9 +203,13 @@ private:
     std::unordered_map<std::string, std::vector<Key>>
         cacheKeysByName_; ///< ホットリロードのためのキートラッキング (名前ごとの生成済みキャッシュキー)
     std::unordered_map<std::string, ComPtr> computeCache_; ///< Compute PSO キャッシュ
-    std::vector<ComPtr> retiredPSOs_; ///< ホットリロード時等に一時退避させて安全に寿命を延ばすための遅延解放リスト
+    std::vector<ComPtr> retiredPSOs_; ///< コールバック未設定時のフォールバック遅延解放リスト
+    std::function<void(ComPtr)> deferredReleaseCallback_; ///< GPUフェンス完了後にPSOを解放するコールバック
     std::atomic<uint64_t> cacheRevision_{1}; ///< キャッシュ破棄・シェーダー再登録ごとに加算される世代番号
     mutable std::shared_mutex psoMutex_;     ///< マルチスレッド並列アクセス保護用ミューテックス
+
+    /** @brief 退避対象 PSO をフェンス連動解放（またはフォールバック退避リスト）へ送る（psoMutex_ ロック下で呼出） */
+    void RetirePSO(ComPtr&& pso);
 
     /** @name 内部生成ヘルパー */
     ///@{

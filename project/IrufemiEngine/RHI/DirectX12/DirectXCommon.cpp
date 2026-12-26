@@ -123,14 +123,15 @@ void DirectXCommon::Finalize() {
         gpuProfiler_.reset();
     }
 
-    // 全てのGPU処理が完了しているので、解放待ちのリソースを直ちに破棄する
-    pendingResources_.clear();
-
     // PSO キャッシュを解放(PSO/RSの参照を切る)
     if (psoManager_) {
+        psoManager_->SetDeferredReleaseCallback(nullptr);
         psoManager_->ClearCache();
         psoManager_.reset();
     }
+
+    // 全てのGPU処理が完了しているので、解放待ちのリソースを直ちに破棄する
+    pendingResources_.clear();
 
     // D3D12解放順: PSO/RootSig→DSV/RTV/SRV→バッファ→コマンド系→フェンス→SwapChain→Device
 
@@ -341,6 +342,8 @@ void DirectXCommon::CreatePSOs() {
     psoManager_->Initialize(device_.Get(), GetRootSignature(), {inputElementDescs, _countof(inputElementDescs)},
                             DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_D24_UNORM_S8_UINT,
                             D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE);
+    psoManager_->SetDeferredReleaseCallback(
+        [this](Microsoft::WRL::ComPtr<ID3D12PipelineState> pso) { ReleaseObjectAfterFence(std::move(pso)); });
 
     // --- シェーダコンパイルと登録 ---
     RegisterAllShaders();
@@ -1192,11 +1195,15 @@ void DirectXCommon::ResizeSwapChain(int32_t width, int32_t height) {
 }
 
 void DirectXCommon::ReleaseAfterFence(Microsoft::WRL::ComPtr<ID3D12Resource> resource) {
-    if (!resource) {
+    ReleaseObjectAfterFence(std::move(resource));
+}
+
+void DirectXCommon::ReleaseObjectAfterFence(Microsoft::WRL::ComPtr<IUnknown> object) {
+    if (!object) {
         return;
     }
     std::lock_guard<std::mutex> lock(pendingMutex_);
-    pendingResources_.push_back({commandManager_->GetGlobalFenceValue() + 1, std::move(resource)});
+    pendingResources_.push_back({commandManager_->GetGlobalFenceValue() + 1, std::move(object)});
 }
 
 void DirectXCommon::ClearPendingResources() {

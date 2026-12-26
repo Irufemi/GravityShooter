@@ -7,6 +7,7 @@
 #include <cassert>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 #include <vector>
 #include "Core/System/ThreadPool.h"
 #include "Core/System/TaskGroup.h"
@@ -165,17 +166,12 @@ void PSOManager::RegisterShader(const std::string& name, const PipelineStateDesc
         for (const auto& key : it->second) {
             auto cit = cache_.find(key);
             if (cit != cache_.end()) {
-                if (cit->second) {
-                    retiredPSOs_.push_back(std::move(cit->second));
-                }
+                RetirePSO(std::move(cit->second));
                 cache_.erase(cit);
                 invalidated = true;
             }
         }
         cacheKeysByName_.erase(it);
-        if (retiredPSOs_.size() > 256) {
-            retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
-        }
     }
 
     PipelineStateDesc resolvedDesc = desc;
@@ -471,7 +467,7 @@ void PSOManager::RegisterComputeShader(const std::string& name, const Microsoft:
     desc.pRootSignature = computeRootSig;
     desc.CS = {csBlob->GetBufferPointer(), csBlob->GetBufferSize()};
 
-    uint64_t hash = FNV1a(name.c_str(), name.length(), 0);
+    uint64_t hash = FNV1a(name.c_str(), name.length());
     std::string cacheFileName = std::to_string(hash) + "_cs.pso";
     std::vector<uint8_t> cachedData = LoadCachedBlob(cacheFileName);
     if (!cachedData.empty()) {
@@ -514,27 +510,18 @@ ID3D12PipelineState* PSOManager::GetComputePSO(const std::string& name) {
 
 void PSOManager::ClearCache() {
     std::unique_lock<std::shared_mutex> lock(psoMutex_);
-    // 古いPSOを直ちに破棄せず、退避用リストに移動して安全に寿命を延長する（Deferred Release）
-    // これにより、ホットリロード直後に古いポインタが一時的に参照されても 0xC0000005 クラッシュを起こさない
+    // 古いPSOを直ちに破棄せず、GPUフェンス完了待ち遅延解放へ送る（Deferred Release）
+    // これにより、ホットリロード直後に古いポインタが一時的に参照されてもクラッシュやGPU参照中解放を起こさない
     for (auto& [k, pso] : cache_) {
-        if (pso) {
-            retiredPSOs_.push_back(std::move(pso));
-        }
+        RetirePSO(std::move(pso));
     }
     for (auto& [k, pso] : computeCache_) {
-        if (pso) {
-            retiredPSOs_.push_back(std::move(pso));
-        }
+        RetirePSO(std::move(pso));
     }
     cache_.clear();
     cacheKeysByName_.clear();
     computeCache_.clear();
     cacheRevision_.fetch_add(1, std::memory_order_release);
-
-    // 退避リストが肥大化しないよう、前々回以前の古い退避分（上限256件）を適宜間引く
-    if (retiredPSOs_.size() > 256) {
-        retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
-    }
 
     // ホットリロード等で強制クリアされた場合、古いディスクキャッシュも破棄する
     std::filesystem::path cacheDir = kCacheDirectory;
@@ -582,8 +569,8 @@ void PSOManager::SaveManifest(const std::string& manifestPath) const {
     if (std::filesystem::exists(masterPath)) {
         nlohmann::json existingJson;
         if (Irufemi::JsonUtility::LoadFromFile(masterPath, existingJson)) {
+            std::shared_lock<std::shared_mutex> readLock(psoMutex_);
             if (existingJson.contains("graphics") && existingJson["graphics"].is_array()) {
-                std::shared_lock<std::shared_mutex> readLock(psoMutex_);
                 for (const auto& item : existingJson["graphics"]) {
                     std::string name = item.value("name", "");
                     if (name.empty() || shaderRegistry_.find(name) == shaderRegistry_.end()) {
@@ -932,8 +919,7 @@ D3D12_DEPTH_STENCIL_DESC PSOManager::MakeDepth(DepthWrite w) {
 }
 
 uint64_t PSOManager::Hash(const std::string& name, Irufemi::BlendMode b, DepthWrite d, CullMode c) {
-    uint64_t h = 0;
-    h = FNV1a(name.c_str(), name.length(), h);
+    uint64_t h = FNV1a(name.c_str(), name.length());
     h = FNV1a(&b, sizeof(b), h);
     h = FNV1a(&d, sizeof(d), h);
     h = FNV1a(&c, sizeof(c), h);
@@ -981,10 +967,41 @@ void PSOManager::SaveCachedBlob(const std::string& cacheFileName, ID3D12Pipeline
     std::error_code ec;
     std::filesystem::create_directories(kCacheDirectory, ec);
 
-    std::string path = kCacheDirectory + cacheFileName;
-    std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    if (file.is_open()) {
+    const std::string path = kCacheDirectory + cacheFileName;
+    const size_t tidHash = std::hash<std::thread::id>{}(std::this_thread::get_id());
+    const std::string tempPath = path + "." + std::to_string(tidHash) + ".tmp";
+
+    {
+        std::ofstream file(tempPath, std::ios::binary | std::ios::trunc);
+        if (!file.is_open()) {
+            return;
+        }
         file.write(reinterpret_cast<const char*>(blob->GetBufferPointer()), blob->GetBufferSize());
+        file.flush();
+        if (!file) {
+            file.close();
+            std::filesystem::remove(tempPath, ec);
+            return;
+        }
+    }
+
+    std::filesystem::rename(tempPath, path, ec);
+    if (ec) {
+        std::filesystem::remove(tempPath, ec);
+    }
+}
+
+void PSOManager::RetirePSO(ComPtr&& pso) {
+    if (!pso) {
+        return;
+    }
+    if (deferredReleaseCallback_) {
+        deferredReleaseCallback_(std::move(pso));
+    } else {
+        retiredPSOs_.push_back(std::move(pso));
+        if (retiredPSOs_.size() > 256) {
+            retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
+        }
     }
 }
 
@@ -996,17 +1013,12 @@ void PSOManager::ClearCacheByName(const std::string& name) {
         for (const auto& key : it->second) {
             auto cit = cache_.find(key);
             if (cit != cache_.end()) {
-                if (cit->second) {
-                    retiredPSOs_.push_back(std::move(cit->second));
-                }
+                RetirePSO(std::move(cit->second));
                 cache_.erase(cit);
                 invalidated = true;
             }
         }
         it->second.clear(); // ベクターをクリア
-    }
-    if (retiredPSOs_.size() > 256) {
-        retiredPSOs_.erase(retiredPSOs_.begin(), retiredPSOs_.begin() + 64);
     }
     if (invalidated) {
         cacheRevision_.fetch_add(1, std::memory_order_release);

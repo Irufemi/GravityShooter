@@ -176,6 +176,12 @@ public: // メンバ関数
     void ReleaseAfterFence(Microsoft::WRL::ComPtr<ID3D12Resource> resource);
 
     /**
+     * @brief 任意のCOMオブジェクト（PSO等）の遅延解放登録
+     * @details GPUが対象オブジェクトの使用を終えるまで解放を待機させます。
+     */
+    void ReleaseObjectAfterFence(Microsoft::WRL::ComPtr<IUnknown> object);
+
+    /**
      * @brief リソース配列の一括遅延解放登録（全要素をムーブして安全に空にする）
      */
     template <size_t N> void ReleaseAfterFence(std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, N>& resources) {
@@ -624,7 +630,7 @@ private: // メンバ変数
     // --- リソース遅延解放用 ---
     struct PendingResource {
         uint64_t fenceValue;
-        Microsoft::WRL::ComPtr<ID3D12Resource> resource;
+        Microsoft::WRL::ComPtr<IUnknown> resource;
     };
     std::vector<PendingResource> pendingResources_;
 

@@ -80,10 +80,10 @@ void MainOpaquePass::Execute(const RenderContext& rc) {
 
     const auto& skydomeQueue = drawManager->GetSkydomeQueue();
     if (!skydomeQueue.empty()) {
-        engine->ApplyPSO("Skydome");
         engine->SetBlend(Irufemi::BlendMode::kBlendModeNone);
         engine->SetDepthWrite(PSOManager::DepthWrite::Disable);
         engine->SetCull(PSOManager::CullMode::None);
+        engine->ApplyPSO("Skydome");
         for (const auto& p : skydomeQueue) {
             drawManager->DrawSkydome(p);
         }

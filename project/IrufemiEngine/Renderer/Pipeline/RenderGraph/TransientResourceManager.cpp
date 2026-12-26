@@ -13,6 +13,9 @@ namespace Irufemi {
 void TransientResourceManager::Initialize(DirectXCommon* dxCommon, uint64_t heapSizeInBytes) {
     // プレイ中の CreateCommittedResource によるヒッチと VRAM 断片化を排除するため、
     // 起動時に一時レンダーターゲット専用の DEFAULT ヒープを一括確保する。
+    if (!dxCommon || !dxCommon->GetDevice()) {
+        return;
+    }
     dxCommon_ = dxCommon;
     heapSize_ = heapSizeInBytes;
 
@@ -65,12 +68,21 @@ ID3D12Resource* TransientResourceManager::AcquirePlacedResource(const D3D12_RESO
     }
 
     // 1. キャッシュから検索
+    const bool isDepthStencil = (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) != 0;
     for (auto& res : resourcePool_) {
         bool clearValueMatch = false;
         if (!clearValue && !res.hasClearValue) {
             clearValueMatch = true;
         } else if (clearValue && res.hasClearValue && res.clearValue.Format == clearValue->Format) {
-            clearValueMatch = true; // 色の完全一致までは今回は省略可能
+            if (isDepthStencil) {
+                clearValueMatch = (res.clearValue.DepthStencil.Depth == clearValue->DepthStencil.Depth &&
+                                   res.clearValue.DepthStencil.Stencil == clearValue->DepthStencil.Stencil);
+            } else {
+                clearValueMatch = (res.clearValue.Color[0] == clearValue->Color[0] &&
+                                   res.clearValue.Color[1] == clearValue->Color[1] &&
+                                   res.clearValue.Color[2] == clearValue->Color[2] &&
+                                   res.clearValue.Color[3] == clearValue->Color[3]);
+            }
         }
 
         if (!res.inUse && res.offset == offset && res.desc.Width == desc.Width && res.desc.Height == desc.Height &&
@@ -168,30 +180,32 @@ void TransientResourceManager::DebugUI() {
         drawList->AddRect(p, ImVec2(p.x + width, p.y + height), IM_COL32(200, 200, 200, 255));
 
         // Draw each placed resource
-        for (const auto& res : resourcePool_) {
-            if (!res.inUse) {
-                continue;
-            }
+        if (heapSize_ > 0) {
+            for (const auto& res : resourcePool_) {
+                if (!res.inUse) {
+                    continue;
+                }
 
-            float startRatio = static_cast<float>(res.offset) / static_cast<float>(heapSize_);
-            float sizeRatio = static_cast<float>(res.allocationSize) / static_cast<float>(heapSize_);
+                float startRatio = static_cast<float>(res.offset) / static_cast<float>(heapSize_);
+                float sizeRatio = static_cast<float>(res.allocationSize) / static_cast<float>(heapSize_);
 
-            float x0 = p.x + startRatio * width;
-            float x1 = x0 + sizeRatio * width;
+                float x0 = p.x + startRatio * width;
+                float x1 = x0 + sizeRatio * width;
 
-            // Calculate a color based on format and size
-            ImU32 color = IM_COL32((res.offset * 123) % 200 + 55, (res.allocationSize * 321) % 200 + 55, 150, 200);
+                // Calculate a color based on format and size
+                ImU32 color = IM_COL32((res.offset * 123) % 200 + 55, (res.allocationSize * 321) % 200 + 55, 150, 200);
 
-            drawList->AddRectFilled(ImVec2(x0, p.y + 2), ImVec2(x1, p.y + height - 2), color);
-            drawList->AddRect(ImVec2(x0, p.y + 2), ImVec2(x1, p.y + height - 2), IM_COL32(255, 255, 255, 255));
+                drawList->AddRectFilled(ImVec2(x0, p.y + 2), ImVec2(x1, p.y + height - 2), color);
+                drawList->AddRect(ImVec2(x0, p.y + 2), ImVec2(x1, p.y + height - 2), IM_COL32(255, 255, 255, 255));
 
-            if (ImGui::IsMouseHoveringRect(ImVec2(x0, p.y), ImVec2(x1, p.y + height))) {
-                ImGui::BeginTooltip();
-                ImGui::Text("Format: %d", res.desc.Format);
-                ImGui::Text("Size: %llu x %llu", res.desc.Width, res.desc.Height);
-                ImGui::Text("Offset: %llu", res.offset);
-                ImGui::Text("Allocated Size: %llu bytes", res.allocationSize);
-                ImGui::EndTooltip();
+                if (ImGui::IsMouseHoveringRect(ImVec2(x0, p.y), ImVec2(x1, p.y + height))) {
+                    ImGui::BeginTooltip();
+                    ImGui::Text("Format: %d", res.desc.Format);
+                    ImGui::Text("Size: %llu x %llu", res.desc.Width, res.desc.Height);
+                    ImGui::Text("Offset: %llu", res.offset);
+                    ImGui::Text("Allocated Size: %llu bytes", res.allocationSize);
+                    ImGui::EndTooltip();
+                }
             }
         }
 
