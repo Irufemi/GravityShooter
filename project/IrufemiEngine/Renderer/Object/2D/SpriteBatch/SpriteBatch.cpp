@@ -6,6 +6,7 @@
 #include "Core/Math/Math.h"
 #include "Renderer/System/Core/Object2DResource.h"
 #include "RHI/DirectX12/DescriptorPool.h"
+#include "Core/Utility/ErrorUtility.h"
 
 namespace Irufemi {
 
@@ -15,8 +16,13 @@ SpriteBatch::SpriteBatch() {
 
 SpriteBatch::~SpriteBatch() {
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-        if (srvPool_ && instancingSrvIndex_[i] != static_cast<uint32_t>(-1)) {
-            srvPool_->Free(instancingSrvIndex_[i]);
+        if (srvPool_ && instancingSrvIndex_[i] != DescriptorPool::kInvalid) {
+            if (dx_) {
+                srvPool_->FreeAfterFence(instancingSrvIndex_[i], dx_->GetCurrentFrameFenceValue());
+            } else {
+                srvPool_->Free(instancingSrvIndex_[i]);
+            }
+            instancingSrvIndex_[i] = DescriptorPool::kInvalid;
         }
         if (instanceBuffer_[i]) {
             if (dx_) {
@@ -64,6 +70,7 @@ void SpriteBatch::Initialize(const std::string& textureName) {
     }
 
     if (textureManager_) {
+        baseResource_->SetTextureManager(textureManager_);
         if (baseResource_->GetTextureHandle().IsValid()) {
             textureManager_->ReleaseTexture(baseResource_->GetTextureHandle());
         }
@@ -81,12 +88,17 @@ void SpriteBatch::Initialize(const std::string& textureName) {
     }
 
     // SRV確保
-    for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-        instancingSrvIndex_[i] = srvPool_->Allocate();
-        instancingSrvCPU_[i] = srvPool_->GetCPUHandle(instancingSrvIndex_[i]);
-        instancingSrvGPU_[i] = srvPool_->GetGPUHandle(instancingSrvIndex_[i]);
-        instanceCapacity_[i] = 0;
-        instanceData_[i] = nullptr;
+    if (srvPool_) {
+        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+            const uint32_t allocated = srvPool_->Allocate();
+            instancingSrvIndex_[i] = allocated;
+            if (allocated != DescriptorPool::kInvalid) {
+                instancingSrvCPU_[i] = srvPool_->GetCPUHandle(allocated);
+                instancingSrvGPU_[i] = srvPool_->GetGPUHandle(allocated);
+            }
+            instanceCapacity_[i] = 0;
+            instanceData_[i] = nullptr;
+        }
     }
 }
 
@@ -139,18 +151,27 @@ void SpriteBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
 
         instanceBuffer_[frameIndex] = dx_->CreateBufferResource(sizeof(InstanceData) * newCapacity);
         if (instanceBuffer_[frameIndex]) {
-            instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&instanceData_[frameIndex]));
+            HRESULT hr =
+                instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&instanceData_[frameIndex]));
+            if (!IRUFEMI_CHECK_HR(hr, "SpriteBatch: Failed to map instanceBuffer_")) {
+                instanceData_[frameIndex] = nullptr;
+                instanceBuffer_[frameIndex].Reset();
+                instanceCapacity_[frameIndex] = 0;
+                return;
+            }
             instanceCapacity_[frameIndex] = newCapacity;
 
-            D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-            srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-            srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-            srvDesc.Buffer.NumElements = newCapacity;
-            srvDesc.Buffer.StructureByteStride = sizeof(InstanceData);
+            if (instancingSrvIndex_[frameIndex] != DescriptorPool::kInvalid) {
+                D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+                srvDesc.Format = DXGI_FORMAT_UNKNOWN;
+                srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+                srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+                srvDesc.Buffer.NumElements = newCapacity;
+                srvDesc.Buffer.StructureByteStride = sizeof(InstanceData);
 
-            dx_->GetDevice()->CreateShaderResourceView(instanceBuffer_[frameIndex].Get(), &srvDesc,
-                                                       instancingSrvCPU_[frameIndex]);
+                dx_->GetDevice()->CreateShaderResourceView(instanceBuffer_[frameIndex].Get(), &srvDesc,
+                                                           instancingSrvCPU_[frameIndex]);
+            }
         }
     }
 }
@@ -162,8 +183,14 @@ void SpriteBatch::ApplyAnchorToVertices() {
 }
 
 void SpriteBatch::BuildInstanceBuffer(bool force) {
+    if (!dx_ || !cameraManager_) {
+        return;
+    }
     uint32_t frameIndex = dx_->GetCurrentBackBufferIndex();
     CreateOrResizeInstanceBuffer(visibleInstanceCount_);
+    if (!instanceData_[frameIndex]) {
+        return;
+    }
 
     Camera* camera = cameraManager_->GetActiveCamera();
     if (!camera) {

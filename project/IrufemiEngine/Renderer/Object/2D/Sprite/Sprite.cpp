@@ -160,7 +160,9 @@ void Sprite::Update() {
 }
 
 void Sprite::SyncBeforeDraw() {
-    resource_->SyncBeforeDraw();
+    if (resource_) {
+        resource_->SyncBeforeDraw();
+    }
 }
 
 void Sprite::Draw() {
@@ -264,23 +266,24 @@ void Sprite::ClearTextureRect() {
 }
 
 void Sprite::SetTexture(const std::string& textureName) {
-    if (!resource_ || !textureManager_) {
+    auto* texMgr = GetTextureManagerInstance();
+    if (!resource_ || !texMgr) {
         return;
     }
 
     if (resource_->GetTextureHandle().IsValid()) {
-        textureManager_->ReleaseTexture(resource_->GetTextureHandle());
+        texMgr->ReleaseTexture(resource_->GetTextureHandle());
     }
-    resource_->SetTextureHandle(textureManager_->LoadTexture(textureName));
+    resource_->SetTextureHandle(texMgr->LoadTexture(textureName));
 
     // テクスチャサイズを直接取得して描画サイズに反映
     uint32_t tw = 0, th = 0;
-    if (textureManager_->GetTextureSize(textureName, tw, th) && tw > 0 && th > 0) {
+    if (texMgr->GetTextureSize(textureName, tw, th) && tw > 0 && th > 0) {
         textureSize_ = {static_cast<float>(tw), static_cast<float>(th)};
         SetSize(textureSize_.x, textureSize_.y);
 
         // デバッグ用インデックスの更新
-        auto textureNames = textureManager_->GetTextureNamesForDebug();
+        auto textureNames = texMgr->GetTextureNamesForDebug();
         auto it = std::find(textureNames.begin(), textureNames.end(), textureName);
         selectedTextureIndex_ =
             (it != textureNames.end()) ? static_cast<int32_t>(std::distance(textureNames.begin(), it)) : 0;
@@ -290,8 +293,8 @@ void Sprite::SetTexture(const std::string& textureName) {
 }
 
 std::string Sprite::GetTextureName() const {
-    if (textureManager_) {
-        auto names = textureManager_->GetTextureNamesForDebug();
+    if (auto* texMgr = GetTextureManagerInstance()) {
+        auto names = texMgr->GetTextureNamesForDebug();
         if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int32_t>(names.size())) {
             return names[selectedTextureIndex_];
         }
@@ -300,11 +303,12 @@ std::string Sprite::GetTextureName() const {
 }
 
 void Sprite::AdjustTextureSize() {
-    if (!textureManager_) {
+    auto* texMgr = GetTextureManagerInstance();
+    if (!texMgr) {
         return;
     }
 
-    auto names = textureManager_->GetTextureNamesForDebug();
+    auto names = texMgr->GetTextureNamesForDebug();
     if (names.empty()) {
         return;
     }
@@ -312,7 +316,7 @@ void Sprite::AdjustTextureSize() {
     selectedTextureIndex_ = std::clamp(selectedTextureIndex_, 0, static_cast<int32_t>(names.size()) - 1);
 
     uint32_t tw = 0, th = 0;
-    if (textureManager_->GetTextureSize(names[selectedTextureIndex_], tw, th) && tw > 0 && th > 0) {
+    if (texMgr->GetTextureSize(names[selectedTextureIndex_], tw, th) && tw > 0 && th > 0) {
         textureSize_ = {static_cast<float>(tw), static_cast<float>(th)};
         SetSize(textureSize_.x, textureSize_.y);
     }

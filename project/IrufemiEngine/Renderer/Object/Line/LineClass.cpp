@@ -6,6 +6,7 @@
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "Core/Math/Math.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 
 namespace Irufemi {
 
@@ -26,7 +27,9 @@ Line3DBatch::~Line3DBatch() {
 }
 
 void Line3DBatch::Initialize() {
-    instances_.resize(maxInstances_);
+    instances_.clear();
+    instances_.reserve(256);
+    activeCount_ = 0;
 
     baseLineResource_ = std::make_unique<LineResource>();
     baseLineResource_->CreateResource();
@@ -34,13 +37,15 @@ void Line3DBatch::Initialize() {
 
     // 基準となる線の頂点データ (0,0,0) -> (1,0,0)
     // VertexData: position, texcoord, normal, color
-    baseLineResource_->GetVertexData()[0] = {
-        {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
-    baseLineResource_->GetVertexData()[1] = {
-        {1.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+    if (auto* vData = baseLineResource_->GetVertexData()) {
+        vData[0] = {{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+        vData[1] = {{1.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+    }
 
-    baseLineResource_->GetIndexData()[0] = 0;
-    baseLineResource_->GetIndexData()[1] = 1;
+    if (auto* iData = baseLineResource_->GetIndexData()) {
+        iData[0] = 0;
+        iData[1] = 1;
+    }
 }
 
 void Line3DBatch::Update() {
@@ -53,26 +58,26 @@ void Line3DBatch::Update() {
             activeCount_++;
         }
     }
+    instances_.resize(activeCount_);
 }
 
 void Line3DBatch::AddInstance(const Irufemi::Vector3& start, const Irufemi::Vector3& end, const Irufemi::Vector4& color,
                               float life) {
-    if (activeCount_ < maxInstances_) {
-        auto& instance = instances_[activeCount_];
+    if (instances_.size() < maxInstances_) {
+        LineInstance instance{};
         instance.start = start;
         instance.end = end;
         instance.color = color;
         instance.life = life;
         instance.age = 0.0f;
         instance.active = true;
-        activeCount_++;
+        instances_.push_back(instance);
+        activeCount_ = instances_.size();
     }
 }
 
 void Line3DBatch::ClearInstances() {
-    for (size_t i = 0; i < activeCount_; ++i) {
-        instances_[i].active = false;
-    }
+    instances_.clear();
     activeCount_ = 0;
 }
 
@@ -146,12 +151,21 @@ void Line3DBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
             return;
         }
 
-        instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&instanceData_[frameIndex]));
+        hr = instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&instanceData_[frameIndex]));
+        if (!IRUFEMI_CHECK_HR(hr, "Line3DBatch: Failed to map instanceBuffer_")) {
+            instanceData_[frameIndex] = nullptr;
+            instanceBuffer_[frameIndex].Reset();
+            instanceCapacity_[frameIndex] = 0;
+            return;
+        }
         EnsureInstancingSRV();
     }
 }
 
 void Line3DBatch::EnsureInstancingSRV() {
+    if (!dx_ || !srvAllocator_) {
+        return;
+    }
     uint32_t frameIndex = dx_->GetFrameIndex();
     lastUpdateFrameIndex_ = frameIndex;
     if (!instanceBuffer_[frameIndex]) {
@@ -159,7 +173,11 @@ void Line3DBatch::EnsureInstancingSRV() {
     }
 
     if (instancingSrvIndex_[frameIndex] == UINT32_MAX) {
-        instancingSrvIndex_[frameIndex] = srvAllocator_->Allocate();
+        const uint32_t allocated = srvAllocator_->Allocate();
+        if (allocated == DescriptorPool::kInvalid) {
+            return;
+        }
+        instancingSrvIndex_[frameIndex] = allocated;
         instancingSrvCPU_[frameIndex] = srvAllocator_->GetCPUHandle(instancingSrvIndex_[frameIndex]);
         instancingSrvGPU_[frameIndex] = srvAllocator_->GetGPUHandle(instancingSrvIndex_[frameIndex]);
     }

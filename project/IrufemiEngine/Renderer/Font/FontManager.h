@@ -18,14 +18,14 @@ class IrufemiEngine;
  * @brief フォントの1文字（グリフ）の描画に必要な情報
  */
 struct GlyphInfo {
-    char32_t character;
-    Irufemi::Vector2 uvTopLeft;
-    Irufemi::Vector2 uvBottomRight;
-    float width;
-    float height;
-    float offsetX;  // 描画基準点からのXズレ (Bearing X)
-    float offsetY;  // 描画基準点からのYズレ (Bearing Y)
-    float advanceX; // 次の文字へのカーソル移動量
+    char32_t character = 0;
+    Irufemi::Vector2 uvTopLeft = {0.0f, 0.0f};
+    Irufemi::Vector2 uvBottomRight = {0.0f, 0.0f};
+    float width = 0.0f;
+    float height = 0.0f;
+    float offsetX = 0.0f;  // 描画基準点からのXズレ (Bearing X)
+    float offsetY = 0.0f;  // 描画基準点からのYズレ (Bearing Y)
+    float advanceX = 0.0f; // 次の文字へのカーソル移動量
 };
 
 /**
@@ -53,6 +53,9 @@ public:
 
     FontManager();
     ~FontManager();
+
+    FontManager(const FontManager&) = delete;
+    FontManager& operator=(const FontManager&) = delete;
 
     // 初期化 (FreeTypeなどの初期化、アトラステクスチャの作成)
     /**

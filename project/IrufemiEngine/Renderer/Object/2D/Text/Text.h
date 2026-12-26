@@ -120,7 +120,6 @@ public:
      */
     void SetLayer(UILayer layer) {
         layer_ = layer;
-        isTopMost_ = (layer >= UILayer::SystemOverlay);
     }
     /**
      * @brief UI描画階層（UILayer）を取得する。
@@ -312,7 +311,6 @@ private:
 
     bool isDirty_ = true;
     bool isTextDirty_ = true;
-    bool isTopMost_ = false;
     UILayer layer_ = UILayer::GameHUD;
     int32_t sortingOrder_ = 0;
     bool hasPendingGlyphs_ = false;

@@ -2,7 +2,6 @@
 #include "Core/Utility/ErrorUtility.h"
 #include <filesystem>
 #include <algorithm>
-#include <Windows.h>
 #include "Core/Math/Math.h"
 #include "Resource/Texture/TextureManager.h"
 #include "Renderer/DrawManager.h"
@@ -36,7 +35,12 @@ void StaticModelObject::Initialize(const std::string& filename) {
 
     IRUFEMI_ASSERT(engine_ && "StaticModelObject::Initialize: Engine is not set.");
     // 描画中のリソース破棄（Use-After-Free）を防ぐため、次フレームのUpdateで切り替えるフラグと変数を設定
-    nextModelHandle_ = engine_->GetObjModelManager()->LoadModel(filename);
+    auto* modelMgr = engine_->GetObjModelManager();
+    if (modelMgr && nextModelHandle_.IsValid()) {
+        modelMgr->ReleaseModel(nextModelHandle_);
+        nextModelHandle_ = ResourceHandle();
+    }
+    nextModelHandle_ = modelMgr ? modelMgr->LoadModel(filename) : ResourceHandle();
     isModelChanged_ = true;
     isResourceInitialized_ = false;
 }
@@ -101,15 +105,20 @@ void StaticModelObject::InitializeResources() {
 void StaticModelObject::Update() {
     // 描画キューにポインタが積まれた後にリソースが破棄されないよう、Updateのタイミングでモデルを切り替える
     if (isModelChanged_) {
-        if (nextModelHandle_.IsValid()) {
-            if (auto nextM = engine_->GetObjModelManager()->Resolve(nextModelHandle_)) {
+        auto* modelMgr = engine_ ? engine_->GetObjModelManager() : nullptr;
+        if (nextModelHandle_.IsValid() && modelMgr) {
+            if (auto nextM = modelMgr->Resolve(nextModelHandle_)) {
                 auto status = nextM->status.load();
                 if (status == ManagedModel::LoadingStatus::Loaded && nextM->cpuModel) {
+                    if (modelHandle_.IsValid() && modelHandle_ != nextModelHandle_) {
+                        modelMgr->ReleaseModel(modelHandle_);
+                    }
                     modelHandle_ = nextModelHandle_;
                     isModelChanged_ = false;
                     nextModelHandle_ = ResourceHandle();
                     InitializeResources();
                 } else if (status == ManagedModel::LoadingStatus::Failed) {
+                    modelMgr->ReleaseModel(nextModelHandle_);
                     isModelChanged_ = false;
                     nextModelHandle_ = ResourceHandle();
                 }
@@ -331,6 +340,10 @@ void StaticModelObject::DispatchCompute() {
         }
     }
 
+    if (!skinCluster_.mappedSkinningInformation) {
+        return;
+    }
+
     engine_->GetDrawManager()->DispatchSkinning(skinCluster_, m.get(),
                                                 skinCluster_.mappedSkinningInformation->numVertices);
     lastSkinnedFrameIndex_ = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
@@ -348,12 +361,15 @@ void StaticModelObject::Debug([[maybe_unused]] const char* objName) {
 void StaticModelObject::DebugTab() {
 #if defined USE_IMGUI
     if (engine_) {
-        auto ui_ = engine_->GetDebugUI();
+        auto* ui = engine_->GetDebugUI();
+        if (!ui) {
+            return;
+        }
         ImGui::Checkbox("Frustum Culling", &isCullingEnabled_);
-        ui_->DebugTransform(transform_);
+        ui->DebugTransform(transform_);
         ImGui::ColorEdit4("Color", &color_.x); // インスタンスカラーを編集
-        ui_->DebugMaterialOverrides(&environmentCoefficient_, &lightingModeOverride_, &useClampSamplerOverride_,
-                                    &enableLightingOverride_, "##OcOverrides");
+        ui->DebugMaterialOverrides(&environmentCoefficient_, &lightingModeOverride_, &useClampSamplerOverride_,
+                                   &enableLightingOverride_, "##OcOverrides");
 
         // ImGuiでマテリアルを編集
         auto m = engine_->GetObjModelManager()->Resolve(modelHandle_);
@@ -365,7 +381,7 @@ void StaticModelObject::DebugTab() {
                     auto [it, inserted] = materialOverrides_.try_emplace(i, m->cpuModel->meshes[i].material);
                     // unique_id を渡してコントロールIDの衝突を避ける
                     std::string unique_id = "##" + std::to_string(i);
-                    ui_->DebugObjMaterial(&it->second, unique_id.c_str());
+                    ui->DebugObjMaterial(&it->second, unique_id.c_str());
                     MarkAsDirty();
 
                     // ※テクスチャやアセットパスの設定は MeshRendererComponent / InspectorPanel で行われます

@@ -193,7 +193,8 @@ public: // メンバ関数
      * @return オイラー回転角ベクトル
      */
     const Irufemi::Vector3& GetRotation() const {
-        return resource_ ? resource_->GetTransform().rotate : Irufemi::Vector3{};
+        static const Irufemi::Vector3 kZero{0.0f, 0.0f, 0.0f};
+        return resource_ ? resource_->GetTransform().rotate : kZero;
     }
 
     /**
@@ -201,7 +202,8 @@ public: // メンバ関数
      * @return RGBA カラー
      */
     const Irufemi::Vector4& GetColor() const {
-        return resource_->GetMaterialData()->color;
+        static const Irufemi::Vector4 kWhite{1.0f, 1.0f, 1.0f, 1.0f};
+        return (resource_ && resource_->GetMaterialData()) ? resource_->GetMaterialData()->color : kWhite;
     }
 
     /**
@@ -276,7 +278,9 @@ public: // メンバ関数
      * @brief 色（RGBA）を設定
      */
     void SetColor(const Irufemi::Vector4& color) {
-        resource_->GetMaterialData()->color = color;
+        if (resource_ && resource_->GetMaterialData()) {
+            resource_->GetMaterialData()->color = color;
+        }
         isDirty_ = true;
     }
 

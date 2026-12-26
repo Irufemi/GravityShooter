@@ -26,13 +26,18 @@ struct PrimitiveData;
 class Primitive3DObject : public IRenderable {
 public:
     Primitive3DObject() = default;
-    ~Primitive3DObject() = default;
+    ~Primitive3DObject() override {
+        // Object3DResource 側との二重解放を防ぐため非所有コピーをクリアしてから MaterialDesc 側で解放する
+        if (mesh_.resource) {
+            mesh_.resource->SetTextureHandle(ResourceHandle{});
+        }
+        material_.Release(GetTextureManagerInstance());
+    }
 
     /**
      * @brief 初期化処理
-     * @param[in] camera 使用するカメラのポインタ
      * @param[in] type 初期形状タイプ
-     * @param[in] texturePath 使用するテクスチャのパス
+     * @param[in] textureName 使用するテクスチャのパス
      */
     void Initialize(Irufemi::PrimitiveType type, const std::string& textureName = "resources/uvChecker.png");
 
