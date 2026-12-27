@@ -5,6 +5,7 @@
 #include "Level/WaveManagerComponent.h"
 #include "Commands/EditorCommands.h"
 #include "Commands/EditorActionManager.h"
+#include "UI/ComponentUIHelpers.h"
 #include <imgui/imgui.h>
 #include <string>
 #include <algorithm>
@@ -68,6 +69,8 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     }
 
     auto events = waveManager->GetAllEvents();
+    std::weak_ptr<WaveManagerComponent> weakWaveManager = std::dynamic_pointer_cast<WaveManagerComponent>(
+        Irufemi::Editor::UI::GetSharedComponent(waveManager->GetGameObject(), waveManager));
 
     // --- Undo/Redo Setup ---
     auto pushUndo = [&](const std::vector<WaveEventData>& oldData) {
@@ -75,7 +78,11 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
             return;
         }
         actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::vector<WaveEventData>>>(
-            oldData, events, [waveManager](const std::vector<WaveEventData>& val) { waveManager->SetAllEvents(val); }));
+            oldData, events, [weakWaveManager](const std::vector<WaveEventData>& val) {
+                if (auto wm = weakWaveManager.lock()) {
+                    wm->SetAllEvents(val);
+                }
+            }));
     };
 
     auto handleItemUndo = [&]() {
@@ -101,11 +108,15 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
     if (ImGui::Button("Reload from JSON", ImVec2(kActionButtonWidth, 0))) {
         waveManager->ReloadLevelData();
+        events = waveManager->GetAllEvents();
+        draggingNodeIndex_ = -1;
+        isDraggingModified_ = false;
     }
     ImGui::SameLine();
     if (ImGui::Button("Save to JSON##Top", ImVec2(kActionButtonWidth, 0))) {
         std::sort(events.begin(), events.end(),
                   [](const WaveEventData& a, const WaveEventData& b) { return a.triggerDistance < b.triggerDistance; });
+        waveManager->SetAllEvents(events);
         waveManager->SaveLevelData();
     }
 
@@ -130,7 +141,8 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
             maxDist = ev.triggerDistance + kTimelineDistancePadding;
         }
     }
-    float scale = size.x / maxDist;
+    const bool hasValidTimelineWidth = (size.x > 1.0f && maxDist > 0.0f);
+    float scale = hasValidTimelineWidth ? (size.x / maxDist) : 0.0f;
 
     // Grid lines
     for (float d = 0; d <= maxDist; d += kTimelineGridStep) {
@@ -148,7 +160,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     bool isTimelineActive = ImGui::IsItemActive();
     ImVec2 mousePos = ImGui::GetIO().MousePos;
 
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && isTimelineHovered) {
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && isTimelineHovered && hasValidTimelineWidth) {
         oldState_ = events; // Capture state before dragging
         isDraggingModified_ = false;
         int32_t hitIndex = -1;
@@ -173,7 +185,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         }
     }
 
-    if (ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+    if (ImGui::IsMouseDragging(ImGuiMouseButton_Left) && hasValidTimelineWidth) {
         if (draggingNodeIndex_ != -1 && draggingNodeIndex_ < events.size()) {
             if (ImGui::GetIO().MouseDelta.x != 0.0f) {
                 events[draggingNodeIndex_].triggerDistance += ImGui::GetIO().MouseDelta.x / scale;
@@ -248,9 +260,10 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     }
     ImGui::SameLine();
     if (ImGui::Button("Save to JSON##Bottom")) {
-        // 距離でソートしてから保存する
+        // 距離でソートしてから反映・保存する
         std::sort(events.begin(), events.end(),
                   [](const WaveEventData& a, const WaveEventData& b) { return a.triggerDistance < b.triggerDistance; });
+        waveManager->SetAllEvents(events);
         waveManager->SaveLevelData();
     }
 
@@ -275,7 +288,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         auto editStringParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
-            std::string val = hasKey ? ev.parameters[key].get<std::string>() : "";
+            std::string val = (hasKey && ev.parameters[key].is_string()) ? ev.parameters[key].get<std::string>() : "";
             char buf[kParamStringBufferSize];
             strncpy_s(buf, sizeof(buf), val.c_str(), _TRUNCATE);
 
@@ -301,7 +314,8 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         auto editIntParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
-            int32_t val = hasKey ? ev.parameters[key].get<int32_t>() : 0;
+            int32_t val =
+                (hasKey && ev.parameters[key].is_number_integer()) ? ev.parameters[key].get<int32_t>() : 0;
             if (ImGui::InputInt(key, &val)) {
                 ev.parameters[key] = val;
             }
@@ -324,7 +338,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         auto editFloatParam = [&](const char* key, float defaultVal, float speed, float minVal, float maxVal) {
             bool hasKey = ev.parameters.contains(key);
-            float val = hasKey ? ev.parameters[key].get<float>() : defaultVal;
+            float val = (hasKey && ev.parameters[key].is_number()) ? ev.parameters[key].get<float>() : defaultVal;
             if (ImGui::DragFloat(key, &val, speed, minVal, maxVal, "%.2f")) {
                 ev.parameters[key] = val;
             }
@@ -355,17 +369,17 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         editFloatParam("TargetDistance", kTargetDistanceDefault, kTargetDistanceDragSpeed, kTargetDistanceMin,
                        kTargetDistanceMax);
 
-        bool hasOffset = ev.parameters.contains("OffsetFromRail");
+        bool hasOffset = ev.parameters.contains("OffsetFromRail") && ev.parameters["OffsetFromRail"].is_object();
         if (hasOffset) {
             float offset[3] = {0, 0, 0};
             auto& jOffset = ev.parameters["OffsetFromRail"];
-            if (jOffset.contains("x")) {
+            if (jOffset.contains("x") && jOffset["x"].is_number()) {
                 offset[0] = jOffset["x"].get<float>();
             }
-            if (jOffset.contains("y")) {
+            if (jOffset.contains("y") && jOffset["y"].is_number()) {
                 offset[1] = jOffset["y"].get<float>();
             }
-            if (jOffset.contains("z")) {
+            if (jOffset.contains("z") && jOffset["z"].is_number()) {
                 offset[2] = jOffset["z"].get<float>();
             }
 

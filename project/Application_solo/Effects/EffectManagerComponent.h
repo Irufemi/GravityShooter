@@ -18,7 +18,7 @@ class GameObject;
 class EffectManagerComponent : public Irufemi::Component {
 public:
     EffectManagerComponent();
-    ~EffectManagerComponent() override = default;
+    ~EffectManagerComponent() override;
 
     void Initialize() override;
     void Start() override;
@@ -83,12 +83,10 @@ private:
     int32_t maxDustEffects_ = 50;
     int32_t maxBossExplosions_ = 5;
     int32_t maxEnemyExplosions_ = 40;
-    float effectDuration_ = 2.0f; // エフェクトの生存時間
     std::unordered_map<std::string, std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>>> effectPools_;
 
     struct ActiveEffect {
         Irufemi::ObjectPool<Irufemi::GameObject>::Handle handle;
-        float timer;
         std::string effectKey;
     };
     std::vector<ActiveEffect> activeEffects_;

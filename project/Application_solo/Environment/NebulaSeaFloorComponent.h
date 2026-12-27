@@ -7,6 +7,7 @@
 #include "Core/Math/Vector4.h"
 #include <d3d12.h>
 #include <wrl/client.h>
+#include <memory>
 #include <string>
 
 /**
@@ -85,4 +86,5 @@ private: // メンバ変数
 
     float totalTime_ = 0.0f;
     Irufemi::Vector3 lastCameraPos_{0.0f, 15.0f, 0.0f};
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_; ///< MainCamera のキャッシュ弱参照
 };

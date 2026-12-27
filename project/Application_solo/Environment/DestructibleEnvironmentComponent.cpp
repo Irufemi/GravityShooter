@@ -51,8 +51,8 @@ EffectManagerComponent* DestructibleEnvironmentComponent::GetEffectManager() {
 }
 
 void DestructibleEnvironmentComponent::TakeDamage(int32_t damage) {
-    if (hp_ <= 0) {
-        return; // 既に破壊されている
+    if (!gameObject_ || hp_ <= 0) {
+        return; // 未バインドまたは既に破壊されている
     }
 
     hp_ -= damage;
@@ -60,30 +60,31 @@ void DestructibleEnvironmentComponent::TakeDamage(int32_t damage) {
     if (hp_ <= 0) {
         // 破壊イベント発火
         auto transform = gameObject_->GetTransform();
-        auto debrisMgr = GetDebrisManager();
-        if (transform && debrisMgr) {
+        if (transform) {
             Irufemi::Vector3 pos = transform->GetWorldPosition();
 
-            // 破壊エフェクト（煙・粉塵）
+            // 破壊エフェクト（煙・粉塵：DebrisManager の有無に依存せず再生）
             if (auto effectMgr = GetEffectManager()) {
                 effectMgr->PlayEffect("Dust", pos);
             }
 
             // 瓦礫のスポーン（散らばるように）
-            for (int32_t i = 0; i < debrisSpawnCount_; ++i) {
-                auto debris = debrisMgr->GetDebris();
-                if (debris) {
-                    if (auto debrisTransform = debris->GetTransform()) {
-                        // ランダムなオフセットと上方向への位置調整
-                        Irufemi::Vector3 offset = {Irufemi::Random::GeneratorFloat(-2.0f, 2.0f),
-                                                   Irufemi::Random::GeneratorFloat(2.0f, 6.0f),
-                                                   Irufemi::Random::GeneratorFloat(-2.0f, 2.0f)};
-                        debrisTransform->SetWorldPosition(pos + offset);
-                    }
+            if (auto debrisMgr = GetDebrisManager()) {
+                for (int32_t i = 0; i < debrisSpawnCount_; ++i) {
+                    auto debris = debrisMgr->GetDebris();
+                    if (debris) {
+                        if (auto debrisTransform = debris->GetTransform()) {
+                            // ランダムなオフセットと上方向への位置調整
+                            Irufemi::Vector3 offset = {Irufemi::Random::GeneratorFloat(-2.0f, 2.0f),
+                                                       Irufemi::Random::GeneratorFloat(2.0f, 6.0f),
+                                                       Irufemi::Random::GeneratorFloat(-2.0f, 2.0f)};
+                            debrisTransform->SetWorldPosition(pos + offset);
+                        }
 
-                    if (auto comp = debris->GetComponent<DebrisComponent>()) {
-                        comp->SetState(DebrisState::Idle, true); // オーラ消灯・状態同期を強制
-                        comp->SetTarget(std::weak_ptr<Irufemi::GameObject>());
+                        if (auto comp = debris->GetComponent<DebrisComponent>()) {
+                            comp->SetState(DebrisState::Idle, true); // オーラ消灯・状態同期を強制
+                            comp->SetTarget(std::weak_ptr<Irufemi::GameObject>());
+                        }
                     }
                 }
             }

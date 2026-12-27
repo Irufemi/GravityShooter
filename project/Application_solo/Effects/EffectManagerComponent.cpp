@@ -1,6 +1,5 @@
 #include "Effects/EffectManagerComponent.h"
 #include <cstdint>
-#include <cstdio>
 #include <iostream>
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -14,6 +13,12 @@
 
 EffectManagerComponent::EffectManagerComponent() {
     sInstance = this;
+}
+
+EffectManagerComponent::~EffectManagerComponent() {
+    if (sInstance == this) {
+        sInstance = nullptr;
+    }
 }
 
 void EffectManagerComponent::OnDestroy() {
@@ -191,17 +196,21 @@ void EffectManagerComponent::PlayEffect(const std::string& effectKey, const Iruf
                 // ツリー全体からすべての ParticleEmitterComponent を取得して再発火させる
                 auto emitters = obj->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
                 for (auto pe : emitters) {
-                    pe->OnSpawned(); // 最新の確定ワールド座標を ParticleObject に確実に反映
-                    pe->Restart(false);
+                    if (pe) {
+                        pe->OnSpawned(); // 最新の確定ワールド座標を ParticleObject に確実に反映
+                        pe->Restart(false);
+                    }
                 }
 
                 // ツリー全体からすべての VoxelParticleComponent を取得して爆発させる
                 auto voxelEmitters = obj->GetComponentsInChildren<Irufemi::VoxelParticleComponent>();
                 for (auto ve : voxelEmitters) {
-                    ve->Explode();
+                    if (ve) {
+                        ve->Explode();
+                    }
                 }
 
-                activeEffects_.push_back({handle, 0.0f, effectKey}); // timerはもう使わないが構造体互換のため0をセット
+                activeEffects_.push_back({handle, effectKey});
             }
         }
     }
@@ -234,7 +243,9 @@ EffectManagerComponent::PlayAttachedEffect(const std::string& effectKey, std::sh
         // 最新のワールド座標でパーティクルエミッターを安全に起動
         auto emitters = effectObj->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
         for (auto pe : emitters) {
-            pe->Restart(false);
+            if (pe) {
+                pe->Restart(false);
+            }
         }
     }
     return effectObj;

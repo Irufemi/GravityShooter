@@ -9,9 +9,6 @@
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
-#include "Framework/Component/Camera/CameraComponent.h"
-#include "RailMechanics/RailShooterPlayerComponent.h"
-#include <algorithm>
 #include "Core/Utility/ErrorUtility.h"
 #include <cmath>
 #include <vector>
@@ -148,12 +145,17 @@ void NebulaSeaFloorComponent::SyncRenderState() {
 }
 
 void NebulaSeaFloorComponent::SyncCameraSnap() {
-    // カメラ位置の取得（セル単位スナップによるジッター防止）
-    if (auto scene = GetScene()) {
-        if (auto camObj = scene->FindGameObject("MainCamera")) {
-            if (auto t = camObj->GetTransform()) {
-                lastCameraPos_ = t->GetWorldPosition();
-            }
+    // カメラ位置の取得（MainCamera を弱参照キャッシュし、セル単位スナップによるジッターを防止）
+    auto camObj = mainCameraObj_.lock();
+    if (!camObj || camObj->IsDestroyed()) {
+        if (auto scene = GetScene()) {
+            camObj = scene->FindGameObject("MainCamera");
+            mainCameraObj_ = camObj;
+        }
+    }
+    if (camObj) {
+        if (auto t = camObj->GetTransform()) {
+            lastCameraPos_ = t->GetWorldPosition();
         }
     }
 
