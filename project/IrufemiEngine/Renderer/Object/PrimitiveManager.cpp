@@ -1,6 +1,7 @@
 #include "Renderer/Object/PrimitiveManager.h"
 #include "Renderer/System/Core/BaseResource.h"
 #include "RHI/DirectX12/DirectXCommon.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector2.h"
 #include <cmath>
@@ -105,7 +106,7 @@ const PrimitiveResource& PrimitiveManager::GetCylinderResource(bool hasTop, bool
 
 void PrimitiveManager::CreateGPUResource(const PrimitiveData& data, PrimitiveResource& resource) {
     auto* dxCommon = BaseResource::GetDirectXCommon();
-    if (!dxCommon) {
+    if (!dxCommon || data.vertices.empty() || data.indices.empty()) {
         return;
     }
 
@@ -116,14 +117,20 @@ void PrimitiveManager::CreateGPUResource(const PrimitiveData& data, PrimitiveRes
 
     // データの転送
     VertexData* vertexMapped = nullptr;
-    resource.vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexMapped));
-    std::copy(data.vertices.begin(), data.vertices.end(), vertexMapped);
-    resource.vertexResource->Unmap(0, nullptr);
+    HRESULT hr = resource.vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexMapped));
+    ASSERT_IF_FAILED(hr);
+    if (SUCCEEDED(hr) && vertexMapped) {
+        std::copy(data.vertices.begin(), data.vertices.end(), vertexMapped);
+        resource.vertexResource->Unmap(0, nullptr);
+    }
 
     uint32_t* indexMapped = nullptr;
-    resource.indexResource->Map(0, nullptr, reinterpret_cast<void**>(&indexMapped));
-    std::copy(data.indices.begin(), data.indices.end(), indexMapped);
-    resource.indexResource->Unmap(0, nullptr);
+    hr = resource.indexResource->Map(0, nullptr, reinterpret_cast<void**>(&indexMapped));
+    ASSERT_IF_FAILED(hr);
+    if (SUCCEEDED(hr) && indexMapped) {
+        std::copy(data.indices.begin(), data.indices.end(), indexMapped);
+        resource.indexResource->Unmap(0, nullptr);
+    }
 
     // View の作成
     resource.vertexBufferView.BufferLocation = resource.vertexResource->GetGPUVirtualAddress();
@@ -209,27 +216,33 @@ PrimitiveData PrimitiveManager::CreateCube(float width, float height, float dept
 }
 
 PrimitiveData PrimitiveManager::CreateSphere(float radius, uint32_t subdivision) {
+    const uint32_t safeSubdivision = (std::max)(subdivision, 2u);
     PrimitiveData data;
-    GenerateSphereVertices(data, radius, subdivision);
-    GenerateSphereIndices(data, subdivision);
+    GenerateSphereVertices(data, radius, safeSubdivision);
+    GenerateSphereIndices(data, safeSubdivision);
     return data;
 }
 
 void PrimitiveManager::GenerateSphereVertices(PrimitiveData& data, float radius, uint32_t subdivision) {
+    subdivision = (std::max)(subdivision, 2u);
     const float pi = std::numbers::pi_v<float>;
     const float latEvery = pi / static_cast<float>(subdivision);
     const float lonEvery = 2.0f * pi / static_cast<float>(subdivision);
 
     for (uint32_t latIndex = 0; latIndex <= subdivision; ++latIndex) {
         float lat = -pi / 2.0f + latEvery * latIndex;
+        float cosLat = std::cos(lat);
+        float sinLat = std::sin(lat);
         for (uint32_t lonIndex = 0; lonIndex <= subdivision; ++lonIndex) {
             float lon = lonIndex * lonEvery;
+            float nx = cosLat * std::cos(lon);
+            float ny = sinLat;
+            float nz = cosLat * std::sin(lon);
             VertexData v;
-            v.position = {radius * std::cos(lat) * std::cos(lon), radius * std::sin(lat),
-                          radius * std::cos(lat) * std::sin(lon), 1.0f};
+            v.position = {radius * nx, radius * ny, radius * nz, 1.0f};
             v.texcoord = {static_cast<float>(lonIndex) / subdivision,
                           1.0f - static_cast<float>(latIndex) / subdivision};
-            v.normal = {v.position.x / radius, v.position.y / radius, v.position.z / radius};
+            v.normal = {nx, ny, nz};
             data.vertices.push_back(v);
         }
     }
@@ -251,9 +264,10 @@ void PrimitiveManager::GenerateSphereIndices(PrimitiveData& data, uint32_t subdi
 
 PrimitiveData PrimitiveManager::CreateCylinder(float bottomRadius, float topRadius, float height, uint32_t segments,
                                                bool hasTop, bool hasBottom, bool centered) {
+    const uint32_t safeSegments = (std::max)(segments, 3u);
     PrimitiveData data;
-    GenerateCylinderVertices(data, bottomRadius, topRadius, height, segments, hasTop, hasBottom, centered);
-    GenerateCylinderIndices(data, segments, hasTop, hasBottom);
+    GenerateCylinderVertices(data, bottomRadius, topRadius, height, safeSegments, hasTop, hasBottom, centered);
+    GenerateCylinderIndices(data, safeSegments, hasTop, hasBottom);
     return data;
 }
 
@@ -265,6 +279,7 @@ PrimitiveData PrimitiveManager::CreateCylinder(float radius, float height, uint3
 
 void PrimitiveManager::GenerateCylinderVertices(PrimitiveData& data, float bottomRadius, float topRadius, float height,
                                                 uint32_t segments, bool hasTop, bool hasBottom, bool centered) {
+    segments = (std::max)(segments, 3u);
     const float pi = std::numbers::pi_v<float>;
     const float radianPerDivide = 2.0f * pi / static_cast<float>(segments);
 
@@ -358,9 +373,11 @@ void PrimitiveManager::GenerateCylinderIndices(PrimitiveData& data, uint32_t seg
 }
 
 PrimitiveData PrimitiveManager::CreateRing(const RingParams& params) {
+    RingParams safeParams = params;
+    safeParams.segments = (std::max)(safeParams.segments, 3u);
     PrimitiveData data;
-    GenerateRingVertices(data, params);
-    GenerateRingIndices(data, params.segments);
+    GenerateRingVertices(data, safeParams);
+    GenerateRingIndices(data, safeParams.segments);
     return data;
 }
 
@@ -383,6 +400,7 @@ PrimitiveData PrimitiveManager::CreateRing(float innerRadius, float outerRadius,
  *          必要に応じて、U/Vの割り当て方向や描画する角度の範囲を指定可能です。
  */
 void PrimitiveManager::GenerateRingVertices(PrimitiveData& data, const RingParams& params) {
+    const uint32_t segments = (std::max)(params.segments, 3u);
     const float pi = std::numbers::pi_v<float>;
     float startRad = params.startAngle * (pi / 180.0f);
     float endRad = params.endAngle * (pi / 180.0f);
@@ -390,18 +408,18 @@ void PrimitiveManager::GenerateRingVertices(PrimitiveData& data, const RingParam
         endRad += 2.0f * pi;
     }
     float arc = endRad - startRad;
-    float radianPerDivide = arc / static_cast<float>(params.segments);
+    float radianPerDivide = arc / static_cast<float>(segments);
     float fadeRangeRad = params.fadeRangeAngle * (pi / 180.0f);
 
-    for (uint32_t i = 0; i < params.segments; ++i) {
+    for (uint32_t i = 0; i < segments; ++i) {
         float a0 = startRad + i * radianPerDivide;
         float a1 = startRad + (i + 1) * radianPerDivide;
 
         float s0 = std::sin(a0), c0 = std::cos(a0);
         float s1 = std::sin(a1), c1 = std::cos(a1);
 
-        float u = static_cast<float>(i) / params.segments;
-        float uNext = static_cast<float>(i + 1) / params.segments;
+        float u = static_cast<float>(i) / segments;
+        float uNext = static_cast<float>(i + 1) / segments;
 
         // 外径の補間 (Lerp)
         float outerRad0 = params.startOuterRadius + (params.endOuterRadius - params.startOuterRadius) * u;
@@ -522,6 +540,7 @@ PrimitiveData PrimitiveManager::CreateTetra() {
 }
 
 PrimitiveData PrimitiveManager::CreateCircle(float radius, uint32_t segments) {
+    segments = (std::max)(segments, 3u);
     PrimitiveData data;
     const float pi = std::numbers::pi_v<float>;
     data.vertices.push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f, -1.0f}});
@@ -540,6 +559,8 @@ PrimitiveData PrimitiveManager::CreateCircle(float radius, uint32_t segments) {
 }
 
 PrimitiveData PrimitiveManager::CreateCone(float radius, float height, uint32_t segments) {
+    segments = (std::max)(segments, 3u);
+    const float safeHeight = (std::abs(height) > 1e-6f) ? height : 1e-6f;
     PrimitiveData data;
     const float pi = std::numbers::pi_v<float>;
     const float radianPerDivide = 2.0f * pi / static_cast<float>(segments);
@@ -549,10 +570,18 @@ PrimitiveData PrimitiveManager::CreateCone(float radius, float height, uint32_t 
         float rad = static_cast<float>(i) * radianPerDivide;
         float s = std::sin(rad), c = std::cos(rad);
         float u = static_cast<float>(i) / segments;
-        float nx = c, ny = radius / height, nz = s;
+        float nx = c, ny = radius / safeHeight, nz = s;
         float nlen = std::sqrt(nx * nx + ny * ny + nz * nz);
-        data.vertices.push_back(
-            {{c * radius, -height * 0.5f, s * radius, 1.0f}, {u, 1.0f}, {nx / nlen, ny / nlen, nz / nlen}});
+        if (nlen > 1e-6f) {
+            nx /= nlen;
+            ny /= nlen;
+            nz /= nlen;
+        } else {
+            nx = 0.0f;
+            ny = 1.0f;
+            nz = 0.0f;
+        }
+        data.vertices.push_back({{c * radius, -height * 0.5f, s * radius, 1.0f}, {u, 1.0f}, {nx, ny, nz}});
         data.vertices.push_back({{c * radius, -height * 0.5f, s * radius, 1.0f}, {u, 1.0f}, {0.0f, -1.0f, 0.0f}});
     }
     for (uint32_t i = 0; i < segments; ++i) {
@@ -569,6 +598,8 @@ PrimitiveData PrimitiveManager::CreateCone(float radius, float height, uint32_t 
 
 PrimitiveData PrimitiveManager::CreateTorus(float majorRadius, float minorRadius, uint32_t majorSegments,
                                             uint32_t minorSegments) {
+    majorSegments = (std::max)(majorSegments, 3u);
+    minorSegments = (std::max)(minorSegments, 3u);
     PrimitiveData data;
     GenerateTorusVertices(data, majorRadius, minorRadius, majorSegments, minorSegments);
     GenerateTorusIndices(data, majorSegments, minorSegments);
@@ -577,6 +608,8 @@ PrimitiveData PrimitiveManager::CreateTorus(float majorRadius, float minorRadius
 
 void PrimitiveManager::GenerateTorusVertices(PrimitiveData& data, float majorRadius, float minorRadius,
                                              uint32_t majorSegments, uint32_t minorSegments) {
+    majorSegments = (std::max)(majorSegments, 3u);
+    minorSegments = (std::max)(minorSegments, 3u);
     const float pi = std::numbers::pi_v<float>;
     for (uint32_t j = 0; j <= minorSegments; ++j) {
         float v = static_cast<float>(j) / minorSegments;
@@ -651,11 +684,16 @@ PrimitiveData PrimitiveManager::CreateIcoSphere(float radius, uint32_t subdivisi
         triangles = next;
     }
     const float pi = std::numbers::pi_v<float>;
+    const float invRadius = (std::abs(radius) > 1e-6f) ? (1.0f / radius) : 0.0f;
     for (const auto& v : verts) {
         VertexData vd;
         vd.position = {v.x, v.y, v.z, 1.0f};
-        vd.normal = {v.x / radius, v.y / radius, v.z / radius};
-        vd.texcoord = {0.5f + std::atan2(v.z, v.x) / (2.0f * pi), 0.5f - std::asin(v.y / radius) / pi};
+        const float nx = v.x * invRadius;
+        const float ny = v.y * invRadius;
+        const float nz = v.z * invRadius;
+        vd.normal = {nx, ny, nz};
+        vd.texcoord = {0.5f + std::atan2(v.z, v.x) / (2.0f * pi),
+                       0.5f - std::asin(std::clamp(ny, -1.0f, 1.0f)) / pi};
         data.vertices.push_back(vd);
     }
     for (const auto& tri : triangles) {
@@ -667,6 +705,8 @@ PrimitiveData PrimitiveManager::CreateIcoSphere(float radius, uint32_t subdivisi
 }
 
 PrimitiveData PrimitiveManager::CreateGrid(float width, float height, uint32_t xSegments, uint32_t ySegments) {
+    xSegments = (std::max)(xSegments, 1u);
+    ySegments = (std::max)(ySegments, 1u);
     PrimitiveData data;
     float hx = width * 0.5f, hy = height * 0.5f;
     float dx = width / xSegments, dy = height / ySegments;

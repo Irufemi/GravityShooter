@@ -177,8 +177,8 @@ public:
      * @brief パラメータを個別に指定して円環・扇形（Ring / Arc）メッシュデータを生成する
      * @param[in] innerRadius 内半径
      * @param[in] outerRadius 外半径
-     * @param[in] startAngle 開始角度（ラジアン）
-     * @param[in] endAngle 終了角度（ラジアン）
+     * @param[in] startAngle 開始角度（度数法）
+     * @param[in] endAngle 終了角度（度数法）
      * @param[in] segments 円周方向の分割数
      * @param[in] verticalUV UV座標を垂直方向にマッピングするかどうか
      * @return 生成された円環の頂点およびインデックスデータ
