@@ -15,6 +15,7 @@
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <objbase.h>
 #include "Core/Utility/ErrorUtility.h"
 
 #pragma comment(lib, "Pathcch.lib")
@@ -34,18 +35,117 @@ void ScreenCaptureManager::Initialize(DirectXCommon* dxCommon, ThreadPool* threa
 }
 
 void ScreenCaptureManager::Finalize() {
-    // スレッドプールのタスクが完了するのを待つ (簡易的)
-    while (isEncoding_.load()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    pendingReadback_.reset();
+    // エンコードタスクの完了を future で安全に待機（ThreadPool 先行破棄時でも永久ハングしない）
+    if (encodeFuture_.valid()) {
+        try {
+            encodeFuture_.wait();
+        } catch (...) {
+        }
+        encodeFuture_ = {};
     }
+    isEncoding_ = false;
     colorCopyBufferWithoutUI_.Reset();
     colorCopyBufferWithUI_.Reset();
     depthCopyBuffer_.Reset();
 }
 
 void ScreenCaptureManager::Update() {
-    // 毎フレーム呼ばれるが、現在特にメインスレッドで非同期完了を監視する必要はない
-    // (ThreadPool のタスク内で完結させているため)
+    // PostDraw()（メインコマンドリスト提出＋Signal）完了後のメインスレッドで安全にリードバックを実行する
+    if (!pendingReadback_ || !dxCommon_) {
+        return;
+    }
+
+    PendingReadbackTask task = std::move(*pendingReadback_);
+    pendingReadback_.reset();
+
+    auto image = std::make_shared<DirectX::ScratchImage>();
+    HRESULT hr = DirectX::CaptureTexture(dxCommon_->GetCommandQueue(), task.sourceResource, false, *image,
+                                         task.currentState, task.currentState);
+    if (FAILED(hr)) {
+        Log::OutPutLog(std::cerr, "[ScreenCaptureManager] Failed to capture texture.\n");
+        isEncoding_ = false;
+        return;
+    }
+
+    auto encodeWork = [this, image = std::move(image), req = std::move(task.request),
+                       metadataJson = std::move(task.metadataJson)]() {
+        // RAII で isEncoding_ を確実に解放（例外や早期リターン時もデッドロック防止）
+        struct EncodingGuard {
+            std::atomic<bool>& flag;
+            ~EncodingGuard() {
+                flag.store(false, std::memory_order_release);
+            }
+        } guard{isEncoding_};
+
+        // ワーカースレッドでの WIC 保存用 COM 初期化
+        HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool shouldUninitCom = SUCCEEDED(comHr);
+        struct ComGuard {
+            bool active = false;
+            ~ComGuard() {
+                if (active) {
+                    CoUninitialize();
+                }
+            }
+        } comGuard{shouldUninitCom};
+
+        std::filesystem::path path(req.filePath);
+        if (path.has_parent_path()) {
+            std::error_code ec;
+            std::filesystem::create_directories(path.parent_path(), ec);
+        }
+
+        // 透過キャプチャ以外のみアルファチャンネルを 255 でサニタイズし、ビューアーでの白飛び・半透明ブレンドを防止
+        if (!req.isAlphaRequested) {
+            for (size_t i = 0; i < image->GetImageCount(); ++i) {
+                const DirectX::Image* img = image->GetImage(i, 0, 0);
+                if (img &&
+                    (img->format == DXGI_FORMAT_R8G8B8A8_UNORM || img->format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
+                     img->format == DXGI_FORMAT_B8G8R8A8_UNORM || img->format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)) {
+                    uint8_t* pixels = img->pixels;
+                    for (size_t y = 0; y < img->height; ++y) {
+                        uint8_t* row = pixels + y * img->rowPitch;
+                        for (size_t x = 0; x < img->width; ++x) {
+                            row[x * 4 + 3] = 255;
+                        }
+                    }
+                }
+            }
+        }
+
+        // カラーバッファは既にガンマ補正済みの色情報であるため、
+        // WICエンコード時に /gAMA=1.0 が付与されてビューアー側で二重ガンマ補正（白浮き）されるのを防ぐ
+        DirectX::WIC_FLAGS saveFlags = DirectX::WIC_FLAGS_NONE;
+        if (!req.isDepthRequested) {
+            saveFlags = DirectX::WIC_FLAGS_FORCE_SRGB;
+        }
+
+        HRESULT saveHr = DirectX::SaveToWICFile(image->GetImages(), image->GetImageCount(), saveFlags,
+                                                DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), req.filePath.c_str());
+        if (FAILED(saveHr)) {
+            Log::OutPutLog(std::cerr, "[ScreenCaptureManager] Failed to save capture PNG via WIC.\n");
+            return;
+        }
+
+        if (req.isMetadataRequested && !metadataJson.empty()) {
+            GenerateMetadataJson(req.filePath, metadataJson);
+        }
+
+        if (req.onComplete) {
+            req.onComplete();
+        }
+    };
+
+    if (threadPool_) {
+        try {
+            encodeFuture_ = threadPool_->Enqueue(std::move(encodeWork));
+        } catch (...) {
+            isEncoding_ = false;
+        }
+    } else {
+        encodeWork();
+    }
 }
 
 bool ScreenCaptureManager::RequestCapture(const std::wstring& filePath, ScreenCaptureType type,
@@ -228,7 +328,7 @@ void ScreenCaptureManager::OnPreUIDraw(ID3D12GraphicsCommandList* commandList, R
         RecordMetadata(dxCommon_->GetEngine());
     }
 
-    ExecuteCopyTask(colorCopyBufferWithoutUI_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
+    EnqueueReadbackTask(colorCopyBufferWithoutUI_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
 }
 
 void ScreenCaptureManager::OnPostUIDraw(ID3D12GraphicsCommandList* commandList, ID3D12Resource* backBuffer) {
@@ -272,7 +372,7 @@ void ScreenCaptureManager::OnPostUIDraw(ID3D12GraphicsCommandList* commandList, 
         RecordMetadata(dxCommon_->GetEngine());
     }
 
-    ExecuteCopyTask(colorCopyBufferWithUI_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
+    EnqueueReadbackTask(colorCopyBufferWithUI_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
 }
 
 void ScreenCaptureManager::OnPostDepthDraw(ID3D12GraphicsCommandList* commandList, ID3D12Resource* depthBuffer) {
@@ -312,71 +412,21 @@ void ScreenCaptureManager::OnPostDepthDraw(ID3D12GraphicsCommandList* commandLis
     DirectXUtils::TransitionBarrier(commandList, depthBuffer, D3D12_RESOURCE_STATE_COPY_SOURCE,
                                     D3D12_RESOURCE_STATE_DEPTH_WRITE);
 
-    ExecuteCopyTask(depthCopyBuffer_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
+    EnqueueReadbackTask(depthCopyBuffer_.Get(), D3D12_RESOURCE_STATE_COMMON, req);
 }
 
-void ScreenCaptureManager::ExecuteCopyTask(ID3D12Resource* sourceResource, D3D12_RESOURCE_STATES currentState,
-                                           const ScreenCaptureRequest& req) {
+void ScreenCaptureManager::EnqueueReadbackTask(ID3D12Resource* sourceResource, D3D12_RESOURCE_STATES currentState,
+                                               const ScreenCaptureRequest& req) {
     isEncoding_ = true;
-
-    threadPool_->Enqueue([this, sourceResource, currentState, req]() {
-        std::filesystem::path path(req.filePath);
-        if (path.has_parent_path()) {
-            std::error_code ec;
-            std::filesystem::create_directories(path.parent_path(), ec);
-        }
-
-        DirectX::ScratchImage image;
-        HRESULT hr = DirectX::CaptureTexture(dxCommon_->GetCommandQueue(), sourceResource, false, image, currentState,
-                                             currentState);
-
-        if (SUCCEEDED(hr)) {
-            // アルファチャンネルのサニタイズ（全ピクセルの Alpha を 255
-            // に上書きし、画像ビューアーでの白飛び・半透明ブレンドを防止）
-            for (size_t i = 0; i < image.GetImageCount(); ++i) {
-                const DirectX::Image* img = image.GetImage(i, 0, 0);
-                if (img &&
-                    (img->format == DXGI_FORMAT_R8G8B8A8_UNORM || img->format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
-                     img->format == DXGI_FORMAT_B8G8R8A8_UNORM || img->format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)) {
-                    uint8_t* pixels = img->pixels;
-                    for (size_t y = 0; y < img->height; ++y) {
-                        uint8_t* row = pixels + y * img->rowPitch;
-                        for (size_t x = 0; x < img->width; ++x) {
-                            row[x * 4 + 3] = 255;
-                        }
-                    }
-                }
-            }
-
-            // カラーバッファは既にガンマ補正済みの色情報であるため、
-            // WICエンコード時に /gAMA=1.0 が付与されてビューアー側で二重ガンマ補正（白浮き）されるのを防ぐ
-            DirectX::WIC_FLAGS saveFlags = DirectX::WIC_FLAGS_NONE;
-            if (!req.isDepthRequested) {
-                saveFlags = DirectX::WIC_FLAGS_FORCE_SRGB;
-            }
-
-            DirectX::SaveToWICFile(image.GetImages(), image.GetImageCount(), saveFlags,
-                                   DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), req.filePath.c_str());
-
-            if (req.isMetadataRequested && !currentMetadataJson_.empty()) {
-                GenerateMetadataJson(req.filePath);
-            }
-
-            if (req.onComplete) {
-                req.onComplete();
-            }
-        } else {
-            /**
-             * @brief エディタのコンソールパネルにも出力するため、Log::OutPutLog を使用
-             */
-            Log::OutPutLog(std::cerr, "[ScreenCaptureManager] Failed to capture texture.");
-        }
-
-        isEncoding_ = false;
-    });
+    PendingReadbackTask task;
+    task.sourceResource = sourceResource;
+    task.currentState = currentState;
+    task.request = req;
+    task.metadataJson = req.isMetadataRequested ? currentMetadataJson_ : std::string{};
+    pendingReadback_ = std::move(task);
 }
 
-void ScreenCaptureManager::GenerateMetadataJson(const std::wstring& imagePath) {
+void ScreenCaptureManager::GenerateMetadataJson(const std::wstring& imagePath, const std::string& metadataJson) {
     // 拡張子を .json に変更
     std::wstring jsonPath = imagePath;
     size_t dotPos = jsonPath.find_last_of(L".");
@@ -388,7 +438,7 @@ void ScreenCaptureManager::GenerateMetadataJson(const std::wstring& imagePath) {
 
     std::ofstream ofs(jsonPath);
     if (ofs) {
-        ofs << currentMetadataJson_;
+        ofs << metadataJson;
         ofs.close();
     }
 }

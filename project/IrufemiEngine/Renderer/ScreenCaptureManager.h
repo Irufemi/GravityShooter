@@ -6,6 +6,8 @@
 #include <functional>
 #include <vector>
 #include <atomic>
+#include <future>
+#include <optional>
 #include "Core/System/ThreadPool.h"
 #include "Core/Utility/Synchronized.h"
 
@@ -86,14 +88,14 @@ public:
 
 private:
     /**
-     * @brief ExecuteCopyTask を実行する。
+     * @brief PostDraw完了後のメインスレッドで予約されたリードバックを安全に実行し、PNGエンコードを非同期委譲する
      */
-    void ExecuteCopyTask(ID3D12Resource* sourceResource, D3D12_RESOURCE_STATES currentState,
-                         const ScreenCaptureRequest& req);
+    void EnqueueReadbackTask(ID3D12Resource* sourceResource, D3D12_RESOURCE_STATES currentState,
+                             const ScreenCaptureRequest& req);
     /**
      * @brief GenerateMetadataJson を実行する。
      */
-    void GenerateMetadataJson(const std::wstring& imagePath);
+    void GenerateMetadataJson(const std::wstring& imagePath, const std::string& metadataJson);
 
     /**
      * @brief コピー用バッファが存在し、コピー元と一致しているか確認し、必要なら再生成する。
@@ -102,6 +104,13 @@ private:
                           DXGI_FORMAT overrideFormat = DXGI_FORMAT_UNKNOWN);
 
 private:
+    struct PendingReadbackTask {
+        ID3D12Resource* sourceResource = nullptr;
+        D3D12_RESOURCE_STATES currentState = D3D12_RESOURCE_STATE_COMMON;
+        ScreenCaptureRequest request;
+        std::string metadataJson;
+    };
+
     DirectXCommon* dxCommon_ = nullptr;
     ThreadPool* threadPool_ = nullptr;
 
@@ -109,6 +118,8 @@ private:
 
     // キャプチャ中の多重実行を防ぐためのフラグやバッファ管理
     std::atomic<bool> isEncoding_{false};
+    std::optional<PendingReadbackTask> pendingReadback_;
+    std::future<void> encodeFuture_;
 
     // 中間コピー用バッファ (解像度やタイミングが異なるため分離管理)
     Microsoft::WRL::ComPtr<ID3D12Resource> colorCopyBufferWithoutUI_;

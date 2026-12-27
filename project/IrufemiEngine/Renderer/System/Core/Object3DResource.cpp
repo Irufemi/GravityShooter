@@ -3,6 +3,7 @@
 #include "Renderer/Camera/Camera.h"
 #include "Core/Math/Math.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "Resource/Texture/TextureManager.h"
 
 namespace Irufemi {
@@ -48,6 +49,10 @@ void Object3DResource::CreateResource() {
 
     if (!vertexDataList_.empty()) {
         if (vertexResource_) {
+            if (vertexData_) {
+                vertexResource_->Unmap(0, nullptr);
+                vertexData_ = nullptr;
+            }
             dxCommon->ReleaseAfterFence(std::move(vertexResource_));
         }
         vertexResource_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertexDataList_.size());
@@ -58,6 +63,10 @@ void Object3DResource::CreateResource() {
 
     if (!indexDataList_.empty()) {
         if (indexResource_) {
+            if (indexData_) {
+                indexResource_->Unmap(0, nullptr);
+                indexData_ = nullptr;
+            }
             dxCommon->ReleaseAfterFence(std::move(indexResource_));
         }
         indexResource_ = dxCommon->CreateBufferResource(sizeof(uint32_t) * indexDataList_.size());
@@ -68,20 +77,24 @@ void Object3DResource::CreateResource() {
     }
 
     if (auto engine = dxCommon->GetEngine()) {
-        materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+        if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
+            materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
 
-        cpuMaterialData_.color = {1, 1, 1, 1};
-        cpuMaterialData_.enableLighting = true;
-        cpuMaterialData_.uvTransform = Irufemi::Math::MakeIdentity4x4();
-        cpuMaterialData_.metallic = 0.0f;
-        cpuMaterialData_.roughness = 0.5f;
-        cpuMaterialData_.environmentCoefficient = 0.0f;
+            cpuMaterialData_.color = {1, 1, 1, 1};
+            cpuMaterialData_.enableLighting = true;
+            cpuMaterialData_.uvTransform = Irufemi::Math::MakeIdentity4x4();
+            cpuMaterialData_.metallic = 0.0f;
+            cpuMaterialData_.roughness = 0.5f;
+            cpuMaterialData_.environmentCoefficient = 0.0f;
 
-        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-            engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            }
         }
 
-        transformCbIndex_ = engine->GetTransformBufferManager()->Allocate();
+        if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
+            transformCbIndex_ = engine->GetTransformBufferManager()->Allocate();
+        }
     }
 
     ResolveCustomPSO();
@@ -89,10 +102,12 @@ void Object3DResource::CreateResource() {
 
 void Object3DResource::Map() {
     if (vertexResource_) {
-        vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        HRESULT hr = vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        ASSERT_IF_FAILED(hr);
     }
     if (indexResource_) {
-        indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        HRESULT hr = indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        ASSERT_IF_FAILED(hr);
     }
 }
 

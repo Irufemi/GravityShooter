@@ -3,6 +3,7 @@
 #include "Renderer/Camera/Camera.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "Resource/Texture/TextureManager.h"
 
 namespace Irufemi {
@@ -47,8 +48,12 @@ void Object2DResource::CreateResource() {
 
     if (!vertexDataList_.empty()) {
         if (vertexCapacity_ < vertexDataList_.size()) {
+            const bool wasMapped = (vertexData_ != nullptr);
             if (vertexResource_) {
-                Unmap();
+                if (vertexData_) {
+                    vertexResource_->Unmap(0, nullptr);
+                    vertexData_ = nullptr;
+                }
                 dxCommon->ReleaseAfterFence(std::move(vertexResource_));
             }
             vertexCapacity_ = static_cast<uint32_t>(vertexDataList_.size() + 32);
@@ -56,13 +61,21 @@ void Object2DResource::CreateResource() {
             vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
             vertexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(VertexData) * vertexCapacity_);
             vertexBufferView_.StrideInBytes = sizeof(VertexData);
+            if (wasMapped && vertexResource_) {
+                HRESULT hr = vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+                ASSERT_IF_FAILED(hr);
+            }
         }
     }
 
     if (!indexDataList_.empty()) {
         if (indexCapacity_ < indexDataList_.size()) {
+            const bool wasMapped = (indexData_ != nullptr);
             if (indexResource_) {
-                Unmap();
+                if (indexData_) {
+                    indexResource_->Unmap(0, nullptr);
+                    indexData_ = nullptr;
+                }
                 dxCommon->ReleaseAfterFence(std::move(indexResource_));
             }
             indexCapacity_ = static_cast<uint32_t>(indexDataList_.size() + 64);
@@ -70,6 +83,10 @@ void Object2DResource::CreateResource() {
             indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
             indexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(uint32_t) * indexCapacity_);
             indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
+            if (wasMapped && indexResource_) {
+                HRESULT hr = indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+                ASSERT_IF_FAILED(hr);
+            }
         }
         indexCount_ = static_cast<uint32_t>(indexDataList_.size());
     }
@@ -93,10 +110,12 @@ void Object2DResource::CreateResource() {
 
 void Object2DResource::Map() {
     if (vertexResource_) {
-        vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        HRESULT hr = vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        ASSERT_IF_FAILED(hr);
     }
     if (indexResource_) {
-        indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        HRESULT hr = indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        ASSERT_IF_FAILED(hr);
     }
 }
 

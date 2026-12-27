@@ -3,11 +3,13 @@
 #include "Renderer/Camera/Camera.h"
 #include "Core/Math/Math.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 
 namespace Irufemi {
 
 LineResource::~LineResource() {
     Unmap();
+    // vertexResource_ / indexResource_ は DeferredResource のデストラクタで自動遅延解放される
     if (auto dxCommon = GetDxCommon()) {
         if (auto engine = dxCommon->GetEngine()) {
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
@@ -43,25 +45,31 @@ void LineResource::CreateResource() {
     }
 
     if (auto engine = dxCommon->GetEngine()) {
-        materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+        if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
+            materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
 
-        cpuMaterialData_.color = {1, 1, 1, 1};
-        cpuMaterialData_.uvTransform = Irufemi::Math::MakeIdentity4x4();
+            cpuMaterialData_.color = {1, 1, 1, 1};
+            cpuMaterialData_.uvTransform = Irufemi::Math::MakeIdentity4x4();
 
-        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-            engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            }
         }
 
-        transformCbIndex_ = engine->GetTransformBufferManager()->Allocate();
+        if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
+            transformCbIndex_ = engine->GetTransformBufferManager()->Allocate();
+        }
     }
 }
 
 void LineResource::Map() {
     if (vertexResource_) {
-        vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        HRESULT hr = vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+        ASSERT_IF_FAILED(hr);
     }
     if (indexResource_) {
-        indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        HRESULT hr = indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+        ASSERT_IF_FAILED(hr);
     }
 }
 
