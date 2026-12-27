@@ -148,23 +148,29 @@ nlohmann::json SkyDomeComponent::Serialize() {
 }
 
 void SkyDomeComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("texturePath")) {
+    if (j.contains("texturePath") && j["texturePath"].is_string()) {
         texturePath_ = j["texturePath"].get<std::string>();
     }
-    if (j.contains("color")) {
-        auto arr = j["color"];
-        color_ = {arr[0], arr[1], arr[2], arr[3]};
+    if (j.contains("color") && j["color"].is_array() && j["color"].size() >= 4) {
+        const auto& arr = j["color"];
+        if (arr[0].is_number() && arr[1].is_number() && arr[2].is_number() && arr[3].is_number()) {
+            color_ = {arr[0].get<float>(), arr[1].get<float>(), arr[2].get<float>(), arr[3].get<float>()};
+        }
     }
-    if (j.contains("intensity")) {
+    if (j.contains("intensity") && j["intensity"].is_number()) {
         intensity_ = j["intensity"].get<float>();
     }
-    if (j.contains("uvOffset")) {
-        auto arr = j["uvOffset"];
-        uvOffset_ = {arr[0], arr[1]};
+    if (j.contains("uvOffset") && j["uvOffset"].is_array() && j["uvOffset"].size() >= 2) {
+        const auto& arr = j["uvOffset"];
+        if (arr[0].is_number() && arr[1].is_number()) {
+            uvOffset_ = {arr[0].get<float>(), arr[1].get<float>()};
+        }
     }
-    if (j.contains("uvTiling")) {
-        auto arr = j["uvTiling"];
-        uvTiling_ = {arr[0], arr[1]};
+    if (j.contains("uvTiling") && j["uvTiling"].is_array() && j["uvTiling"].size() >= 2) {
+        const auto& arr = j["uvTiling"];
+        if (arr[0].is_number() && arr[1].is_number()) {
+            uvTiling_ = {arr[0].get<float>(), arr[1].get<float>()};
+        }
     }
 
     ReloadTexture();

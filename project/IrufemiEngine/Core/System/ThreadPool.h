@@ -8,6 +8,7 @@
 #include <functional>
 #include <future>
 #include <atomic>
+#include <stdexcept>
 #include <tuple>
 #include "Core/System/TaskGroup.h"
 
@@ -150,6 +151,18 @@ auto ThreadPool::Enqueue(std::shared_ptr<TaskGroup> group, F&& f, Args&&... args
         group->NotifyTaskStarted();
     }
 
+    // RAII スコープガードをラムダに所有させ、正常完了・例外送出・~ThreadPool() による未実行破棄の
+    // いずれの経路でも確実に NotifyTaskFinished() が呼ばれるようにする（TaskGroup::Wait() デッドロック防止）
+    struct TaskGroupScopeGuard {
+        std::shared_ptr<TaskGroup> grp;
+        ~TaskGroupScopeGuard() {
+            if (grp) {
+                grp->NotifyTaskFinished();
+            }
+        }
+    };
+    auto guard = std::make_shared<TaskGroupScopeGuard>(TaskGroupScopeGuard{std::move(group)});
+
     using return_type = typename std::invoke_result_t<F, Args...>;
     auto task = std::make_shared<std::packaged_task<return_type()>>(
         [func = std::forward<F>(f), argsTuple = std::make_tuple(std::forward<Args>(args)...)]() mutable -> return_type {
@@ -160,25 +173,10 @@ auto ThreadPool::Enqueue(std::shared_ptr<TaskGroup> group, F&& f, Args&&... args
     {
         std::unique_lock<std::mutex> lock(queueMutex_);
         if (stop_) {
-            if (group) {
-                group->NotifyTaskFinished();
-            }
             throw std::runtime_error("Enqueue on stopped ThreadPool");
         }
 
-        tasks_.emplace([task, group]() {
-            // RAII スコープガード: タスク実行中の例外発生時でも確実に通知を行い、Wait() のデッドロックを防ぐ
-            struct TaskGroupScopeGuard {
-                std::shared_ptr<TaskGroup> grp;
-                ~TaskGroupScopeGuard() {
-                    if (grp) {
-                        grp->NotifyTaskFinished();
-                    }
-                }
-            } guard{group};
-
-            (*task)();
-        });
+        tasks_.emplace([task, guard = std::move(guard)]() { (*task)(); });
     }
     condition_.notify_one();
     return res;

@@ -7,7 +7,9 @@
 #include "Core/Math/Vector2.h"
 #include "Platform/Input/InputMappingContext.h"
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Irufemi {
 
@@ -408,6 +410,15 @@ private:
     // 前フレームと現在のフレームのアクション値を保持（Triggered等の判定用）
     std::unordered_map<std::string, InputActionValue> currentActionValues_{};
     std::unordered_map<std::string, InputActionValue> previousActionValues_{};
+
+    // Update() 毎フレームの動的確保を防ぐ再利用キャッシュ
+    struct ResolvedActionBindings {
+        const std::string* actionName = nullptr;
+        const std::vector<InputBinding>* bindings = nullptr;
+    };
+    std::unordered_set<std::string_view> resolvedActionNamesCache_{};
+    std::vector<ResolvedActionBindings> resolvedActionsCache_{};
+    std::unordered_set<InputId> consumedInputsCache_{};
 
     // 仮想カーソル管理
     Irufemi::Vector2 virtualCursorPos_ = {640.0f, 360.0f};

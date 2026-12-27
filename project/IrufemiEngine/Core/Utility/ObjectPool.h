@@ -72,11 +72,11 @@ public:
                 slots_[i].data = nullptr;
             }
         }
-        // 末尾スロットの nextFree に終端マークを設定し、フリーリスト先頭を 0 番にする
+        // 末尾スロットの nextFree に終端マークを設定し、フリーリスト先頭を 0 番にする（capacity==0時は無効インデックス）
         if (capacity > 0) {
             slots_[capacity - 1].nextFree = kInvalidIndex;
         }
-        headFree_ = 0;
+        headFree_ = (capacity > 0) ? 0 : kInvalidIndex;
         freeCount_ = capacity;
     }
 

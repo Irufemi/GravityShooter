@@ -34,12 +34,18 @@ void AnimatorComponent::Initialize() {
 }
 
 void AnimatorComponent::OnSpawned() {
+    if (!animator_) {
+        return;
+    }
     if (GetGameObject() && GetGameObject()->GetScene()) {
         animator_->Initialize(GetGameObject()->GetScene()->GetEngine());
     }
 }
 
 void AnimatorComponent::Start() {
+    if (!animator_) {
+        return;
+    }
     if (GetGameObject() && GetGameObject()->GetScene()) {
         animator_->Initialize(GetGameObject()->GetScene()->GetEngine());
     }
@@ -54,6 +60,9 @@ void AnimatorComponent::OnDestroy() {
 }
 
 void AnimatorComponent::Play(const std::string& animationName, bool loop, float fadeDuration) {
+    if (!animator_) {
+        return;
+    }
     defaultAnimation_ = animationName;
     currentLoadedAnimation_ = animationName;
     isAnimationDirty_ = false;
@@ -96,6 +105,9 @@ void AnimatorComponent::SyncRenderState() {
 }
 
 void AnimatorComponent::Update() {
+    if (!animator_) {
+        return;
+    }
     // エディタ等で文字列が変更された場合のみイベント駆動で再ロード（毎フレームの文字列比較を排除）
     if (isAnimationDirty_) {
         if (defaultAnimation_ != currentLoadedAnimation_) {

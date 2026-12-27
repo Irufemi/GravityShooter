@@ -84,22 +84,18 @@ void InputManager::Update() {
         }
     }
 
-    // 1. 優先度降順で各アクションの有効バインディング（最上位コンテキスト）を確定する
-    struct ResolvedActionBindings {
-        const std::string* actionName = nullptr;
-        const std::vector<InputBinding>* bindings = nullptr;
-    };
-    std::unordered_set<std::string> resolvedActionNames;
-    std::vector<ResolvedActionBindings> resolvedActions;
-    resolvedActions.reserve(currentActionValues_.size());
+    // 1. 優先度降順で各アクションの有効バインディング（最上位コンテキスト）を確定する（再利用キャッシュでゼロアロケーション）
+    resolvedActionNamesCache_.clear();
+    resolvedActionsCache_.clear();
+    resolvedActionsCache_.reserve(currentActionValues_.size());
 
     for (const auto& entry : activeContexts_) {
         if (!entry.context) {
             continue;
         }
         for (const auto& [actionName, bindings] : entry.context->GetMappings()) {
-            if (resolvedActionNames.insert(actionName).second) {
-                resolvedActions.push_back({&actionName, &bindings});
+            if (resolvedActionNamesCache_.insert(std::string_view(actionName)).second) {
+                resolvedActionsCache_.push_back({&actionName, &bindings});
             }
         }
     }
@@ -118,8 +114,8 @@ void InputManager::Update() {
 
     // 2. 2パス評価（UE Enhanced Input / Unity Input System 準拠: 修飾付き優先評価 ＋ Input Consumption）
     // Pass 1: 修飾キー付きバインディング（例: Alt+Enter）を先に評価し、成立した主キーを消費済みとしてマークする
-    std::unordered_set<InputId> consumedInputs;
-    for (const auto& resolved : resolvedActions) {
+    consumedInputsCache_.clear();
+    for (const auto& resolved : resolvedActionsCache_) {
         auto& totalValue = currentActionValues_[*resolved.actionName];
         for (const auto& binding : *resolved.bindings) {
             if (binding.requiredModifiers == InputModifier::None) {
@@ -131,20 +127,20 @@ void InputManager::Update() {
             float rawValue = GetPhysicalInputValue(binding.id);
             if (rawValue != 0.0f) {
                 accumulateBinding(totalValue, binding, rawValue);
-                consumedInputs.insert(binding.id);
+                consumedInputsCache_.insert(binding.id);
             }
         }
     }
 
     // Pass 2: 通常バインディング（修飾なし）を評価する
     // Pass 1 で修飾付きアクションに消費された主キーのみスキップし、Shift単体アクションや同時押し操作は阻害しない
-    for (const auto& resolved : resolvedActions) {
+    for (const auto& resolved : resolvedActionsCache_) {
         auto& totalValue = currentActionValues_[*resolved.actionName];
         for (const auto& binding : *resolved.bindings) {
             if (binding.requiredModifiers != InputModifier::None) {
                 continue;
             }
-            if (consumedInputs.find(binding.id) != consumedInputs.end()) {
+            if (consumedInputsCache_.find(binding.id) != consumedInputsCache_.end()) {
                 continue;
             }
             float rawValue = GetPhysicalInputValue(binding.id);
@@ -568,6 +564,26 @@ float InputManager::GetPhysicalInputValue(InputId id) const {
         return keyboard_->IsKeyDown('Y') ? 1.0f : 0.0f;
     case InputId::Keyboard_Z:
         return keyboard_->IsKeyDown('Z') ? 1.0f : 0.0f;
+    case InputId::Keyboard_0:
+        return keyboard_->IsKeyDown('0') ? 1.0f : 0.0f;
+    case InputId::Keyboard_1:
+        return keyboard_->IsKeyDown('1') ? 1.0f : 0.0f;
+    case InputId::Keyboard_2:
+        return keyboard_->IsKeyDown('2') ? 1.0f : 0.0f;
+    case InputId::Keyboard_3:
+        return keyboard_->IsKeyDown('3') ? 1.0f : 0.0f;
+    case InputId::Keyboard_4:
+        return keyboard_->IsKeyDown('4') ? 1.0f : 0.0f;
+    case InputId::Keyboard_5:
+        return keyboard_->IsKeyDown('5') ? 1.0f : 0.0f;
+    case InputId::Keyboard_6:
+        return keyboard_->IsKeyDown('6') ? 1.0f : 0.0f;
+    case InputId::Keyboard_7:
+        return keyboard_->IsKeyDown('7') ? 1.0f : 0.0f;
+    case InputId::Keyboard_8:
+        return keyboard_->IsKeyDown('8') ? 1.0f : 0.0f;
+    case InputId::Keyboard_9:
+        return keyboard_->IsKeyDown('9') ? 1.0f : 0.0f;
 
     case InputId::Keyboard_Space:
         return keyboard_->IsKeyDown(VK_SPACE) ? 1.0f : 0.0f;
@@ -640,6 +656,10 @@ float InputManager::GetPhysicalInputValue(InputId id) const {
         return gamepad_->IsButtonDown(XINPUT_GAMEPAD_LEFT_SHOULDER) ? 1.0f : 0.0f;
     case InputId::GamePad_RightBumper:
         return gamepad_->IsButtonDown(XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 1.0f : 0.0f;
+    case InputId::GamePad_LeftThumbClick:
+        return gamepad_->IsButtonDown(XINPUT_GAMEPAD_LEFT_THUMB) ? 1.0f : 0.0f;
+    case InputId::GamePad_RightThumbClick:
+        return gamepad_->IsButtonDown(XINPUT_GAMEPAD_RIGHT_THUMB) ? 1.0f : 0.0f;
     case InputId::GamePad_LeftStickX:
         return gamepad_->GetLeftStickX();
     case InputId::GamePad_LeftStickY:
