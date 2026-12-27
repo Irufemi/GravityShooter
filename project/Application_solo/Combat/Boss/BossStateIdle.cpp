@@ -1,11 +1,9 @@
 #include "Combat/Boss/BossStateIdle.h"
 #include "Combat/Boss/BossStateCoreExposed.h"
 #include "Combat/Boss/BossComponent.h"
-#include "Combat/EnemyBeamComponent.h"
 #include "Audio/SoundHelper.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
-#include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/Log.h"
@@ -13,24 +11,22 @@
 #include <memory>
 
 Irufemi::EffectMaskComponent* BossStateIdle::GetCoreEffectMask(BossComponent* boss) {
-    if (cachedCoreMask_) {
-        return cachedCoreMask_;
-    }
-    if (!boss || !boss->GetGameObject()) {
-        return nullptr;
-    }
-    if (auto scene = boss->GetGameObject()->GetScene()) {
-        if (auto coreObj = scene->FindGameObject("BossCore")) {
-            cachedCoreMask_ = coreObj->GetComponent<Irufemi::EffectMaskComponent>();
-            return cachedCoreMask_;
+    auto coreObj = cachedCoreObj_.lock();
+    if (!coreObj || coreObj->IsDestroyed()) {
+        if (!boss || !boss->GetGameObject()) {
+            return nullptr;
+        }
+        if (auto scene = boss->GetGameObject()->GetScene()) {
+            coreObj = scene->FindGameObject("BossCore");
+            cachedCoreObj_ = coreObj;
         }
     }
-    return nullptr;
+    return coreObj ? coreObj->GetComponent<Irufemi::EffectMaskComponent>() : nullptr;
 }
 
 void BossStateIdle::Enter(BossComponent* boss) {
     Irufemi::Log::OutPutLog(std::cout, "Boss entered Idle State (Shield Active)\n");
-    cachedCoreMask_ = nullptr;
+    cachedCoreObj_.reset();
     deflectFlashTimer_ = 0.0f;
     if (auto coreMask = GetCoreEffectMask(boss)) {
         if (!hasCachedOriginal_) {

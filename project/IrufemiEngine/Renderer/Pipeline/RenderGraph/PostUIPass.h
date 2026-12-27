@@ -1,10 +1,6 @@
 #pragma once
 #include "Renderer/Pipeline/RenderGraph/IRenderPass.h"
 #include "Renderer/Pipeline/RenderGraph/RenderGraphBuilder.h"
-#include "Core/Math/Math.h"
-#include <wrl/client.h>
-#include <vector>
-#include <array>
 
 namespace Irufemi {
 

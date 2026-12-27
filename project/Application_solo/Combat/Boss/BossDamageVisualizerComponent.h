@@ -204,7 +204,7 @@ private:
     void UnregisterListeners();
 
 private:
-    BossComponent* bossComp_ = nullptr;
+    std::weak_ptr<BossComponent> bossComp_;
     mutable std::weak_ptr<Irufemi::GameObject> mainCameraObj_;
 
     uint32_t damageListenerId_ = 0;

@@ -28,16 +28,17 @@ void BossDamageVisualizerComponent::OnDestroy() {
 }
 
 void BossDamageVisualizerComponent::UnregisterListeners() {
-    if (bossComp_) {
+    if (auto boss = bossComp_.lock()) {
         if (damageListenerId_ != 0) {
-            bossComp_->RemoveOnDamageTakenListener(damageListenerId_);
-            damageListenerId_ = 0;
+            boss->RemoveOnDamageTakenListener(damageListenerId_);
         }
         if (deathListenerId_ != 0) {
-            bossComp_->RemoveOnBossDiedListener(deathListenerId_);
-            deathListenerId_ = 0;
+            boss->RemoveOnBossDiedListener(deathListenerId_);
         }
     }
+    damageListenerId_ = 0;
+    deathListenerId_ = 0;
+    bossComp_.reset();
 }
 
 void BossDamageVisualizerComponent::Initialize() {
@@ -51,12 +52,20 @@ void BossDamageVisualizerComponent::Start() {
 
     UnregisterListeners();
 
-    bossComp_ = gameObject_->GetComponent<BossComponent>();
-    if (bossComp_) {
+    std::shared_ptr<BossComponent> bossShared;
+    for (const auto& comp : gameObject_->GetComponents()) {
+        if (auto found = std::dynamic_pointer_cast<BossComponent>(comp)) {
+            bossShared = found;
+            break;
+        }
+    }
+
+    if (bossShared) {
+        bossComp_ = bossShared;
         std::weak_ptr<Irufemi::GameObject> weakObj = gameObject_->shared_from_this();
 
         // 被弾イベントリスナーを登録
-        damageListenerId_ = bossComp_->AddOnDamageTakenListener([weakObj](float damage) {
+        damageListenerId_ = bossShared->AddOnDamageTakenListener([weakObj](float damage) {
             if (auto obj = weakObj.lock()) {
                 if (auto visualizer = obj->GetComponent<BossDamageVisualizerComponent>()) {
                     visualizer->TriggerDamageShake(damage);
@@ -65,7 +74,7 @@ void BossDamageVisualizerComponent::Start() {
         });
 
         // 撃破イベントリスナーを登録
-        deathListenerId_ = bossComp_->AddOnBossDiedListener([weakObj]() {
+        deathListenerId_ = bossShared->AddOnBossDiedListener([weakObj]() {
             if (auto obj = weakObj.lock()) {
                 if (auto visualizer = obj->GetComponent<BossDamageVisualizerComponent>()) {
                     visualizer->TriggerDeathShake();

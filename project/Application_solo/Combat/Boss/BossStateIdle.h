@@ -1,9 +1,11 @@
 #pragma once
 #include "Combat/Boss/IBossState.h"
 #include "Core/Math/Vector4.h"
+#include <memory>
 
 namespace Irufemi {
 class EffectMaskComponent;
+class GameObject;
 }
 
 /**
@@ -42,7 +44,7 @@ public:
 private:
     Irufemi::EffectMaskComponent* GetCoreEffectMask(BossComponent* boss);
 
-    Irufemi::EffectMaskComponent* cachedCoreMask_ = nullptr;
+    std::weak_ptr<Irufemi::GameObject> cachedCoreObj_;
     Irufemi::Vector4 originalCoreColor_{1.0f, 0.2f, 0.3f, 1.0f};
     bool hasCachedOriginal_ = false;
     float deflectFlashTimer_ = 0.0f;
