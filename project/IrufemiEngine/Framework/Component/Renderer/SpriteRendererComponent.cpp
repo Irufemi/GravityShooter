@@ -163,6 +163,8 @@ nlohmann::json SpriteRendererComponent::Serialize() {
     nlohmann::json j;
     j["texturePath"] = texturePath_;
     j["isTopMost"] = isTopMost_;
+    j["layer"] = static_cast<int32_t>(layer_);
+    j["sortingOrder"] = sortingOrder_;
     j["isFlipX"] = isFlipX_;
     j["isFlipY"] = isFlipY_;
     j["anchor"] = nlohmann::json::array({anchor_.x, anchor_.y});
@@ -172,40 +174,49 @@ nlohmann::json SpriteRendererComponent::Serialize() {
 }
 
 void SpriteRendererComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("texturePath")) {
-        SetTexture(j["texturePath"]);
+    if (j.contains("texturePath") && j["texturePath"].is_string()) {
+        SetTexture(j["texturePath"].get<std::string>());
     }
-    if (j.contains("isTopMost")) {
-        isTopMost_ = j["isTopMost"];
+    if (j.contains("isTopMost") && j["isTopMost"].is_boolean()) {
+        isTopMost_ = j["isTopMost"].get<bool>();
     }
-    if (j.contains("isFlipX")) {
-        isFlipX_ = j["isFlipX"];
+    if (j.contains("layer") && j["layer"].is_number_integer()) {
+        layer_ = static_cast<Irufemi::UILayer>(j["layer"].get<int32_t>());
+        isTopMost_ = (layer_ >= Irufemi::UILayer::SystemOverlay);
+    } else {
+        layer_ = isTopMost_ ? Irufemi::UILayer::SystemOverlay : Irufemi::UILayer::GameHUD;
     }
-    if (j.contains("isFlipY")) {
-        isFlipY_ = j["isFlipY"];
+    if (j.contains("sortingOrder") && j["sortingOrder"].is_number_integer()) {
+        sortingOrder_ = j["sortingOrder"].get<int32_t>();
     }
-    if (j.contains("anchor") && j["anchor"].is_array() && j["anchor"].size() == 2) {
-        anchor_.x = j["anchor"][0];
-        anchor_.y = j["anchor"][1];
+    if (j.contains("isFlipX") && j["isFlipX"].is_boolean()) {
+        isFlipX_ = j["isFlipX"].get<bool>();
     }
-    if (j.contains("size") && j["size"].is_array() && j["size"].size() == 2) {
-        size_.x = j["size"][0];
-        size_.y = j["size"][1];
+    if (j.contains("isFlipY") && j["isFlipY"].is_boolean()) {
+        isFlipY_ = j["isFlipY"].get<bool>();
     }
-    if (j.contains("color") && j["color"].is_array() && j["color"].size() == 4) {
-        color_.x = j["color"][0];
-        color_.y = j["color"][1];
-        color_.z = j["color"][2];
-        color_.w = j["color"][3];
+    if (j.contains("anchor") && j["anchor"].is_array() && j["anchor"].size() == 2 && j["anchor"][0].is_number() &&
+        j["anchor"][1].is_number()) {
+        anchor_.x = j["anchor"][0].get<float>();
+        anchor_.y = j["anchor"][1].get<float>();
+    }
+    if (j.contains("size") && j["size"].is_array() && j["size"].size() == 2 && j["size"][0].is_number() &&
+        j["size"][1].is_number()) {
+        size_.x = j["size"][0].get<float>();
+        size_.y = j["size"][1].get<float>();
+    }
+    if (j.contains("color") && j["color"].is_array() && j["color"].size() == 4 && j["color"][0].is_number() &&
+        j["color"][1].is_number() && j["color"][2].is_number() && j["color"][3].is_number()) {
+        color_.x = j["color"][0].get<float>();
+        color_.y = j["color"][1].get<float>();
+        color_.z = j["color"][2].get<float>();
+        color_.w = j["color"][3].get<float>();
     }
 
     // 反映
     if (sprite_) {
         sprite_->SetAnchor(anchor_.x, anchor_.y);
         sprite_->SetFlip(isFlipX_, isFlipY_);
-        if (isTopMost_) {
-            layer_ = Irufemi::UILayer::SystemOverlay;
-        }
         sprite_->SetLayer(layer_);
         sprite_->SetSortingOrder(sortingOrder_);
         sprite_->SetColor(color_);

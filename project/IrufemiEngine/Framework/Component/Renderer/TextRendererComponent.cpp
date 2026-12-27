@@ -80,7 +80,9 @@ void TextRendererComponent::Update() {
 }
 
 void TextRendererComponent::Draw() {
-    textObj_->Draw();
+    if (textObj_) {
+        textObj_->Draw();
+    }
 }
 
 bool TextRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDistance) const {
@@ -193,14 +195,15 @@ void TextRendererComponent::Deserialize(const nlohmann::json& j) {
     verticalAlignment_ = static_cast<TextVerticalAlignment>(verticalAlignmentInt_);
     lastTransformVersion_ = 0;
 
+    if (!j.contains("layer")) {
+        layer_ = isTopMost_ ? Irufemi::UILayer::SystemOverlay : Irufemi::UILayer::GameHUD;
+    }
+
     if (textObj_) {
         textObj_->SetText(text_);
         textObj_->SetFontId(fontId_);
         textObj_->SetBaseScale(baseScale_);
         textObj_->SetColor(color_);
-        if (isTopMost_) {
-            layer_ = Irufemi::UILayer::SystemOverlay;
-        }
         textObj_->SetLayer(layer_);
         textObj_->SetSortingOrder(sortingOrder_);
         textObj_->SetAlignment(alignment_);

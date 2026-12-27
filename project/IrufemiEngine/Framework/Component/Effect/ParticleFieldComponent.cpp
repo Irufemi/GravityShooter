@@ -4,7 +4,6 @@
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Core/System/IrufemiEngine.h"
-#include <cstring>
 
 namespace Irufemi {
 
@@ -97,28 +96,30 @@ nlohmann::json ParticleFieldComponent::Serialize() {
 }
 
 void ParticleFieldComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("type")) {
-        fieldData_.type = j["type"];
+    if (j.contains("type") && j["type"].is_number_integer()) {
+        fieldData_.type = j["type"].get<uint32_t>();
         fieldType_ = static_cast<int32_t>(fieldData_.type);
     }
-    if (j.contains("strength")) {
-        fieldData_.strength = j["strength"];
+    if (j.contains("strength") && j["strength"].is_number()) {
+        fieldData_.strength = j["strength"].get<float>();
     }
-    if (j.contains("range")) {
-        fieldData_.range = j["range"];
+    if (j.contains("range") && j["range"].is_number()) {
+        fieldData_.range = j["range"].get<float>();
     }
-    if (j.contains("falloff")) {
-        fieldData_.falloff = j["falloff"];
+    if (j.contains("falloff") && j["falloff"].is_number()) {
+        fieldData_.falloff = j["falloff"].get<float>();
     }
-    if (j.contains("direction")) {
-        fieldData_.direction.x = j["direction"][0];
-        fieldData_.direction.y = j["direction"][1];
-        fieldData_.direction.z = j["direction"][2];
+    if (j.contains("direction") && j["direction"].is_array() && j["direction"].size() == 3 &&
+        j["direction"][0].is_number() && j["direction"][1].is_number() && j["direction"][2].is_number()) {
+        fieldData_.direction.x = j["direction"][0].get<float>();
+        fieldData_.direction.y = j["direction"][1].get<float>();
+        fieldData_.direction.z = j["direction"][2].get<float>();
     }
-    if (j.contains("axis")) {
-        fieldData_.axis.x = j["axis"][0];
-        fieldData_.axis.y = j["axis"][1];
-        fieldData_.axis.z = j["axis"][2];
+    if (j.contains("axis") && j["axis"].is_array() && j["axis"].size() == 3 && j["axis"][0].is_number() &&
+        j["axis"][1].is_number() && j["axis"][2].is_number()) {
+        fieldData_.axis.x = j["axis"][0].get<float>();
+        fieldData_.axis.y = j["axis"][1].get<float>();
+        fieldData_.axis.z = j["axis"][2].get<float>();
     }
 }
 
@@ -126,6 +127,7 @@ std::shared_ptr<Component> ParticleFieldComponent::Clone() {
     auto clone = std::make_shared<ParticleFieldComponent>();
     clone->CopyPropertiesFrom(this);
     clone->fieldData_ = this->fieldData_;
+    clone->fieldType_ = this->fieldType_;
     return clone;
 }
 

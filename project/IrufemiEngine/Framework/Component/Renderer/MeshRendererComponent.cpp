@@ -24,6 +24,7 @@ void MeshRendererComponent::LoadModel(const std::string& filename) {
     }
     obj_->Initialize(modelName_);
     obj_->SetEnableLightingToAllMeshes(enableLighting_);
+    obj_->SetCastShadows(isSkydome_ ? false : castShadows_);
     if (isSkydome_) {
         SetIsSkydome(true);
     }
@@ -42,7 +43,11 @@ void MeshRendererComponent::OnRegisterProperties() {
             }
         });
     RegisterProperty("Visible", &isVisible_);
-    RegisterProperty("Cast Shadows", &castShadows_);
+    RegisterProperty("Cast Shadows", &castShadows_).OnChanged([this]() {
+        if (obj_ && !isSkydome_) {
+            obj_->SetCastShadows(castShadows_);
+        }
+    });
     RegisterProperty("Enable Lighting", &enableLighting_).OnChanged([this]() { SetEnableLighting(enableLighting_); });
     RegisterProperty("Is Skydome", &isSkydome_).OnChanged([this]() { SetIsSkydome(isSkydome_); });
 }
@@ -109,6 +114,7 @@ void MeshRendererComponent::SetEnableLighting(bool enable) {
     enableLighting_ = enable;
     if (obj_) {
         obj_->SetEnableLightingToAllMeshes(enableLighting_);
+        obj_->SetCastShadows(castShadows_);
     }
 }
 
@@ -160,11 +166,15 @@ Irufemi::Sphere MeshRendererComponent::GetWorldSphere() const {
     Irufemi::Sphere result = {Irufemi::Vector3{0, 0, 0}, 1.0f}; // default
     if (GetTransform()) {
         result.center = GetTransform()->GetWorldPosition();
-        // StaticModelObject の cpuModel があれば正確な半径を取得
-        // ここでは便宜上スケールの最大値を半径として扱う（もしくは定数）
+        float baseRadius = 1.0f;
+        if (obj_) {
+            if (auto cpuModel = obj_->GetCpuModel(); cpuModel && cpuModel->boundingSphere.radius > 0.0f) {
+                baseRadius = cpuModel->boundingSphere.radius;
+            }
+        }
         Irufemi::Vector3 worldScale = GetTransform()->GetWorldScale();
         float maxScale = std::fmax(worldScale.x, std::fmax(worldScale.y, worldScale.z));
-        result.radius = maxScale;
+        result.radius = baseRadius * maxScale;
     }
     return result;
 }
@@ -237,6 +247,7 @@ void MeshRendererComponent::Deserialize(const nlohmann::json& j) {
     }
     if (obj_) {
         obj_->SetEnableLightingToAllMeshes(enableLighting_);
+        obj_->SetCastShadows(castShadows_);
     }
     if (j.contains("isSkydome")) {
         isSkydome_ = j["isSkydome"].get<bool>();

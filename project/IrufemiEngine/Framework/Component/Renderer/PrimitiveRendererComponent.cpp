@@ -21,24 +21,44 @@ void PrimitiveRendererComponent::Initialize() {
     OnSpawned();
 }
 
-void PrimitiveRendererComponent::OnAwake() {
-    if (!primitive_) {
-        primitive_ = std::make_unique<Primitive3DObject>();
-        if (auto engine = GetEngine()) {
-            primitive_->SetTextureManagerInstance(engine->GetTextureManager());
-            primitive_->SetDrawManagerInstance(engine->GetDrawManager());
-            primitive_->SetEngineInstance(engine);
-        }
-        // 設定された形状（デフォルトはCube）で初期化
-        primitive_->Initialize(static_cast<Irufemi::PrimitiveType>(currentTypeIndex_));
-        primitive_->SetIsTransparent(isTransparent_);
-        if (enableEffectMask_) {
-            primitive_->SetEnableEffectMask(enableEffectMask_);
-            primitive_->SetCustomEffectType(customEffectType_);
-            primitive_->SetCustomEffectParam(customEffectParam_);
-        }
-        ApplyCustomRenderState();
+void PrimitiveRendererComponent::EnsurePrimitiveCreated() {
+    if (primitive_) {
+        return;
     }
+
+    constexpr int32_t kMaxPrimitiveType = static_cast<int32_t>(Irufemi::PrimitiveType::Octahedron);
+    if (currentTypeIndex_ < 0 || currentTypeIndex_ > kMaxPrimitiveType) {
+        currentTypeIndex_ = static_cast<int32_t>(Irufemi::PrimitiveType::Cube);
+    }
+
+    primitive_ = std::make_unique<Primitive3DObject>();
+    if (auto engine = GetEngine()) {
+        primitive_->SetTextureManagerInstance(engine->GetTextureManager());
+        primitive_->SetDrawManagerInstance(engine->GetDrawManager());
+        primitive_->SetEngineInstance(engine);
+    }
+
+    // 設定された形状および保持マテリアル設定で初期化
+    primitive_->Initialize(static_cast<Irufemi::PrimitiveType>(currentTypeIndex_), texturePath_);
+    primitive_->SetColor(color_);
+    auto& mat = primitive_->EditMaterial();
+    mat.enableLighting = enableLighting_;
+    mat.lightingMode = lightingMode_;
+    mat.metallic = metallic_;
+    mat.roughness = roughness_;
+    mat.alphaReference = alphaReference_;
+    mat.useClampSampler = useClampSampler_;
+
+    primitive_->SetIsTransparent(isTransparent_);
+    primitive_->SetEnableEffectMask(enableEffectMask_);
+    primitive_->SetCustomEffectType(customEffectType_);
+    primitive_->SetCustomEffectParam(customEffectParam_);
+    ApplyCustomRenderState();
+    lastTransformVersion_ = 0;
+}
+
+void PrimitiveRendererComponent::OnAwake() {
+    EnsurePrimitiveCreated();
 }
 
 void PrimitiveRendererComponent::OnSpawned() {
@@ -90,48 +110,56 @@ void PrimitiveRendererComponent::SetShape(Irufemi::PrimitiveType type) {
 }
 
 void PrimitiveRendererComponent::SetColor(const Irufemi::Vector4& color) {
+    color_ = color;
     if (primitive_) {
         primitive_->SetColor(color);
     }
 }
 
 void PrimitiveRendererComponent::SetTexture(const std::string& texturePath) {
+    texturePath_ = texturePath;
     if (primitive_) {
         primitive_->SetTexture(texturePath);
     }
 }
 
 void PrimitiveRendererComponent::SetEnableLighting(bool enable) {
+    enableLighting_ = enable;
     if (primitive_) {
         primitive_->EditMaterial().enableLighting = enable;
     }
 }
 
 void PrimitiveRendererComponent::SetLightingMode(int32_t mode) {
+    lightingMode_ = mode;
     if (primitive_) {
         primitive_->EditMaterial().lightingMode = mode;
     }
 }
 
 void PrimitiveRendererComponent::SetMetallic(float metallic) {
+    metallic_ = metallic;
     if (primitive_) {
         primitive_->EditMaterial().metallic = metallic;
     }
 }
 
 void PrimitiveRendererComponent::SetRoughness(float roughness) {
+    roughness_ = roughness;
     if (primitive_) {
         primitive_->EditMaterial().roughness = roughness;
     }
 }
 
 void PrimitiveRendererComponent::SetAlphaReference(float alphaRef) {
+    alphaReference_ = alphaRef;
     if (primitive_) {
         primitive_->EditMaterial().alphaReference = alphaRef;
     }
 }
 
 void PrimitiveRendererComponent::SetUseClampSampler(int32_t useClamp) {
+    useClampSampler_ = useClamp;
     if (primitive_) {
         primitive_->EditMaterial().useClampSampler = useClamp;
     }
@@ -321,98 +349,102 @@ nlohmann::json PrimitiveRendererComponent::Serialize() {
 }
 
 void PrimitiveRendererComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("currentTypeIndex")) {
-        currentTypeIndex_ = j["currentTypeIndex"];
+    if (j.contains("currentTypeIndex") && j["currentTypeIndex"].is_number_integer()) {
+        currentTypeIndex_ = j["currentTypeIndex"].get<int32_t>();
     }
-    if (j.contains("isTransparent")) {
-        isTransparent_ = j["isTransparent"];
-    }
-    if (j.contains("radius")) {
-        radius_ = j["radius"];
-    }
-    if (j.contains("subdivisions")) {
-        subdivisions_ = j["subdivisions"];
-    }
-    if (j.contains("height")) {
-        height_ = j["height"];
-    }
-    if (j.contains("topRadius")) {
-        topRadius_ = j["topRadius"];
-    }
-    if (j.contains("bottomRadius")) {
-        bottomRadius_ = j["bottomRadius"];
-    }
-    if (j.contains("hasTop")) {
-        hasTop_ = j["hasTop"];
-    }
-    if (j.contains("hasBottom")) {
-        hasBottom_ = j["hasBottom"];
-    }
-    if (j.contains("torusMajorRadius")) {
-        torusMajorRadius_ = j["torusMajorRadius"];
-    }
-    if (j.contains("torusMinorRadius")) {
-        torusMinorRadius_ = j["torusMinorRadius"];
-    }
-    if (j.contains("torusMajorSegments")) {
-        torusMajorSegments_ = j["torusMajorSegments"];
-    }
-    if (j.contains("torusMinorSegments")) {
-        torusMinorSegments_ = j["torusMinorSegments"];
+    constexpr int32_t kMaxPrimitiveType = static_cast<int32_t>(Irufemi::PrimitiveType::Octahedron);
+    if (currentTypeIndex_ < 0 || currentTypeIndex_ > kMaxPrimitiveType) {
+        currentTypeIndex_ = static_cast<int32_t>(Irufemi::PrimitiveType::Cube);
     }
 
-    if (!primitive_) {
-        primitive_ = std::make_unique<Primitive3DObject>();
-        primitive_->Initialize(static_cast<Irufemi::PrimitiveType>(currentTypeIndex_));
-        lastTransformVersion_ = 0;
+    if (j.contains("isTransparent") && j["isTransparent"].is_boolean()) {
+        isTransparent_ = j["isTransparent"].get<bool>();
     }
+    if (j.contains("radius") && j["radius"].is_number()) {
+        radius_ = j["radius"].get<float>();
+    }
+    if (j.contains("subdivisions") && j["subdivisions"].is_number_integer()) {
+        subdivisions_ = j["subdivisions"].get<int32_t>();
+    }
+    if (j.contains("height") && j["height"].is_number()) {
+        height_ = j["height"].get<float>();
+    }
+    if (j.contains("topRadius") && j["topRadius"].is_number()) {
+        topRadius_ = j["topRadius"].get<float>();
+    }
+    if (j.contains("bottomRadius") && j["bottomRadius"].is_number()) {
+        bottomRadius_ = j["bottomRadius"].get<float>();
+    }
+    if (j.contains("hasTop") && j["hasTop"].is_boolean()) {
+        hasTop_ = j["hasTop"].get<bool>();
+    }
+    if (j.contains("hasBottom") && j["hasBottom"].is_boolean()) {
+        hasBottom_ = j["hasBottom"].get<bool>();
+    }
+    if (j.contains("torusMajorRadius") && j["torusMajorRadius"].is_number()) {
+        torusMajorRadius_ = j["torusMajorRadius"].get<float>();
+    }
+    if (j.contains("torusMinorRadius") && j["torusMinorRadius"].is_number()) {
+        torusMinorRadius_ = j["torusMinorRadius"].get<float>();
+    }
+    if (j.contains("torusMajorSegments") && j["torusMajorSegments"].is_number_integer()) {
+        torusMajorSegments_ = j["torusMajorSegments"].get<int32_t>();
+    }
+    if (j.contains("torusMinorSegments") && j["torusMinorSegments"].is_number_integer()) {
+        torusMinorSegments_ = j["torusMinorSegments"].get<int32_t>();
+    }
+
+    // マテリアル情報のキャッシュ復元
+    if (j.contains("material") && j["material"].is_object()) {
+        const auto& matJson = j["material"];
+        if (matJson.contains("texturePath") && matJson["texturePath"].is_string()) {
+            texturePath_ = matJson["texturePath"].get<std::string>();
+        }
+        if (matJson.contains("color") && matJson["color"].is_array() && matJson["color"].size() == 4 &&
+            matJson["color"][0].is_number() && matJson["color"][1].is_number() && matJson["color"][2].is_number() &&
+            matJson["color"][3].is_number()) {
+            color_.x = matJson["color"][0].get<float>();
+            color_.y = matJson["color"][1].get<float>();
+            color_.z = matJson["color"][2].get<float>();
+            color_.w = matJson["color"][3].get<float>();
+        }
+        if (matJson.contains("enableLighting") && matJson["enableLighting"].is_boolean()) {
+            enableLighting_ = matJson["enableLighting"].get<bool>();
+        }
+        if (matJson.contains("lightingMode") && matJson["lightingMode"].is_number_integer()) {
+            lightingMode_ = matJson["lightingMode"].get<int32_t>();
+        }
+        if (matJson.contains("metallic") && matJson["metallic"].is_number()) {
+            metallic_ = matJson["metallic"].get<float>();
+        }
+        if (matJson.contains("roughness") && matJson["roughness"].is_number()) {
+            roughness_ = matJson["roughness"].get<float>();
+        }
+        if (matJson.contains("alphaReference") && matJson["alphaReference"].is_number()) {
+            alphaReference_ = matJson["alphaReference"].get<float>();
+        }
+        if (matJson.contains("useClampSampler") && matJson["useClampSampler"].is_number_integer()) {
+            useClampSampler_ = matJson["useClampSampler"].get<int32_t>();
+        }
+    }
+
+    EnsurePrimitiveCreated();
     primitive_->SetIsTransparent(isTransparent_);
 
-    // 形状を再構築
-    Irufemi::PrimitiveType types[] = {Irufemi::PrimitiveType::Sphere, Irufemi::PrimitiveType::Plane,
-                                      Irufemi::PrimitiveType::Cube,   Irufemi::PrimitiveType::Cylinder,
-                                      Irufemi::PrimitiveType::Cone,   Irufemi::PrimitiveType::Torus};
-    if (currentTypeIndex_ >= 0 && currentTypeIndex_ < 6) {
-        SetShape(types[currentTypeIndex_]);
-    }
-
-    // カスタムパラメータでメッシュを生成し直す
+    // カスタムパラメータでメッシュを再構築（標準形状も含めて一貫して PrimitiveType を反映）
     RebuildMesh();
 
-    // マテリアル情報の復元
-    if (j.contains("material") && primitive_) {
-        const auto& matJson = j["material"];
+    // 既に生成済みだった場合も最新マテリアル設定を確実に反映
+    if (primitive_) {
+        primitive_->SetColor(color_);
         auto& mat = primitive_->EditMaterial();
-
-        if (matJson.contains("texturePath")) {
-            mat.texturePath = matJson["texturePath"];
-        }
-        if (matJson.contains("color") && matJson["color"].is_array() && matJson["color"].size() == 4) {
-            mat.color.x = matJson["color"][0];
-            mat.color.y = matJson["color"][1];
-            mat.color.z = matJson["color"][2];
-            mat.color.w = matJson["color"][3];
-        }
-        if (matJson.contains("enableLighting")) {
-            mat.enableLighting = matJson["enableLighting"];
-        }
-        if (matJson.contains("lightingMode")) {
-            mat.lightingMode = matJson["lightingMode"];
-        }
-        if (matJson.contains("metallic")) {
-            mat.metallic = matJson["metallic"];
-        }
-        if (matJson.contains("roughness")) {
-            mat.roughness = matJson["roughness"];
-        }
-        if (matJson.contains("alphaReference")) {
-            mat.alphaReference = matJson["alphaReference"];
-        }
-        if (matJson.contains("useClampSampler")) {
-            mat.useClampSampler = matJson["useClampSampler"];
-        }
-
-        primitive_->SetTexture(mat.texturePath);
+        mat.enableLighting = enableLighting_;
+        mat.lightingMode = lightingMode_;
+        mat.metallic = metallic_;
+        mat.roughness = roughness_;
+        mat.alphaReference = alphaReference_;
+        mat.useClampSampler = useClampSampler_;
+        primitive_->SetTexture(texturePath_);
     }
 }
 

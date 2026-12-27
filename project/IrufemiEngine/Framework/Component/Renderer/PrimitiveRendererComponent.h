@@ -322,6 +322,16 @@ private:
     float customEffectParam_ = 0.0f;
     uint64_t lastTransformVersion_ = 0; ///< 前回同期した TransformComponent のバージョン番号
 
+    // --- マテリアル設定キャッシュ（OnAwake 前のセッター呼び出しも保持・反映） ---
+    Irufemi::Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
+    std::string texturePath_ = "resources/uvChecker.png";
+    bool enableLighting_ = true;
+    int32_t lightingMode_ = 3;
+    float metallic_ = 0.0f;
+    float roughness_ = 0.5f;
+    float alphaReference_ = 0.0f;
+    int32_t useClampSampler_ = 0;
+
     // --- カスタム描画設定（OnAwake前・RebuildMesh後でも維持） ---
     std::string customPSOName_;
     Irufemi::BlendMode customBlend_ = Irufemi::BlendMode::kBlendModeNormal;
@@ -329,6 +339,7 @@ private:
     PSOManager::CullMode customCull_ = PSOManager::CullMode::Back;
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
 
+    void EnsurePrimitiveCreated();
     void ApplyCustomRenderState();
 
     // --- メッシュ生成用パラメータ ---
