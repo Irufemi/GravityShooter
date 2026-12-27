@@ -67,7 +67,7 @@ public: // メンバ関数(システム)
 
     /**
      * @brief 現在選択中のメニューインデックスを取得する
-     * @return 0: START, 1: HOW TO PLAY, 2: OPTIONS, 3: QUIT
+     * @return 0: START, 1: TUTORIAL, 2: HOW TO PLAY, 3: OPTIONS, 4: QUIT
      */
     int32_t GetCurrentIndex() const {
         return currentIndex_;

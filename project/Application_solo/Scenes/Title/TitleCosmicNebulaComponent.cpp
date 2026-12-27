@@ -132,27 +132,20 @@ void TitleCosmicNebulaComponent::Update() {
         }
     }
 
-    // マウスカーソル追従 & 移動アクティビティ計算（ゲーム画面論理解像度 1280 x 720 基準）
+    // マウスカーソル追従 & 移動アクティビティ計算（ゲーム画面論理解像度基準）
     Irufemi::Vector2 targetMousePos = smoothedMousePos_;
-    bool isLeftClicked = false;
     if (auto inputManager = engine->GetInputManager()) {
         // マウス、ゲームパッド、およびデモ自動巡回に対応する統合仮想カーソル座標を取得
         targetMousePos = inputManager->GetVirtualCursorPosition();
-
-        if (inputManager->IsCursorActionPressed()) {
-            isLeftClicked = true;
-        }
-        if (auto mouse = inputManager->GetMouse()) {
-            if (mouse->IsButtonPressed(Mouse::Button::Left)) {
-                isLeftClicked = true;
-            }
-        }
     }
 
     // ゲーム画面の解像度（SceneViewPanel の仮想マウス座標系と一致）
     Irufemi::Vector2 gameRes = engine->GetGameResolution();
     float gameWidth = gameRes.x;
     float gameHeight = gameRes.y;
+    if (gameWidth <= 0.0f || gameHeight <= 0.0f) {
+        return;
+    }
 
     // 起動直後・シーン開始直後の初期スナップ（最初の5フレーム間は外力注入を完全遮断し、デモやOSカーソルの初期位置へ同期）
     if (initialSnapFrames_ > 0) {
@@ -331,6 +324,14 @@ void TitleCosmicNebulaComponent::Draw() {
         const uint32_t frameIndex = dx->GetFrameIndex();
         constantBuffer_.Update(params_, frameIndex);
 
+        // GPGPU 流体シミュレーションテクスチャをバインド
+        // register(t5) / RootSlot::ShadowMap: 流速場 (Velocity: RG16F)
+        // register(t6) / RootSlot::DepthMap: 濃度場 (Density: RGBA16F)
+        auto fluid = engine->GetFluidSimulation();
+        if (!fluid) {
+            return;
+        }
+
         // CosmicNebula PSO (CosmicNebula.VS.hlsl + CosmicNebula.PS.hlsl)
         // DepthWrite::Disable (深度テスト有効・書き込み無効) により、自機・ガレキの奥にのみ星雲が描画される
         auto pso = psoManager->GetPSO("CosmicNebula", Irufemi::BlendMode::kBlendModeNormal,
@@ -343,14 +344,8 @@ void TitleCosmicNebulaComponent::Draw() {
             cmdList->SetGraphicsRootConstantBufferView(static_cast<UINT>(RootSlot::Special),
                                                        constantBuffer_.GetGPUVirtualAddress(frameIndex));
 
-            // GPGPU 流体シミュレーションテクスチャをバインド
-            // register(t5) / RootSlot::ShadowMap: 流速場 (Velocity: RG16F)
-            // register(t6) / RootSlot::DepthMap: 濃度場 (Density: RGBA16F)
-            if (auto fluid = engine->GetFluidSimulation()) {
-                cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::ShadowMap),
-                                                        fluid->GetVelocitySRV());
-                cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::DepthMap), fluid->GetDensitySRV());
-            }
+            cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::ShadowMap), fluid->GetVelocitySRV());
+            cmdList->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::DepthMap), fluid->GetDensitySRV());
 
             // SV_VertexID による全画面最奥三角形描画 (3頂点)
             cmdList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);

@@ -257,9 +257,14 @@ void TitleMenuControllerComponent::UpdateStickCooldown(float dt) {
 }
 
 void TitleMenuControllerComponent::PushPendingModalScene() {
+    if (pendingModalSceneName_.empty()) {
+        return;
+    }
+    const std::string sceneName = std::move(pendingModalSceneName_);
+    pendingModalSceneName_.clear();
     if (auto engine = GetEngine()) {
         if (auto sm = engine->GetSceneManager()) {
-            sm->PushScene(pendingModalSceneName_);
+            sm->PushScene(sceneName);
         }
     }
 }
@@ -348,9 +353,10 @@ void TitleMenuControllerComponent::UpdateOpeningModalAnimation(float deltaTime) 
         }
     }
 
-    // 2. アニメーション完了時に Suspended 状態へ遷移（ExitStateでPushSceneを実行）
+    // 2. アニメーション完了時に Suspended 状態へ遷移し、待機中モーダルシーンを明示的に Push
     if (progress >= 1.0f) {
         ChangeState(MenuState::Suspended);
+        PushPendingModalScene();
     }
 }
 

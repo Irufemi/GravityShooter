@@ -17,10 +17,7 @@ void TitleMenuStateOpeningModal::Update(TitleMenuControllerComponent* menu, floa
     menu->UpdateOpeningModalAnimation(dt);
 }
 
-void TitleMenuStateOpeningModal::Exit(TitleMenuControllerComponent* menu) {
-    if (!menu) {
-        return;
-    }
-    // モーダル決定アニメーション（Click Punch + フェード）完全完了の瞬間に PushScene を発火
-    menu->PushPendingModalScene();
+void TitleMenuStateOpeningModal::Exit(TitleMenuControllerComponent* /*menu*/) {
+    // 強制中断時にキャンセルされたモーダルが誤って Push されないよう、
+    // PushPendingModalScene() はアニメーション正常完了時（UpdateOpeningModalAnimation）で明示的に実行する
 }
