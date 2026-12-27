@@ -102,7 +102,11 @@ Vector3 Cross(const Vector3& a, const Vector3& b) {
 }
 
 Vector3 Project(const Vector3& v1, const Vector3& v2) {
-    return (Dot(v1, v2) / Dot(v2, v2)) * v2;
+    const float denom = Dot(v2, v2);
+    if (denom <= 1e-12f) {
+        return {0.0f, 0.0f, 0.0f};
+    }
+    return (Dot(v1, v2) / denom) * v2;
 }
 
 Vector3 ClosestPoint(const Vector3& point, const Segment& segment) {
@@ -392,10 +396,15 @@ Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotateQuatern
 }
 
 Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip, float farClip) {
-    float h = 1.0f / std::tan(fovY / 2.0f);
+    const float tanHalfFov = std::tan(fovY / 2.0f);
+    const float depthRange = farClip - nearClip;
+    if (std::abs(tanHalfFov) <= 1e-6f || std::abs(aspectRatio) <= 1e-6f || std::abs(depthRange) <= 1e-6f) {
+        return MakeIdentity4x4();
+    }
+    float h = 1.0f / tanHalfFov;
     float w = h / aspectRatio;
-    float a = farClip / (farClip - nearClip);
-    float b = (-nearClip * farClip) / (farClip - nearClip);
+    float a = farClip / depthRange;
+    float b = (-nearClip * farClip) / depthRange;
     // clang-format off
         return {
             w,    0.0f, 0.0f, 0.0f,
@@ -407,12 +416,18 @@ Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip
 }
 
 Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float bottom, float nearClip, float farClip) {
+    const float width = right - left;
+    const float height = top - bottom;
+    const float depthRange = farClip - nearClip;
+    if (std::abs(width) <= 1e-6f || std::abs(height) <= 1e-6f || std::abs(depthRange) <= 1e-6f) {
+        return MakeIdentity4x4();
+    }
     // clang-format off
         return {
-            2.0f / (right - left),           0.0f,                            0.0f,                          0.0f,
-            0.0f,                            2.0f / (top - bottom),           0.0f,                          0.0f,
-            0.0f,                            0.0f,                            1.0f / (farClip - nearClip),   0.0f,
-            (left + right) / (left - right), (top + bottom) / (bottom - top), nearClip / (nearClip - farClip), 1.0f
+            2.0f / width,             0.0f,                      0.0f,                      0.0f,
+            0.0f,                     2.0f / height,             0.0f,                      0.0f,
+            0.0f,                     0.0f,                      1.0f / depthRange,         0.0f,
+            (left + right) / -width,  (top + bottom) / -height,  nearClip / -depthRange,    1.0f
         };
     // clang-format on
 }
@@ -429,6 +444,9 @@ Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, f
 }
 
 Ray ScreenPointToRay(Vector2 mousePos, float screenWidth, float screenHeight, const Matrix4x4& viewProjectionInverse) {
+    if (screenWidth <= 0.0f || screenHeight <= 0.0f) {
+        return Ray{{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    }
     // スクリーン座標を NDC (Normalized Device Coordinates) に変換
     // x: -1.0 ~ 1.0, y: 1.0 ~ -1.0 (DirectXのNDC系)
     float ndcX = (2.0f * mousePos.x) / screenWidth - 1.0f;
@@ -695,33 +713,42 @@ Quaternion ToQuaternionFromMatrix(const Matrix4x4& m) {
     float m10 = yaxis.x, m11 = yaxis.y, m12 = yaxis.z;
     float m20 = zaxis.x, m21 = zaxis.y, m22 = zaxis.z;
 
-    Quaternion q;
+    Quaternion q{0.0f, 0.0f, 0.0f, 1.0f};
     float trace = m00 + m11 + m22;
     if (trace > 0.0f) {
-        float s = 0.5f / std::sqrt(trace + 1.0f);
-        q.w = 0.25f / s;
-        q.x = (m12 - m21) * s;
-        q.y = (m20 - m02) * s;
-        q.z = (m01 - m10) * s;
+        float root = std::sqrt((std::max)(0.0f, trace + 1.0f));
+        if (root > 1e-6f) {
+            float s = 0.5f / root;
+            q.w = 0.25f / s;
+            q.x = (m12 - m21) * s;
+            q.y = (m20 - m02) * s;
+            q.z = (m01 - m10) * s;
+        }
     } else {
         if (m00 > m11 && m00 > m22) {
-            float s = 2.0f * std::sqrt(1.0f + m00 - m11 - m22);
-            q.w = (m12 - m21) / s;
-            q.x = 0.25f * s;
-            q.y = (m01 + m10) / s;
-            q.z = (m20 + m02) / s;
+            float s = 2.0f * std::sqrt((std::max)(0.0f, 1.0f + m00 - m11 - m22));
+            if (s > 1e-6f) {
+                q.w = (m12 - m21) / s;
+                q.x = 0.25f * s;
+                q.y = (m01 + m10) / s;
+                q.z = (m20 + m02) / s;
+            }
         } else if (m11 > m22) {
-            float s = 2.0f * std::sqrt(1.0f + m11 - m00 - m22);
-            q.w = (m20 - m02) / s;
-            q.x = (m01 + m10) / s;
-            q.y = 0.25f * s;
-            q.z = (m12 + m21) / s;
+            float s = 2.0f * std::sqrt((std::max)(0.0f, 1.0f + m11 - m00 - m22));
+            if (s > 1e-6f) {
+                q.w = (m20 - m02) / s;
+                q.x = (m01 + m10) / s;
+                q.y = 0.25f * s;
+                q.z = (m12 + m21) / s;
+            }
         } else {
-            float s = 2.0f * std::sqrt(1.0f + m22 - m00 - m11);
-            q.w = (m01 - m10) / s;
-            q.x = (m20 + m02) / s;
-            q.y = (m12 + m21) / s;
-            q.z = 0.25f * s;
+            float s = 2.0f * std::sqrt((std::max)(0.0f, 1.0f + m22 - m00 - m11));
+            if (s > 1e-6f) {
+                q.w = (m01 - m10) / s;
+                q.x = (m20 + m02) / s;
+                q.y = (m12 + m21) / s;
+                q.z = 0.25f * s;
+            }
         }
     }
     return Normalize(q);
@@ -792,9 +819,16 @@ float NormalizeAngle(float angle) {
 }
 
 LetterboxInfo CalculateLetterbox(float clientW, float clientH, float gameW, float gameH) {
+    LetterboxInfo info{};
+    if (clientW <= 0.0f || clientH <= 0.0f || gameW <= 0.0f || gameH <= 0.0f) {
+        info.viewX = 0.0f;
+        info.viewY = 0.0f;
+        info.viewW = (std::max)(0.0f, clientW);
+        info.viewH = (std::max)(0.0f, clientH);
+        return info;
+    }
     float aspectGame = gameW / gameH;
     float aspectClient = clientW / clientH;
-    LetterboxInfo info{};
     if (aspectClient > aspectGame) {
         info.viewH = clientH;
         info.viewW = clientH * aspectGame;

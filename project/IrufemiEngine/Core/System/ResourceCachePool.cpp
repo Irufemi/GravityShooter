@@ -3,6 +3,16 @@
 
 namespace Irufemi {
 
+namespace {
+uint32_t AdvanceGeneration(uint32_t current) {
+    ++current;
+    if (current == 0 || current == 0xFFFFFFFF) {
+        current = 1;
+    }
+    return current;
+}
+} // namespace
+
 ResourceCachePool::ResourceCachePool(size_t maxMemoryBytes, size_t initialCapacity)
     : maxMemoryBytes_(maxMemoryBytes), currentMemoryUsage_(0), currentTimeCounter_(0) {
     slots_.resize(initialCapacity);
@@ -35,14 +45,12 @@ ResourceHandle ResourceCachePool::AllocateSlot(size_t memorySize) {
 
     // スロットの初期化（世代 0 および 0xFFFFFFFF は無効世代のためスキップ）
     ResourceSlotMeta& slot = slots_[index];
-    ++slot.generation;
-    if (slot.generation == 0 || slot.generation == 0xFFFFFFFF) {
-        slot.generation = 1;
-    }
+    slot.generation = AdvanceGeneration(slot.generation);
     slot.refCount = 1; // 確保した段階で1とする（確保した人が持つ）
     slot.lastAccessTime = ++currentTimeCounter_;
     slot.memorySize = memorySize;
     slot.isLoaded = false;
+    slot.inUse = true;
 
     currentMemoryUsage_ += memorySize;
 
@@ -127,7 +135,7 @@ bool ResourceCachePool::IsLoaded(ResourceHandle handle) const {
 }
 
 void ResourceCachePool::EnforceMemoryBudget(const ResourcePurgeCallback& purgeCallback) {
-    if (maxMemoryBytes_ == 0 || !purgeCallback) {
+    if (!purgeCallback) {
         return;
     }
 
@@ -135,6 +143,9 @@ void ResourceCachePool::EnforceMemoryBudget(const ResourcePurgeCallback& purgeCa
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (maxMemoryBytes_ == 0) {
+            return;
+        }
 
         // 予算を超えている間ループ
         while (currentMemoryUsage_ > maxMemoryBytes_) {
@@ -142,8 +153,7 @@ void ResourceCachePool::EnforceMemoryBudget(const ResourcePurgeCallback& purgeCa
             uint64_t oldestTime = UINT64_MAX;
 
             for (uint32_t i = 0; i < slots_.size(); ++i) {
-                // memorySize > 0 は有効なスロットを意味する（解放済みスロットは0になる）
-                if (slots_[i].memorySize > 0 && slots_[i].refCount == 0) {
+                if (slots_[i].inUse && slots_[i].refCount == 0) {
                     if (slots_[i].lastAccessTime < oldestTime) {
                         oldestTime = slots_[i].lastAccessTime;
                         oldestIndex = i;
@@ -162,7 +172,9 @@ void ResourceCachePool::EnforceMemoryBudget(const ResourcePurgeCallback& purgeCa
 
             targetSlot.memorySize = 0;
             targetSlot.isLoaded = false;
-            // 世代は次にAllocateされる時に増えるので、ここでは何もしない
+            targetSlot.inUse = false;
+            // 破棄済みの古いハンドルを即座に無効化する
+            targetSlot.generation = AdvanceGeneration(targetSlot.generation);
 
             freeIndices_.push_back(oldestIndex);
             indicesToPurge.push_back(oldestIndex);
@@ -181,11 +193,14 @@ void ResourceCachePool::ClearAll(const ResourcePurgeCallback& purgeCallback) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (uint32_t i = 0; i < slots_.size(); ++i) {
-            if (slots_[i].memorySize > 0) {
+            if (slots_[i].inUse) {
                 currentMemoryUsage_ -= slots_[i].memorySize;
                 slots_[i].memorySize = 0;
                 slots_[i].isLoaded = false;
+                slots_[i].inUse = false;
                 slots_[i].refCount = 0;
+                // 破棄済みの古いハンドルを即座に無効化する
+                slots_[i].generation = AdvanceGeneration(slots_[i].generation);
                 freeIndices_.push_back(i);
 
                 indicesToPurge.push_back(i);

@@ -17,6 +17,7 @@ struct ResourceSlotMeta {
     uint64_t lastAccessTime = 0;
     size_t memorySize = 0;
     bool isLoaded = false;
+    bool inUse = false;
 };
 
 // パージ時に呼び出されるコールバック型

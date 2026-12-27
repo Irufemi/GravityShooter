@@ -8,6 +8,9 @@
 namespace Irufemi {
 
 void GpuProfiler::Initialize(DirectXCommon* dxCommon) {
+    if (!dxCommon || !dxCommon->GetDevice() || !dxCommon->GetCommandQueue()) {
+        return;
+    }
     dxCommon_ = dxCommon;
 
     auto device = dxCommon_->GetDevice();

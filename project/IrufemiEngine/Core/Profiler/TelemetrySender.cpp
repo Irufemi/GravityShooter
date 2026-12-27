@@ -53,8 +53,11 @@ void TelemetrySender::Initialize(const std::string& targetIp, uint16_t targetPor
 
 void TelemetrySender::Finalize() {
     if (isRunning_) {
-        isRunning_ = false;
-        triggerSend_ = true;
+        {
+            std::lock_guard<std::mutex> lock(dataMutex_);
+            isRunning_ = false;
+            triggerSend_ = true;
+        }
         cv_.notify_all();
 
         if (workerThread_.joinable()) {

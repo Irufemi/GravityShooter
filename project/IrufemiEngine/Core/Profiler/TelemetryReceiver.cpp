@@ -82,23 +82,24 @@ void TelemetryReceiver::Finalize() {
     if (isRunning_) {
         isRunning_ = false;
 
-        if (networkData_) {
-            if (networkData_->listenSocket_ != INVALID_SOCKET) {
-                closesocket(networkData_->listenSocket_);
-                networkData_->listenSocket_ = INVALID_SOCKET;
-            }
-            for (auto& [id, sock] : networkData_->clients_) {
-                if (sock != INVALID_SOCKET) {
-                    closesocket(sock);
-                }
-            }
-            networkData_->clients_.clear();
-            networkData_->clientBuffers_.clear();
-        }
-
+        // ワーカースレッドの完全終了を待ってからソケットおよびコンテナを破棄する（データ競合・イテレータ破壊防止）
         if (workerThread_.joinable()) {
             workerThread_.join();
         }
+    }
+
+    if (networkData_) {
+        if (networkData_->listenSocket_ != INVALID_SOCKET) {
+            closesocket(networkData_->listenSocket_);
+            networkData_->listenSocket_ = INVALID_SOCKET;
+        }
+        for (auto& [id, sock] : networkData_->clients_) {
+            if (sock != INVALID_SOCKET) {
+                closesocket(sock);
+            }
+        }
+        networkData_->clients_.clear();
+        networkData_->clientBuffers_.clear();
     }
 
     if (isWsaInitialized_) {
@@ -165,6 +166,7 @@ void TelemetryReceiver::ThreadLoop() {
         }
 
         // 接続中クライアントからのデータ受信
+        constexpr size_t kMaxClientBufferBytes = 64 * 1024;
         std::vector<uint64_t> disconnectedClients;
         for (auto& [id, sock] : networkData_->clients_) {
             if (FD_ISSET(sock, &readSet)) {
@@ -172,6 +174,13 @@ void TelemetryReceiver::ThreadLoop() {
                 if (bytesReceived > 0) {
                     recvBuffer[bytesReceived] = '\0';
                     std::string& clientBuf = networkData_->clientBuffers_[id];
+                    if (clientBuf.size() + static_cast<size_t>(bytesReceived) > kMaxClientBufferBytes) {
+                        Log::OutPutLog(std::cerr,
+                                       "[TelemetryReceiver] Client buffer overflow (ID: " + std::to_string(id) +
+                                           "). Disconnecting.\n");
+                        disconnectedClients.push_back(id);
+                        continue;
+                    }
                     clientBuf.append(recvBuffer.data(), bytesReceived);
 
                     // 改行区切りでコマンドを取り出す
