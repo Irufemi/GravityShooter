@@ -7,7 +7,6 @@
 #include "Core/Utility/Log.h"
 #include "Core/Utility/FileSystem.h"
 #include "Core/Utility/JsonUtility.h"
-#include <fstream>
 #include <iostream>
 #include <filesystem>
 #include <functional>
@@ -75,7 +74,9 @@ bool SceneSerializer::SavePrefab(const std::shared_ptr<GameObject>& obj, const s
                 }
             };
         saveNestedRecursive(obj);
-        ClearCache();
+        if (auto* pm = GetEffectivePrefabManager(obj->GetScene())) {
+            pm->ClearCache();
+        }
     }
 
     // Prefab定義ファイルの書き出し時は、対象ルート自身の sourcePrefabPath_ を一時退避して

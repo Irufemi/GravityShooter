@@ -7,11 +7,10 @@
 #include "Resource/Texture/TextureUtility.h"
 #include <string>
 #include <cassert>
+#include <cctype>
 #include <vector>
-#include <comdef.h>
 #include <iostream>
 #include "Core/Utility/Log.h"
-#include "Core/Utility/ErrorUtility.h"
 #include "Core/Utility/StringUtility.h"
 #include "Core/Utility/FileSystem.h"
 #include "../../../externals/DirectXTex/d3dx12.h"
@@ -148,7 +147,7 @@ void DirectXCommon::Finalize() {
 
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
     // リーク警告(LIVE_DEVICE等)で強制終了して詳細ログが見れなくなるのを防ぐため、Warningブレークを無効化する
-    {
+    if (device_) {
         Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
         if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
             infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, false);
@@ -750,8 +749,9 @@ DirectXCommon::UploadTextureData(const Microsoft::WRL::ComPtr<ID3D12Resource>& t
 
     // IntermediateResource(中間リソース)
     std::vector<D3D12_SUBRESOURCE_DATA> subResources;
-    DirectX::PrepareUpload(device_.Get(), mipImages.GetImages(), mipImages.GetImageCount(), mipImages.GetMetadata(),
-                           subResources);
+    HRESULT hr = DirectX::PrepareUpload(device_.Get(), mipImages.GetImages(), mipImages.GetImageCount(),
+                                        mipImages.GetMetadata(), subResources);
+    ASSERT_IF_FAILED(hr);
     uint64_t intermediateSize = GetRequiredIntermediateSize(texture.Get(), 0, UINT(subResources.size()));
     Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource = CreateBufferResource(intermediateSize);
 
@@ -851,7 +851,8 @@ DirectX::ScratchImage DirectXCommon::LoadTexture(const std::string& filePath) {
     // --- sRGB 判定ロジック ---
     bool isSRGB = true;
     std::string filePathLower = filePath;
-    std::transform(filePathLower.begin(), filePathLower.end(), filePathLower.begin(), ::tolower);
+    std::transform(filePathLower.begin(), filePathLower.end(), filePathLower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (filePathLower.find("_n") != std::string::npos || filePathLower.find("normal") != std::string::npos ||
         filePathLower.find("_ao") != std::string::npos || filePathLower.find("_m") != std::string::npos ||
         filePathLower.find("metallic") != std::string::npos || filePathLower.find("_r") != std::string::npos ||

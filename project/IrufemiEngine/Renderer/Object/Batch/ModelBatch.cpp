@@ -129,7 +129,8 @@ void ModelBatch::Draw() {
         return; // ロード未完了のため今フレームは描画スキップ
     }
 
-    if (!GetGpuMesh() || GetGpuMesh()->vertexCount == 0 || (instances_.empty() && instanceWorlds_.empty())) {
+    const GpuMesh* mesh = GetGpuMesh();
+    if (!mesh || mesh->vertexCount == 0 || (instances_.empty() && instanceWorlds_.empty())) {
         return;
     }
 
@@ -137,7 +138,7 @@ void ModelBatch::Draw() {
     SyncBeforeDraw();
 
     RenderPackets::ModelBatchPacket p{};
-    p.gpuMesh = GetGpuMesh();
+    p.gpuMesh = mesh;
     p.materialAddress = GetMaterialVAddress();
 
     if (useGPUCulling_) {
@@ -160,8 +161,7 @@ void ModelBatch::Draw() {
         // InstanceCount を 0 でリセットしておき、GPUCulling.CS.hlsl の InterlockedAdd で可視個体数だけ加算させる。
         if (ID3D12Resource* uploadBuffer = GetIndirectCommandUploadBuffer()) {
             D3D12_DRAW_INDEXED_ARGUMENTS args{};
-            args.IndexCountPerInstance =
-                GetGpuMesh()->indexCount > 0 ? GetGpuMesh()->indexCount : GetGpuMesh()->vertexCount;
+            args.IndexCountPerInstance = mesh->indexCount > 0 ? mesh->indexCount : mesh->vertexCount;
             args.InstanceCount = 0; // 初期値は0
             args.StartIndexLocation = 0;
             args.BaseVertexLocation = 0;

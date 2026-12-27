@@ -25,12 +25,11 @@
 #include "Framework/Component/Camera/TargetFollowComponent.h"
 #include "Framework/Component/Effect/EffectMaskComponent.h"
 #include "Core/Utility/Log.h"
-#include <fstream>
+#include <format>
 #include <iostream>
 #include <chrono>
 #include "Core/Utility/JsonUtility.h"
 #include <algorithm>
-#include <regex>
 #include <limits>
 
 #ifdef USE_IMGUI
@@ -104,6 +103,9 @@ void BaseScene::OnGameObjectNameChanged(const std::shared_ptr<GameObject>& obj, 
 
 void BaseScene::Initialize(IrufemiEngine* engine) {
     engine_ = engine;
+    if (!engine_) {
+        return;
+    }
 
     // --- カメラマネージャーの初期化はエンジン側で行われるため、ここではメインカメラの登録のみ行う ---
     // ※ オーバーレイシーン（OverridesFrameData == false）の場合は下層の3Dカメラを保護するため上書き登録しない
@@ -112,13 +114,17 @@ void BaseScene::Initialize(IrufemiEngine* engine) {
         mainCamera->Initialize(engine_->GetGameResolutionWidth(), engine_->GetGameResolutionHeight());
         mainCamera->SetTranslate({0.0f, 0.0f, -50.0f});
         mainCamera->UpdateMatrix();
-        engine_->GetCameraManager()->AddCamera("Main", mainCamera);
+        if (auto* camMgr = engine_->GetCameraManager()) {
+            camMgr->AddCamera("Main", mainCamera);
+        }
     }
 
     // --- デバッグカメラの初期化とマネージャーへの登録 ---
     debugCamera_ = std::make_shared<Camera>();
     debugCamera_->Initialize(engine_->GetGameResolutionWidth(), engine_->GetGameResolutionHeight());
-    engine_->GetCameraManager()->AddCamera("Debug", debugCamera_);
+    if (auto* camMgr = engine_->GetCameraManager()) {
+        camMgr->AddCamera("Debug", debugCamera_);
+    }
 
     debugCameraController_ = std::make_unique<OrbitCameraController>();
     // 初期状態の同期
@@ -128,19 +134,25 @@ void BaseScene::Initialize(IrufemiEngine* engine) {
     directionalLight_ = std::make_unique<DirectionalLight>();
     directionalLight_->color = {1.0f, 1.0f, 1.0f, 1.0f};
     directionalLight_->direction = {0.5f, -0.7f, 1.0f};
-    if (engine_) {
-        engine_->GetCollisionManager()->Initialize(engine_->GetDebugPrimitiveRenderer());
+    if (auto* collisionMgr = engine_->GetCollisionManager()) {
+        collisionMgr->Initialize(engine_->GetDebugPrimitiveRenderer());
     }
 }
 
 void BaseScene::Update() {
+    if (!engine_) {
+        return;
+    }
+
     // デバッグカメラのトグル機能などをここに入れることも可能
     // 今回は各シーンが個別に実装しているケースを考慮し、Updateでのカメラ行列上書き処理を共通化
     // デバッグカメラの更新と切り替え処理
-    if (isDebugCameraMode_) {
+    if (isDebugCameraMode_ && debugCameraController_) {
         debugCameraController_->UpdateCameraInput(debugCamera_.get(), engine_->GetInputManager());
     }
-    engine_->GetCameraManager()->Update();
+    if (auto* camMgr = engine_->GetCameraManager()) {
+        camMgr->Update();
+    }
 
     bool isPlayMode = true;
 #ifdef EditorMode
@@ -368,6 +380,9 @@ void BaseScene::FlushPendingObjects() {
     for (auto& obj : pendingAdds_) {
         gameObjects_.push_back(obj);
         objectRegistry_->Register(obj);
+        if (obj && !obj->IsSpawned()) {
+            obj->NotifySpawned();
+        }
     }
     pendingAdds_.clear();
 
@@ -627,6 +642,9 @@ size_t BaseScene::GetGameObjectIndex(std::shared_ptr<GameObject> obj) const {
 }
 
 void BaseScene::SubmitFrameData() {
+    if (!engine_ || !engine_->GetCameraManager()) {
+        return;
+    }
     Camera* activeCam = engine_->GetCameraManager()->GetActiveCamera();
     if (!activeCam) {
         return;

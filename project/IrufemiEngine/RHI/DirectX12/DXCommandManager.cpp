@@ -61,11 +61,9 @@ void DXCommandManager::Initialize(ID3D12Device* device) {
 }
 
 void DXCommandManager::Finalize() {
-    // 全フレームの完了を待機
+    // GPUの全投入コマンド完了を待機
     if (commandQueue_ && fence_) {
-        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-            WaitForGPU();
-        }
+        WaitForGPU();
     }
 
     if (uploadFenceEvent_) {
@@ -196,8 +194,10 @@ void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCo
         commandQueue_->Signal(uploadFence_.Get(), uploadFenceValue_);
 
         if (uploadFence_->GetCompletedValue() < uploadFenceValue_ && uploadFenceEvent_) {
-            uploadFence_->SetEventOnCompletion(uploadFenceValue_, uploadFenceEvent_);
-            WaitForSingleObject(uploadFenceEvent_, INFINITE);
+            HRESULT hr = uploadFence_->SetEventOnCompletion(uploadFenceValue_, uploadFenceEvent_);
+            if (SUCCEEDED(hr)) {
+                WaitForSingleObject(uploadFenceEvent_, INFINITE);
+            }
         }
     };
 
