@@ -2,6 +2,7 @@
 #include "Platform/Input/GamePad.h"
 #include <cstdint>
 #include "Core/Math/MathFunction.h"
+#include <algorithm>
 #include <cmath>
 
 namespace Irufemi {
@@ -41,13 +42,17 @@ void GamePad::Update() {
 
 // ラジアル正規化（円形デッドゾーン処理）
 std::pair<float, float> GamePad::RadialNormalize(short x, short y, int32_t dz) {
+    if (dz >= 32767) {
+        return {0.f, 0.f};
+    }
+    const float clampedDz = static_cast<float>((std::max)(0, dz));
     float fx = static_cast<float>(x);
     float fy = static_cast<float>(y);
     float mag = std::sqrt(fx * fx + fy * fy);
-    if (mag <= dz) {
+    if (mag <= clampedDz) {
         return {0.f, 0.f};
     }
-    float scaled = (std::min(mag, 32767.0f) - static_cast<float>(dz)) / (32767.0f - static_cast<float>(dz));
+    float scaled = (std::min(mag, 32767.0f) - clampedDz) / (32767.0f - clampedDz);
     float nx = (fx / mag) * scaled;
     float ny = (fy / mag) * scaled;
     return {nx, ny}; // -1..1
@@ -85,19 +90,19 @@ bool GamePad::IsButtonReleased(WORD b) const {
 }
 
 float GamePad::GetLeftStickX() const {
-    float v = state_.Gamepad.sThumbLX / 32767.0f;
+    float v = std::clamp(state_.Gamepad.sThumbLX / 32767.0f, -1.0f, 1.0f);
     return (std::fabs(v) < deadZoneLeft_) ? 0.0f : v;
 }
 float GamePad::GetLeftStickY() const {
-    float v = state_.Gamepad.sThumbLY / 32767.0f;
+    float v = std::clamp(state_.Gamepad.sThumbLY / 32767.0f, -1.0f, 1.0f);
     return (std::fabs(v) < deadZoneLeft_) ? 0.0f : v;
 }
 float GamePad::GetRightStickX() const {
-    float v = state_.Gamepad.sThumbRX / 32767.0f;
+    float v = std::clamp(state_.Gamepad.sThumbRX / 32767.0f, -1.0f, 1.0f);
     return (std::fabs(v) < deadZoneRight_) ? 0.0f : v;
 }
 float GamePad::GetRightStickY() const {
-    float v = state_.Gamepad.sThumbRY / 32767.0f;
+    float v = std::clamp(state_.Gamepad.sThumbRY / 32767.0f, -1.0f, 1.0f);
     return (std::fabs(v) < deadZoneRight_) ? 0.0f : v;
 }
 float GamePad::GetLeftTrigger() const {
@@ -283,12 +288,20 @@ static inline bool _released(uint8_t now, uint8_t pre, uint8_t th) {
 }
 
 float GamePad::LeftTriggerAnalog(float dz) const {
-    float v = std::max(0.0f, static_cast<float>(state_.Gamepad.bLeftTrigger) - dz);
-    return v / (255.0f - dz);
+    if (dz >= 255.0f) {
+        return 0.0f;
+    }
+    const float clampedDz = (std::max)(0.0f, dz);
+    float v = (std::max)(0.0f, static_cast<float>(state_.Gamepad.bLeftTrigger) - clampedDz);
+    return v / (255.0f - clampedDz);
 }
 float GamePad::RightTriggerAnalog(float dz) const {
-    float v = std::max(0.0f, static_cast<float>(state_.Gamepad.bRightTrigger) - dz);
-    return v / (255.0f - dz);
+    if (dz >= 255.0f) {
+        return 0.0f;
+    }
+    const float clampedDz = (std::max)(0.0f, dz);
+    float v = (std::max)(0.0f, static_cast<float>(state_.Gamepad.bRightTrigger) - clampedDz);
+    return v / (255.0f - clampedDz);
 }
 bool GamePad::LeftTriggerDown(uint8_t th) const {
     return _down(state_.Gamepad.bLeftTrigger, th);

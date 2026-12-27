@@ -37,9 +37,9 @@ public:
     ///@{
     bool IsButtonDown(WORD button) const;
     /**
-     * @brief 指定したボタンが今フレームで離された瞬間かどうかを判定する。
+     * @brief 指定したボタンが現在押されていない（離されている）状態かどうかを判定する。
      * @param[in] button ボタンのフラグ
-     * @return 離されたならtrue
+     * @return 押されていなければtrue
      */
     bool IsButtonUp(WORD button) const;
     /** @brief ボタンが押された瞬間か判定（立ち上がり） */

@@ -93,28 +93,32 @@ public:
      * @return 取得された Position
      */
     const Irufemi::Vector3& GetPosition() const {
-        return resource_->GetTransform().translate;
+        static const Irufemi::Vector3 kDefault{0.0f, 0.0f, 0.0f};
+        return resource_ ? resource_->GetTransform().translate : kDefault;
     }
     /**
      * @brief Rotation を取得する。
      * @return 取得された Rotation
      */
     const Irufemi::Vector3& GetRotation() const {
-        return resource_->GetTransform().rotate;
+        static const Irufemi::Vector3 kDefault{0.0f, 0.0f, 0.0f};
+        return resource_ ? resource_->GetTransform().rotate : kDefault;
     }
     /**
      * @brief Scale を取得する。
      * @return 取得された Scale
      */
     const Irufemi::Vector3& GetScale() const {
-        return resource_->GetTransform().scale;
+        static const Irufemi::Vector3 kDefault{1.0f, 1.0f, 1.0f};
+        return resource_ ? resource_->GetTransform().scale : kDefault;
     }
     /**
      * @brief Color を取得する。
      * @return 取得された Color
      */
     const Irufemi::Vector4& GetColor() const {
-        return resource_->GetMaterialData()->color;
+        static const Irufemi::Vector4 kDefault{1.0f, 1.0f, 1.0f, 1.0f};
+        return (resource_ && resource_->GetMaterialData()) ? resource_->GetMaterialData()->color : kDefault;
     }
     /**
      * @brief Subdivision を取得する。

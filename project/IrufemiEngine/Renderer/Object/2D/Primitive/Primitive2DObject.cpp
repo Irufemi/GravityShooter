@@ -81,7 +81,7 @@ void Primitive2DObject::Draw() {
 void Primitive2DObject::Debug(const char* label) {
 #ifdef USE_IMGUI
     auto* ui = GetDebugUIInstance();
-    if (!ui) {
+    if (!ui || !resource_) {
         return;
     }
 
@@ -134,18 +134,25 @@ void Primitive2DObject::Debug(const char* label) {
 
     // --- Material ---
     if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::ColorEdit4("Color", &resource_->GetMaterialData()->color.x);
+        if (auto* mat = resource_->GetMaterialData()) {
+            ImGui::ColorEdit4("Color", &mat->color.x);
+        }
 
         if (auto* texM = GetTextureManagerInstance()) {
+            const int32_t prevTextureIndex = selectedTextureIndex_;
             ui->DebugTexture(resource_.get(), selectedTextureIndex_);
-            auto names = texM->GetTextureNamesForDebug();
-            if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int32_t>(names.size())) {
-                SetTexture(names[selectedTextureIndex_]);
+            if (selectedTextureIndex_ != prevTextureIndex) {
+                auto names = texM->GetTextureNamesForDebug();
+                if (selectedTextureIndex_ >= 0 && selectedTextureIndex_ < static_cast<int32_t>(names.size())) {
+                    SetTexture(names[selectedTextureIndex_]);
+                }
             }
         }
     }
 
-    ImGui::Checkbox("Top Most", &isTopMost_);
+    if (ImGui::Checkbox("Top Most", &isTopMost_)) {
+        SetTopMost(isTopMost_);
+    }
 
     ImGui::End();
 #endif
@@ -346,6 +353,9 @@ void Primitive2DObject::BuildRing(uint32_t subdiv) {
     float offsetX = (0.5f - pivot_.x) * size_.x;
     float offsetY = (0.5f - pivot_.y) * size_.y;
 
+    const float ratioX = (outerRadiusX > 1e-6f) ? (innerRadiusX / outerRadiusX) : 0.0f;
+    const float ratioY = (outerRadiusY > 1e-6f) ? (innerRadiusY / outerRadiusY) : 0.0f;
+
     for (uint32_t i = 0; i <= subdiv; ++i) {
         float rate = static_cast<float>(i) / subdiv;
         float angle = rate * Irufemi::Math::TwoPI;
@@ -355,8 +365,8 @@ void Primitive2DObject::BuildRing(uint32_t subdiv) {
         // 内周頂点
         float inX = offsetX + cosA * innerRadiusX;
         float inY = offsetY + sinA * innerRadiusY;
-        float uIn = cosA * 0.5f * (innerRadiusX / outerRadiusX) + 0.5f;
-        float vIn = sinA * 0.5f * (innerRadiusY / outerRadiusY) + 0.5f;
+        float uIn = cosA * 0.5f * ratioX + 0.5f;
+        float vIn = sinA * 0.5f * ratioY + 0.5f;
         resource_->EditVertexDataList().push_back({{inX, inY, 0.0f, 1.0f}, {uIn, vIn}, {0.0f, 0.0f, -1.0f}});
 
         // 外周頂点
