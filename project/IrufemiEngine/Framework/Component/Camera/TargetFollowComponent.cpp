@@ -157,19 +157,30 @@ void TargetFollowComponent::Update() {
         targetTransform->GetWorldPosition().y + right.y * offset_.x + up.y * offset_.y + forward.y * offset_.z,
         targetTransform->GetWorldPosition().z + right.z * offset_.x + up.z * offset_.y + forward.z * offset_.z};
 
-    // 滑らかな追従 (線形補間/Lerp) を行う (フレームレート非依存)
-    float t = 1.0f - std::pow(followDelay_, deltaTime);
+    // 滑らかな追従 (線形補間/Lerp) を行う (フレームレート非依存・負値NaN防止クランプ)
+    const float clampedDelay = std::clamp(followDelay_, 0.0f, 1.0f);
+    float t = 1.0f - std::pow(clampedDelay, deltaTime);
     Irufemi::Vector3 currentPosWorld = myTransform->GetWorldPosition();
     Irufemi::Vector3 newPosWorld = currentPosWorld;
     newPosWorld.x += (targetCamPos.x - newPosWorld.x) * t;
     newPosWorld.y += (targetCamPos.y - newPosWorld.y) * t;
     newPosWorld.z += (targetCamPos.z - newPosWorld.z) * t;
-    // カメラの向き（角度）もプレイヤーの向きに追従させる（Lerpで滑らかに旋回）
-    Irufemi::Vector3 currentRotWorld = myTransform->GetWorldRotation();
-    Irufemi::Vector3 newRotWorld = currentRotWorld;
-    newRotWorld.x += (targetTransform->GetWorldRotation().x - newRotWorld.x) * t;
-    newRotWorld.y += (targetTransform->GetWorldRotation().y - newRotWorld.y) * t;
-    newRotWorld.z += (targetTransform->GetWorldRotation().z - newRotWorld.z) * t;
+
+    // カメラの向き（角度）もプレイヤーの向きに追従させる（差分を [-π, +π] に正規化して ±π 境界での逆回転を防止）
+    auto wrapAngle = [](float angle) {
+        angle = std::fmod(angle + Math::PI, Math::TwoPI);
+        if (angle < 0.0f) {
+            angle += Math::TwoPI;
+        }
+        return angle - Math::PI;
+    };
+    const Irufemi::Vector3 currentRotWorld = myTransform->GetWorldRotation();
+    const Irufemi::Vector3 targetRotWorld = targetTransform->GetWorldRotation();
+    const Irufemi::Vector3 newRotWorld = {
+        currentRotWorld.x + wrapAngle(targetRotWorld.x - currentRotWorld.x) * t,
+        currentRotWorld.y + wrapAngle(targetRotWorld.y - currentRotWorld.y) * t,
+        currentRotWorld.z + wrapAngle(targetRotWorld.z - currentRotWorld.z) * t,
+    };
 
     // 計算したワールド座標・回転からワールド行列を作成し、一度に設定する
     Irufemi::Matrix4x4 targetWorldMat = Irufemi::Math::MakeAffineMatrix({1, 1, 1}, newRotWorld, newPosWorld);

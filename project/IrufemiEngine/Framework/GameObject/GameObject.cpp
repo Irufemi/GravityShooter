@@ -69,17 +69,23 @@ void GameObject::SetIsActive(bool isActive) {
     }
     isActive_ = isActive;
 
+    const auto componentsSnapshot = components_;
     if (isActive_) {
-        for (auto& comp : components_) {
-            comp->OnEnable();
+        for (const auto& comp : componentsSnapshot) {
+            if (comp) {
+                comp->OnEnable();
+            }
         }
     } else {
-        for (auto& comp : components_) {
-            comp->OnDisable();
+        for (const auto& comp : componentsSnapshot) {
+            if (comp) {
+                comp->OnDisable();
+            }
         }
     }
 
-    for (const auto& child : children_) {
+    const auto childrenSnapshot = children_;
+    for (const auto& child : childrenSnapshot) {
         if (child) {
             child->SetIsActive(isActive);
         }
@@ -169,18 +175,25 @@ void GameObject::Destroy() {
         return;
     }
     if (isActive_) {
-        for (const auto& comp : components_) {
-            comp->OnDisable();
+        const auto disableSnapshot = components_;
+        for (const auto& comp : disableSnapshot) {
+            if (comp) {
+                comp->OnDisable();
+            }
         }
         isActive_ = false;
     }
     isDestroyed_ = true;
     lifeState_ = GameObjectLifeState::Destroyed;
 
-    for (const auto& comp : components_) {
-        comp->OnDestroy();
+    const auto destroySnapshot = components_;
+    for (const auto& comp : destroySnapshot) {
+        if (comp) {
+            comp->OnDestroy();
+        }
     }
-    for (const auto& child : children_) {
+    const auto childrenSnapshot = children_;
+    for (const auto& child : childrenSnapshot) {
         if (child) {
             child->Destroy();
         }
@@ -567,7 +580,7 @@ nlohmann::json GameObject::Serialize() const {
     if (!sourcePrefabPath_.empty()) {
         j["prefabPath"] = sourcePrefabPath_;
         // プレハブのベースデータを取得して比較し、差分（または追加分）のみ保存する
-        nlohmann::json baseJ = SceneSerializer::GetPrefabJson(sourcePrefabPath_);
+        nlohmann::json baseJ = SceneSerializer::GetPrefabJson(sourcePrefabPath_, scene_);
         nlohmann::json baseComps = baseJ.value("components", nlohmann::json::array());
 
         nlohmann::json comps = nlohmann::json::array();
@@ -926,20 +939,29 @@ std::shared_ptr<GameObject> GameObject::CloneInternal(std::unordered_map<uint64_
 }
 
 void GameObject::SendCollisionEnter(GameObject* hitObject) {
-    for (auto& comp : components_) {
-        comp->OnCollisionEnter(hitObject);
+    const auto snapshot = components_;
+    for (const auto& comp : snapshot) {
+        if (comp) {
+            comp->OnCollisionEnter(hitObject);
+        }
     }
 }
 
 void GameObject::SendCollisionStay(GameObject* hitObject) {
-    for (auto& comp : components_) {
-        comp->OnCollisionStay(hitObject);
+    const auto snapshot = components_;
+    for (const auto& comp : snapshot) {
+        if (comp) {
+            comp->OnCollisionStay(hitObject);
+        }
     }
 }
 
 void GameObject::SendCollisionExit(GameObject* hitObject) {
-    for (auto& comp : components_) {
-        comp->OnCollisionExit(hitObject);
+    const auto snapshot = components_;
+    for (const auto& comp : snapshot) {
+        if (comp) {
+            comp->OnCollisionExit(hitObject);
+        }
     }
 }
 

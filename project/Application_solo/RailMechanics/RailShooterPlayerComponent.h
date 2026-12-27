@@ -55,9 +55,6 @@ public:
     }
 
     /**
-     * @brief スロットル（速度比率 0.0〜1.0）変更リスナーを登録する（Observerパターン）
-     */
-    /**
      * @brief 飛行ステート変更リスナーを解除する
      * @param[in] id AddOnStateChangeListener が返却したListenerId
      * @return 正常に解除できた場合 true
@@ -161,8 +158,6 @@ private:
 
     bool inputEnabled_ = true; ///< プレイヤー操作入力の受付可否（ステージ開始演出時はfalse）
     PlayerFlightState currentState_ = PlayerFlightState::WarpEntry; ///< 初期状態はワープ進入
-    float entryTimer_ = 0.0f;                                       ///< ワープ進入演出タイマー
-    static constexpr float kWarpEntryDuration_ = 0.75f;             ///< ワープ突入滑り込み時間 (秒)
     struct StateListenerEntry {
         ListenerId id = 0;
         StateChangeCallback callback;

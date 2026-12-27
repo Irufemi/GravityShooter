@@ -3,11 +3,13 @@
 #include "Core/Utility/Log.h"
 #include <d3d12.h>
 #include <wrl.h>
+#include <algorithm>
 #include <array>
 #include <vector>
 #include <cstdint>
 #include <cassert>
 #include <iostream>
+#include <limits>
 #include <string>
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "RHI/DirectX12/DeferredResource.h"
@@ -22,6 +24,9 @@ namespace Irufemi {
  */
 template <typename T> class DynamicConstantBuffer {
 public:
+    /// @brief 割り当て失敗・未割り当てを示す無効インデックス
+    static constexpr uint32_t kInvalidIndex = (std::numeric_limits<uint32_t>::max)();
+
     DynamicConstantBuffer() = default;
     ~DynamicConstantBuffer() {
         Unmap();
@@ -81,12 +86,12 @@ public:
             return index;
         }
 
-        // 上限超過チェック (Graceful Degradation)
+        // 上限超過チェック (Graceful Degradation: 0番スロット破壊・二重解放を防ぐため無効インデックスを返却)
         if (nextIndex_ >= capacity_) {
             IRUFEMI_ASSERT(false && "DynamicConstantBuffer capacity exceeded!");
             Log::OutPutLog(std::cerr, "[DynamicConstantBuffer] Error: Capacity exceeded! capacity = " +
                                           std::to_string(capacity_) + "\n");
-            return 0; // クラッシュ防止の安全フォールバック
+            return kInvalidIndex;
         }
 
         uint32_t index = nextIndex_++;
@@ -107,7 +112,7 @@ public:
      * @param index 返却するインデックス
      */
     void Free(uint32_t index) {
-        if (index >= capacity_) {
+        if (index == kInvalidIndex || index >= capacity_) {
             return;
         }
         IRUFEMI_ASSERT(inUse_[index] && "DynamicConstantBuffer double-free detected!");
@@ -129,6 +134,9 @@ public:
      * @param frameIndex 対象のフレームバッファ
      */
     void Update(uint32_t index, const T& data, uint32_t frameIndex) {
+        if (index == kInvalidIndex) {
+            return;
+        }
         if (index >= capacity_ || frameIndex >= kMaxFramesInFlight) {
             IRUFEMI_ASSERT(false && "DynamicConstantBuffer::Update: Index out of bounds or buffer not allocated");
             return;

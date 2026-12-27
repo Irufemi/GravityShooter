@@ -6,9 +6,6 @@
 #include <condition_variable>
 #include <vector>
 #include <algorithm>
-#include <map>
-#include <fstream>
-#include <sstream>
 #include <wrl.h>
 #include <future>
 #include <type_traits>
