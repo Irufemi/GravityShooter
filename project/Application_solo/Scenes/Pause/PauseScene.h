@@ -96,13 +96,15 @@ private:
 
     std::vector<ItemData> menuItems_;
     int32_t selectedIndex_ = 0;
-    int32_t lastHoveredIndex_ = -1;
     int32_t pressedItemIndex_ = -1;
     Irufemi::UINavigationController nav_;
 
     float openCooldownTimer_ = 0.2f;
     float originalBGMVolume_ = 1.0f;
+    bool isBgmDucked_ = false;
 
+    void ApplyBgmDucking();
+    void RestoreBgmVolume();
     void ApplyPausePostProcess();
     void RemovePausePostProcess();
     void ApplyTransition(float progress);

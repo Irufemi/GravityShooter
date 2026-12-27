@@ -300,7 +300,7 @@ void OptionsScene::UpdateVirtualCursor(float deltaTime) {
     }
 
     // 2. エンジンのInputManagerに仮想カーソル更新を委譲（ホバー摩擦を適用）
-    float speedMultiplier = (currentHovered != nullptr) ? kStickyFriction_ : 1.0f;
+    float speedMultiplier = (currentHovered != nullptr) ? kStickyFriction : 1.0f;
     input->UpdateVirtualCursor(deltaTime, speedMultiplier);
 
     // 3. 仮想カーソルGameObjectのTransform位置および見た目を同期

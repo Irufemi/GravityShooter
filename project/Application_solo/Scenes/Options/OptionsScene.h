@@ -4,6 +4,7 @@
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Vector4.h"
 #include "Scenes/Common/ModalTransitionHelper.h"
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -142,7 +143,7 @@ private:
     Irufemi::Component* lastHoveredTarget_ = nullptr;
 
     // カーソル設定定数
-    const float kStickyFriction_ = 0.45f; // ホバー時の減速倍率
+    static constexpr float kStickyFriction = 0.45f; // ホバー時の減速倍率
 
     // 開いた直後の入力ガードタイマー
     float openCooldownTimer_ = 0.2f;

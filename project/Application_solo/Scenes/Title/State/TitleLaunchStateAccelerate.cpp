@@ -8,7 +8,6 @@
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Core/System/IrufemiEngine.h"
-#include "Audio/AudioManager.h"
 #include "Core/Math/MathFunction.h"
 #include <algorithm>
 #include <cmath>
@@ -68,7 +67,9 @@ void TitleLaunchStateAccelerate::Enter(TitleSceneDirectorComponent* director) {
     if (auto thruster = director->GetThrusterObject().lock()) {
         auto emitters = thruster->GetComponentsInChildren<Irufemi::ParticleEmitterComponent>();
         for (auto pe : emitters) {
-            pe->Restart(false);
+            if (pe) {
+                pe->Restart(false);
+            }
         }
     }
 

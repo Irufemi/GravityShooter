@@ -5,15 +5,14 @@
 #include "Engine/Irufemi.h"
 
 // ライフサイクル管理と状態クリーンアップ
+// ※ sIsClearPending は Initialize() でワンタイム消費済みのため、破棄時に次回分の保留フラグを誤消去しない
 ResultScene::~ResultScene() {
-    sIsClearPending = false;
     sCurrentSessionClear = false;
     isClearResult_ = false;
 }
 
 void ResultScene::OnExit() {
     Irufemi::BaseScene::OnExit();
-    sIsClearPending = false;
     sCurrentSessionClear = false;
 }
 

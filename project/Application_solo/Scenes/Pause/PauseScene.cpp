@@ -70,8 +70,25 @@ PauseScene::~PauseScene() {
     // ポストプロセスの確実な解除 (RAII保護)
     RemovePausePostProcess();
 
-    // 確実に元のBGM音量を復元
+    // ダッキング中であれば確実に元のBGM音量を復元
+    RestoreBgmVolume();
+}
+
+void PauseScene::ApplyBgmDucking() {
+    if (isBgmDucked_) {
+        return;
+    }
+    originalBGMVolume_ = Irufemi::CVarSystem::GetFloat("a.BGMVolume");
+    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * kBgmDuckingRatio);
+    isBgmDucked_ = true;
+}
+
+void PauseScene::RestoreBgmVolume() {
+    if (!isBgmDucked_) {
+        return;
+    }
     Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_);
+    isBgmDucked_ = false;
 }
 
 void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
@@ -85,9 +102,8 @@ void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
         }
     }
 
-    // 現在のBGM音量を退避し、ポーズ中は50%にダッキング
-    originalBGMVolume_ = Irufemi::CVarSystem::GetFloat("a.BGMVolume");
-    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * kBgmDuckingRatio);
+    // 現在のBGM音量を退避し、ポーズ中はダッキングを適用
+    ApplyBgmDucking();
 
     CreateUIElements();
 
@@ -113,13 +129,14 @@ void PauseScene::OnExit() {
     RemovePausePostProcess();
 
     // BGM音量を復元
-    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_);
+    RestoreBgmVolume();
 }
 
 void PauseScene::OnSuspend() {
     Irufemi::BaseScene::OnSuspend();
     isSuspended_ = true;
     RemovePausePostProcess(); // Options画面とのポストプロセス競合防止
+    RestoreBgmVolume();       // Options画面へ元音量を正しく渡し二重ダッキングを防止
     SetUIVisible(false);      // ポーズUIを非表示にしてOptionsSceneとの文字被りを完全防止
 }
 
@@ -134,8 +151,7 @@ void PauseScene::OnResume() {
     ApplyTransition(1.0f);
 
     // オプション画面で変更された可能性のある最新のBGM音量を取得し、ダッキングを再適用
-    originalBGMVolume_ = Irufemi::CVarSystem::GetFloat("a.BGMVolume");
-    Irufemi::CVarSystem::SetFloat("a.BGMVolume", originalBGMVolume_ * kBgmDuckingRatio);
+    ApplyBgmDucking();
 
     if (engine_) {
         engine_->SetCursorLocked(false);
@@ -287,7 +303,6 @@ void PauseScene::CreateUIElements() {
     }
 
     selectedIndex_ = 0;
-    lastHoveredIndex_ = -1;
     nav_.SetItemCount(static_cast<int32_t>(menuItems_.size()));
     nav_.SetSelectedIndex(0, false);
     nav_.SetOnSelectionChanged([](int32_t) { UISound::PlayCursor(); });
@@ -397,14 +412,13 @@ void PauseScene::UpdateInput(float deltaTime) {
         return;
     }
 
-    // カーソル押下開始の追跡
+    // カーソル押下開始の追跡（Release 確定・Drag-out キャンセル対応）
     if (input->IsCursorActionPressed()) {
         pressedItemIndex_ = -1;
         if (mouseHoveredIndex >= 0) {
             pressedItemIndex_ = mouseHoveredIndex;
             nav_.SetSelectedIndex(mouseHoveredIndex);
             selectedIndex_ = mouseHoveredIndex;
-            isDecide = true; // 即時レスポンス
         }
     }
 
