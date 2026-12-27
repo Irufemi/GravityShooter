@@ -7,6 +7,7 @@
 #include "RHI/DirectX12/DescriptorPool.h"
 #include "Core/Math/Math.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 #include "Framework/Utility/CVar.h"
 
 namespace Irufemi {
@@ -31,16 +32,24 @@ DebugPrimitiveRenderer::~DebugPrimitiveRenderer() {
         }
     }
     if (dx_) {
-        for (auto& buf : sphereInstanceBuffer_) {
-            if (buf) {
-                dx_->ReleaseAfterFence(buf);
-                buf.Reset();
+        for (size_t i = 0; i < sphereInstanceBuffer_.size(); ++i) {
+            if (sphereInstanceBuffer_[i]) {
+                if (sphereInstanceDataMap_[i]) {
+                    sphereInstanceBuffer_[i]->Unmap(0, nullptr);
+                    sphereInstanceDataMap_[i] = nullptr;
+                }
+                dx_->ReleaseAfterFence(sphereInstanceBuffer_[i]);
+                sphereInstanceBuffer_[i].Reset();
             }
         }
-        for (auto& buf : cubeInstanceBuffer_) {
-            if (buf) {
-                dx_->ReleaseAfterFence(buf);
-                buf.Reset();
+        for (size_t i = 0; i < cubeInstanceBuffer_.size(); ++i) {
+            if (cubeInstanceBuffer_[i]) {
+                if (cubeInstanceDataMap_[i]) {
+                    cubeInstanceBuffer_[i]->Unmap(0, nullptr);
+                    cubeInstanceDataMap_[i] = nullptr;
+                }
+                dx_->ReleaseAfterFence(cubeInstanceBuffer_[i]);
+                cubeInstanceBuffer_[i].Reset();
             }
         }
     }
@@ -144,7 +153,10 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
     size_t vbSize = vertices.size() * sizeof(VertexData);
     sphereVertexResource_ = dx_->CreateBufferResource(vbSize);
     VertexData* mappedVB = nullptr;
-    sphereVertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVB));
+    HRESULT hr = sphereVertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVB));
+    if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::CreateSphereResource: VertexBuffer Map failed.") || !mappedVB) {
+        return;
+    }
     std::memcpy(mappedVB, vertices.data(), vbSize);
     sphereVertexResource_->Unmap(0, nullptr);
 
@@ -156,7 +168,10 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
     size_t ibSize = indices.size() * sizeof(uint32_t);
     sphereIndexResource_ = dx_->CreateBufferResource(ibSize);
     uint32_t* mappedIB = nullptr;
-    sphereIndexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIB));
+    hr = sphereIndexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIB));
+    if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::CreateSphereResource: IndexBuffer Map failed.") || !mappedIB) {
+        return;
+    }
     std::memcpy(mappedIB, indices.data(), ibSize);
     sphereIndexResource_->Unmap(0, nullptr);
 
@@ -191,7 +206,10 @@ void DebugPrimitiveRenderer::CreateCubeResource() {
     size_t vbSize = vertices.size() * sizeof(VertexData);
     cubeVertexResource_ = dx_->CreateBufferResource(vbSize);
     VertexData* mappedVB = nullptr;
-    cubeVertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVB));
+    HRESULT hr = cubeVertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVB));
+    if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::CreateCubeResource: VertexBuffer Map failed.") || !mappedVB) {
+        return;
+    }
     std::memcpy(mappedVB, vertices.data(), vbSize);
     cubeVertexResource_->Unmap(0, nullptr);
 
@@ -203,7 +221,10 @@ void DebugPrimitiveRenderer::CreateCubeResource() {
     size_t ibSize = indices.size() * sizeof(uint32_t);
     cubeIndexResource_ = dx_->CreateBufferResource(ibSize);
     uint32_t* mappedIB = nullptr;
-    cubeIndexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIB));
+    hr = cubeIndexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIB));
+    if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::CreateCubeResource: IndexBuffer Map failed.") || !mappedIB) {
+        return;
+    }
     std::memcpy(mappedIB, indices.data(), ibSize);
     cubeIndexResource_->Unmap(0, nullptr);
 
@@ -312,6 +333,12 @@ void DebugPrimitiveRenderer::EnsureInstancingSRVs() {
 }
 
 void DebugPrimitiveRenderer::BuildInstanceBuffer() {
+    if (!dx_ || !srvAllocator_) {
+        return;
+    }
+
+    SyncCVars();
+
     uint32_t frameIndex = dx_->GetFrameIndex();
     visibleSphereCount_[frameIndex] = 0;
     visibleCubeCount_[frameIndex] = 0;
@@ -320,32 +347,30 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
         return;
     }
 
-    size_t totalSpheres = 0;
-    size_t totalCubes = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        totalSpheres = activeSimSphereCount_ + activeDrawSphereCount_;
-        totalCubes = activeSimCubeCount_ + activeDrawCubeCount_;
+    auto* engine = dx_->GetEngine();
+    auto* cameraManager = engine ? engine->GetCameraManager() : nullptr;
+    if (!cameraManager || !cameraManager->GetActiveCamera()) {
+        return;
     }
 
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const size_t totalSpheres = activeSimSphereCount_ + activeDrawSphereCount_;
+    const size_t totalCubes = activeSimCubeCount_ + activeDrawCubeCount_;
     if (totalSpheres == 0 && totalCubes == 0) {
         return;
     }
 
     lastUpdateFrameIndex_ = frameIndex;
 
-    Camera* activeCam = dx_->GetEngine()->GetCameraManager()->GetActiveCamera();
-    if (!activeCam) {
-        return;
-    }
-
-    std::lock_guard<std::mutex> lock(mutex_);
-
     // Irufemi::Sphere Buffer
     if (totalSpheres > 0) {
         if (totalSpheres > sphereInstanceCapacity_[frameIndex]) {
             if (sphereInstanceBuffer_[frameIndex]) {
-                sphereInstanceBuffer_[frameIndex]->Unmap(0, nullptr);
+                if (sphereInstanceDataMap_[frameIndex]) {
+                    sphereInstanceBuffer_[frameIndex]->Unmap(0, nullptr);
+                    sphereInstanceDataMap_[frameIndex] = nullptr;
+                }
                 dx_->ReleaseAfterFence(sphereInstanceBuffer_[frameIndex]);
                 sphereInstanceBuffer_[frameIndex].Reset();
             }
@@ -355,11 +380,19 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
             if (newCapacity < 64) {
                 newCapacity = 64;
             }
+            size_t size = sizeof(GPUInstanceData) * newCapacity;
+            auto newBuffer = dx_->CreateBufferResource(size);
+            GPUInstanceData* newMapped = nullptr;
+            HRESULT hr = newBuffer ? newBuffer->Map(0, nullptr, reinterpret_cast<void**>(&newMapped)) : E_FAIL;
+            if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::BuildInstanceBuffer: Sphere instance Map failed.") ||
+                !newMapped) {
+                sphereInstanceCapacity_[frameIndex] = 0;
+                sphereInstanceDataMap_[frameIndex] = nullptr;
+                return;
+            }
             sphereInstanceCapacity_[frameIndex] = newCapacity;
-            size_t size = sizeof(GPUInstanceData) * sphereInstanceCapacity_[frameIndex];
-            sphereInstanceBuffer_[frameIndex] = dx_->CreateBufferResource(size);
-            sphereInstanceBuffer_[frameIndex]->Map(0, nullptr,
-                                                   reinterpret_cast<void**>(&sphereInstanceDataMap_[frameIndex]));
+            sphereInstanceBuffer_[frameIndex] = std::move(newBuffer);
+            sphereInstanceDataMap_[frameIndex] = newMapped;
 
             EnsureInstancingSRVs();
             D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -373,29 +406,34 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
                                                        srvAllocator_->GetCPUHandle(sphereSrvIndex_[frameIndex]));
         }
 
-        size_t count = 0;
-        for (size_t i = 0; i < activeSimSphereCount_; ++i) {
-            if (categoryMask_ & static_cast<uint32_t>(simSphereInstances_[i].category)) {
-                sphereInstanceDataMap_[frameIndex][count].world = simSphereInstances_[i].world;
-                sphereInstanceDataMap_[frameIndex][count].color = simSphereInstances_[i].color;
-                count++;
+        if (sphereInstanceDataMap_[frameIndex]) {
+            size_t count = 0;
+            for (size_t i = 0; i < activeSimSphereCount_; ++i) {
+                if (categoryMask_ & static_cast<uint32_t>(simSphereInstances_[i].category)) {
+                    sphereInstanceDataMap_[frameIndex][count].world = simSphereInstances_[i].world;
+                    sphereInstanceDataMap_[frameIndex][count].color = simSphereInstances_[i].color;
+                    count++;
+                }
             }
-        }
-        for (size_t i = 0; i < activeDrawSphereCount_; ++i) {
-            if (categoryMask_ & static_cast<uint32_t>(drawSphereInstances_[i].category)) {
-                sphereInstanceDataMap_[frameIndex][count].world = drawSphereInstances_[i].world;
-                sphereInstanceDataMap_[frameIndex][count].color = drawSphereInstances_[i].color;
-                count++;
+            for (size_t i = 0; i < activeDrawSphereCount_; ++i) {
+                if (categoryMask_ & static_cast<uint32_t>(drawSphereInstances_[i].category)) {
+                    sphereInstanceDataMap_[frameIndex][count].world = drawSphereInstances_[i].world;
+                    sphereInstanceDataMap_[frameIndex][count].color = drawSphereInstances_[i].color;
+                    count++;
+                }
             }
+            visibleSphereCount_[frameIndex] = count;
         }
-        visibleSphereCount_[frameIndex] = count;
     }
 
     // Cube Buffer
     if (totalCubes > 0) {
         if (totalCubes > cubeInstanceCapacity_[frameIndex]) {
             if (cubeInstanceBuffer_[frameIndex]) {
-                cubeInstanceBuffer_[frameIndex]->Unmap(0, nullptr);
+                if (cubeInstanceDataMap_[frameIndex]) {
+                    cubeInstanceBuffer_[frameIndex]->Unmap(0, nullptr);
+                    cubeInstanceDataMap_[frameIndex] = nullptr;
+                }
                 dx_->ReleaseAfterFence(cubeInstanceBuffer_[frameIndex]);
                 cubeInstanceBuffer_[frameIndex].Reset();
             }
@@ -405,11 +443,19 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
             if (newCapacity < 64) {
                 newCapacity = 64;
             }
+            size_t size = sizeof(GPUInstanceData) * newCapacity;
+            auto newBuffer = dx_->CreateBufferResource(size);
+            GPUInstanceData* newMapped = nullptr;
+            HRESULT hr = newBuffer ? newBuffer->Map(0, nullptr, reinterpret_cast<void**>(&newMapped)) : E_FAIL;
+            if (!IRUFEMI_CHECK_HR(hr, "DebugPrimitiveRenderer::BuildInstanceBuffer: Cube instance Map failed.") ||
+                !newMapped) {
+                cubeInstanceCapacity_[frameIndex] = 0;
+                cubeInstanceDataMap_[frameIndex] = nullptr;
+                return;
+            }
             cubeInstanceCapacity_[frameIndex] = newCapacity;
-            size_t size = sizeof(GPUInstanceData) * cubeInstanceCapacity_[frameIndex];
-            cubeInstanceBuffer_[frameIndex] = dx_->CreateBufferResource(size);
-            cubeInstanceBuffer_[frameIndex]->Map(0, nullptr,
-                                                 reinterpret_cast<void**>(&cubeInstanceDataMap_[frameIndex]));
+            cubeInstanceBuffer_[frameIndex] = std::move(newBuffer);
+            cubeInstanceDataMap_[frameIndex] = newMapped;
 
             EnsureInstancingSRVs();
             D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -423,27 +469,28 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
                                                        srvAllocator_->GetCPUHandle(cubeSrvIndex_[frameIndex]));
         }
 
-        size_t count = 0;
-        for (size_t i = 0; i < activeSimCubeCount_; ++i) {
-            if (categoryMask_ & static_cast<uint32_t>(simCubeInstances_[i].category)) {
-                cubeInstanceDataMap_[frameIndex][count].world = simCubeInstances_[i].world;
-                cubeInstanceDataMap_[frameIndex][count].color = simCubeInstances_[i].color;
-                count++;
+        if (cubeInstanceDataMap_[frameIndex]) {
+            size_t count = 0;
+            for (size_t i = 0; i < activeSimCubeCount_; ++i) {
+                if (categoryMask_ & static_cast<uint32_t>(simCubeInstances_[i].category)) {
+                    cubeInstanceDataMap_[frameIndex][count].world = simCubeInstances_[i].world;
+                    cubeInstanceDataMap_[frameIndex][count].color = simCubeInstances_[i].color;
+                    count++;
+                }
             }
-        }
-        for (size_t i = 0; i < activeDrawCubeCount_; ++i) {
-            if (categoryMask_ & static_cast<uint32_t>(drawCubeInstances_[i].category)) {
-                cubeInstanceDataMap_[frameIndex][count].world = drawCubeInstances_[i].world;
-                cubeInstanceDataMap_[frameIndex][count].color = drawCubeInstances_[i].color;
-                count++;
+            for (size_t i = 0; i < activeDrawCubeCount_; ++i) {
+                if (categoryMask_ & static_cast<uint32_t>(drawCubeInstances_[i].category)) {
+                    cubeInstanceDataMap_[frameIndex][count].world = drawCubeInstances_[i].world;
+                    cubeInstanceDataMap_[frameIndex][count].color = drawCubeInstances_[i].color;
+                    count++;
+                }
             }
+            visibleCubeCount_[frameIndex] = count;
         }
-        visibleCubeCount_[frameIndex] = count;
     }
 }
 
 void DebugPrimitiveRenderer::Draw() {
-    SyncCVars();
     if (!isEnabled_) {
         return;
     }

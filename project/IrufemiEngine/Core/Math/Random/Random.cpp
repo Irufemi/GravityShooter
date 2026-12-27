@@ -1,4 +1,5 @@
 #include "Core/Math/Random/Random.h"
+#include <utility>
 
 namespace Irufemi {
 // スレッドローカルな乱数生成エンジンの実体と初期化
@@ -9,6 +10,9 @@ void Random::SeedEngine() {
 }
 
 float Random::GenerateFloat(float min, float max) {
+    if (min > max) {
+        std::swap(min, max);
+    }
     std::uniform_real_distribution<float> distribution(min, max);
 
     // 乱数を返す
@@ -16,6 +20,9 @@ float Random::GenerateFloat(float min, float max) {
 }
 
 uint64_t Random::GenerateUint64(uint64_t min, uint64_t max) {
+    if (min > max) {
+        std::swap(min, max);
+    }
     std::uniform_int_distribution<uint64_t> distribution(min, max);
     return distribution(randomEngine_);
 }

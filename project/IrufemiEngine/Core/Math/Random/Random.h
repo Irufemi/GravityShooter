@@ -1,6 +1,6 @@
 #pragma once
+#include <cstdint>
 #include <random>
-#include <numbers>
 
 namespace Irufemi {
 class Random {

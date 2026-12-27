@@ -35,7 +35,7 @@ inline nlohmann::json ToJson(const Irufemi::Vector2& v) {
  */
 inline Irufemi::Vector2 ToVector2(const nlohmann::json& j,
                                   const Irufemi::Vector2& defaultValue = Irufemi::Vector2(0.0f, 0.0f)) {
-    if (j.is_array() && j.size() >= 2) {
+    if (j.is_array() && j.size() >= 2 && j[0].is_number() && j[1].is_number()) {
         return Irufemi::Vector2(j[0].get<float>(), j[1].get<float>());
     }
     return defaultValue;
@@ -53,7 +53,7 @@ inline nlohmann::json ToJson(const Irufemi::Vector3& v) {
  */
 inline Irufemi::Vector3 ToVector3(const nlohmann::json& j,
                                   const Irufemi::Vector3& defaultValue = Irufemi::Vector3(0.0f, 0.0f, 0.0f)) {
-    if (j.is_array() && j.size() >= 3) {
+    if (j.is_array() && j.size() >= 3 && j[0].is_number() && j[1].is_number() && j[2].is_number()) {
         return Irufemi::Vector3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>());
     }
     return defaultValue;
@@ -71,7 +71,8 @@ inline nlohmann::json ToJson(const Irufemi::Vector4& v) {
  */
 inline Irufemi::Vector4 ToVector4(const nlohmann::json& j,
                                   const Irufemi::Vector4& defaultValue = Irufemi::Vector4(0.0f, 0.0f, 0.0f, 0.0f)) {
-    if (j.is_array() && j.size() >= 4) {
+    if (j.is_array() && j.size() >= 4 && j[0].is_number() && j[1].is_number() && j[2].is_number() &&
+        j[3].is_number()) {
         return Irufemi::Vector4(j[0].get<float>(), j[1].get<float>(), j[2].get<float>(), j[3].get<float>());
     }
     return defaultValue;
