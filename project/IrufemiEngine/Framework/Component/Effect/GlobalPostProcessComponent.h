@@ -38,16 +38,22 @@ public:
         return overrides_;
     }
     void AddOverride(std::shared_ptr<IPostProcessSettings> setting) {
-        overrides_.push_back(setting);
+        if (!setting) {
+            return;
+        }
+        overrides_.push_back(std::move(setting));
     }
     /**
      * @brief 指定インデックスに設定を挿入する（エディタのUndo/Redo用）
      */
     void InsertOverride(size_t index, std::shared_ptr<IPostProcessSettings> setting) {
+        if (!setting) {
+            return;
+        }
         if (index <= overrides_.size()) {
-            overrides_.insert(overrides_.begin() + index, setting);
+            overrides_.insert(overrides_.begin() + index, std::move(setting));
         } else {
-            overrides_.push_back(setting);
+            overrides_.push_back(std::move(setting));
         }
     }
     void RemoveOverride(size_t index) {

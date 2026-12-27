@@ -6,6 +6,7 @@
 #include "Physics/CollisionManager.h"
 #include "Core/Math/MathFunction.h"
 #include <DirectXMath.h>
+#include <cmath>
 
 namespace Irufemi {
 
@@ -57,8 +58,11 @@ Irufemi::AABB AABBColliderComponent::GetWorldAABB() const {
         aabb.min = {minF.x, minF.y, minF.z};
         aabb.max = {maxF.x, maxF.y, maxF.z};
     } else {
-        aabb.min = {localOffset_.x - localSize_.x, localOffset_.y - localSize_.y, localOffset_.z - localSize_.z};
-        aabb.max = {localOffset_.x + localSize_.x, localOffset_.y + localSize_.y, localOffset_.z + localSize_.z};
+        const float absX = std::abs(localSize_.x);
+        const float absY = std::abs(localSize_.y);
+        const float absZ = std::abs(localSize_.z);
+        aabb.min = {localOffset_.x - absX, localOffset_.y - absY, localOffset_.z - absZ};
+        aabb.max = {localOffset_.x + absX, localOffset_.y + absY, localOffset_.z + absZ};
     }
     return aabb;
 }
@@ -72,23 +76,19 @@ nlohmann::json AABBColliderComponent::Serialize() {
 
 void AABBColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
-    if (j.contains("localOffset")) {
-        localOffset_.x = j["localOffset"][0];
-        localOffset_.y = j["localOffset"][1];
-        localOffset_.z = j["localOffset"][2];
-    } else if (j.contains("center")) {
-        localOffset_.x = j["center"][0];
-        localOffset_.y = j["center"][1];
-        localOffset_.z = j["center"][2];
+    const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
+    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 &&
+        j[offsetKey][0].is_number() && j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
+        localOffset_.x = j[offsetKey][0].get<float>();
+        localOffset_.y = j[offsetKey][1].get<float>();
+        localOffset_.z = j[offsetKey][2].get<float>();
     }
-    if (j.contains("localSize")) {
-        localSize_.x = j["localSize"][0];
-        localSize_.y = j["localSize"][1];
-        localSize_.z = j["localSize"][2];
-    } else if (j.contains("size")) {
-        localSize_.x = j["size"][0];
-        localSize_.y = j["size"][1];
-        localSize_.z = j["size"][2];
+    const char* sizeKey = j.contains("localSize") ? "localSize" : (j.contains("size") ? "size" : nullptr);
+    if (sizeKey && j[sizeKey].is_array() && j[sizeKey].size() >= 3 &&
+        j[sizeKey][0].is_number() && j[sizeKey][1].is_number() && j[sizeKey][2].is_number()) {
+        localSize_.x = j[sizeKey][0].get<float>();
+        localSize_.y = j[sizeKey][1].get<float>();
+        localSize_.z = j[sizeKey][2].get<float>();
     }
 }
 
@@ -137,9 +137,8 @@ bool AABBColliderComponent::TestCollisionWithOBB(const OBBColliderComponent* obb
         outResult.isHit = false;
         return false;
     }
-    // obb vs AABB (outResult normal は AABB を押し出す方向)
+    // obb vs AABB (outResult normal は obb を押し出す方向)
     outResult = Irufemi::Collision::GetCollisionResult(obb->GetWorldOBB(), GetWorldAABB());
-    outResult.normal = Irufemi::Math::Multiply(-1.0f, outResult.normal);
     return outResult.isHit;
 }
 

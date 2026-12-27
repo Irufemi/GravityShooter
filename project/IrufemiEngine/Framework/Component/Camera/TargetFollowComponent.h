@@ -1,17 +1,18 @@
 #pragma once
 #include "Framework/Component/Component.h"
 #include "Core/Math/Vector3.h"
+#include <cstdint>
 #include <string>
 #include <memory>
+#include <unordered_map>
 
 namespace Irufemi {
 
 class GameObject;
-class TransformComponent;
 
 /**
  * @class TargetFollowComponent
- * @brief 指定した名前の GameObject を一定の距離と角度で追従するカメラ用コンポーネント
+ * @brief 指定した ID の GameObject を一定の距離と角度で追従するカメラ用コンポーネント
  */
 class TargetFollowComponent : public Component {
 public:

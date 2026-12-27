@@ -66,19 +66,17 @@ nlohmann::json SphereColliderComponent::Serialize() {
 
 void SphereColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
-    if (j.contains("localOffset")) {
-        localOffset_.x = j["localOffset"][0];
-        localOffset_.y = j["localOffset"][1];
-        localOffset_.z = j["localOffset"][2];
-    } else if (j.contains("center")) {
-        localOffset_.x = j["center"][0];
-        localOffset_.y = j["center"][1];
-        localOffset_.z = j["center"][2];
+    const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
+    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 &&
+        j[offsetKey][0].is_number() && j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
+        localOffset_.x = j[offsetKey][0].get<float>();
+        localOffset_.y = j[offsetKey][1].get<float>();
+        localOffset_.z = j[offsetKey][2].get<float>();
     }
-    if (j.contains("localRadius")) {
-        localRadius_ = j["localRadius"];
-    } else if (j.contains("radius")) {
-        localRadius_ = j["radius"];
+    if (j.contains("localRadius") && j["localRadius"].is_number()) {
+        localRadius_ = j["localRadius"].get<float>();
+    } else if (j.contains("radius") && j["radius"].is_number()) {
+        localRadius_ = j["radius"].get<float>();
     }
 }
 
@@ -105,7 +103,7 @@ bool SphereColliderComponent::TestCollisionWithAABB(const AABBColliderComponent*
         outResult.isHit = false;
         return false;
     }
-    // aabb vs Sphere (outResult normal は Sphere を押し出す方向)
+    // aabb vs Sphere (outResult normal は aabb を押し出す方向)
     outResult = Irufemi::Collision::GetCollisionResult(aabb->GetWorldAABB(), GetWorldSphere());
     return outResult.isHit;
 }
@@ -126,9 +124,8 @@ bool SphereColliderComponent::TestCollisionWithOBB(const OBBColliderComponent* o
         outResult.isHit = false;
         return false;
     }
-    // obb vs Sphere (outResult normal は Sphere を押し出す方向)
+    // obb vs Sphere (outResult normal は obb を押し出す方向)
     outResult = Irufemi::Collision::GetCollisionResult(obb->GetWorldOBB(), GetWorldSphere());
-    outResult.normal = Irufemi::Math::Multiply(-1.0f, outResult.normal);
     return outResult.isHit;
 }
 

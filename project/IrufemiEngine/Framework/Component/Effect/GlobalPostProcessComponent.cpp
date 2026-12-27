@@ -33,7 +33,9 @@ void GlobalPostProcessComponent::Update() {
     }
 
     for (auto& setting : overrides_) {
-        setting->ApplyToManager(pp);
+        if (setting) {
+            setting->ApplyToManager(pp);
+        }
     }
 }
 
@@ -53,7 +55,9 @@ void GlobalPostProcessComponent::OnDestroy() {
 std::shared_ptr<Component> GlobalPostProcessComponent::Clone() {
     auto clone = std::make_shared<GlobalPostProcessComponent>();
     for (const auto& setting : overrides_) {
-        clone->AddOverride(setting->Clone());
+        if (setting) {
+            clone->AddOverride(setting->Clone());
+        }
     }
     return clone;
 }
@@ -63,6 +67,9 @@ nlohmann::json GlobalPostProcessComponent::Serialize() {
     nlohmann::json jOverrides = nlohmann::json::array();
 
     for (const auto& setting : overrides_) {
+        if (!setting) {
+            continue;
+        }
         nlohmann::json jOverride = nlohmann::json::object();
         setting->Serialize(jOverride);
         jOverrides.push_back(jOverride);
@@ -79,13 +86,13 @@ void GlobalPostProcessComponent::Deserialize(const nlohmann::json& j) {
 
     if (j.contains("overrides") && j["overrides"].is_array()) {
         for (const auto& jOverride : j["overrides"]) {
-            if (jOverride.contains("type")) {
+            if (jOverride.is_object() && jOverride.contains("type") && jOverride["type"].is_string()) {
                 std::string type = jOverride["type"].get<std::string>();
                 std::shared_ptr<IPostProcessSettings> setting = PostProcessSettingsFactory::Create(type);
 
                 if (setting) {
                     setting->Deserialize(jOverride);
-                    overrides_.push_back(setting);
+                    overrides_.push_back(std::move(setting));
                 }
             }
         }
