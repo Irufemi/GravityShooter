@@ -53,10 +53,19 @@ void RailRelativeFollowerComponent::Update() {
         return;
     }
 
+    // ターゲットオブジェクトの生存確認（破棄済みならキャッシュ済み生ポインタを無効化して UAF を防ぐ）
+    auto target = targetObject_.lock();
+    if (!target) {
+        targetFollower_ = nullptr;
+        cachedPath_ = nullptr;
+    } else if (targetFollower_) {
+        cachedPath_ = targetFollower_->GetCachedPath();
+    }
+
     // ターゲットまたはパスが未解決の場合は再取得を試みる
     if (!targetFollower_ || !cachedPath_) {
         // targetObject_ が既に取得できている場合は FindGameObject (Start) の呼び出しを避ける
-        if (auto target = targetObject_.lock()) {
+        if (target) {
             if (!targetFollower_) {
                 targetFollower_ = target->GetComponent<SplineFollowerComponent>();
             }
@@ -76,7 +85,10 @@ void RailRelativeFollowerComponent::Update() {
             retryCounter_ = 0;
 
             Start();
-            if (!targetFollower_ || !cachedPath_) {
+            target = targetObject_.lock();
+            if (!target || !targetFollower_ || !cachedPath_) {
+                targetFollower_ = nullptr;
+                cachedPath_ = nullptr;
                 return; // それでも見つからなければ終了
             }
         }

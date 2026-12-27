@@ -25,11 +25,12 @@ void EnvironmentManagerComponent::OnRegisterProperties() {
     std::string item;
     while (std::getline(ss, item, ',')) {
         // Trim whitespace
-        item.erase(0, item.find_first_not_of(" \t\r\n"));
-        item.erase(item.find_last_not_of(" \t\r\n") + 1);
-        if (!item.empty()) {
-            names.push_back(item);
+        const size_t first = item.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) {
+            continue;
         }
+        const size_t last = item.find_last_not_of(" \t\r\n");
+        names.push_back(item.substr(first, last - first + 1));
     }
 
     // Keep existing settings, add new ones, remove old ones
@@ -137,6 +138,14 @@ void EnvironmentManagerComponent::Start() {
         }
     }
 
+    // 初回適用済みの状態を同期し、1フレーム目の不要な再適用を防止
+    for (auto& setting : batchCollisionSettings_) {
+        setting.previousSize = setting.collisionSize;
+        setting.previousOffset = setting.collisionOffset;
+        setting.previousPushbackMask = setting.pushbackMask;
+        setting.previousPlacementType = setting.placementType;
+    }
+
     // 環境オブジェクトのモデルバッチレンダラーを事前ロード・初期化
     for (const auto& info : spawnedObjects_) {
         if (auto obj = info.obj.lock()) {
@@ -225,13 +234,7 @@ void EnvironmentManagerComponent::Draw() {
             }
         }
     }
-
-    // 3. すべてのバッチレンダラーを描画
-    for (auto& pair : batchRenderers_) {
-        if (pair.second) {
-            pair.second->Draw();
-        }
-    }
+    // 実際の描画は gameObject_ に AddComponent 済みの各 ModelBatchRendererComponent::Draw() に委譲する（二重描画防止）
 }
 
 Irufemi::ModelBatchRendererComponent*

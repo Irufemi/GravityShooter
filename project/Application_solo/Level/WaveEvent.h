@@ -1,13 +1,12 @@
 #pragma once
 #include <string>
-#include <memory>
 #include "Core/Utility/JsonUtility.h"
 #include "Core/Math/Vector3.h"
 
 class WaveManagerComponent;
 
 struct WaveEventData {
-    float triggerDistance;
+    float triggerDistance = 0.0f;
     std::string eventType;
     nlohmann::json parameters;
 
