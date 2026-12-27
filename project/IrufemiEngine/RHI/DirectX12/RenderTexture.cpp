@@ -22,13 +22,26 @@ RenderTexture::~RenderTexture() {
 
 void RenderTexture::Initialize(DirectXCommon* dxCommon, uint32_t width, uint32_t height, DXGI_FORMAT format,
                                const Irufemi::Vector4& clearColor, DXGI_FORMAT srvFormat) {
-    if (dxCommon_ && srvIndex_ != DescriptorAllocator::kInvalid) {
-        dxCommon_->GetSrvPool()->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
-        srvIndex_ = DescriptorAllocator::kInvalid;
+    (void)clearColor;
+    if (!dxCommon || !dxCommon->GetDevice() || !dxCommon->GetSrvPool()) {
+        return;
     }
-    if (dxCommon_ && imGuiSrvIndex_ != DescriptorAllocator::kInvalid) {
-        dxCommon_->GetSrvPool()->FreeAfterFence(imGuiSrvIndex_, dxCommon_->GetCurrentFrameFenceValue());
-        imGuiSrvIndex_ = DescriptorAllocator::kInvalid;
+
+    if (dxCommon_) {
+        if (auto* srvPool = dxCommon_->GetSrvPool()) {
+            if (srvIndex_ != DescriptorAllocator::kInvalid) {
+                srvPool->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
+                srvIndex_ = DescriptorAllocator::kInvalid;
+            }
+            if (imGuiSrvIndex_ != DescriptorAllocator::kInvalid) {
+                srvPool->FreeAfterFence(imGuiSrvIndex_, dxCommon_->GetCurrentFrameFenceValue());
+                imGuiSrvIndex_ = DescriptorAllocator::kInvalid;
+            }
+        }
+        if (rtvIndex_ != DescriptorAllocator::kInvalid) {
+            dxCommon_->FreeRTVIndex(rtvIndex_);
+            rtvIndex_ = DescriptorAllocator::kInvalid;
+        }
     }
 
     dxCommon_ = dxCommon;
@@ -85,14 +98,26 @@ void RenderTexture::Initialize(DirectXCommon* dxCommon, uint32_t width, uint32_t
 
 void RenderTexture::InitializeFromResource(DirectXCommon* dxCommon, ID3D12Resource* resource, DXGI_FORMAT format,
                                            DXGI_FORMAT srvFormat) {
-    if (dxCommon_ && srvIndex_ != DescriptorAllocator::kInvalid) {
-        // 以前のフレームでGPUが参照している可能性があるため、フェンス解放キューに入れる
-        dxCommon_->GetSrvPool()->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
-        srvIndex_ = DescriptorAllocator::kInvalid;
+    if (!dxCommon || !dxCommon->GetDevice() || !dxCommon->GetSrvPool() || !resource) {
+        return;
     }
-    if (dxCommon_ && imGuiSrvIndex_ != DescriptorAllocator::kInvalid) {
-        dxCommon_->GetSrvPool()->FreeAfterFence(imGuiSrvIndex_, dxCommon_->GetCurrentFrameFenceValue());
-        imGuiSrvIndex_ = DescriptorAllocator::kInvalid;
+
+    if (dxCommon_) {
+        if (auto* srvPool = dxCommon_->GetSrvPool()) {
+            if (srvIndex_ != DescriptorAllocator::kInvalid) {
+                // 以前のフレームでGPUが参照している可能性があるため、フェンス解放キューに入れる
+                srvPool->FreeAfterFence(srvIndex_, dxCommon_->GetCurrentFrameFenceValue());
+                srvIndex_ = DescriptorAllocator::kInvalid;
+            }
+            if (imGuiSrvIndex_ != DescriptorAllocator::kInvalid) {
+                srvPool->FreeAfterFence(imGuiSrvIndex_, dxCommon_->GetCurrentFrameFenceValue());
+                imGuiSrvIndex_ = DescriptorAllocator::kInvalid;
+            }
+        }
+        if (rtvIndex_ != DescriptorAllocator::kInvalid) {
+            dxCommon_->FreeRTVIndex(rtvIndex_);
+            rtvIndex_ = DescriptorAllocator::kInvalid;
+        }
     }
 
     dxCommon_ = dxCommon;

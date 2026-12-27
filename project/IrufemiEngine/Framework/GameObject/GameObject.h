@@ -186,7 +186,7 @@ public:
      * @return 見つかった場合はそのポインタ、無ければnullptr
      */
     template <typename T> T* GetComponent() const {
-        if (!this || lifeState_ == GameObjectLifeState::Destroyed) {
+        if (lifeState_ == GameObjectLifeState::Destroyed) {
             return nullptr;
         }
         std::lock_guard<std::recursive_mutex> lock(structureMutex_);
@@ -202,7 +202,7 @@ public:
      * @return 見つかった場合はそのポインタ、無ければnullptr
      */
     template <typename T> T* GetComponentByInterface() const {
-        if (!this || lifeState_ == GameObjectLifeState::Destroyed) {
+        if (lifeState_ == GameObjectLifeState::Destroyed) {
             return nullptr;
         }
         std::lock_guard<std::recursive_mutex> lock(structureMutex_);
@@ -219,9 +219,6 @@ public:
      * @return TransformComponent* (GameObject 生成時に必ず 1 つ付与され削除不可のため、生存期間中は常に有効)
      */
     class TransformComponent* GetTransform() const {
-        if (!this) {
-            return nullptr;
-        }
         return transformCache_;
     }
 
@@ -234,6 +231,9 @@ public:
             return comp;
         }
         for (auto& child : children_) {
+            if (!child) {
+                continue;
+            }
             if (T* comp = child->GetComponentInChildren<T>()) {
                 return comp;
             }
@@ -517,7 +517,9 @@ private:
             results.push_back(comp);
         }
         for (auto& child : children_) {
-            child->GetComponentsInChildrenRecursive<T>(results);
+            if (child) {
+                child->GetComponentsInChildrenRecursive<T>(results);
+            }
         }
     }
 };

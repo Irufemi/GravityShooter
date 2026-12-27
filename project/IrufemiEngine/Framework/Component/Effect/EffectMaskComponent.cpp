@@ -180,36 +180,42 @@ nlohmann::json EffectMaskComponent::Serialize() {
 }
 
 void EffectMaskComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("enableEffectMask")) {
-        enableEffectMask_ = j["enableEffectMask"];
+    if (j.contains("enableEffectMask") && j["enableEffectMask"].is_boolean()) {
+        enableEffectMask_ = j["enableEffectMask"].get<bool>();
     }
-    if (j.contains("customEffectType")) {
-        customEffectType_ = j["customEffectType"];
+    if (j.contains("customEffectType") && j["customEffectType"].is_number_integer()) {
+        customEffectType_ = j["customEffectType"].get<int32_t>();
     }
     // Backward compatibility
-    if (j.contains("customEffectParam")) {
-        customParams_.param1 = j["customEffectParam"];
+    if (j.contains("customEffectParam") && j["customEffectParam"].is_number()) {
+        customParams_.param1 = j["customEffectParam"].get<float>();
     }
 
-    if (j.contains("customParams")) {
-        auto& p = j["customParams"];
-        if (p.contains("color1")) {
-            customParams_.color1 = {p["color1"][0], p["color1"][1], p["color1"][2], p["color1"][3]};
+    if (j.contains("customParams") && j["customParams"].is_object()) {
+        const auto& p = j["customParams"];
+        if (p.contains("color1") && p["color1"].is_array() && p["color1"].size() >= 4) {
+            const auto& c1 = p["color1"];
+            if (c1[0].is_number() && c1[1].is_number() && c1[2].is_number() && c1[3].is_number()) {
+                customParams_.color1 = {c1[0].get<float>(), c1[1].get<float>(), c1[2].get<float>(), c1[3].get<float>()};
+            }
         }
-        if (p.contains("color2")) {
-            customParams_.color2 = {p["color2"][0], p["color2"][1], p["color2"][2], p["color2"][3]};
+        if (p.contains("color2") && p["color2"].is_array() && p["color2"].size() >= 4) {
+            const auto& c2 = p["color2"];
+            if (c2[0].is_number() && c2[1].is_number() && c2[2].is_number() && c2[3].is_number()) {
+                customParams_.color2 = {c2[0].get<float>(), c2[1].get<float>(), c2[2].get<float>(), c2[3].get<float>()};
+            }
         }
-        if (p.contains("param1")) {
-            customParams_.param1 = p["param1"];
+        if (p.contains("param1") && p["param1"].is_number()) {
+            customParams_.param1 = p["param1"].get<float>();
         }
-        if (p.contains("param2")) {
-            customParams_.param2 = p["param2"];
+        if (p.contains("param2") && p["param2"].is_number()) {
+            customParams_.param2 = p["param2"].get<float>();
         }
-        if (p.contains("param3")) {
-            customParams_.param3 = p["param3"];
+        if (p.contains("param3") && p["param3"].is_number()) {
+            customParams_.param3 = p["param3"].get<float>();
         }
-        if (p.contains("param4")) {
-            customParams_.param4 = p["param4"];
+        if (p.contains("param4") && p["param4"].is_number()) {
+            customParams_.param4 = p["param4"].get<float>();
         }
     }
 }

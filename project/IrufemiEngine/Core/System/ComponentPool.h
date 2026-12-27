@@ -7,6 +7,7 @@
 #include <atomic>
 #include <functional>
 #include <cstddef>
+#include <new>
 
 namespace Irufemi {
 
@@ -84,7 +85,7 @@ public:
         for (auto& chunk : chunks_) {
             for (size_t i = 0; i < ChunkSize; ++i) {
                 if (chunk->active[i]) {
-                    f(*reinterpret_cast<T*>(&chunk->data[i]));
+                    f(*std::launder(reinterpret_cast<T*>(&chunk->data[i])));
                 }
             }
         }
@@ -103,7 +104,7 @@ private:
         for (auto& chunk : chunks_) {
             for (size_t i = 0; i < ChunkSize; ++i) {
                 if (chunk->active[i]) {
-                    reinterpret_cast<T*>(&chunk->data[i])->~T();
+                    std::launder(reinterpret_cast<T*>(&chunk->data[i]))->~T();
                     chunk->active[i] = false;
                 }
             }
