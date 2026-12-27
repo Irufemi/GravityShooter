@@ -67,6 +67,9 @@ Microsoft::WRL::ComPtr<IDxcBlob> ShaderManager::GetOrCompile(const std::wstring&
     // 3. コンパイルまたはCSO読み込み（I/Oやコンパイル中はロックを保持しない）
     Microsoft::WRL::ComPtr<IDxcBlob> blob;
 #ifdef RUNTIME_SHADER_COMPILE
+    if (!compiler_) {
+        return nullptr;
+    }
     std::wstring resolvedPath = ResolveSourcePath(filePath);
     std::wstring profile = profileOverride ? profileOverride : ShaderCompiler::GetInferredProfile(resolvedPath);
     blob = compiler_->Compile(resolvedPath, profile.c_str(), options, searchPaths_, outErrorLog);
@@ -78,10 +81,12 @@ Microsoft::WRL::ComPtr<IDxcBlob> ShaderManager::GetOrCompile(const std::wstring&
     std::ifstream file(compiledPath, std::ios::binary | std::ios::ate);
     if (file.is_open()) {
         std::streamsize size = file.tellg();
-        file.seekg(0, std::ios::beg);
-        std::vector<uint8_t> buffer(size);
-        if (file.read(reinterpret_cast<char*>(buffer.data()), size)) {
-            blob = Microsoft::WRL::Make<CustomBlob>(std::move(buffer));
+        if (size > 0) {
+            file.seekg(0, std::ios::beg);
+            std::vector<uint8_t> buffer(static_cast<size_t>(size));
+            if (file.read(reinterpret_cast<char*>(buffer.data()), size)) {
+                blob = Microsoft::WRL::Make<CustomBlob>(std::move(buffer));
+            }
         }
     } else {
         std::string err = "[ShaderManager] Failed to open compiled shader (.cso) file: " + compiledPath.string() + "\n";

@@ -43,14 +43,22 @@ std::shared_ptr<GameObject> PrefabManager::GetTemplate(const std::string& filepa
     auto templateObj = std::make_shared<GameObject>();
     templateObj->Deserialize(*jsonPtr);
 
-    return cache_.WithWrite([&](PrefabCacheData& data) -> std::shared_ptr<GameObject> {
+    std::shared_ptr<GameObject> discardedObj;
+    auto result = cache_.WithWrite([&](PrefabCacheData& data) -> std::shared_ptr<GameObject> {
         auto it = data.templateCache.find(filepath);
         if (it != data.templateCache.end()) {
+            discardedObj = std::move(templateObj);
             return it->second;
         }
         data.templateCache[filepath] = templateObj;
         return templateObj;
     });
+
+    // 別スレッド競合で不採用となったテンプレートはロック解放後に安全破棄
+    if (discardedObj && !discardedObj->IsDestroyed()) {
+        discardedObj->Destroy();
+    }
+    return result;
 }
 
 std::shared_ptr<GameObject> PrefabManager::Instantiate(const std::string& filepath) {
@@ -69,15 +77,19 @@ PrefabManager::~PrefabManager() {
 }
 
 void PrefabManager::ClearCache() {
-    cache_.WithWrite([](PrefabCacheData& data) {
-        for (auto& [path, templateObj] : data.templateCache) {
-            if (templateObj && !templateObj->IsDestroyed()) {
-                templateObj->Destroy();
-            }
-        }
-        data.jsonCache.clear();
+    std::unordered_map<std::string, std::shared_ptr<GameObject>> templatesToDestroy;
+    cache_.WithWrite([&](PrefabCacheData& data) {
+        templatesToDestroy = std::move(data.templateCache);
         data.templateCache.clear();
+        data.jsonCache.clear();
     });
+
+    // ロック解放後に Destroy() を実行（デッドロック防止）
+    for (auto& [path, templateObj] : templatesToDestroy) {
+        if (templateObj && !templateObj->IsDestroyed()) {
+            templateObj->Destroy();
+        }
+    }
 }
 
 } // namespace Irufemi

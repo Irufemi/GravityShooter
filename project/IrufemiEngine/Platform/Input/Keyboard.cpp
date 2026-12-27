@@ -11,6 +11,7 @@ namespace Irufemi {
 void Keyboard::Initialize() {
     currentKeys_.fill(0);
     previousKeys_.fill(0);
+    consumedKeys_.fill(0);
 }
 
 void Keyboard::Update() {
@@ -19,29 +20,35 @@ void Keyboard::Update() {
         // エラー処理: 失敗時は currentKeys_ をクリア
         currentKeys_.fill(0);
     }
+    // 物理キーが離されたタイミングで消費状態を解除（押しっぱなし中の次フレーム再トリガーを防止）
+    for (size_t i = 0; i < kKeyCount; ++i) {
+        if (consumedKeys_[i] && (currentKeys_[i] & 0x80) == 0) {
+            consumedKeys_[i] = 0;
+        }
+    }
 }
 
 void Keyboard::Clear() {
     currentKeys_.fill(0);
     previousKeys_.fill(0);
+    consumedKeys_.fill(0);
 }
 
 void Keyboard::ConsumeKey(uint8_t key) {
-    currentKeys_[key] = 0;
-    previousKeys_[key] = 0;
+    consumedKeys_[key] = 1;
 }
 
 bool Keyboard::IsKeyDown(uint8_t key) const {
-    return (currentKeys_[key] & 0x80) != 0;
+    return !consumedKeys_[key] && (currentKeys_[key] & 0x80) != 0;
 }
 bool Keyboard::IsKeyUp(uint8_t key) const {
-    return (currentKeys_[key] & 0x80) == 0;
+    return consumedKeys_[key] || (currentKeys_[key] & 0x80) == 0;
 }
 bool Keyboard::IsKeyPressed(uint8_t key) const {
-    return !(previousKeys_[key] & 0x80) && (currentKeys_[key] & 0x80);
+    return !consumedKeys_[key] && !(previousKeys_[key] & 0x80) && (currentKeys_[key] & 0x80);
 }
 bool Keyboard::IsKeyReleased(uint8_t key) const {
-    return (previousKeys_[key] & 0x80) && !(currentKeys_[key] & 0x80);
+    return !consumedKeys_[key] && (previousKeys_[key] & 0x80) && !(currentKeys_[key] & 0x80);
 }
 
 bool Keyboard::IsShiftDown() const {

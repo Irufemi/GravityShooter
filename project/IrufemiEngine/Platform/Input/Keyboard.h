@@ -73,6 +73,7 @@ public:
 private:
     std::array<uint8_t, kKeyCount> currentKeys_{};
     std::array<uint8_t, kKeyCount> previousKeys_{};
+    std::array<uint8_t, kKeyCount> consumedKeys_{}; ///< ConsumeKey() による消費状態（物理キー解放まで維持）
 
     /**
      * @brief DIKからVKへの変換
