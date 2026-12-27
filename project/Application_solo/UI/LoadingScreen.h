@@ -1,12 +1,8 @@
 #pragma once
 #include <array>
 #include <memory>
-#include <vector>
 
 #include "Core/System/ILoadingScreen.h"
-#include "Core/Math/Vector2.h"
-#include "Core/Math/Vector3.h"
-#include "Core/Math/Vector4.h"
 namespace Irufemi {
 class IrufemiEngine;
 class Sprite;
@@ -24,7 +20,7 @@ class Object2DResource;
 class LoadingScreen : public Irufemi::ILoadingScreen {
 public:
     LoadingScreen();
-    ~LoadingScreen();
+    ~LoadingScreen() override;
 
     void Initialize(Irufemi::IrufemiEngine* engine);
     void Finalize();

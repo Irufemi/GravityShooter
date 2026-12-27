@@ -848,6 +848,9 @@ void TitleSceneDirectorComponent::SkipLaunchSequence() {
         return;
     }
 
+    // 現在のステートを終了し、次フレーム以降のポストプロセス再有効化を防止
+    // （isLaunching_ は維持し、フェード遷移中の待機状態スナップバックを防ぐ）
+    ChangeState(nullptr);
     CleanupLaunchPostProcess();
     hasTriggeredSceneTransition_ = true;
     if (auto engine = GetEngine()) {
@@ -1079,10 +1082,16 @@ bool TitleSceneDirectorComponent::GetClosestFrontDebrisScreenPos(Irufemi::Vector
     bool found = false;
 
     for (const auto& ast : asteroidInstances_) {
+        // 破砕済み（非表示）の小惑星は除外
+        if (ast.currentScale.x <= 0.0f) {
+            continue;
+        }
+
         Irufemi::Vector3 clipPos = Irufemi::Math::Transform(ast.currentPos, viewProj);
 
-        // 画面手前にあり、カメラ視野内
-        if (clipPos.z > kMinFrontDebrisClipZ && clipPos.z < 1.0f) {
+        // 画面手前かつクリップ空間の画面内にあるもののみ対象
+        if (clipPos.z > kMinFrontDebrisClipZ && clipPos.z < 1.0f && std::abs(clipPos.x) <= 1.0f &&
+            std::abs(clipPos.y) <= 1.0f) {
             // より手前（カメラに近いもの）を優先
             if (clipPos.z < bestZ) {
                 bestZ = clipPos.z;

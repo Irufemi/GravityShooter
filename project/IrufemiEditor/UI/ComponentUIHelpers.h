@@ -28,13 +28,14 @@ template <typename T> void CheckUndoRedoDrag(EditorActionManager* actionManager,
     if (!actionManager || !valuePtr) {
         return;
     }
-    static std::unordered_map<const void*, T> activeSessions;
+    static std::unordered_map<ImGuiID, T> activeSessions;
+    const ImGuiID itemId = ImGui::GetItemID();
 
     if (ImGui::IsItemActivated()) {
-        activeSessions[valuePtr] = *valuePtr;
+        activeSessions[itemId] = *valuePtr;
     }
     if (ImGui::IsItemDeactivatedAfterEdit()) {
-        auto it = activeSessions.find(valuePtr);
+        auto it = activeSessions.find(itemId);
         if (it != activeSessions.end()) {
             T startValue = it->second;
             T endValue = *valuePtr;
@@ -42,6 +43,8 @@ template <typename T> void CheckUndoRedoDrag(EditorActionManager* actionManager,
             actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(
                 startValue, endValue, [valuePtr](CommandParamType<T> v) { *valuePtr = v; }));
         }
+    } else if (ImGui::IsItemDeactivated()) {
+        activeSessions.erase(itemId);
     }
 }
 
@@ -50,13 +53,14 @@ void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr, Func&& c
     if (!actionManager || !valuePtr) {
         return;
     }
-    static std::unordered_map<const void*, T> activeSessions;
+    static std::unordered_map<ImGuiID, T> activeSessions;
+    const ImGuiID itemId = ImGui::GetItemID();
 
     if (ImGui::IsItemActivated()) {
-        activeSessions[valuePtr] = *valuePtr;
+        activeSessions[itemId] = *valuePtr;
     }
     if (ImGui::IsItemDeactivatedAfterEdit()) {
-        auto it = activeSessions.find(valuePtr);
+        auto it = activeSessions.find(itemId);
         if (it != activeSessions.end()) {
             T startValue = it->second;
             T endValue = *valuePtr;
@@ -75,15 +79,28 @@ void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr, Func&& c
                     }));
             }
         }
+    } else if (ImGui::IsItemDeactivated()) {
+        activeSessions.erase(itemId);
     }
 }
 
 template <typename T>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, T* valuePtr,
                      std::function<void()> onChanged = nullptr) {
+    if (!actionManager) {
+        if (valuePtr) {
+            *valuePtr = newVal;
+        }
+        if (onChanged) {
+            onChanged();
+        }
+        return;
+    }
     actionManager->PushAndExecute(
         std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, [valuePtr, onChanged](CommandParamType<T> v) {
-            *valuePtr = v;
+            if (valuePtr) {
+                *valuePtr = v;
+            }
             if (onChanged) {
                 onChanged();
             }
@@ -92,6 +109,10 @@ void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const 
 
 template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int32_t> = 0>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, Func&& setter) {
+    if (!actionManager) {
+        setter(newVal);
+        return;
+    }
     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<T>>(oldVal, newVal, std::forward<Func>(setter)));
 }
 
@@ -125,6 +146,11 @@ void DrawPropertyResetButton(const char* id, bool isModified, std::function<void
 void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, uint32_t& layer, uint32_t& mask);
 
 template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionManager* actionManager) {
+    if (!comp) {
+        return;
+    }
+    std::weak_ptr<T> weakComp = std::dynamic_pointer_cast<T>(GetSharedComponent(comp->GetGameObject(), comp));
+
     if (BeginPropertyTable("ColliderProperties")) {
         // Collider Type Switcher
         ColliderComponent::ColliderType currentType = comp->GetColliderType();
@@ -161,6 +187,12 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
         }
         ImGui::PopItemWidth();
 
+        auto setOffset = [weakComp](const Irufemi::Vector3& v) {
+            if (auto c = weakComp.lock()) {
+                c->SetLocalOffset(v);
+            }
+        };
+
         Irufemi::Vector3 offset = comp->GetLocalOffset();
         ImGui::TableNextRow();
         DrawPropertyLabel("Offset");
@@ -170,17 +202,20 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
             comp->SetLocalOffset(offset);
         }
         ImGui::PopItemWidth();
-        CheckUndoRedoDrag(actionManager, &offset,
-                          std::function<void(const Irufemi::Vector3&)>(
-                              [comp](const Irufemi::Vector3& v) { comp->SetLocalOffset(v); }));
+        CheckUndoRedoDrag(actionManager, &offset, std::function<void(const Irufemi::Vector3&)>(setOffset));
         DrawPropertyResetButton("##OffsetReset", offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f, [&]() {
             Irufemi::Vector3 oldO = comp->GetLocalOffset();
             PushInstantUndo(actionManager, oldO, Irufemi::Vector3{0, 0, 0},
-                            std::function<void(const Irufemi::Vector3&)>(
-                                [comp](const Irufemi::Vector3& v) { comp->SetLocalOffset(v); }));
+                            std::function<void(const Irufemi::Vector3&)>(setOffset));
         });
 
         if constexpr (std::is_same_v<T, SphereColliderComponent>) {
+            auto setRadius = [weakComp](float v) {
+                if (auto c = weakComp.lock()) {
+                    c->SetLocalRadius(v);
+                }
+            };
+
             float radius = comp->GetLocalRadius();
             ImGui::TableNextRow();
             DrawPropertyLabel("Radius");
@@ -190,12 +225,18 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
                 comp->SetLocalRadius(radius);
             }
             ImGui::PopItemWidth();
-            CheckUndoRedoDrag(actionManager, &radius, [comp](float v) { comp->SetLocalRadius(v); });
+            CheckUndoRedoDrag(actionManager, &radius, setRadius);
             DrawPropertyResetButton("##RadiusReset", radius != 1.0f, [&]() {
                 float oldR = comp->GetLocalRadius();
-                PushInstantUndo(actionManager, oldR, 1.0f, [comp](float v) { comp->SetLocalRadius(v); });
+                PushInstantUndo(actionManager, oldR, 1.0f, setRadius);
             });
         } else {
+            auto setSize = [weakComp](const Irufemi::Vector3& v) {
+                if (auto c = weakComp.lock()) {
+                    c->SetLocalSize(v);
+                }
+            };
+
             Irufemi::Vector3 size = comp->GetLocalSize();
             ImGui::TableNextRow();
             DrawPropertyLabel("Size (Extents)");
@@ -205,27 +246,30 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
                 comp->SetLocalSize(size);
             }
             ImGui::PopItemWidth();
-            CheckUndoRedoDrag(actionManager, &size,
-                              std::function<void(const Irufemi::Vector3&)>(
-                                  [comp](const Irufemi::Vector3& v) { comp->SetLocalSize(v); }));
+            CheckUndoRedoDrag(actionManager, &size, std::function<void(const Irufemi::Vector3&)>(setSize));
             DrawPropertyResetButton("##SizeReset", size.x != 1.0f || size.y != 1.0f || size.z != 1.0f, [&]() {
                 Irufemi::Vector3 oldS = comp->GetLocalSize();
                 PushInstantUndo(actionManager, oldS, Irufemi::Vector3{1, 1, 1},
-                                std::function<void(const Irufemi::Vector3&)>(
-                                    [comp](const Irufemi::Vector3& v) { comp->SetLocalSize(v); }));
+                                std::function<void(const Irufemi::Vector3&)>(setSize));
             });
         }
+
+        auto setTrigger = [weakComp](bool v) {
+            if (auto c = weakComp.lock()) {
+                c->SetTrigger(v);
+            }
+        };
 
         bool isTrigger = comp->IsTrigger();
         ImGui::TableNextRow();
         DrawPropertyLabel("Is Trigger");
         ImGui::TableSetColumnIndex(1);
         if (ImGui::Checkbox("##Is Trigger", &isTrigger)) {
-            PushInstantUndo(actionManager, comp->IsTrigger(), isTrigger, [comp](bool v) { comp->SetTrigger(v); });
+            PushInstantUndo(actionManager, comp->IsTrigger(), isTrigger, setTrigger);
         }
         DrawPropertyResetButton("##TriggerReset", isTrigger, [&]() {
             bool oldT = comp->IsTrigger();
-            PushInstantUndo(actionManager, oldT, false, [comp](bool v) { comp->SetTrigger(v); });
+            PushInstantUndo(actionManager, oldT, false, setTrigger);
         });
 
         EndPropertyTable();

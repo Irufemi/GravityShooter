@@ -101,7 +101,7 @@ void LockonMarkerUIComponent::SyncTargets(const std::vector<std::shared_ptr<Iruf
         }
     }
 
-    activeMarkers_ = nextMarkersCache_;
+    activeMarkers_.swap(nextMarkersCache_);
 }
 
 void LockonMarkerUIComponent::Update() {
@@ -119,12 +119,18 @@ void LockonMarkerUIComponent::Update() {
     if (!engine) {
         return;
     }
-    float deltaTime = engine->GetDeltaTime();
+    float deltaTime = engine->GetGameDeltaTime();
 
     auto cameraManager = engine->GetCameraManager();
     IRUFEMI_ASSERT_MSG(cameraManager != nullptr, "cameraManager is null");
+    if (!cameraManager) {
+        return;
+    }
     auto camera = cameraManager->GetActiveCamera();
     IRUFEMI_ASSERT_MSG(camera != nullptr, "camera is null");
+    if (!camera) {
+        return;
+    }
 
     drawCountsCache_.clear();
 
@@ -150,7 +156,7 @@ void LockonMarkerUIComponent::Update() {
     // 2. 確定ロックオン対象：3.0x -> 1.0x 縮小スナップ＋高輝度イエロー〜クリムゾン回転枠
     for (auto& marker : activeMarkers_) {
         auto target = marker.target.lock();
-        if (!target) {
+        if (!target || !target->GetIsActive() || target->IsDestroyed()) {
             continue;
         }
 

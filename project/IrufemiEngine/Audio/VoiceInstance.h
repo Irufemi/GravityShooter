@@ -5,6 +5,8 @@
 
 namespace Irufemi {
 
+class Sound;
+
 enum class AudioCategory {
     Master, // 特殊な用途
     BGM,
@@ -19,8 +21,8 @@ public:
     VoiceInstance& operator=(const VoiceInstance&) = delete;
 
     VoiceInstance(IXAudio2SourceVoice* voice, std::unique_ptr<VoiceCallback> callback,
-                  AudioCategory category = AudioCategory::SE)
-        : voice_(voice), callback_(std::move(callback)), category_(category) {}
+                  AudioCategory category = AudioCategory::SE, std::shared_ptr<Sound> sound = nullptr)
+        : voice_(voice), callback_(std::move(callback)), category_(category), sound_(std::move(sound)) {}
 
     ~VoiceInstance() {
         Destroy();
@@ -37,6 +39,8 @@ public:
             voice_->DestroyVoice();
             voice_ = nullptr;
         }
+        // XAudio2ボイス破棄完了後にオーディオバッファの所有権を解放（UAF防止）
+        sound_.reset();
     }
 
     /**
@@ -116,6 +120,7 @@ private:
     IXAudio2SourceVoice* voice_;
     std::unique_ptr<VoiceCallback> callback_;
     AudioCategory category_;
+    std::shared_ptr<Sound> sound_; ///< 再生中のオーディオバッファ寿命を保証するための共有所有権
 };
 
 } // namespace Irufemi

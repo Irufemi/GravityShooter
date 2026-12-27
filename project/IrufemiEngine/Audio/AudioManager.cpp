@@ -60,15 +60,21 @@ void AudioManager::Initialize() {
     hr = pXAudio2_->CreateMasteringVoice(&pMasteringVoice_);
     ASSERT_IF_FAILED(hr);
 
+    // マスタリングボイスのチャンネル数・サンプルレートを動的取得し不要なリサンプリングを回避
+    XAUDIO2_VOICE_DETAILS masterDetails{};
+    pMasteringVoice_->GetVoiceDetails(&masterDetails);
+    const UINT32 submixChannels = masterDetails.InputChannels > 0 ? masterDetails.InputChannels : 2;
+    const UINT32 submixSampleRate = masterDetails.InputSampleRate > 0 ? masterDetails.InputSampleRate : 44100;
+
     // 階層型サブミックス・バス（Audio Submix Graph）の構築
     // BGM, SE, UI 用のサブミックスボイスを生成（自動でMasteringVoiceへルーティング）
-    hr = pXAudio2_->CreateSubmixVoice(&pSubmixBgm_, 2, 44100, 0, 0, nullptr, nullptr);
+    hr = pXAudio2_->CreateSubmixVoice(&pSubmixBgm_, submixChannels, submixSampleRate, 0, 0, nullptr, nullptr);
     ASSERT_IF_FAILED(hr);
 
-    hr = pXAudio2_->CreateSubmixVoice(&pSubmixSe_, 2, 44100, 0, 0, nullptr, nullptr);
+    hr = pXAudio2_->CreateSubmixVoice(&pSubmixSe_, submixChannels, submixSampleRate, 0, 0, nullptr, nullptr);
     ASSERT_IF_FAILED(hr);
 
-    hr = pXAudio2_->CreateSubmixVoice(&pSubmixUi_, 2, 44100, 0, 0, nullptr, nullptr);
+    hr = pXAudio2_->CreateSubmixVoice(&pSubmixUi_, submixChannels, submixSampleRate, 0, 0, nullptr, nullptr);
     ASSERT_IF_FAILED(hr);
 
     // CVar（コンソール変数）との自動データ同期コールバックを登録
@@ -189,99 +195,111 @@ bool AudioManager::IsManagedVoice(std::shared_ptr<VoiceInstance> instance) const
 }
 
 void AudioManager::Update(float deltaTime) {
-    auto lock = voiceState_.Write();
+    // ロック解放後に反映するカテゴリ音量更新リスト（CVarコールバック経由のデッドロック防止）
+    std::vector<std::pair<AudioCategory, float>> pendingCategoryVolumes;
 
-    // デルタタイム算出（未指定または0以下の場合は高精度クロックから自己補正）
-    float dt = deltaTime;
-    auto now = std::chrono::steady_clock::now();
-    if (dt <= 0.0f) {
-        dt = std::chrono::duration<float>(now - lastUpdateTime_).count();
-    }
-    lastUpdateTime_ = now;
-    // 極端なスパイク（一時停止復帰時など）をガード
-    dt = std::clamp(dt, 0.0f, 0.2f);
+    {
+        auto lock = voiceState_.Write();
 
-    // 1. フェードタスク（音量補間・オートメーション）の更新
-    for (auto& task : lock->fadeTasks) {
-        auto voice = task.voice.lock();
-        if (!voice) {
-            continue;
+        // デルタタイム算出（未指定または0以下の場合は高精度クロックから自己補正）
+        float dt = deltaTime;
+        auto now = std::chrono::steady_clock::now();
+        if (dt <= 0.0f) {
+            dt = std::chrono::duration<float>(now - lastUpdateTime_).count();
         }
+        lastUpdateTime_ = now;
+        // 極端なスパイク（一時停止復帰時など）をガード
+        dt = std::clamp(dt, 0.0f, 0.2f);
 
-        task.elapsedTime += dt;
-        if (task.elapsedTime < task.sustainDuration) {
-            // 持続（Sustain）区間: 初期音量を維持
-            voice->SetVolume(task.startVolume);
-        } else {
-            // フェード（Fade）区間: 人間の聴覚特性に合わせた滑らかな減衰カーブ
-            float fadeElapsed = task.elapsedTime - task.sustainDuration;
-            float progress = task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
-
-            if (task.targetVolume < task.startVolume) {
-                // 音量減衰: 対数的・二乗的カーブで消え際を滑らかに収束
-                float factor = std::pow(1.0f - progress, 1.5f);
-                float curVol = task.targetVolume + (task.startVolume - task.targetVolume) * factor;
-                voice->SetVolume(curVol);
-            } else {
-                // 音量上昇
-                float factor = 1.0f - std::pow(1.0f - progress, 2.0f);
-                float curVol = task.startVolume + (task.targetVolume - task.startVolume) * factor;
-                voice->SetVolume(curVol);
+        // 1. フェードタスク（音量補間・オートメーション）の更新
+        for (auto& task : lock->fadeTasks) {
+            auto voice = task.voice.lock();
+            if (!voice) {
+                continue;
             }
 
-            if (progress >= 1.0f) {
-                voice->SetVolume(task.targetVolume);
-                if (task.stopOnComplete) {
-                    voice->Stop();
+            task.elapsedTime += dt;
+            if (task.elapsedTime < task.sustainDuration) {
+                // 持続（Sustain）区間: 初期音量を維持
+                voice->SetVolume(task.startVolume);
+            } else {
+                // フェード（Fade）区間: 人間の聴覚特性に合わせた滑らかな減衰カーブ
+                float fadeElapsed = task.elapsedTime - task.sustainDuration;
+                float progress =
+                    task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
+
+                if (task.targetVolume < task.startVolume) {
+                    // 音量減衰: 対数的・二乗的カーブで消え際を滑らかに収束
+                    float factor = std::pow(1.0f - progress, 1.5f);
+                    float curVol = task.targetVolume + (task.startVolume - task.targetVolume) * factor;
+                    voice->SetVolume(curVol);
+                } else {
+                    // 音量上昇
+                    float factor = 1.0f - std::pow(1.0f - progress, 2.0f);
+                    float curVol = task.startVolume + (task.targetVolume - task.startVolume) * factor;
+                    voice->SetVolume(curVol);
+                }
+
+                if (progress >= 1.0f) {
+                    voice->SetVolume(task.targetVolume);
+                    if (task.stopOnComplete) {
+                        voice->Stop();
+                    }
                 }
             }
         }
+
+        // 完了したフェードタスクのクリーンアップ
+        std::erase_if(lock->fadeTasks, [](const FadeTask& task) {
+            auto v = task.voice.lock();
+            if (!v) {
+                return true;
+            }
+            return (task.elapsedTime >= (task.sustainDuration + task.fadeDuration));
+        });
+
+        // 2. カテゴリフェードタスク（バス全体の音量オートメーション）の更新
+        pendingCategoryVolumes.reserve(lock->categoryFadeTasks.size());
+        for (auto& task : lock->categoryFadeTasks) {
+            task.elapsedTime += dt;
+            if (task.elapsedTime < task.delayDuration) {
+                continue; // 遅延待機中
+            }
+            float fadeElapsed = task.elapsedTime - task.delayDuration;
+            float progress =
+                task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
+
+            float curVol = task.targetVolume;
+            if (progress < 1.0f) {
+                if (task.targetVolume < task.startVolume) {
+                    // 音量減衰: 人間の聴覚特性に合わせた 1.5 乗の滑らかな減衰
+                    float factor = std::pow(1.0f - progress, 1.5f);
+                    curVol = task.targetVolume + (task.startVolume - task.targetVolume) * factor;
+                } else {
+                    // 音量上昇: 2次加速で自然に持ち上げ
+                    float factor = 1.0f - std::pow(1.0f - progress, 2.0f);
+                    curVol = task.startVolume + (task.targetVolume - task.startVolume) * factor;
+                }
+            }
+            pendingCategoryVolumes.emplace_back(task.category, curVol);
+        }
+
+        // 完了したカテゴリフェードタスクのクリーンアップ
+        std::erase_if(lock->categoryFadeTasks, [](const CategoryFadeTask& task) {
+            return (task.elapsedTime >= (task.delayDuration + task.fadeDuration));
+        });
+
+        // 3. 終了したボイスをリストから削除
+        // 削除されると shared_ptr の参照が外れ、VoiceInstance のデストラクタで DestroyVoice される
+        std::erase_if(lock->activeVoices, [](const std::shared_ptr<VoiceInstance>& instance) {
+            return instance->GetCallback()->IsFinished();
+        });
     }
 
-    // 完了したフェードタスクのクリーンアップ
-    std::erase_if(lock->fadeTasks, [](const FadeTask& task) {
-        auto v = task.voice.lock();
-        if (!v) {
-            return true;
-        }
-        return (task.elapsedTime >= (task.sustainDuration + task.fadeDuration));
-    });
-
-    // 2. カテゴリフェードタスク（バス全体の音量オートメーション）の更新
-    for (auto& task : lock->categoryFadeTasks) {
-        task.elapsedTime += dt;
-        if (task.elapsedTime < task.delayDuration) {
-            continue; // 遅延待機中
-        }
-        float fadeElapsed = task.elapsedTime - task.delayDuration;
-        float progress = task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
-
-        if (task.targetVolume < task.startVolume) {
-            // 音量減衰: 人間の聴覚特性に合わせた 1.5 乗の滑らかな減衰
-            float factor = std::pow(1.0f - progress, 1.5f);
-            float curVol = task.targetVolume + (task.startVolume - task.targetVolume) * factor;
-            SetCategoryVolume(task.category, curVol);
-        } else {
-            // 音量上昇: 2次加速で自然に持ち上げ
-            float factor = 1.0f - std::pow(1.0f - progress, 2.0f);
-            float curVol = task.startVolume + (task.targetVolume - task.startVolume) * factor;
-            SetCategoryVolume(task.category, curVol);
-        }
-
-        if (progress >= 1.0f) {
-            SetCategoryVolume(task.category, task.targetVolume);
-        }
+    // ロック解放後にカテゴリ音量およびCVarを反映
+    for (const auto& [category, vol] : pendingCategoryVolumes) {
+        SetCategoryVolume(category, vol);
     }
-
-    // 完了したカテゴリフェードタスクのクリーンアップ
-    std::erase_if(lock->categoryFadeTasks, [](const CategoryFadeTask& task) {
-        return (task.elapsedTime >= (task.delayDuration + task.fadeDuration));
-    });
-
-    // 3. 終了したボイスをリストから削除
-    // 削除されると shared_ptr の参照が外れ、VoiceInstance のデストラクタで DestroyVoice される
-    std::erase_if(lock->activeVoices,
-                  [](const std::shared_ptr<VoiceInstance>& instance) { return instance->GetCallback()->IsFinished(); });
 }
 
 void AudioManager::LoadAllSoundsFromFolder(const std::string& folderPath, ThreadPool* threadPool) {
@@ -489,6 +507,11 @@ float AudioManager::GetCategoryVolume(AudioCategory category) const {
     case AudioCategory::SE:
         return Irufemi::CVarSystem::GetFloat("a.SEVolume");
     case AudioCategory::UI:
+        if (pSubmixUi_) {
+            float vol = 1.0f;
+            pSubmixUi_->GetVolume(&vol);
+            return vol;
+        }
         return Irufemi::CVarSystem::GetFloat("a.SEVolume");
     default:
         return 1.0f;
@@ -547,8 +570,8 @@ std::weak_ptr<VoiceInstance> AudioManager::Play(std::shared_ptr<Sound> soundData
     hr = pSourceVoice->Start(0);
     ASSERT_IF_FAILED(hr);
 
-    // 管理インスタンスを生成してリストに追加
-    auto instance = std::make_shared<VoiceInstance>(pSourceVoice, std::move(callback), category);
+    // 管理インスタンスを生成してリストに追加（Soundの所有権を共有し再生中の解放を防止）
+    auto instance = std::make_shared<VoiceInstance>(pSourceVoice, std::move(callback), category, std::move(soundData));
     voiceState_.WithWrite([&](auto& state) { state.activeVoices.push_back(instance); });
     return instance;
 }
