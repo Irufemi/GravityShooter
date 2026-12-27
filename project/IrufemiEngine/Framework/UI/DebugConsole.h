@@ -47,11 +47,29 @@ public:
      */
     void ClearLog();
 
+    /**
+     * @brief クイックコマンドボタンを登録する（アプリケーション固有コマンドの注入用）
+     * @param[in] label ボタン表示ラベル
+     * @param[in] command 押下時に実行するコマンド文字列
+     */
+    void RegisterQuickCommand(const std::string& label, const std::string& command);
+
+    /**
+     * @brief 登録済みのクイックコマンドボタンをすべてクリアする
+     */
+    void ClearQuickCommands();
+
 private:
+    struct QuickCommandEntry {
+        std::string label;
+        std::string command;
+    };
+
     bool isOpen_ = false;
     char inputBuffer_[256] = "";
     std::deque<std::string> logHistory_;
     std::vector<std::string> commandHistory_;
+    std::vector<QuickCommandEntry> quickCommands_;
     int32_t historyPos_ = -1;
     bool scrollToBottom_ = false;
     bool reclaimFocus_ = false;

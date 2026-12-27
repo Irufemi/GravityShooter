@@ -1,6 +1,4 @@
 #include "Framework/Scene/SceneTransitionDrivers.h"
-#include "Core/System/IrufemiEngine.h"
-#include "Renderer/Fluid/FluidSimulation2D.h"
 #include <cmath>
 
 namespace Irufemi {
@@ -103,14 +101,11 @@ void GravitySingularityTransitionDriver::OnStart(PostProcessManager* ppm, std::v
 }
 
 void GravitySingularityTransitionDriver::OnUpdate(PostProcessManager* ppm, float factor) {
-    // 星雲の重力特異点中心 (0.50f, 0.42f) と完全に合致させ、遷移時の中心ズレ・二重渦干渉を排除
-    const Irufemi::Vector2 singularityCenter{0.50f, 0.42f};
-
     if (ppm) {
         // 1. 空間の歪みと加速（RadialBlur: 上品で深遠な求心的ワープ吸い込み）
         float blurProgress = std::pow(factor, 2.0f);
         ppm->EditRadialBlurParams().blurWidth = blurProgress * 0.045f;
-        ppm->EditRadialBlurParams().center = singularityCenter;
+        ppm->EditRadialBlurParams().center = singularityCenter_;
         ppm->EditRadialBlurParams().numSamples = 24;
 
         // 2. 重力色収差（ChromaticAberration: 派手な虹色ノイズを排し、繊細な重力プリズム光へ）

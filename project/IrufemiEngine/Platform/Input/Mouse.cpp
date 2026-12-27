@@ -42,6 +42,13 @@ void Mouse::Update() {
     currentButtons_[1] = (GetKeyState(VK_RBUTTON) & 0x8000) != 0;
     currentButtons_[2] = (GetKeyState(VK_MBUTTON) & 0x8000) != 0;
 
+    if (!hwnd_) {
+        delta_ = {0.0f, 0.0f};
+        rawDelta_ = {0.0f, 0.0f};
+        wheelDelta_ = 0.0f;
+        return;
+    }
+
     // マウス位置の更新
     POINT p;
     GetCursorPos(&p);
@@ -83,13 +90,17 @@ void Mouse::Update() {
             Irufemi::Math::LetterboxInfo view =
                 Irufemi::Math::CalculateLetterbox(clientW, clientH, gameResWidth_, gameResHeight_);
 
-            float mouseX = static_cast<float>(p.x);
-            float mouseY = static_cast<float>(p.y);
+            if (view.viewW > 0.0f && view.viewH > 0.0f) {
+                float mouseX = static_cast<float>(p.x);
+                float mouseY = static_cast<float>(p.y);
 
-            mouseX = std::clamp((mouseX - view.viewX) / view.viewW * gameResWidth_, 0.0f, gameResWidth_);
-            mouseY = std::clamp((mouseY - view.viewY) / view.viewH * gameResHeight_, 0.0f, gameResHeight_);
+                mouseX = std::clamp((mouseX - view.viewX) / view.viewW * gameResWidth_, 0.0f, gameResWidth_);
+                mouseY = std::clamp((mouseY - view.viewY) / view.viewH * gameResHeight_, 0.0f, gameResHeight_);
 
-            position_ = {mouseX, mouseY};
+                position_ = {mouseX, mouseY};
+            } else {
+                position_ = {static_cast<float>(p.x), static_cast<float>(p.y)};
+            }
         } else {
             position_ = {static_cast<float>(p.x), static_cast<float>(p.y)};
         }
@@ -110,10 +121,11 @@ void Mouse::SetLocked(bool locked) {
         delta_ = {0.0f, 0.0f};
         rawDelta_ = {0.0f, 0.0f};
 
+        constexpr int32_t kMaxShowCursorAttempts = 16;
         if (isLocked_ && hwnd_) {
-            // 表示を消す
-            while (ShowCursor(FALSE) >= 0)
-                ;
+            // 表示を消す（マウス未接続環境等での無限ループ防止のため試行上限を設定）
+            for (int32_t i = 0; i < kMaxShowCursorAttempts && ShowCursor(FALSE) >= 0; ++i) {
+            }
 
             // クリッピング設定 (画面外に出てフォーカスを失うのを防ぐ)
             RECT clientRect;
@@ -133,9 +145,9 @@ void Mouse::SetLocked(bool locked) {
             ClientToScreen(hwnd_, &center);
             SetCursorPos(center.x, center.y);
         } else {
-            // 表示を戻す
-            while (ShowCursor(TRUE) < 0)
-                ;
+            // 表示を戻す（試行上限を設定）
+            for (int32_t i = 0; i < kMaxShowCursorAttempts && ShowCursor(TRUE) < 0; ++i) {
+            }
 
             // クリッピング解除
             ClipCursor(nullptr);
@@ -144,16 +156,26 @@ void Mouse::SetLocked(bool locked) {
 }
 
 bool Mouse::IsButtonDown(Button button) const {
-    return currentButtons_[static_cast<int32_t>(button)];
+    const int32_t index = static_cast<int32_t>(button);
+    if (index < 0 || index >= static_cast<int32_t>(std::size(currentButtons_))) {
+        return false;
+    }
+    return currentButtons_[index];
 }
 
 bool Mouse::IsButtonPressed(Button button) const {
-    int32_t index = static_cast<int32_t>(button);
+    const int32_t index = static_cast<int32_t>(button);
+    if (index < 0 || index >= static_cast<int32_t>(std::size(currentButtons_))) {
+        return false;
+    }
     return currentButtons_[index] && !prevButtons_[index];
 }
 
 bool Mouse::IsButtonReleased(Button button) const {
-    int32_t index = static_cast<int32_t>(button);
+    const int32_t index = static_cast<int32_t>(button);
+    if (index < 0 || index >= static_cast<int32_t>(std::size(currentButtons_))) {
+        return false;
+    }
     return !currentButtons_[index] && prevButtons_[index];
 }
 

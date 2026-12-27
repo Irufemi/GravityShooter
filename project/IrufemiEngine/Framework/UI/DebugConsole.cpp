@@ -8,10 +8,6 @@
 #include "imgui/imgui_internal.h"
 #endif
 
-#include <iostream>
-#include <cstring>
-#include <algorithm>
-
 namespace Irufemi {
 
 DebugConsole::DebugConsole() {
@@ -29,6 +25,20 @@ void DebugConsole::AddLog(const std::string& message) {
 
 void DebugConsole::ClearLog() {
     logHistory_.clear();
+}
+
+void DebugConsole::RegisterQuickCommand(const std::string& label, const std::string& command) {
+    for (auto& entry : quickCommands_) {
+        if (entry.label == label) {
+            entry.command = command;
+            return;
+        }
+    }
+    quickCommands_.push_back({label, command});
+}
+
+void DebugConsole::ClearQuickCommands() {
+    quickCommands_.clear();
 }
 
 void DebugConsole::Execute(const std::string& commandLine) {
@@ -89,20 +99,14 @@ void DebugConsole::Draw([[maybe_unused]] bool isF1Triggered) {
         return;
     }
 
-    // クイックコマンドボタンバー
-    if (ImGui::Button("💥 10,000 Debris")) {
-        Execute("spawn_debris 10000");
+    // クイックコマンドボタンバー（アプリケーション側から登録されたボタンを動的表示）
+    for (const auto& entry : quickCommands_) {
+        if (ImGui::Button(entry.label.c_str())) {
+            Execute(entry.command);
+        }
+        ImGui::SameLine();
     }
-    ImGui::SameLine();
-    if (ImGui::Button("📦 1,000 Debris")) {
-        Execute("spawn_debris 1000");
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("🧹 Clear Debris")) {
-        Execute("clear_debris");
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("❓ Help")) {
+    if (ImGui::Button("Help")) {
         Execute("help");
     }
     ImGui::SameLine();

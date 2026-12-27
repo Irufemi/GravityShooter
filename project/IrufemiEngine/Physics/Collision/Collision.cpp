@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <algorithm>
 
 namespace Irufemi {
 namespace Collision {
@@ -751,7 +750,7 @@ bool IsCollision(const Ray& ray, const AABB& aabb, float& outDistance) {
                       dir.z != 0.0f ? 1.0f / dir.z : 0.0f};
 
     float tmin = 0.0f;
-    float tmax = 10000.0f; // 十分大きな値
+    float tmax = (std::numeric_limits<float>::max)();
 
     for (int32_t i = 0; i < 3; ++i) {
         float origin = i == 0 ? ray.origin.x : (i == 1 ? ray.origin.y : ray.origin.z);
@@ -809,7 +808,7 @@ bool IsCollision(const Ray& ray, const OBB& obb, float& outDistance) {
     Vector3 p = obb.center - ray.origin;
 
     float tmin = 0.0f;
-    float tmax = 10000.0f;
+    float tmax = (std::numeric_limits<float>::max)();
 
     Vector3 orientations[3] = {obb.orientations[0], obb.orientations[1], obb.orientations[2]};
     float size[3] = {obb.size.x, obb.size.y, obb.size.z};
@@ -840,125 +839,49 @@ bool IsCollision(const Ray& ray, const OBB& obb, float& outDistance) {
         }
     }
 
-    outDistance = tmin > 0.0f ? tmin : tmax;
+    // Ray vs AABB / Sphere と同じく、形状内部から開始した場合は 0.0f (tmin) を返す
+    outDistance = tmin;
     return true;
 }
 
 // 球と球の衝突判定
 bool IsSphereCollision(const Sphere& s1, const Sphere& s2) {
-    // 2つの球の中心点間の距離を求める
-    float distance = Math::Length(Math::Subtract(s2.center, s1.center));
-    // 半径の合計よりも短ければ衝突
-    if (distance <= s1.radius + s2.radius) {
-        return true;
-    }
-    return false;
+    return IsCollision(s1, s2);
 }
 
 // 平面と球の衝突判定
 bool IsSpherePlaneCollision(const Sphere& sphere, const Plane& plane) {
-    float k = std::fabs(Math::Dot(plane.normal, sphere.center) - plane.distance);
-    if (k <= sphere.radius) {
-        return true;
-    }
-    return false;
+    return IsCollision(sphere, plane);
 }
 
 // 線分と平面の衝突判定
 bool IsSegmentPlaneCollision(const Segment& segment, const Plane& plane) {
-    // まずは垂直判定を行うために、法線と線の内積を求める
-    float dot = Math::Dot(plane.normal, segment.diff);
-    // 垂直 = 平行であるので、衝突しているはずがない
-    if (dot == 0.0f) {
-        return false;
-    }
-    // tを求める
-    float t = (plane.distance - Math::Dot(segment.origin, plane.normal)) / dot;
-    // tの値と線の種類によって衝突しているかを判断する
-    if (0.0f <= t && t <= 1.0f) {
-        return true;
-    }
-    return false;
+    return IsCollision(segment, plane);
 }
 
 // 半直線と平面の衝突判定
 bool IsRayPlaneCollision(const Ray& ray, const Plane& plane) {
-    // まずは垂直判定を行うために、法線と線の内積を求める
-    float dot = Math::Dot(plane.normal, ray.diff);
-    // 垂直 = 平行であるので、衝突しているはずがない
-    if (dot == 0.0f) {
-        return false;
-    }
-    // tを求める
-    float t = (plane.distance - Math::Dot(ray.origin, plane.normal)) / dot;
-    // tの値と線の種類によって衝突しているかを判断する
-    if (0.0f <= t) {
-        return true;
-    }
-    return false;
+    return IsCollision(ray, plane);
 }
 
 // 直線と平面の衝突判定
 bool IsLinePlaneCollision(const Line& line, const Plane& plane) {
-    // まずは垂直判定を行うために、法線と線の内積を求める
-    float dot = Math::Dot(plane.normal, line.diff);
-    // 垂直 = 平行であるので、衝突しているはずがない
-    if (dot == 0.0f) {
-        return false;
-    }
-    return true;
+    return IsCollision(line, plane);
 }
 
 // 三角形と線分の衝突判定
 bool IsTriangleSegmentCollision(const Triangle& triangle, const Segment& segment) {
-    Vector3 normal = Math::Cross(Math::Subtract(triangle.vertices_[1], triangle.vertices_[0]),
-                                 Math::Subtract(triangle.vertices_[2], triangle.vertices_[0]));
-    float dot = Math::Dot(normal, segment.diff);
-    if (dot == 0.0f) {
-        return false;
-    }
-    float t = Math::Dot(normal, Math::Subtract(triangle.vertices_[0], segment.origin)) / dot;
-    if (t < 0.0f || t > 1.0f) {
-        return false;
-    }
-    Vector3 p = Math::Add(segment.origin, Math::Multiply(t, segment.diff));
-    Vector3 v01 = Math::Subtract(triangle.vertices_[1], triangle.vertices_[0]);
-    Vector3 v1p = Math::Subtract(p, triangle.vertices_[1]);
-    Vector3 cross01 = Math::Cross(v01, v1p);
-    Vector3 v12 = Math::Subtract(triangle.vertices_[2], triangle.vertices_[1]);
-    Vector3 v2p = Math::Subtract(p, triangle.vertices_[2]);
-    Vector3 cross12 = Math::Cross(v12, v2p);
-    Vector3 v20 = Math::Subtract(triangle.vertices_[0], triangle.vertices_[2]);
-    Vector3 v0p = Math::Subtract(p, triangle.vertices_[0]);
-    Vector3 cross20 = Math::Cross(v20, v0p);
-    if (Math::Dot(cross01, normal) >= 0.0f && Math::Dot(cross12, normal) >= 0.0f &&
-        Math::Dot(cross20, normal) >= 0.0f) {
-        return true;
-    }
-    return false;
+    return IsCollision(triangle, segment);
 }
 
 // AABBとAABBの衝突判定
 bool IsAABBCollision(const AABB& a, const AABB& b) {
-    if ((a.min.x <= b.max.x && a.max.x >= b.min.x) && // x軸
-        (a.min.y <= b.max.y && a.max.y >= b.min.y) && // y軸
-        (a.min.z <= b.max.z && a.max.z >= b.min.z)    // z軸
-    ) {
-        return true;
-    }
-    return false;
+    return IsCollision(a, b);
 }
 
 // AABBと球の衝突判定
 bool IsAABBSphereCollision(const AABB& aabb, const Sphere& sphere) {
-    Vector3 closestPoint{Math::Clamp(sphere.center.x, aabb.min.x, aabb.max.x),
-                         Math::Clamp(sphere.center.y, aabb.min.y, aabb.max.y),
-                         Math::Clamp(sphere.center.z, aabb.min.z, aabb.max.z)};
-    float distance = Math::Length(Math::Subtract(closestPoint, sphere.center));
-    if (distance <= sphere.radius) {
-        return true;
-    }
-    return false;
+    return IsCollision(aabb, sphere);
 }
 
 // AABBと線分の衝突判定
@@ -978,13 +901,7 @@ bool IsAABBLineCollision(const AABB& aabb, const Line& line) {
 
 // AABBと点の衝突判定
 bool IsAABBPointCollision(const AABB& aabb, const Vector3& point) {
-    if ((aabb.min.x <= point.x && aabb.max.x >= point.x) && // x軸
-        (aabb.min.y <= point.y && aabb.max.y >= point.y) && // y軸
-        (aabb.min.z <= point.z && aabb.max.z >= point.z)    // z軸
-    ) {
-        return true;
-    }
-    return false;
+    return IsCollision(aabb, point);
 }
 
 // OBBと球の衝突判定

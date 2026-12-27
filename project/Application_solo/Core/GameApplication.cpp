@@ -455,6 +455,17 @@ void GameApplication::Run() {
     // エンジンの初期化
     engine->Initialize(title, clientWidth, clientHeight, clearColor);
 
+    // アプリ固有の遷移演出パラメータ・デバッグコンソールクイックコマンドを注入
+    if (auto* st = engine->GetSceneTransition()) {
+        // タイトル星雲の重力特異点中心 (0.50f, 0.42f) と一致させる
+        st->SetGravitySingularityCenter({0.50f, 0.42f});
+    }
+    if (auto* dc = engine->GetDebugConsole()) {
+        dc->RegisterQuickCommand("10,000 Debris", "spawn_debris 10000");
+        dc->RegisterQuickCommand("1,000 Debris", "spawn_debris 1000");
+        dc->RegisterQuickCommand("Clear Debris", "clear_debris");
+    }
+
     if (enableLoadProfiling && !isBenchmarkLaunch) {
         if (auto* sm = engine->GetSceneManager()) {
             sm->SetLoadProfilingEnabled(true);

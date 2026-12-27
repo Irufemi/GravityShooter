@@ -37,10 +37,8 @@ public:
      * @param count 選択項目の総数
      */
     void SetItemCount(int32_t count) {
-        itemCount_ = count;
-        if (itemCount_ > 0 && selectedIndex_ >= itemCount_) {
-            selectedIndex_ = itemCount_ - 1;
-        }
+        itemCount_ = (std::max)(0, count);
+        selectedIndex_ = (itemCount_ > 0) ? std::clamp(selectedIndex_, 0, itemCount_ - 1) : 0;
     }
 
     /**

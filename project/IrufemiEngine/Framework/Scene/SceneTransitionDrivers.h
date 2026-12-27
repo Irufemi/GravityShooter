@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/PostProcess/PostProcessManager.h"
+#include "Core/Math/Vector2.h"
 #include "Core/Math/Vector4.h"
 #include <vector>
 #include <memory>
@@ -87,11 +88,20 @@ public:
         customColor_ = color;
     }
 
+    /**
+     * @brief 重力特異点の中心座標（正規化スクリーンUV）を設定する
+     * @param[in] center 中心座標（デフォルト {0.5f, 0.5f}）
+     */
+    void SetSingularityCenter(const Irufemi::Vector2& center) {
+        singularityCenter_ = center;
+    }
+
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 
 private:
     std::optional<Irufemi::Vector4> customColor_;
+    Irufemi::Vector2 singularityCenter_{0.5f, 0.5f};
 };
 
 } // namespace Irufemi

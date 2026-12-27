@@ -51,6 +51,9 @@ public: // メンバ関数
      */
     ~DirectXCommon();
 
+    DirectXCommon(const DirectXCommon&) = delete;
+    DirectXCommon& operator=(const DirectXCommon&) = delete;
+
     /**
      * @brief 解放処理
      */
@@ -159,14 +162,18 @@ public: // メンバ関数
      * @brief FPS固定のための初期化
      */
     void InitializeFixFPS() {
-        fpsController_->Initialize();
+        if (fpsController_) {
+            fpsController_->Initialize();
+        }
     }
 
     /**
      * @brief FPS固定のための更新
      */
     void UpdateFixFPS() {
-        fpsController_->Update();
+        if (fpsController_) {
+            fpsController_->Update();
+        }
     }
 
     /**
@@ -333,7 +340,7 @@ public: // ゲッター
     /** @name デスクリプタヒープ・ハンドルの取得 */
     ///@{
     ID3D12DescriptorHeap* GetSrvDescriptorHeap() {
-        return srvPool_->GetHeap();
+        return srvPool_ ? srvPool_->GetHeap() : nullptr;
     }
     /**
      * @brief DsvDescriptorHeap を取得する。
@@ -389,7 +396,7 @@ public: // ゲッター
      * @return 取得された DepthSRVGPUHandle
      */
     D3D12_GPU_DESCRIPTOR_HANDLE GetDepthSRVGPUHandle() const {
-        return srvPool_->GetGPUHandle(depthSRVIndex_);
+        return srvPool_ ? srvPool_->GetGPUHandle(depthSRVIndex_) : D3D12_GPU_DESCRIPTOR_HANDLE{};
     }
     /**
      * @brief DepthSRVIndex を取得する。
@@ -429,7 +436,7 @@ public: // ゲッター
      * @return 取得された RootSignature
      */
     ID3D12RootSignature* GetRootSignature() const {
-        return rootSignatureManager_->GetGraphicsRootSignature();
+        return rootSignatureManager_ ? rootSignatureManager_->GetGraphicsRootSignature() : nullptr;
     }
     /**
      * @brief ClientWidth を取得する。
@@ -505,7 +512,7 @@ public: // ゲッター
     /** @name Compute Shader 関連の取得 */
     ///@{
     ID3D12RootSignature* GetComputeRootSignature() const {
-        return rootSignatureManager_->GetComputeRootSignature();
+        return rootSignatureManager_ ? rootSignatureManager_->GetComputeRootSignature() : nullptr;
     }
     ///@}
 
@@ -629,15 +636,15 @@ private: // メンバ変数
 
     // --- リソース遅延解放用 ---
     struct PendingResource {
-        uint64_t fenceValue;
+        uint64_t fenceValue = 0;
         Microsoft::WRL::ComPtr<IUnknown> resource;
     };
     std::vector<PendingResource> pendingResources_;
 
     struct PendingSRVUpdate {
         Microsoft::WRL::ComPtr<ID3D12Resource> textureResource;
-        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc;
-        D3D12_CPU_DESCRIPTOR_HANDLE textureSrvHandleCPU;
+        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+        D3D12_CPU_DESCRIPTOR_HANDLE textureSrvHandleCPU{};
     };
     std::vector<PendingSRVUpdate> pendingSRVUpdates_;
     std::mutex pendingSRVMutex_;

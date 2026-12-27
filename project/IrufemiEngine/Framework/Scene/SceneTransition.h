@@ -101,6 +101,12 @@ public:
         onOutFinishedCallback_ = std::move(callback);
     }
 
+    /**
+     * @brief 重力特異点遷移（GravitySingularity）の中心座標（正規化スクリーンUV）を設定する
+     * @param[in] center 特異点中心座標
+     */
+    void SetGravitySingularityCenter(const Irufemi::Vector2& center);
+
     /** @brief 画面が完全に隠れた後の静止時間（秒）- ロード完了後の待機間延びを防ぐため極小化 */
     static constexpr float kDwellTime = 0.04f;
 

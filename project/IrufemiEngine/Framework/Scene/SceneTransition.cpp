@@ -1,8 +1,6 @@
 #include "Framework/Scene/SceneTransition.h"
 #include "Framework/Scene/SceneTransitionDrivers.h"
 #include <algorithm>
-#include <unordered_map>
-#include <functional>
 
 namespace Irufemi {
 
@@ -18,6 +16,12 @@ SceneTransition::~SceneTransition() = default;
 
 void SceneTransition::Initialize(PostProcessManager* ppManager) {
     ppManager_ = ppManager;
+}
+
+void SceneTransition::SetGravitySingularityCenter(const Irufemi::Vector2& center) {
+    if (gravitySingularityDriver_) {
+        gravitySingularityDriver_->SetSingularityCenter(center);
+    }
 }
 
 void SceneTransition::Start(Type type, float duration, bool isOut, EaseType easeType,
@@ -96,6 +100,11 @@ void SceneTransition::Update(float deltaTime) {
         timer_ = totalDuration;
         isActive_ = false;
 
+        // 完了時の最終状態を反映（フェードアウト完了時は factor = 1.0f で完全暗転を保証）
+        if (isOut_ && activeDriver_) {
+            activeDriver_->OnUpdate(ppManager_, 1.0f);
+        }
+
         // フェードイン（画面が表示される方）が完了した場合はトランジションエフェクトのみをクリア (PostUIレイヤー限定)
         if (!isOut_) {
             for (auto mode : activeTransitionModes_) {
@@ -105,7 +114,8 @@ void SceneTransition::Update(float deltaTime) {
             ppManager_->ResetPostUI();
         }
 
-        if (isOut_ && onOutFinishedCallback_) {
+        const bool wasOut = isOut_;
+        if (wasOut && onOutFinishedCallback_) {
             auto cb = std::move(onOutFinishedCallback_);
             cb();
         }
@@ -113,6 +123,7 @@ void SceneTransition::Update(float deltaTime) {
             auto cb = std::move(onFinishedCallback_);
             cb();
         }
+        return;
     }
 
     // 演出自体の進行度 (0.0 ~ 1.0)

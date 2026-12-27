@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -47,6 +49,9 @@ public:
      */
     explicit SceneManager(IrufemiEngine* engine);
     ~SceneManager();
+
+    SceneManager(const SceneManager&) = delete;
+    SceneManager& operator=(const SceneManager&) = delete;
 
     /** @name シーン登録・遷移 */
     ///@{
