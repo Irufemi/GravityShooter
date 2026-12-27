@@ -30,10 +30,14 @@ public:
         : oldValue_(oldValue), newValue_(newValue), setter_(std::move(setter)) {}
 
     void Do() override {
-        setter_(newValue_);
+        if (setter_) {
+            setter_(newValue_);
+        }
     }
     void Undo() override {
-        setter_(oldValue_);
+        if (setter_) {
+            setter_(oldValue_);
+        }
     }
 
 private:
@@ -54,13 +58,16 @@ public:
         : scene_(scene), object_(object), parent_(parent), index_(index) {}
 
     void Do() override {
+        if (!object_) {
+            return;
+        }
         if (parent_) {
             if (index_ == (std::numeric_limits<size_t>::max)()) {
                 parent_->AddChild(object_);
             } else {
                 parent_->InsertChild(object_, index_);
             }
-        } else {
+        } else if (scene_) {
             if (index_ == (std::numeric_limits<size_t>::max)()) {
                 scene_->AddGameObject(object_);
             } else {
@@ -70,9 +77,12 @@ public:
     }
 
     void Undo() override {
+        if (!object_) {
+            return;
+        }
         if (parent_) {
             parent_->RemoveChild(object_);
-        } else {
+        } else if (scene_) {
             scene_->RemoveGameObject(object_);
         }
     }
@@ -91,27 +101,36 @@ private:
 class DeleteObjectCommand : public ICommand {
 public:
     DeleteObjectCommand(Irufemi::BaseScene* scene, std::shared_ptr<Irufemi::GameObject> object)
-        : scene_(scene), object_(object) {
-        parent_ = object->GetParent();
+        : scene_(scene), object_(object), index_(0) {
+        if (!object_) {
+            return;
+        }
+        parent_ = object_->GetParent();
         if (parent_) {
-            index_ = parent_->GetChildIndex(object);
-        } else {
-            index_ = scene_->GetGameObjectIndex(object);
+            index_ = parent_->GetChildIndex(object_);
+        } else if (scene_) {
+            index_ = scene_->GetGameObjectIndex(object_);
         }
     }
 
     void Do() override {
+        if (!object_) {
+            return;
+        }
         if (parent_) {
             parent_->RemoveChild(object_);
-        } else {
+        } else if (scene_) {
             scene_->RemoveGameObject(object_);
         }
     }
 
     void Undo() override {
+        if (!object_) {
+            return;
+        }
         if (parent_) {
             parent_->InsertChild(object_, index_);
-        } else {
+        } else if (scene_) {
             scene_->InsertGameObject(object_, index_);
         }
     }
@@ -133,11 +152,15 @@ public:
         : target_(target), component_(component) {}
 
     void Do() override {
-        target_->AddComponent(component_);
+        if (target_ && component_) {
+            target_->AddComponent(component_);
+        }
     }
 
     void Undo() override {
-        target_->RemoveComponent(component_.get());
+        if (target_ && component_) {
+            target_->RemoveComponent(component_.get());
+        }
     }
 
 private:
@@ -155,11 +178,15 @@ public:
         : target_(target), component_(component) {}
 
     void Do() override {
-        target_->RemoveComponent(component_.get());
+        if (target_ && component_) {
+            target_->RemoveComponent(component_.get());
+        }
     }
 
     void Undo() override {
-        target_->AddComponent(component_);
+        if (target_ && component_) {
+            target_->AddComponent(component_);
+        }
     }
 
 private:

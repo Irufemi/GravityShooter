@@ -10,6 +10,7 @@
 #include "UI/EditorDragDrop.h"
 #include "Core/System/DirectoryWatcher.h"
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <string_view>
 
@@ -74,7 +75,8 @@ void ProjectBrowserPanel::BuildDirectoryTree(DirectoryNode* node) {
                 fileEntry.path = entry.path();
                 fileEntry.filenameString = entry.path().filename().string();
                 fileEntry.ext = entry.path().extension().string();
-                std::transform(fileEntry.ext.begin(), fileEntry.ext.end(), fileEntry.ext.begin(), ::tolower);
+                std::transform(fileEntry.ext.begin(), fileEntry.ext.end(), fileEntry.ext.begin(),
+                               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                 fileEntry.isDirectory = false;
                 node->files.push_back(fileEntry);
             }
@@ -328,7 +330,8 @@ void ProjectBrowserPanel::Draw() {
                 bool isPrefabFile = false;
                 if (!isDir && (ext == ".prefab" || ext == ".json")) {
                     std::string pathLower = path.generic_string();
-                    std::transform(pathLower.begin(), pathLower.end(), pathLower.begin(), ::tolower);
+                    std::transform(pathLower.begin(), pathLower.end(), pathLower.begin(),
+                                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                     if (ext == ".prefab" || pathLower.find(".prefab.json") != std::string::npos ||
                         pathLower.find("prefabs/") != std::string::npos ||
                         pathLower.find("prefabs\\") != std::string::npos) {
@@ -413,10 +416,37 @@ void ProjectBrowserPanel::Draw() {
                         ImVec2(itemMin.x + (itemWidth - iconSize.x) * 0.5f, itemMin.y + 20.0f),
                         ImGui::GetColorU32(textColor), icon.c_str());
 
-                    // 下部にファイル名を描画 (切り詰め処理)
+                    // 下部にファイル名を描画 (UTF-8 コードポイント境界を保った切り詰め処理)
                     std::string displayName = filenameString;
-                    if (displayName.length() > 10) {
-                        displayName = displayName.substr(0, 8) + "..";
+                    {
+                        size_t charCount = 0;
+                        size_t bytePos = 0;
+                        size_t cutBytePos = 0;
+                        while (bytePos < displayName.size()) {
+                            const unsigned char c = static_cast<unsigned char>(displayName[bytePos]);
+                            size_t charLen = 1;
+                            if ((c & 0x80) == 0x00) {
+                                charLen = 1;
+                            } else if ((c & 0xE0) == 0xC0) {
+                                charLen = 2;
+                            } else if ((c & 0xF0) == 0xE0) {
+                                charLen = 3;
+                            } else if ((c & 0xF8) == 0xF0) {
+                                charLen = 4;
+                            }
+                            if (bytePos + charLen > displayName.size()) {
+                                break;
+                            }
+                            if (charCount == 8) {
+                                cutBytePos = bytePos;
+                            }
+                            bytePos += charLen;
+                            ++charCount;
+                            if (charCount > 10) {
+                                displayName = displayName.substr(0, cutBytePos) + "..";
+                                break;
+                            }
+                        }
                     }
                     ImVec2 textSize = ImGui::CalcTextSize(displayName.c_str());
                     ImGui::GetWindowDrawList()->AddText(

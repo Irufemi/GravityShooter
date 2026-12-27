@@ -50,6 +50,9 @@ void PlatformSplash::Show(const BootSplashConfig& config) {
         progress_ = 0.0f;
     }
 
+    if (workerThread_.joinable()) {
+        workerThread_.join();
+    }
     isActive_.store(true, std::memory_order_release);
     workerThread_ = std::thread(&PlatformSplash::ThreadMain, this);
 }

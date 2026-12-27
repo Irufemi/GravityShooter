@@ -95,9 +95,8 @@ void HierarchyPanel::Draw() {
                 std::string icon = obj->GetIsFolder() ? ICON_FA_FOLDER : ICON_FA_CUBE;
                 std::string displayName = icon + " " + obj->GetName();
 
-                static GameObject* renamingObject = nullptr;
-                static char renameBuffer[256] = "";
-                bool isRenaming = (renamingObject == obj.get());
+                auto lockedRenaming = renamingObject_.lock();
+                bool isRenaming = (lockedRenaming && lockedRenaming == obj);
 
                 bool isOpen = ImGui::TreeNodeEx((void*)obj.get(), flags, "%s",
                                                 isRenaming ? (icon + " ").c_str() : displayName.c_str());
@@ -116,10 +115,24 @@ void HierarchyPanel::Draw() {
                     }
                     ImGui::Separator();
                     if (ImGui::Selectable("Save as Prefab")) {
+                        std::error_code ec;
                         std::filesystem::create_directories(
-                            "resources/prefabs"); // ディレクトリがないと保存に失敗するため
-                        std::string path = "resources/prefabs/" + obj->GetName() + ".prefab.json";
-                        SceneSerializer::SavePrefab(obj, path);
+                            "resources/prefabs", ec); // ディレクトリがないと保存に失敗するため
+                        if (!ec) {
+                            std::string safeName = obj->GetName();
+                            for (char& ch : safeName) {
+                                const unsigned char uch = static_cast<unsigned char>(ch);
+                                if (uch < 0x20 || ch == '<' || ch == '>' || ch == ':' || ch == '"' || ch == '/' ||
+                                    ch == '\\' || ch == '|' || ch == '?' || ch == '*') {
+                                    ch = '_';
+                                }
+                            }
+                            if (safeName.empty() || safeName == "." || safeName == "..") {
+                                safeName = "Unnamed";
+                            }
+                            std::string path = "resources/prefabs/" + safeName + ".prefab.json";
+                            SceneSerializer::SavePrefab(obj, path);
+                        }
                     }
                     ImGui::EndPopup();
                 }
@@ -135,8 +148,8 @@ void HierarchyPanel::Draw() {
 
                 // ダブルクリックでリネームモードへ
                 if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-                    renamingObject = obj.get();
-                    strncpy_s(renameBuffer, obj->GetName().c_str(), sizeof(renameBuffer) - 1);
+                    renamingObject_ = obj;
+                    strncpy_s(renameBuffer_, obj->GetName().c_str(), sizeof(renameBuffer_) - 1);
                 }
 
                 if (isRenaming) {
@@ -144,13 +157,13 @@ void HierarchyPanel::Draw() {
                     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 65.0f);
                     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
                     ImGui::SetKeyboardFocusHere();
-                    if (ImGui::InputText("##Rename", renameBuffer, sizeof(renameBuffer),
+                    if (ImGui::InputText("##Rename", renameBuffer_, sizeof(renameBuffer_),
                                          ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll)) {
-                        obj->SetName(renameBuffer);
-                        renamingObject = nullptr;
+                        obj->SetName(renameBuffer_);
+                        renamingObject_.reset();
                     } else if (ImGui::IsItemDeactivated()) {
-                        obj->SetName(renameBuffer);
-                        renamingObject = nullptr;
+                        obj->SetName(renameBuffer_);
+                        renamingObject_.reset();
                     }
                     ImGui::PopStyleVar();
                 }

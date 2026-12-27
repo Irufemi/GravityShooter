@@ -154,9 +154,11 @@ void ButtonComponent::Update() {
             // 離された瞬間（同一ボタン上でのクリック完了）
             if (input->IsCursorActionReleased() && isPressedOnButton_) {
                 isClicked_ = true;
+                isPressedOnButton_ = false;
                 if (onClickCallback_) {
                     onClickCallback_();
                 }
+                return; // コールバック内でシーン遷移や自身/親GameObjectの破棄が行われる可能性があるため以降アクセスしない
             }
         }
     } else {

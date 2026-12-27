@@ -2,6 +2,11 @@
 
 #ifdef EditorMode
 #include "Core/IEditorPanel.h"
+#include <memory>
+
+namespace Irufemi {
+class GameObject;
+}
 
 /**
  * @class HierarchyPanel
@@ -17,6 +22,8 @@ public:
 
 private:
     EditorManager* editorManager_ = nullptr;
+    std::weak_ptr<Irufemi::GameObject> renamingObject_;
+    char renameBuffer_[256] = "";
 };
 
 #endif // EditorMode

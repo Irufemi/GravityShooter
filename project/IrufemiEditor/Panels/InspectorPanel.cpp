@@ -70,8 +70,10 @@ void InspectorPanel::Draw() {
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             std::string endName = selected->GetName();
-            editorManager_->GetActionManager()->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                editingStartName_, endName, [selected](const std::string& s) { selected->SetName(s); }));
+            if (auto* actionManager = editorManager_->GetActionManager()) {
+                actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
+                    editingStartName_, endName, [selected](const std::string& s) { selected->SetName(s); }));
+            }
         }
 
         // --- オブジェクト削除ボタン（赤色で右端に配置） ---
@@ -157,7 +159,9 @@ void InspectorPanel::Draw() {
                             } else {
                                 if (ImGui::Selectable(compName.c_str())) {
                                     auto comp = ComponentFactory::Create(compName);
-                                    actionManager->PushAndExecute(std::make_unique<AddComponentCommand>(sel, comp));
+                                    if (actionManager && comp) {
+                                        actionManager->PushAndExecute(std::make_unique<AddComponentCommand>(sel, comp));
+                                    }
                                 }
                             }
                         }
@@ -180,19 +184,17 @@ void InspectorPanel::Draw() {
 
                         hasRemovable = true;
                         if (ImGui::Selectable(compName.c_str())) {
-                            actionManager->PushAndExecute(std::make_unique<RemoveComponentCommand>(sel, comp));
-                            ImGui::EndMenu();
-                            ImGui::EndPopup();
+                            if (actionManager) {
+                                actionManager->PushAndExecute(std::make_unique<RemoveComponentCommand>(sel, comp));
+                            }
+                            ImGui::CloseCurrentPopup();
                             break;
                         }
                     }
                     if (!hasRemovable) {
                         ImGui::TextDisabled("No removable components.");
-                    } else {
-                        ImGui::EndMenu();
                     }
-                } else {
-                    // Remove Component menu didn't begin, so we do nothing here
+                    ImGui::EndMenu();
                 }
 
                 ImGui::EndPopup();
@@ -387,15 +389,15 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
         }
 
         // 全選択オブジェクトに同一コンポーネントが存在するか収集
-        std::vector<Component*> matchedComps;
+        std::vector<std::shared_ptr<Component>> matchedComps;
         matchedComps.reserve(selectedObjects.size());
-        matchedComps.push_back(firstComp.get());
+        matchedComps.push_back(firstComp);
         bool allHaveComp = true;
         for (size_t i = 1; i < selectedObjects.size(); ++i) {
-            Component* found = nullptr;
+            std::shared_ptr<Component> found;
             for (const auto& c : selectedObjects[i]->GetComponents()) {
                 if (c && c->GetComponentName() == compName) {
-                    found = c.get();
+                    found = c;
                     break;
                 }
             }
@@ -403,7 +405,7 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                 allHaveComp = false;
                 break;
             }
-            matchedComps.push_back(found);
+            matchedComps.push_back(std::move(found));
         }
         if (!allHaveComp) {
             continue;
@@ -426,7 +428,7 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
             // 全コンポーネントから同名・同型のプロパティを収集
             std::vector<const ComponentProperty*> targetProps;
             targetProps.reserve(matchedComps.size());
-            for (auto* c : matchedComps) {
+            for (const auto& c : matchedComps) {
                 auto& props = c->GetProperties();
                 for (const auto& p : props) {
                     if (p.name == baseProp.name && p.type == baseProp.type) {
@@ -456,17 +458,20 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                 std::string label = isMixed ? (baseProp.name + " [Mixed]") : baseProp.name;
                 if (ImGui::Checkbox(label.c_str(), &val) && actionManager) {
                     auto batch = std::make_unique<CompositeCommand>();
-                    for (const auto* tp : targetProps) {
-                        bool* p = tp->GetData<bool>();
+                    for (size_t i = 0; i < targetProps.size(); ++i) {
+                        bool* p = targetProps[i]->GetData<bool>();
                         if (!p) {
                             continue;
                         }
                         bool oldV = *p;
-                        auto cb = tp->onChanged;
-                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(oldV, val, [p, cb](bool v) {
-                            *p = v;
-                            if (cb) {
-                                cb();
+                        auto cb = targetProps[i]->onChanged;
+                        std::weak_ptr<Component> weakComp = matchedComps[i];
+                        batch->Add(std::make_unique<ChangeValueCommand<bool>>(oldV, val, [weakComp, p, cb](bool v) {
+                            if (auto comp = weakComp.lock()) {
+                                *p = v;
+                                if (cb) {
+                                    cb();
+                                }
                             }
                         }));
                     }
@@ -523,12 +528,16 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                             float newV = *p;
                             if (std::abs(oldV - newV) > 1e-5f) {
                                 auto cb = targetProps[i]->onChanged;
-                                batch->Add(std::make_unique<ChangeValueCommand<float>>(oldV, newV, [p, cb](float v) {
-                                    *p = v;
-                                    if (cb) {
-                                        cb();
-                                    }
-                                }));
+                                std::weak_ptr<Component> weakComp = matchedComps[i];
+                                batch->Add(std::make_unique<ChangeValueCommand<float>>(
+                                    oldV, newV, [weakComp, p, cb](float v) {
+                                        if (auto comp = weakComp.lock()) {
+                                            *p = v;
+                                            if (cb) {
+                                                cb();
+                                            }
+                                        }
+                                    }));
                             }
                         }
                         if (!batch->IsEmpty()) {
@@ -589,11 +598,14 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                             int32_t newV = *p;
                             if (oldV != newV) {
                                 auto cb = targetProps[i]->onChanged;
-                                batch->Add(
-                                    std::make_unique<ChangeValueCommand<int32_t>>(oldV, newV, [p, cb](int32_t v) {
-                                        *p = v;
-                                        if (cb) {
-                                            cb();
+                                std::weak_ptr<Component> weakComp = matchedComps[i];
+                                batch->Add(std::make_unique<ChangeValueCommand<int32_t>>(
+                                    oldV, newV, [weakComp, p, cb](int32_t v) {
+                                        if (auto comp = weakComp.lock()) {
+                                            *p = v;
+                                            if (cb) {
+                                                cb();
+                                            }
                                         }
                                     }));
                             }
