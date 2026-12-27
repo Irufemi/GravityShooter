@@ -77,6 +77,13 @@ public:
      */
     void SetVolume(float volume);
     /**
+     * @brief 現在の再生音量を取得する
+     * @return 音量 (0.0f ~ 1.0f)
+     */
+    [[nodiscard]] float GetVolume() const {
+        return volume_;
+    }
+    /**
      * @brief ループ再生の有効/無効を設定する
      * @param[in] loop ループ再生するかどうか
      */

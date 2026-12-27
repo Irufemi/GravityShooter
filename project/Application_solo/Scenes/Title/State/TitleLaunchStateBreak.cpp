@@ -9,6 +9,8 @@
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Math/MathFunction.h"
 #include "Audio/AudioManager.h"
+#include <algorithm>
+#include <cmath>
 
 using namespace Irufemi;
 
@@ -48,10 +50,10 @@ constexpr float kSceneTransitionTriggerProgress = 0.70f;
 // アステロイド演出パラメータ
 constexpr float kAsteroidWakeThresholdZ = 10.0f;
 constexpr float kMinAsteroidRadialLen = 0.1f;
-constexpr float kAsteroidPushOutFactor = 0.08f;
+constexpr float kAsteroidPushOutSpeed = 4.8f; ///< 60FPS時の 0.08/frame 相当の速度係数
 constexpr float kAsteroidImplosionStartProgress = 0.85f;
 constexpr float kAsteroidImplosionProgressSpan = 0.15f;
-constexpr float kAsteroidImplosionPullStrength = 0.25f;
+constexpr float kAsteroidImplosionPullRate = 15.0f; ///< 指数減衰ベースの求心収束レート
 constexpr float kAsteroidMinScale = 0.001f;
 constexpr float kAsteroidMaxShrinkRate = 0.85f;
 
@@ -87,7 +89,6 @@ void TitleLaunchStateBreak::Enter(TitleSceneDirectorComponent* director) {
 }
 
 void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float dt) {
-    (void)dt;
     if (!director) {
         return;
     }
@@ -140,13 +141,18 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
 
     // 6. アステロイドベルト・フライスルー連動（自機超高速通過・通過後スラスター巻き込み・終盤特異点インプロージョン）
     for (auto& ast : director->GetAsteroidInstances()) {
+        // OnImpactRelease() で破砕・非表示化済みの小惑星はスキップ（再出現防止）
+        if (ast.currentScale.x <= 0.0f) {
+            continue;
+        }
+
         // 自機が小惑星を通過した（または追い抜き至近の）場合
         float distToShipZ = ast.currentPos.z - boostZ;
         if (distToShipZ < kAsteroidWakeThresholdZ) {
-            // 自機後流のスラスター衝撃波で外側へ激しく弾かれる
+            // 自機後流のスラスター衝撃波で外側へ激しく弾かれる（dt基準のフレームレート非依存）
             float radialLen = std::hypot(ast.currentPos.x, ast.currentPos.y - kSingularityPosY);
             if (radialLen > kMinAsteroidRadialLen) {
-                float pushOut = (kAsteroidWakeThresholdZ - distToShipZ) * kAsteroidPushOutFactor;
+                float pushOut = (kAsteroidWakeThresholdZ - distToShipZ) * kAsteroidPushOutSpeed * dt;
                 ast.currentPos.x += (ast.currentPos.x / radialLen) * pushOut;
                 ast.currentPos.y += ((ast.currentPos.y - kSingularityPosY) / radialLen) * pushOut;
             }
@@ -155,8 +161,9 @@ void TitleLaunchStateBreak::Update(TitleSceneDirectorComponent* director, float 
         // 終盤（p3 >= 0.85: 特異点到達時）にのみ事象の地平線への求心収束と消失を適用
         if (p3 >= kAsteroidImplosionStartProgress) {
             float finalP = (p3 - kAsteroidImplosionStartProgress) / kAsteroidImplosionProgressSpan;
-            ast.currentPos.x = std::lerp(ast.currentPos.x, kSingularityPosX, finalP * kAsteroidImplosionPullStrength);
-            ast.currentPos.y = std::lerp(ast.currentPos.y, kSingularityPosY, finalP * kAsteroidImplosionPullStrength);
+            float pullAlpha = 1.0f - std::exp(-finalP * kAsteroidImplosionPullRate * dt);
+            ast.currentPos.x = std::lerp(ast.currentPos.x, kSingularityPosX, pullAlpha);
+            ast.currentPos.y = std::lerp(ast.currentPos.y, kSingularityPosY, pullAlpha);
 
             float shrink = (std::max)(kAsteroidMinScale, 1.0f - finalP * kAsteroidMaxShrinkRate);
             ast.currentScale = ast.initialScale * shrink;

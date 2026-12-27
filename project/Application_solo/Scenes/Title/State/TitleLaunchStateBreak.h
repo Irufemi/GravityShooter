@@ -5,7 +5,7 @@
 /**
  * @class TitleLaunchStateBreak
  * @brief [Phase 3: 突破] 超光速離脱・消滅フェーズ
- * @details 1.60s〜2.20s の間に自機が超高速で画面奥へ離脱し、
+ * @details 2.75s〜4.05s の間に自機が超高速で画面奥へ離脱し、
  *          スケールを光の点へ縮小させながらFOVを通常値へ復帰させます。
  */
 class TitleLaunchStateBreak : public ITitleLaunchState {

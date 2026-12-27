@@ -1,7 +1,6 @@
 #include "TitleLaunchStateCharge.h"
 #include "TitleLaunchStateAccelerate.h"
 #include "Scenes/Title/TitleSceneDirectorComponent.h"
-#include "Scenes/Title/TitleCosmicNebulaComponent.h"
 #include "Framework/Component/Audio/AudioSourceComponent.h"
 #include "Framework/Component/Camera/CameraComponent.h"
 #include "Framework/Component/TransformComponent.h"
@@ -20,7 +19,6 @@ namespace {
 
 constexpr float kLaunchPoseBlendDuration = 0.70f;
 constexpr float kChargeSeVolume = 0.95f;
-constexpr float kInitialBgmVolume = 0.70f;
 constexpr float kChargeBackDistanceZ = 0.45f;
 constexpr float kChargeArcHeightY = 0.12f;
 constexpr float kChargeJitterMaxAmplitude = 0.004f;
@@ -66,10 +64,12 @@ void TitleLaunchStateCharge::Enter(TitleSceneDirectorComponent* director) {
     }
 
     // タイトルBGMの音量をキャッシュ（即座に停止せず、Charge進行に合わせて対数フェードアウト）
+    bgmPlayerObj_.reset();
     if (auto scene = director->GetScene()) {
         if (auto bgmObj = scene->FindGameObject("BGMPlayer")) {
+            bgmPlayerObj_ = bgmObj;
             if (auto audioSource = bgmObj->GetComponent<Irufemi::AudioSourceComponent>()) {
-                director->SetInitialBgmVolume(kInitialBgmVolume);
+                director->SetInitialBgmVolume(audioSource->GetVolume());
             }
         }
     }
@@ -119,14 +119,12 @@ void TitleLaunchStateCharge::Update(TitleSceneDirectorComponent* director, float
     }
 
     // BGMシネマティック・フェードアウト（1.5乗の対数減衰で美しく消去）
-    if (auto scene = director->GetScene()) {
-        if (auto bgmObj = scene->FindGameObject("BGMPlayer")) {
-            if (auto audioSource = bgmObj->GetComponent<Irufemi::AudioSourceComponent>()) {
-                float fadeT = std::pow(1.0f - p1, kBgmFadeExponent);
-                audioSource->SetVolume(director->GetInitialBgmVolume() * fadeT);
-                if (p1 >= 1.0f) {
-                    audioSource->Stop();
-                }
+    if (auto bgmObj = bgmPlayerObj_.lock()) {
+        if (auto audioSource = bgmObj->GetComponent<Irufemi::AudioSourceComponent>()) {
+            float fadeT = std::pow(1.0f - p1, kBgmFadeExponent);
+            audioSource->SetVolume(director->GetInitialBgmVolume() * fadeT);
+            if (p1 >= 1.0f) {
+                audioSource->Stop();
             }
         }
     }

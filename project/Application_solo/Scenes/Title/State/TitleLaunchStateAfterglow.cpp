@@ -1,7 +1,6 @@
 #include "TitleLaunchStateAfterglow.h"
 #include "Scenes/Title/TitleSceneDirectorComponent.h"
 #include "Scenes/Title/TitleCosmicNebulaComponent.h"
-#include "Framework/Component/TransformComponent.h"
 #include "Framework/GameObject/GameObject.h"
 
 void TitleLaunchStateAfterglow::Enter(TitleSceneDirectorComponent* director) {
@@ -33,8 +32,16 @@ void TitleLaunchStateAfterglow::Update(TitleSceneDirectorComponent* director, fl
 
     auto asteroids = director->GetAsteroidInstances();
 
-    // 暗転完了（シーン切り替え）までの短い余韻中、小惑星の自転を滑らかに維持
-    for (size_t i = 0; i < asteroids.size(); ++i) {
-        asteroids[i].rotation.y += dt * 0.2f * static_cast<float>(i + 1);
+    // 暗転完了（シーン切り替え）までの短い余韻中、UpdateAsteroidSimulation() で除外されている
+    // 爆風適用済みの小惑星のみ固有のタンブリング速度で自然な自転を継続
+    for (auto& ast : asteroids) {
+        if (ast.currentScale.x <= 0.0f) {
+            continue;
+        }
+        if (ast.blastVelocity.x != 0.0f || ast.blastVelocity.y != 0.0f || ast.blastVelocity.z != 0.0f) {
+            ast.rotation.x += dt * ast.tumbleSpeed.x;
+            ast.rotation.y += dt * ast.tumbleSpeed.y;
+            ast.rotation.z += dt * ast.tumbleSpeed.z;
+        }
     }
 }
