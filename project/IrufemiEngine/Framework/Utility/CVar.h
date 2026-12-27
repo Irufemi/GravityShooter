@@ -66,9 +66,6 @@ public:
     // スレッドセーフな内部辞書の取得
     static Synchronized<RegistryType>& GetSynchronizedRegistry();
 
-    // 内部辞書の取得 (後方互換用)
-    static RegistryType& GetRegistry();
-
     /**
      * @brief 登録されている全CVarを排他ロック下で安全に走査します（DebugUI用など）
      * @tparam Func 呼び出し可能オブジェクト型 (void(const std::string&, const CVar&))

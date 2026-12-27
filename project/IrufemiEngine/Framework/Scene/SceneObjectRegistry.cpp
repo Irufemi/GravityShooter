@@ -194,8 +194,13 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
     static const std::regex re(R"(^(.*) \((\d+)\)$)");
     std::smatch match;
     if (std::regex_match(baseName, match, re)) {
-        prefix = match[1].str();
-        nextIndex = std::stoi(match[2].str()) + 1;
+        try {
+            int32_t parsed = std::stoi(match[2].str());
+            prefix = match[1].str();
+            nextIndex = (parsed < (std::numeric_limits<int32_t>::max)()) ? (parsed + 1) : parsed;
+        } catch (...) {
+            // 極端に大きい数値等で stoi が失敗した場合はフォールバック（baseName 全体をプレフィックス扱い）
+        }
     }
 
     // 同一プレフィックスの最大インデックスを走査して試行回数を最小化

@@ -13,11 +13,16 @@
 #include "Renderer/System/VoxelParticle/VoxelParticleManager.h"
 #include "Framework/Component/Renderer/SkeletonDebugRendererComponent.h"
 #include "Core/System/IrufemiEngine.h"
+#include "Core/Utility/ErrorUtility.h"
 
 namespace Irufemi {
 
 // デストラクタ
 DebugScene::~DebugScene() {
+    if (voxelEmitterHandle_.IsValid() && engine_ && engine_->GetVoxelParticleManager()) {
+        engine_->GetVoxelParticleManager()->UnregisterEmitter(voxelEmitterHandle_);
+        voxelEmitterHandle_ = {};
+    }
     if (lightningParamsResource_ && lightningParamsData_) {
         lightningParamsResource_->Unmap(0, nullptr);
         lightningParamsData_ = nullptr;
@@ -63,89 +68,6 @@ void DebugScene::Initialize(IrufemiEngine* engine) {
     isActiveLightningCrawl_ = false;
     isActiveImGuiDemo_ = false;
 
-    if (isActiveSprite_) {
-        sprite_ = std::make_unique<Sprite>();
-        sprite_->Initialize();
-    }
-    if (isActiveObj_) {
-        obj_ = std::make_unique<StaticModelObject>();
-        obj_->Initialize("sample/plane.gltf");
-    }
-    if (isActiveStanfordBunny_) {
-        stanfordBunny_ = std::make_unique<StaticModelObject>();
-        stanfordBunny_->Initialize("sample/bunny.obj");
-    }
-    if (isActiveUtashTeapot_) {
-        utashTeapot_ = std::make_unique<StaticModelObject>();
-        utashTeapot_->Initialize("sample/teapot.obj");
-    }
-    if (isActiveMultiMesh_) {
-        multiMesh_ = std::make_unique<StaticModelObject>();
-        multiMesh_->Initialize("sample/multiMesh.obj");
-    }
-    if (isActiveMultiMaterial_) {
-        multiMaterial_ = std::make_unique<StaticModelObject>();
-        multiMaterial_->Initialize("sample/multiMaterial.obj");
-    }
-    if (isActiveSuzanne_) {
-        suzanne_ = std::make_unique<StaticModelObject>();
-        suzanne_->Initialize("sample/suzanne.obj");
-    }
-    if (isActiveFence_) {
-        fence_ = std::make_unique<StaticModelObject>();
-        fence_->Initialize("sample/fence.obj");
-    }
-    if (isActiveTerrain_) {
-        terrain_ = std::make_unique<StaticModelObject>();
-        terrain_->Initialize("sample/terrain.obj");
-    }
-    if (isActiveGPUParticle_) {
-        particleObj_ = std::make_unique<ParticleObject>();
-        particleObj_->SetTexturePath("resources/circle.png");
-        particleObj_->SetEmitType(0);
-        particleObj_->SetVelocity(5.0f);
-        particleObj_->SetGravity(0.0f);
-        particleObj_->SetDamping(0.05f);
-        particleObj_->SetLifeTimeMin(0.3f);
-        particleObj_->SetLifeTimeMax(0.6f);
-        particleObj_->SetRadius(5.0f);
-        particleObj_->SetColor({1.0f, 0.5f, 0.0f, 1.0f});
-        particleObj_->Initialize();
-    }
-    if (isActiveVoxelParticle_) {
-        voxelEmitterHandle_ = engine_->GetVoxelParticleManager()->RegisterEmitter("sample/terrain.obj", {64, 64, 64});
-    }
-    if (isActiveAnimatedCube_) {
-        animatedCube_ = std::make_shared<GameObject>("AnimatedCube");
-        animatedCube_->SetScene(this);
-        animatedCube_->AddComponent<SkinnedMeshRendererComponent>()->LoadModel("sample/AnimatedCube.gltf");
-        animatedCube_->AddComponent<AnimatorComponent>()->Play("sample/AnimatedCube.gltf", true);
-        animatedCube_->AddComponent<SkeletonDebugRendererComponent>();
-    }
-    if (isActiveWalk_) {
-        walk_ = std::make_shared<GameObject>("Walk");
-        walk_->SetScene(this);
-        walk_->AddComponent<SkinnedMeshRendererComponent>()->LoadModel("sample/walk.gltf");
-        walk_->AddComponent<AnimatorComponent>()->Play("sample/walk.gltf", true);
-        walk_->AddComponent<SkeletonDebugRendererComponent>();
-    }
-    if (isActiveSneakWalk_) {
-        sneakWalk_ = std::make_shared<GameObject>("SneakWalk");
-        sneakWalk_->SetScene(this);
-        sneakWalk_->AddComponent<SkinnedMeshRendererComponent>()->LoadModel("sample/sneakWalk.gltf");
-        sneakWalk_->AddComponent<AnimatorComponent>()->Play("sample/sneakWalk.gltf", true);
-        sneakWalk_->AddComponent<SkeletonDebugRendererComponent>();
-    }
-    if (isActiveSkybox_) {
-        skybox_ = std::make_unique<Skybox>();
-        skybox_->Initialize("resources/qwantani_night_puresky_1k_cubemap.dds");
-    }
-    if (isActivePrimitiveObj_) {
-        primitiveObj_ = std::make_unique<Primitive3DObject>();
-        primitiveObj_->Initialize(Irufemi::PrimitiveType::Cube);
-        primitiveObj_->SetPosition({0.0f, 0.0f, 0.0f}); // 他のオブジェクトと被らないように少しずらす
-    }
-
     // 電撃エフェクトの初期化
     lightningCylinder_ = std::make_unique<Primitive3DObject>();
     lightningCylinder_->Initialize(Irufemi::PrimitiveType::Cylinder);
@@ -153,7 +75,12 @@ void DebugScene::Initialize(IrufemiEngine* engine) {
     lightningCylinder_->SetPosition({-2.0f, 0.0f, 0.0f});
 
     lightningParamsResource_ = engine_->GetDirectXCommon()->CreateBufferResource(sizeof(LightningParams));
-    lightningParamsResource_->Map(0, nullptr, reinterpret_cast<void**>(&lightningParamsData_));
+    if (lightningParamsResource_) {
+        HRESULT hr = lightningParamsResource_->Map(0, nullptr, reinterpret_cast<void**>(&lightningParamsData_));
+        if (!IRUFEMI_CHECK_HR(hr, "DebugScene::Initialize: lightningParamsResource_ Map failed.")) {
+            lightningParamsData_ = nullptr;
+        }
+    }
     if (lightningParamsData_) {
         *lightningParamsData_ = LightningParams();
         lightningParamsData_->noiseThreshold = 0.2f; // 出現しやすくする
@@ -422,50 +349,50 @@ void DebugScene::Draw() {
     engine_->SetCull(PSOManager::CullMode::Back);
     engine_->ApplyPSO("Object3D");
 
-    if (isActiveObj_) {
+    if (isActiveObj_ && obj_) {
         obj_->Draw();
     }
-    if (isActiveUtashTeapot_) {
+    if (isActiveUtashTeapot_ && utashTeapot_) {
         utashTeapot_->Draw();
     }
-    if (isActiveStanfordBunny_) {
+    if (isActiveStanfordBunny_ && stanfordBunny_) {
         stanfordBunny_->Draw();
     }
-    if (isActiveMultiMesh_) {
+    if (isActiveMultiMesh_ && multiMesh_) {
         multiMesh_->Draw();
     }
-    if (isActiveMultiMaterial_) {
+    if (isActiveMultiMaterial_ && multiMaterial_) {
         multiMaterial_->Draw();
     }
-    if (isActiveSuzanne_) {
+    if (isActiveSuzanne_ && suzanne_) {
         suzanne_->Draw();
     }
-    if (isActiveFence_) {
+    if (isActiveFence_ && fence_) {
         fence_->Draw();
     }
-    if (isActiveTerrain_) {
+    if (isActiveTerrain_ && terrain_) {
         terrain_->Draw();
     }
-    if (isActiveAnimatedCube_) {
+    if (isActiveAnimatedCube_ && animatedCube_) {
         animatedCube_->Draw();
     }
-    if (isActiveWalk_) {
+    if (isActiveWalk_ && walk_) {
         walk_->Draw();
     }
-    if (isActiveSneakWalk_) {
+    if (isActiveSneakWalk_ && sneakWalk_) {
         sneakWalk_->Draw();
     }
-    if (isActiveBlendTest_) {
+    if (isActiveBlendTest_ && blendTest_) {
         blendTest_->Draw();
     }
-    if (isActivePrimitiveObj_) {
+    if (isActivePrimitiveObj_ && primitiveObj_) {
         primitiveObj_->Draw();
     }
-    if (isActiveSkybox_) {
+    if (isActiveSkybox_ && skybox_) {
         skybox_->Draw();
     }
 
-    if (isActiveLightningCrawl_) {
+    if (isActiveLightningCrawl_ && lightningCylinder_ && lightningParamsResource_) {
         lightningCylinder_->SyncBeforeDraw();
 
         engine_->GetDrawManager()->SubmitPostRender([this]() {
@@ -506,10 +433,10 @@ void DebugScene::Draw() {
     engine_->SetDepthWrite(PSOManager::DepthWrite::Disable);
     engine_->ApplyPSO("Sprite");
 
-    if (isActiveSprite_) {
+    if (isActiveSprite_ && sprite_) {
         sprite_->Draw();
     }
-    if (isActivePrimitive2DObj_) {
+    if (isActivePrimitive2DObj_ && primitive2DObj_) {
         primitive2DObj_->Draw();
     }
 }

@@ -11,11 +11,6 @@ Synchronized<CVarSystem::RegistryType>& CVarSystem::GetSynchronizedRegistry() {
     return registry;
 }
 
-std::unordered_map<std::string, std::unique_ptr<CVar>>& CVarSystem::GetRegistry() {
-    static std::unordered_map<std::string, std::unique_ptr<CVar>> fallbackRegistry;
-    return fallbackRegistry;
-}
-
 // ---------------------------------------------------------
 // Registration
 // ---------------------------------------------------------
@@ -213,7 +208,7 @@ void CVarSystem::Load(const std::string& filepath) {
                 auto& cvar = it->second;
                 if (cvar->type == CVar::Type::Int && val.is_number_integer()) {
                     cvar->value = val.get<int32_t>();
-                } else if (cvar->type == CVar::Type::Float && val.is_number_float()) {
+                } else if (cvar->type == CVar::Type::Float && val.is_number()) {
                     cvar->value = val.get<float>();
                 } else if (cvar->type == CVar::Type::Bool && val.is_boolean()) {
                     cvar->value = val.get<bool>();

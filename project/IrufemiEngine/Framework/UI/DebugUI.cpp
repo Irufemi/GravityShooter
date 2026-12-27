@@ -352,7 +352,10 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
                             pointLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
-                        ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
+                        bool isActive = (light->isActive != 0);
+                        if (ImGui::Checkbox("IsActive", &isActive)) {
+                            light->isActive = isActive ? 1 : 0;
+                        }
                         ImGui::ColorEdit4("Color", &light->color.x);
                         ImGui::DragFloat3("Position", &light->position.x, 0.01f);
                         ImGui::DragFloat("Intensity", &light->intensity, 0.01f, 0.0f);
@@ -379,7 +382,10 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
                             spotLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
-                        ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
+                        bool isActive = (light->isActive != 0);
+                        if (ImGui::Checkbox("IsActive", &isActive)) {
+                            light->isActive = isActive ? 1 : 0;
+                        }
                         ImGui::ColorEdit4("Color", &light->color.x);
                         ImGui::DragFloat3("Position", &light->position.x, 0.01f);
                         ImGui::DragFloat("Intensity", &light->intensity, 0.01f, 0.0f);
@@ -409,7 +415,10 @@ void DebugUI::DebugLights([[maybe_unused]] DirectionalLight* directionalLight,
                             areaLightToRemove = static_cast<int32_t>(i);
                         }
                         ImGui::SameLine();
-                        ImGui::Checkbox("IsActive", reinterpret_cast<bool*>(&light->isActive));
+                        bool isActive = (light->isActive != 0);
+                        if (ImGui::Checkbox("IsActive", &isActive)) {
+                            light->isActive = isActive ? 1 : 0;
+                        }
                         ImGui::ColorEdit4("Color", &light->color.x);
                         ImGui::DragFloat3("Position", &light->position.x, 0.01f);
                         ImGui::DragFloat("Intensity", &light->intensity, 0.01f, 0.0f);
@@ -518,7 +527,10 @@ void DebugUI::DebugObjMaterial([[maybe_unused]] ObjMaterial* material, [[maybe_u
 void DebugUI::DebugMaterialOverrides(float* envCoef, int32_t* lightingMode, int32_t* useClamp, int32_t* enableLighting,
                                      const char* unique_id) {
 #ifdef USE_IMGUI
-    std::string id = unique_id;
+    if (!envCoef || !lightingMode || !useClamp || !enableLighting) {
+        return;
+    }
+    std::string id = unique_id ? unique_id : "";
     if (ImGui::TreeNode(("Material Overrides" + id).c_str())) {
         ImGui::DragFloat(("Env Coefficient" + id).c_str(), envCoef, 0.01f, 0.00f, 10.0f);
 
@@ -560,6 +572,9 @@ void DebugUI::DebugAnimationControl([[maybe_unused]] const Animation& animation,
 // Material
 void DebugUI::DebugMaterialBy3D([[maybe_unused]] Material* materialData) {
 #ifdef USE_IMGUI
+    if (!materialData) {
+        return;
+    }
 
     if (ImGui::CollapsingHeader("material")) {
         ImGui::ColorEdit4("spriteColor", &materialData->color.x);
@@ -590,6 +605,9 @@ void DebugUI::DebugMaterialBy3D([[maybe_unused]] Material* materialData) {
 // Material
 void DebugUI::DebugMaterialBy2D([[maybe_unused]] Material* materialData) {
 #ifdef USE_IMGUI
+    if (!materialData) {
+        return;
+    }
 
     if (ImGui::CollapsingHeader("material")) {
         ImGui::ColorEdit4("spriteColor", &materialData->color.x);
@@ -620,22 +638,20 @@ void DebugUI::DebugMaterialByParticle([[maybe_unused]] Material* materialData) {
         // 編集用に translate/scale/rotate(Z) を抽出し、編集後に再構成する。
         // 抽出は「一般的な affine(回転 + scale + translate)を想定した簡易逆変換」です。
         // U/V は X/Y 成分に対応している前提。
-        float tx = materialData->uvTransform.m[3][0];
-        float ty = materialData->uvTransform.m[3][1];
+        float uvTrans[2] = {materialData->uvTransform.m[3][0], materialData->uvTransform.m[3][1]};
 
         // 簡易スケール抽出：対角成分を利用(斜交/shear を無視する簡易推定)
-        float sx = materialData->uvTransform.m[0][0];
-        float sy = materialData->uvTransform.m[1][1];
+        float uvScale[2] = {materialData->uvTransform.m[0][0], materialData->uvTransform.m[1][1]};
 
         // 簡易回転(ラジアン)： atan2( m10, m00 ) を使用(回転+scale の混在を近似)
         float rot = std::atan2(materialData->uvTransform.m[1][0], materialData->uvTransform.m[0][0]);
 
         bool changed = false;
         if (ImGui::TreeNode("UV Transform (affine)")) {
-            if (ImGui::DragFloat2("UV Translate", &tx, 0.01f, -100.0f, 100.0f)) {
+            if (ImGui::DragFloat2("UV Translate", uvTrans, 0.01f, -100.0f, 100.0f)) {
                 changed = true;
             }
-            if (ImGui::DragFloat2("UV Scale", &sx, 0.01f, -100.0f, 100.0f)) {
+            if (ImGui::DragFloat2("UV Scale", uvScale, 0.01f, -100.0f, 100.0f)) {
                 changed = true;
             }
             if (ImGui::SliderAngle("UV Rotate (deg)", &rot)) {
@@ -649,8 +665,8 @@ void DebugUI::DebugMaterialByParticle([[maybe_unused]] Material* materialData) {
         if (changed) {
             // Irufemi::Transform 構造を使って行列を再構成(function/Math.h の MakeAffineMatrix を利用)
             Irufemi::Transform uvT;
-            uvT.translate = {tx, ty, 0.0f};
-            uvT.scale = {sx, sy, 1.0f};
+            uvT.translate = {uvTrans[0], uvTrans[1], 0.0f};
+            uvT.scale = {uvScale[0], uvScale[1], 1.0f};
             uvT.rotate = {0.0f, 0.0f, rot}; // rad
 
             materialData->uvTransform = Irufemi::Math::MakeAffineMatrix(uvT.scale, uvT.rotate, uvT.translate);
@@ -667,9 +683,13 @@ void DebugUI::DebugTexture([[maybe_unused]] Object3DResource* resource,
         auto textureNames = textureManager_->GetTextureNamesForDebug();
 
         if (!textureNames.empty()) {
+            const int32_t count = static_cast<int32_t>(textureNames.size());
+            if (selectedTextureIndex < 0 || selectedTextureIndex >= count) {
+                selectedTextureIndex = 0;
+            }
             const char* preview = textureNames[selectedTextureIndex].c_str();
             if (ImGui::BeginCombo("Texture", preview)) {
-                for (int32_t i = 0; i < static_cast<int32_t>(textureNames.size()); ++i) {
+                for (int32_t i = 0; i < count; ++i) {
                     bool isSelected = (i == selectedTextureIndex);
                     if (ImGui::Selectable(textureNames[i].c_str(), isSelected)) {
                         selectedTextureIndex = i;
@@ -693,9 +713,13 @@ void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource,
         auto textureNames = textureManager_->GetTextureNamesForDebug();
 
         if (!textureNames.empty()) {
+            const int32_t count = static_cast<int32_t>(textureNames.size());
+            if (selectedTextureIndex < 0 || selectedTextureIndex >= count) {
+                selectedTextureIndex = 0;
+            }
             const char* preview = textureNames[selectedTextureIndex].c_str();
             if (ImGui::BeginCombo("Texture", preview)) {
-                for (int32_t i = 0; i < static_cast<int32_t>(textureNames.size()); ++i) {
+                for (int32_t i = 0; i < count; ++i) {
                     bool isSelected = (i == selectedTextureIndex);
                     if (ImGui::Selectable(textureNames[i].c_str(), isSelected)) {
                         selectedTextureIndex = i;
@@ -715,6 +739,9 @@ void DebugUI::DebugTexture([[maybe_unused]] Object2DResource* resource,
 // DirectionalLight
 void DebugUI::DebugDirectionalLight([[maybe_unused]] DirectionalLight* directionalLightData) {
 #ifdef USE_IMGUI
+    if (!directionalLightData) {
+        return;
+    }
 
     if (ImGui::CollapsingHeader("directionalLight")) {
         ImGui::ColorEdit4("lightColor", &directionalLightData->color.x);
@@ -741,18 +768,18 @@ void DebugUI::DebugUvTransform([[maybe_unused]] Irufemi::Matrix4x4& uvTransform)
 #ifdef USE_IMGUI
     if (ImGui::CollapsingHeader("uvTransform")) {
         // 編集用に translate/scale/rotate(Z) を抽出
-        float tx = uvTransform.m[3][0];
-        float ty = uvTransform.m[3][1];
-        float sx = std::sqrt(uvTransform.m[0][0] * uvTransform.m[0][0] + uvTransform.m[0][1] * uvTransform.m[0][1]);
-        float sy = std::sqrt(uvTransform.m[1][0] * uvTransform.m[1][0] + uvTransform.m[1][1] * uvTransform.m[1][1]);
+        float uvTrans[2] = {uvTransform.m[3][0], uvTransform.m[3][1]};
+        float uvScale[2] = {
+            std::sqrt(uvTransform.m[0][0] * uvTransform.m[0][0] + uvTransform.m[0][1] * uvTransform.m[0][1]),
+            std::sqrt(uvTransform.m[1][0] * uvTransform.m[1][0] + uvTransform.m[1][1] * uvTransform.m[1][1])};
         float rot = std::atan2(uvTransform.m[1][0], uvTransform.m[0][0]);
 
         bool changed = false;
-        if (ImGui::DragFloat2("UVTranslate", &tx, 0.01f)) {
+        if (ImGui::DragFloat2("UVTranslate", uvTrans, 0.01f)) {
             changed = true;
         }
-        if (ImGui::DragFloat2("UVScale", &sx, 0.01f)) {
-            sy = sx; // XとYを同じ値に保つ
+        if (ImGui::DragFloat2("UVScale", uvScale, 0.01f)) {
+            uvScale[1] = uvScale[0]; // XとYを同じ値に保つ
             changed = true;
         }
         if (ImGui::SliderAngle("UVRotate", &rot)) {
@@ -762,8 +789,8 @@ void DebugUI::DebugUvTransform([[maybe_unused]] Irufemi::Matrix4x4& uvTransform)
         if (changed) {
             // Irufemi::Transform 構造を使って行列を再構成
             Irufemi::Transform uvT;
-            uvT.translate = {tx, ty, 0.0f};
-            uvT.scale = {sx, sy, 1.0f};
+            uvT.translate = {uvTrans[0], uvTrans[1], 0.0f};
+            uvT.scale = {uvScale[0], uvScale[1], 1.0f};
             uvT.rotate = {0.0f, 0.0f, rot}; // rad
             uvTransform = Irufemi::Math::MakeAffineMatrix(uvT.scale, uvT.rotate, uvT.translate);
         }
