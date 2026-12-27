@@ -23,6 +23,12 @@ public:
     AudioPlayer(AudioManager* audioManager, AudioType type = AudioType::SE);
     ~AudioPlayer();
 
+    // コピー・ムーブ禁止（デストラクタで再生中ボイスを停止するため所有権を一意に保つ）
+    AudioPlayer(const AudioPlayer&) = delete;
+    AudioPlayer& operator=(const AudioPlayer&) = delete;
+    AudioPlayer(AudioPlayer&&) = delete;
+    AudioPlayer& operator=(AudioPlayer&&) = delete;
+
     /**
      * @brief 音源ファイルを読み込んで準備する
      * @param[in] filePath 音声ファイルのパス
@@ -71,7 +77,8 @@ public:
      * @return 再生中ならtrue
      */
     bool IsPlaying() const {
-        return !voice_.expired();
+        auto v = voice_.lock();
+        return v && !v->IsFinished();
     }
 
     /**

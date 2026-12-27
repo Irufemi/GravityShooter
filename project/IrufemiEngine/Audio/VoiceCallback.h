@@ -4,7 +4,7 @@
 
 namespace Irufemi {
 
-// SourceVoiceの再生が完了したことを受け取り、自身を破棄するためのコールバック
+// SourceVoiceの再生完了・エラー終了を受け取り、完了フラグを通知するためのコールバック
 class VoiceCallback : public IXAudio2VoiceCallback {
 public:
     virtual ~VoiceCallback() {}
@@ -37,7 +37,11 @@ public:
     /**
      * @brief OnVoiceError を実行する。
      */
-    void OnVoiceError(void* pBufferContext, HRESULT Error) override {}
+    void OnVoiceError(void* pBufferContext, HRESULT Error) override {
+        (void)pBufferContext;
+        (void)Error;
+        finished_ = true;
+    }
 
     /**
      * @brief IsFinished かどうかを判定する。

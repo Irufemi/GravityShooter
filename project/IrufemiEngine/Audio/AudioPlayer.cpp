@@ -49,6 +49,7 @@ void AudioPlayer::Stop() {
     if (audioManager_) {
         audioManager_->Stop(voice_);
     }
+    voice_.reset();
 }
 
 void AudioPlayer::Pause() {
