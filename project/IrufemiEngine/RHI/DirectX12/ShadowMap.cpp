@@ -27,6 +27,10 @@ ShadowMap::~ShadowMap() {
     if (dxCommon_ && dsvIndex_ != DescriptorPool::kInvalid) {
         dxCommon_->FreeDSVIndex(dsvIndex_);
     }
+    // GPU 実行中の深度バッファ即時解放を防止するため遅延解放
+    if (dxCommon_ && resource_) {
+        dxCommon_->ReleaseAfterFence(std::move(resource_));
+    }
 }
 
 void ShadowMap::Initialize(DirectXCommon* dxCommon, uint32_t width, uint32_t height) {
@@ -133,8 +137,10 @@ void ShadowMap::Clear(ID3D12GraphicsCommandList* commandList) {
 }
 
 void ShadowMap::UpdateMatrix(const Irufemi::Vector3& lightDir, const Irufemi::Vector3& targetPos, float orthoSize) {
-    // 方向の正規化
-    Irufemi::Vector3 lightDirNormalized = Irufemi::Math::Normalize(lightDir);
+    // 方向の正規化（ゼロベクトル時は真下方向へフォールバックして基底縮退を防止）
+    const float lenSq = lightDir.x * lightDir.x + lightDir.y * lightDir.y + lightDir.z * lightDir.z;
+    Irufemi::Vector3 lightDirNormalized =
+        (lenSq > 1e-8f) ? Irufemi::Math::Normalize(lightDir) : Irufemi::Vector3{0.0f, -1.0f, 0.0f};
 
     // 方向が真上または真下の場合は Up ベクトルを変える
     Irufemi::Vector3 up = {0, 1, 0};

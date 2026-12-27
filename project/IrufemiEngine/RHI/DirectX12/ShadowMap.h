@@ -20,6 +20,8 @@ class ShadowMap {
 public:
     ShadowMap() = default;
     ~ShadowMap();
+    ShadowMap(const ShadowMap&) = delete;
+    ShadowMap& operator=(const ShadowMap&) = delete;
 
     /**
      * @brief 初期化

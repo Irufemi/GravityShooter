@@ -57,8 +57,9 @@ void OrbitCameraController::UpdateCameraInput(Camera* camera, Irufemi::InputMana
             Irufemi::Vector3 rotate = camera->GetRotate();
             rotate.y += mouseDelta.x * rotationSpeed;
             rotate.x += mouseDelta.y * rotationSpeed;
-            // X軸回転を制限
-            rotate.x = std::clamp(rotate.x, -Irufemi::Math::PIDiv2, Irufemi::Math::PIDiv2);
+            // X軸回転を制限（±90°付近のジンバルロック防止のためわずかなマージンを確保）
+            constexpr float kMaxPitchAngle = Irufemi::Math::PIDiv2 - 0.01f;
+            rotate.x = std::clamp(rotate.x, -kMaxPitchAngle, kMaxPitchAngle);
             camera->SetRotate(rotate);
             cameraChanged = true;
         }
@@ -178,7 +179,7 @@ void OrbitCameraController::SetPreset(Preset preset, Camera* camera) {
 
     switch (preset) {
     case Preset::TopDown:
-        camera->SetRotate({Irufemi::Math::PIDiv2, 0.0f, 0.0f});
+        camera->SetRotate({Irufemi::Math::PIDiv2 - 0.01f, 0.0f, 0.0f});
         break;
     case Preset::Diagonal:
         camera->SetRotate({0.6f, 0.78f, 0.0f}); // 約35度見下ろし、45度回転

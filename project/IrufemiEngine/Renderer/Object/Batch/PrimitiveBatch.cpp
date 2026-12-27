@@ -21,8 +21,19 @@ void PrimitiveBatch::InitializeRing(const RingParams& params, const std::string&
     type_ = Irufemi::PrimitiveType::Ring;
     isCustomPrimitive_ = true;
 
+    if (dx_) {
+        if (customPrimitiveResource_.vertexResource) {
+            dx_->ReleaseAfterFence(std::move(customPrimitiveResource_.vertexResource));
+        }
+        if (customPrimitiveResource_.indexResource) {
+            dx_->ReleaseAfterFence(std::move(customPrimitiveResource_.indexResource));
+        }
+    }
+
     PrimitiveData ringData = PrimitiveManager::CreateRing(params);
-    primitiveManager_->CreateGPUResource(ringData, customPrimitiveResource_);
+    if (primitiveManager_) {
+        primitiveManager_->CreateGPUResource(ringData, customPrimitiveResource_);
+    }
 
     // リング頂点群から外接球半径を算出
     float maxDistSq = 0.0f;
@@ -39,6 +50,9 @@ void PrimitiveBatch::InitializeRing(const RingParams& params, const std::string&
 }
 
 void PrimitiveBatch::EnsureMaterialResources() {
+    if (!dx_) {
+        return;
+    }
     if (auto engine = dx_->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
             materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
@@ -54,13 +68,18 @@ void PrimitiveBatch::EnsureMaterialResources() {
     cpuMaterialData_.lightingMode = 3;
 
     if (auto engine = dx_->GetEngine()) {
-        for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-            engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+        if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
+            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            }
         }
     }
 }
 
 void PrimitiveBatch::EnsureSharedTexture(const std::string& textureName) {
+    if (!textureManager_) {
+        return;
+    }
     if (textureHandle_.IsValid()) {
         textureManager_->ReleaseTexture(textureHandle_);
     }
@@ -76,7 +95,7 @@ float PrimitiveBatch::GetBoundingSphereRadius() const {
 }
 
 void PrimitiveBatch::Draw() {
-    if (instances_.empty() && instanceWorlds_.empty()) {
+    if (!drawManager_ || (instances_.empty() && instanceWorlds_.empty())) {
         return;
     }
 
@@ -85,7 +104,7 @@ void PrimitiveBatch::Draw() {
     const PrimitiveResource* res = nullptr;
     if (isCustomPrimitive_) {
         res = &customPrimitiveResource_;
-    } else {
+    } else if (primitiveManager_) {
         res = &primitiveManager_->GetStandardResource(type_);
     }
 
