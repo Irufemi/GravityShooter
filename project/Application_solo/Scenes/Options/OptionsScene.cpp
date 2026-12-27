@@ -394,8 +394,8 @@ void OptionsScene::UpdateSliderDrag() {
         }
     }
 
-    // ドラッグ終了
-    if (isActionReleased && isDraggingSlider_) {
+    // ドラッグ終了（フォーカス喪失等でリリースイベントを取りこぼした場合も !isActionDown で確実に解除）
+    if ((isActionReleased || !isActionDown) && isDraggingSlider_) {
         if (draggingSlider_ == sliderSE_) {
             UISound::PlayCursor();
         }

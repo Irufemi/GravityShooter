@@ -74,10 +74,6 @@ constexpr float kMinThrowDirectionLength = 0.001f;
 // ポップアップ・VFX・カメラシェイク定数
 constexpr float kMaxStockPopupDuration = 0.65f;
 constexpr float kNoDebrisPopupDuration = 0.55f;
-const Irufemi::Vector2 kFallbackScreenUV{0.5f, 0.55f};
-constexpr float kMinProjectionW = 0.001f;
-constexpr float kScreenUVMin = 0.05f;
-constexpr float kScreenUVMax = 0.95f;
 constexpr float kFallbackPulseLifetime = 0.35f;
 constexpr float kRecoilShakeIntensity = 0.08f;
 constexpr int32_t kRecoilShakeFrames = 4;
@@ -162,7 +158,6 @@ void GravityPlayerComponent::Start() {
     if (animatorComp_) {
         // 1. レイヤー0（ベース飛行姿勢）を再生
         animatorComp_->PlayLayer(kBaseAnimLayer, "resources/model/PlayerCharacter/Flying.gltf", true, 0.0f);
-        isHumanoidInitialized_ = true;
 
         // 2. 投擲モーション（Standing 1H Magic Attack 01.gltf）を事前にプリロードして初回入力スパイクを解消
         if (auto engine = GetEngine()) {
@@ -549,7 +544,8 @@ void GravityPlayerComponent::UpdateThrowing() {
                 }
                 isFirstThrowShot_ = false;
 
-                Irufemi::Vector3 debrisPos = debris->GetComponent<Irufemi::TransformComponent>()->GetWorldPosition();
+                auto* debrisTransform = debris->GetComponent<Irufemi::TransformComponent>();
+                Irufemi::Vector3 debrisPos = debrisTransform ? debrisTransform->GetWorldPosition() : Irufemi::Vector3{};
 
                 if (throwTarget && throwTarget->GetIsActive()) {
                     comp->SetTarget(throwTarget);
@@ -566,11 +562,12 @@ void GravityPlayerComponent::UpdateThrowing() {
 
                     if (throwTarget) {
                         // ターゲットはいたが死んでいた場合、その死んだ座標へ直進させる
-                        Irufemi::Vector3 deadPos =
-                            throwTarget->GetComponent<Irufemi::TransformComponent>()->GetWorldPosition();
-                        Irufemi::Vector3 throwDir =
-                            Irufemi::Math::Normalize(Irufemi::Math::Subtract(deadPos, debrisPos));
-                        comp->SetThrowDirection(throwDir);
+                        if (auto tt = throwTarget->GetComponent<Irufemi::TransformComponent>()) {
+                            Irufemi::Vector3 deadPos = tt->GetWorldPosition();
+                            Irufemi::Vector3 throwDir =
+                                Irufemi::Math::Normalize(Irufemi::Math::Subtract(deadPos, debrisPos));
+                            comp->SetThrowDirection(throwDir);
+                        }
                     } else {
                         // 完全なノーロック時の場合、照準点（マウスカーソル位置へのレイキャスト）へ投擲
                         Irufemi::Vector3 targetPoint =
@@ -586,51 +583,6 @@ void GravityPlayerComponent::UpdateThrowing() {
     }
 }
 
-Irufemi::Vector2 GravityPlayerComponent::CalculatePlayerScreenUV() const {
-    // ポストプロセス（重力歪み等）の中心基準となる自機右手のスクリーンUV座標を算出する
-    auto engine = GetEngine();
-    if (!engine || !gameObject_) {
-        return kFallbackScreenUV;
-    }
-
-    auto* cameraManager = engine->GetCameraManager();
-    auto* camera = cameraManager ? cameraManager->GetActiveCamera() : nullptr;
-    if (!camera) {
-        return kFallbackScreenUV;
-    }
-
-    // 右手ボーンソケットが取得できれば右手座標、未取得時は自機ワールド座標を歪み中心にする
-    Irufemi::Vector3 worldPos{0.0f, 0.0f, 0.0f};
-    bool hasPos = false;
-    if (auto skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>()) {
-        if (auto handPos = skinned->GetBoneWorldPosition("mixamorig:RightHand")) {
-            worldPos = *handPos;
-            hasPos = true;
-        }
-    }
-    if (!hasPos) {
-        if (auto transform = GetTransform()) {
-            worldPos = transform->GetWorldPosition();
-            hasPos = true;
-        }
-    }
-    if (!hasPos) {
-        return kFallbackScreenUV;
-    }
-
-    const Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
-    const float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] +
-                    viewProj.m[3][3];
-    if (w <= kMinProjectionW) {
-        return kFallbackScreenUV;
-    }
-
-    const Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
-    const float u = std::clamp((clipPos.x + 1.0f) * 0.5f, kScreenUVMin, kScreenUVMax);
-    const float v = std::clamp((1.0f - clipPos.y) * 0.5f, kScreenUVMin, kScreenUVMax);
-    return {u, v};
-}
-
 void GravityPlayerComponent::PlayRightHandGravityPulse() const {
     // 右手ボーン位置から重力パルスVFXを再生する。
     // 常駐アタッチ済みリグを優先再利用することでプレイ中の動的生成スパイクを避け、未配置シーンのみ動的生成へフォールバック。
@@ -638,26 +590,29 @@ void GravityPlayerComponent::PlayRightHandGravityPulse() const {
         return;
     }
 
-    // 1. まずPlayer配下（PlayerVFXRoot ->
-    // GravityCastPulseRoot）に事前アタッチされた常駐VFXリグを探索（ゼロアロケーション再生）
-    std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = nullptr;
-    std::function<void(const Irufemi::GameObject&)> findPulseRoot = [&](const Irufemi::GameObject& node) {
-        for (const auto& child : node.GetChildren()) {
-            if (!child || child->IsDestroyed()) {
-                continue;
+    // 1. まずキャッシュ済み常駐VFXリグを参照し、未キャッシュまたは破棄時のみ Player 配下を探索（O(1) ゼロアロケーション再生）
+    std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = cachedPulseRoot_.lock();
+    if (!attachedPulseRoot || attachedPulseRoot->IsDestroyed()) {
+        attachedPulseRoot = nullptr;
+        std::function<void(const Irufemi::GameObject&)> findPulseRoot = [&](const Irufemi::GameObject& node) {
+            for (const auto& child : node.GetChildren()) {
+                if (!child || child->IsDestroyed()) {
+                    continue;
+                }
+                if (child->GetName() == "GravityCastPulseRoot" ||
+                    child->GetSourcePrefabPath().find("player_gravity_cast_pulse") != std::string::npos) {
+                    attachedPulseRoot = child;
+                    return;
+                }
+                findPulseRoot(*child);
+                if (attachedPulseRoot) {
+                    return;
+                }
             }
-            if (child->GetName() == "GravityCastPulseRoot" ||
-                child->GetSourcePrefabPath().find("player_gravity_cast_pulse") != std::string::npos) {
-                attachedPulseRoot = child;
-                return;
-            }
-            findPulseRoot(*child);
-            if (attachedPulseRoot) {
-                return;
-            }
-        }
-    };
-    findPulseRoot(*gameObject_);
+        };
+        findPulseRoot(*gameObject_);
+        cachedPulseRoot_ = attachedPulseRoot;
+    }
 
     auto* skinned = gameObject_->GetComponent<Irufemi::SkinnedMeshRendererComponent>();
     std::optional<Irufemi::Vector3> handWorldPos =

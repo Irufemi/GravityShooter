@@ -18,7 +18,10 @@
 #include "Combat/EnemySpawnerComponent.h"
 #include "Audio/AudioManager.h"
 #include "Audio/SoundHelper.h"
+#include <algorithm>
 #include <filesystem>
+#include <format>
+#include <fstream>
 #include <unordered_set>
 
 WaveManagerComponent::WaveManagerComponent() {
@@ -75,7 +78,7 @@ void WaveManagerComponent::PreloadWaveAssets() {
                 namespace fs = std::filesystem;
                 const std::vector<std::string> searchDirs = {"resources/audio/BGM/", "resources/audio/",
                                                              "resources/audio/SE/"};
-                const std::vector<std::string> extensions = {".mp3", ".wav", ".ogg"};
+                const std::vector<std::string> extensions = {".mp3", ".wav", ".wma", ".ogg"};
 
                 std::string resolvedPath = "";
                 for (const auto& dir : searchDirs) {
@@ -302,40 +305,41 @@ void WaveManagerComponent::Update() {
 
     // 進行距離が先頭イベントのトリガー距離を超えていたら発火
     while (!eventQueue_.empty()) {
-        const auto& nextEvent = eventQueue_.top();
-        if (currentDist >= nextEvent.triggerDistance) {
-            // ハンドラを探して実行
-            auto it = handlers_.find(nextEvent.eventType);
-            if (it != handlers_.end() && it->second) {
-                Irufemi::Vector3 pos = {0, 0, 0};
-                Irufemi::Vector3 fwd = {0, 0, 1};
-                Irufemi::Vector3 right = {1, 0, 0};
-
-                if (spline) {
-                    pos = spline->GetPointAtDistance(nextEvent.triggerDistance);
-                    fwd = spline->GetTangentAtDistance(nextEvent.triggerDistance);
-                    // 右ベクトルを計算 (上を Y軸(0,1,0) と仮定)
-                    Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
-                    right = {up.y * fwd.z - up.z * fwd.y, up.z * fwd.x - up.x * fwd.z, up.x * fwd.y - up.y * fwd.x};
-                    // 正規化
-                    float len = std::sqrt(right.x * right.x + right.y * right.y + right.z * right.z);
-                    if (len > 0.0001f) {
-                        right.x /= len;
-                        right.y /= len;
-                        right.z /= len;
-                    }
-                }
-
-                it->second->Execute(this, nextEvent, pos, fwd, right);
-            } else {
-                Irufemi::Log::OutPutLog(std::cout, "[WaveManager] Warning: No handler registered for event type: " +
-                                                       nextEvent.eventType + "\n");
-            }
-
-            eventQueue_.pop();
-        } else {
+        if (currentDist < eventQueue_.top().triggerDistance) {
             // Priority queue なので、先頭が条件を満たしていなければ以降も満たさない
             break;
+        }
+
+        // ハンドラ内で eventQueue_ が変更されても安全なよう、先にコピー＆ポップを完了させる
+        WaveEventData nextEvent = eventQueue_.top();
+        eventQueue_.pop();
+
+        // ハンドラを探して実行
+        auto it = handlers_.find(nextEvent.eventType);
+        if (it != handlers_.end() && it->second) {
+            Irufemi::Vector3 pos = {0, 0, 0};
+            Irufemi::Vector3 fwd = {0, 0, 1};
+            Irufemi::Vector3 right = {1, 0, 0};
+
+            if (spline) {
+                pos = spline->GetPointAtDistance(nextEvent.triggerDistance);
+                fwd = spline->GetTangentAtDistance(nextEvent.triggerDistance);
+                // 右ベクトルを計算 (上を Y軸(0,1,0) と仮定)
+                Irufemi::Vector3 up = {0.0f, 1.0f, 0.0f};
+                right = {up.y * fwd.z - up.z * fwd.y, up.z * fwd.x - up.x * fwd.z, up.x * fwd.y - up.y * fwd.x};
+                // 正規化
+                float len = std::sqrt(right.x * right.x + right.y * right.y + right.z * right.z);
+                if (len > 0.0001f) {
+                    right.x /= len;
+                    right.y /= len;
+                    right.z /= len;
+                }
+            }
+
+            it->second->Execute(this, nextEvent, pos, fwd, right);
+        } else {
+            Irufemi::Log::OutPutLog(std::cout, "[WaveManager] Warning: No handler registered for event type: " +
+                                                   nextEvent.eventType + "\n");
         }
     }
 }

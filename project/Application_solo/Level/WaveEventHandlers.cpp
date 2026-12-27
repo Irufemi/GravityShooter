@@ -41,6 +41,32 @@ const Irufemi::Vector3 kDefaultPreviewBaseScale = {1.2f, 1.2f, 1.2f};
 constexpr float kDefaultPreviewColliderRadius = 2.0f;
 const Irufemi::Vector4 kPreviewSphereColor = {0.0f, 1.0f, 0.5f, 0.85f};
 #endif
+
+struct FormationOffset {
+    float side = 0.0f;
+    float back = 0.0f;
+};
+
+FormationOffset CalculateFormationOffset(const std::string& formation, int32_t count, int32_t index,
+                                         float spacing) {
+    FormationOffset offset{};
+    if (count <= 1) {
+        return offset;
+    }
+    if (formation == "V_Shape") {
+        if (index > 0) {
+            float sideSign = (index % 2 == 0) ? 1.0f : -1.0f;
+            float rank = static_cast<float>((index + 1) / 2);
+            offset.back = spacing * rank;
+            offset.side = spacing * rank * sideSign;
+        }
+    } else if (formation == "Line") {
+        float sideSign = (index % 2 == 0) ? 1.0f : -1.0f;
+        float rank = static_cast<float>((index + 1) / 2);
+        offset.side = spacing * rank * sideSign;
+    }
+    return offset;
+}
 } // namespace
 
 std::vector<Irufemi::Vector3> SpawnEnemyHandler::CalculateSpawnPositions(WaveManagerComponent* manager,
@@ -64,8 +90,10 @@ std::vector<Irufemi::Vector3> SpawnEnemyHandler::CalculateSpawnPositions(WaveMan
         const auto& spawnPoints = manager->GetSpawnPoints(waveId);
         if (!spawnPoints.empty()) {
             // 見つかった最初のSpawnPointを基準座標として使用する
-            if (auto t = spawnPoints[0]->GetGameObject()->GetComponent<Irufemi::TransformComponent>()) {
-                spawnPos = t->GetPosition();
+            if (spawnPoints[0] && spawnPoints[0]->GetGameObject()) {
+                if (auto t = spawnPoints[0]->GetGameObject()->GetComponent<Irufemi::TransformComponent>()) {
+                    spawnPos = t->GetPosition();
+                }
             }
         } else if (waveId != "Unknown") {
             Log::OutPutLog(std::cout, "[WaveManager] Warning: SpawnPoint with WaveId '" + waveId +
@@ -98,23 +126,10 @@ std::vector<Irufemi::Vector3> SpawnEnemyHandler::CalculateSpawnPositions(WaveMan
 
     for (int32_t i = 0; i < count; ++i) {
         Irufemi::Vector3 currentSpawnPos = spawnPos;
-        // 簡単なフォーメーションの計算
-        if (formation == "V_Shape" && count > 1) {
-            if (i > 0) {
-                float sideSign = (i % 2 == 0) ? 1.0f : -1.0f;
-                float distanceBack = formationSpacing * ((i + 1) / 2);
-                float distanceSide = formationSpacing * ((i + 1) / 2) * sideSign;
-                currentSpawnPos.x += railRight.x * distanceSide - railForward.x * distanceBack;
-                currentSpawnPos.y += railRight.y * distanceSide - railForward.y * distanceBack;
-                currentSpawnPos.z += railRight.z * distanceSide - railForward.z * distanceBack;
-            }
-        } else if (formation == "Line" && count > 1) {
-            float sideSign = (i % 2 == 0) ? 1.0f : -1.0f;
-            float distanceSide = formationSpacing * ((i + 1) / 2) * sideSign;
-            currentSpawnPos.x += railRight.x * distanceSide;
-            currentSpawnPos.y += railRight.y * distanceSide;
-            currentSpawnPos.z += railRight.z * distanceSide;
-        }
+        const FormationOffset offset = CalculateFormationOffset(formation, count, i, formationSpacing);
+        currentSpawnPos.x += railRight.x * offset.side - railForward.x * offset.back;
+        currentSpawnPos.y += railRight.y * offset.side - railForward.y * offset.back;
+        currentSpawnPos.z += railRight.z * offset.side - railForward.z * offset.back;
         positions.push_back(currentSpawnPos);
     }
 
@@ -173,22 +188,11 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
     if (auto spawner = GetOrFindSpawner(manager)) {
         for (size_t i = 0; i < positions.size(); ++i) {
             const auto& pos = positions[i];
+            const FormationOffset offset =
+                CalculateFormationOffset(formation, count, static_cast<int32_t>(i), formationSpacing);
 
-            float distanceBack = 0.0f;
-            float distanceSide = 0.0f;
-            if (formation == "V_Shape" && count > 1) {
-                if (i > 0) {
-                    float sideSign = (i % 2 == 0) ? 1.0f : -1.0f;
-                    distanceBack = formationSpacing * static_cast<float>((i + 1) / 2);
-                    distanceSide = formationSpacing * static_cast<float>((i + 1) / 2) * sideSign;
-                }
-            } else if (formation == "Line" && count > 1) {
-                float sideSign = (i % 2 == 0) ? 1.0f : -1.0f;
-                distanceSide = formationSpacing * static_cast<float>((i + 1) / 2) * sideSign;
-            }
-
-            float initialDistOffset = oz - distanceBack;
-            Irufemi::Vector2 formationOffset = {ox + distanceSide, oy};
+            float initialDistOffset = oz - offset.back;
+            Irufemi::Vector2 formationOffset = {ox + offset.side, oy};
 
             std::string prefabPath = data.parameters.value("Prefab", "");
 
@@ -225,7 +229,6 @@ void SpawnEnemyHandler::Execute(WaveManagerComponent* manager, const WaveEventDa
 }
 
 #if defined(_DEBUG) || defined(EditorMode) || defined(DEVELOPMENT)
-#include "Renderer/Object/Batch/DebugPrimitiveRenderer.h"
 #include "Framework/Prefab/PrefabUtility.h"
 
 void SpawnEnemyHandler::DrawEditorPreview(WaveManagerComponent* manager, const WaveEventData& data,
@@ -295,7 +298,7 @@ void PlayBGMHandler::Execute(WaveManagerComponent* manager, const WaveEventData&
             namespace fs = std::filesystem;
             std::string resolvedPath;
             const std::string searchDirs[] = {"resources/audio/BGM/", "resources/audio/"};
-            const std::string extensions[] = {".mp3", ".wav", ".wma"};
+            const std::string extensions[] = {".mp3", ".wav", ".wma", ".ogg"};
 
             // トラック名自体にパスまたは拡張子が含まれている場合の直接チェック
             for (const auto& dir : searchDirs) {
@@ -339,6 +342,8 @@ void PlayBGMHandler::Execute(WaveManagerComponent* manager, const WaveEventData&
 
             auto soundData = audioManager->GetOrLoadSoundByFile(resolvedPath, track);
             if (soundData) {
+                // 既存の再生中BGMを停止してから新規BGMを再生（多重再生防止）
+                audioManager->StopCategory(AudioCategory::BGM);
                 audioManager->Play(soundData, true, 1.0f, AudioCategory::BGM);
             } else {
                 Log::OutPutLog(std::cout, "[WaveManager] BGM file not found: " + resolvedPath + "\n");

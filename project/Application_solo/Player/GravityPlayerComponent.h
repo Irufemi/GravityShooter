@@ -171,12 +171,6 @@ private:
     void UpdateThrowing();
 
     /**
-     * @brief 自機（または右手ソケット）の現在ワールド座標から正規化スクリーンUV (0.0〜1.0) を算出する
-     * @return スクリーンUV座標（投影不能時は {0.5f, 0.55f}）
-     */
-    [[nodiscard]] Irufemi::Vector2 CalculatePlayerScreenUV() const;
-
-    /**
      * @brief 右手ボーンソケット（mixamorig:RightHand）へ重力パルスVFXを再生する
      */
     void PlayRightHandGravityPulse() const;
@@ -203,7 +197,6 @@ private:
     bool isThrowing_ = false;      ///< 投擲中フラグ
     bool isFirstThrowShot_ = true; ///< 今回の投擲シーケンスの1発目フラグ（連射モーション再同期用）
     float throwTimer_ = 0.0f;      ///< 投擲インターバルタイマー
-    float hoverFrequency_ = 2.0f;  ///< 浮遊の揺れ速度
 
     float throwInterval_ = 0.15f;     ///< 投擲インターバル（秒）
     int32_t throwRemainingCount_ = 0; ///< 今回の射撃ループで撃つ残弾数
@@ -216,9 +209,9 @@ private:
     PlayerHealthComponent* healthComp_ = nullptr;          ///< プレイヤー体力コンポーネントの参照
     RailShooterPlayerComponent* railPlayerComp_ = nullptr; ///< 入力有効状態の参照用コンポーネント
     Irufemi::AnimatorComponent* animatorComp_ = nullptr;   ///< アニメーション制御コンポーネント（人型自機用）
-    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;     ///< リコイルシェイク用のメインカメラ弱参照
-    bool isHumanoidInitialized_ = false;                   ///< 人型レイヤードアニメーションの初期設定完了フラグ
-    bool isHumanoidMaskInitialized_ = false;               ///< レイヤー1（右腕）ボーンマスクの確立フラグ
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;              ///< リコイルシェイク用のメインカメラ弱参照
+    mutable std::weak_ptr<Irufemi::GameObject> cachedPulseRoot_;    ///< 右手重力パルス常駐VFXリグの弱参照キャッシュ
+    bool isHumanoidMaskInitialized_ = false;                        ///< レイヤー1（右腕）ボーンマスクの確立フラグ
 
     // チュートリアル・イベント向け段階制御フラグおよびコールバック
     bool isPullEnabled_ = true;

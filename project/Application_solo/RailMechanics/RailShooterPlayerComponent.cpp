@@ -174,8 +174,9 @@ void RailShooterPlayerComponent::SetState(PlayerFlightState newState) {
     PlayerFlightState oldState = currentState_;
     currentState_ = newState;
 
-    // リスナーへの通知（Observerパターン）
-    for (const auto& entry : stateChangeListeners_) {
+    // リスナーへの通知（Observerパターン: 通知中の追加・削除によるイテレータ無効化防止のためコピーで反復）
+    const auto listeners = stateChangeListeners_;
+    for (const auto& entry : listeners) {
         if (entry.callback) {
             entry.callback(newState, oldState);
         }
@@ -503,13 +504,15 @@ void RailShooterPlayerComponent::Update() {
 
     // --- 現在の速度とスロットル開度の算出 ---
     float currentSpeed = currentVelocity_.Length();
-    float throttle = std::clamp(currentSpeed / maxSpeed_, 0.0f, 1.0f);
+    float throttle =
+        (maxSpeed_ > kMinDenominatorEpsilon) ? std::clamp(currentSpeed / maxSpeed_, 0.0f, 1.0f) : 0.0f;
 
     // 1. ステート遷移の更新（Stateパターン）
     UpdateStateTransitions(len, currentSpeed);
 
-    // 2. スロットル値のObserver通知（スラスターやカメラ用）
-    for (const auto& entry : throttleChangeListeners_) {
+    // 2. スロットル値のObserver通知（スラスターやカメラ用: イテレータ無効化防止のためコピーで反復）
+    const auto throttleListeners = throttleChangeListeners_;
+    for (const auto& entry : throttleListeners) {
         if (entry.callback) {
             entry.callback(throttle);
         }
