@@ -49,6 +49,7 @@ public:
      * @return 取得された MemoryBudget
      */
     size_t GetMemoryBudget() const {
+        std::lock_guard<std::mutex> lock(mutex_);
         return maxMemoryBytes_;
     }
     /**
@@ -56,6 +57,7 @@ public:
      * @return 取得された CurrentMemoryUsage
      */
     size_t GetCurrentMemoryUsage() const {
+        std::lock_guard<std::mutex> lock(mutex_);
         return currentMemoryUsage_;
     }
 

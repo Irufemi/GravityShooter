@@ -2,6 +2,7 @@
 #include <xaudio2.h>
 #include <memory>
 #include "Audio/VoiceCallback.h"
+#include "Core/Utility/ErrorUtility.h"
 
 namespace Irufemi {
 
@@ -34,8 +35,13 @@ public:
      */
     void Destroy() {
         if (voice_) {
-            voice_->Stop(0);
-            voice_->FlushSourceBuffers();
+            if (!IRUFEMI_CHECK_HR(voice_->Stop(0), "VoiceInstance::Destroy: IXAudio2SourceVoice::Stop failed.")) {
+                // 破棄処理のため、失敗しても後続のFlush/DestroyVoiceを継続する
+            }
+            if (!IRUFEMI_CHECK_HR(voice_->FlushSourceBuffers(),
+                                  "VoiceInstance::Destroy: IXAudio2SourceVoice::FlushSourceBuffers failed.")) {
+                // 破棄処理のため、失敗してもDestroyVoiceを継続する
+            }
             voice_->DestroyVoice();
             voice_ = nullptr;
         }
@@ -49,7 +55,10 @@ public:
      */
     void SetVolume(float volume) {
         if (voice_) {
-            voice_->SetVolume(volume);
+            if (!IRUFEMI_CHECK_HR(voice_->SetVolume(volume),
+                                  "VoiceInstance::SetVolume: IXAudio2SourceVoice::SetVolume failed.")) {
+                return;
+            }
         }
     }
 
@@ -70,7 +79,9 @@ public:
      */
     void Stop() {
         if (voice_) {
-            voice_->Stop(0);
+            if (!IRUFEMI_CHECK_HR(voice_->Stop(0), "VoiceInstance::Stop: IXAudio2SourceVoice::Stop failed.")) {
+                return;
+            }
         }
     }
 
@@ -79,7 +90,9 @@ public:
      */
     void Pause() {
         if (voice_) {
-            voice_->Stop(0);
+            if (!IRUFEMI_CHECK_HR(voice_->Stop(0), "VoiceInstance::Pause: IXAudio2SourceVoice::Stop failed.")) {
+                return;
+            }
         }
     }
 
@@ -88,7 +101,9 @@ public:
      */
     void Resume() {
         if (voice_) {
-            voice_->Start(0);
+            if (!IRUFEMI_CHECK_HR(voice_->Start(0), "VoiceInstance::Resume: IXAudio2SourceVoice::Start failed.")) {
+                return;
+            }
         }
     }
 

@@ -1,5 +1,4 @@
 #pragma once
-#include <string>
 #include <thread>
 #include <atomic>
 #include <functional>
@@ -29,6 +28,12 @@ public:
      * @details バックグラウンドスレッドを安全に終了・破棄します。
      */
     ~DirectoryWatcher();
+
+    // コピー・ムーブ禁止（スレッドおよびOSハンドルを専有するため）
+    DirectoryWatcher(const DirectoryWatcher&) = delete;
+    DirectoryWatcher& operator=(const DirectoryWatcher&) = delete;
+    DirectoryWatcher(DirectoryWatcher&&) = delete;
+    DirectoryWatcher& operator=(DirectoryWatcher&&) = delete;
 
 private:
     /**

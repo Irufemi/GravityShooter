@@ -147,12 +147,12 @@ Vector3 Project(const Vector3& v1, const Vector3& v2);
 Vector3 ClosestPoint(const Vector3& point, const Segment& segment);
 
 /**
- * @brief 点と直線の最近接点
+ * @brief 点と半直線の最近接点
  */
 Vector3 ClosestPoint(const Vector3& point, const Ray& ray);
 
 /**
- * @brief 点と半直線の最近接点
+ * @brief 点と直線の最近接点
  */
 Vector3 ClosestPoint(const Vector3& point, const Line& line);
 
