@@ -59,6 +59,10 @@ public:
      */
     ~Texture();
 
+    // コピー禁止（SRVインデックス等のGPUリソース所有権の二重解放防止）
+    Texture(const Texture&) = delete;
+    Texture& operator=(const Texture&) = delete;
+
     /**
      * @brief ロード状態の取得
      */

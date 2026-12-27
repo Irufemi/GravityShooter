@@ -1,5 +1,6 @@
 #include "Resource/Texture/TextureUtility.h"
 #include <algorithm>
+#include <cwctype>
 #include <filesystem>
 
 /**
