@@ -1,9 +1,11 @@
 #pragma once
 #include "Combat/Boss/IBossState.h"
 #include "Core/Math/Vector4.h"
+#include <memory>
 
 namespace Irufemi {
 class EffectMaskComponent;
+class GameObject;
 }
 
 /**
@@ -50,7 +52,7 @@ private:
     float hitFlashTimer_ = 0.0f;                                      //!< コア被弾時の白熱閃光タイマー（秒）
     Irufemi::Vector4 originalCoreColor_ = {1.0f, 0.05f, 0.15f, 1.0f}; //!< 通常時の深紅アウトライン色
     float originalThickness_ = 2.0f;                                  //!< 通常時のアウトライン線幅
-    Irufemi::EffectMaskComponent* cachedCoreMask_ = nullptr;          //!< キャッシュされたボスコアのEffectMaskComponent
+    std::weak_ptr<Irufemi::GameObject> cachedCoreObj_;                //!< キャッシュされたボスコアオブジェクトの弱参照
     bool hasCachedOriginal_ = false;                                  //!< 通常設定のキャッシュ完了フラグ
 
     /**

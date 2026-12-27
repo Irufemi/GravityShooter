@@ -6,16 +6,19 @@
 #include "Player/PlayerHealthComponent.h"
 #include "Physics/CollisionManager.h"
 #include "Core/System/IrufemiEngine.h"
-#include "Renderer/System/Core/BaseModel.h"
 #include "Core/Math/MathFunction.h"
 #include "RHI/DirectX12/DirectXCommon.h"
 #include "Renderer/Pipeline/PSOManager.h"
-#include "Renderer/Camera/CameraManager.h"
 #include <cmath>
 #include <algorithm>
 
 #undef min
 #undef max
+
+namespace {
+constexpr float kBeamHitShakeIntensity = 2.0f;
+constexpr int32_t kBeamHitShakeFrames = 25;
+} // namespace
 
 EnemyBeamComponent::~EnemyBeamComponent() = default;
 
@@ -241,7 +244,7 @@ void EnemyBeamComponent::CheckBeamCollision() {
         }
         if (cam) {
             if (auto shake = cam->GetComponent<Irufemi::CameraShakeComponent>()) {
-                shake->PlayShake(2.0f, 25);
+                shake->PlayShake(kBeamHitShakeIntensity, kBeamHitShakeFrames);
             }
         }
     }
@@ -268,13 +271,6 @@ void EnemyBeamComponent::UpdateParameters() {
     auraParamsData_.coreColor = config_.auraCoreColor;
     auraParamsData_.intensity = config_.auraIntensity;
     auraParamsData_.speed = config_.auraSpeed;
-
-    auto engine = GetEngine();
-    if (engine && engine->GetDirectXCommon()) {
-        uint32_t frameIndex = engine->GetDirectXCommon()->GetCurrentBackBufferIndex();
-        beamParamsBuffer_.Update(beamParamsData_, frameIndex);
-        auraParamsBuffer_.Update(auraParamsData_, frameIndex);
-    }
 }
 
 void EnemyBeamComponent::Update() {
@@ -308,7 +304,11 @@ void EnemyBeamComponent::Draw() {
         return;
     }
 
-    uint32_t frameIndex = engine->GetDirectXCommon()->GetCurrentBackBufferIndex();
+    // 描画フェーズの現フレームスロットへ定数バッファを安全反映
+    uint32_t frameIndex = engine->GetDirectXCommon()->GetFrameIndex();
+    beamParamsBuffer_.Update(beamParamsData_, frameIndex);
+    auraParamsBuffer_.Update(auraParamsData_, frameIndex);
+
     currentState_->OnDraw(*this, frameIndex);
 }
 

@@ -81,6 +81,7 @@ public:
 
 private:
     float stateTimer_ = 0.0f;
+    float warningRatio_ = 0.0f;
     bool isAimLocked_ = false;
 };
 

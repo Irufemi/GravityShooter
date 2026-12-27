@@ -32,23 +32,22 @@ constexpr float kHitDebrisRadius = 4.0f;
 } // namespace
 
 Irufemi::EffectMaskComponent* BossStateCoreExposed::GetCoreEffectMask(BossComponent* boss) {
-    if (cachedCoreMask_) {
-        return cachedCoreMask_;
-    }
-    if (!boss || !boss->GetGameObject()) {
-        return nullptr;
-    }
-    if (auto scene = boss->GetGameObject()->GetScene()) {
-        if (auto coreObj = scene->FindGameObject("BossCore")) {
-            cachedCoreMask_ = coreObj->GetComponent<Irufemi::EffectMaskComponent>();
-            return cachedCoreMask_;
+    auto coreObj = cachedCoreObj_.lock();
+    if (!coreObj || coreObj->IsDestroyed()) {
+        if (!boss || !boss->GetGameObject()) {
+            return nullptr;
+        }
+        if (auto scene = boss->GetGameObject()->GetScene()) {
+            coreObj = scene->FindGameObject("BossCore");
+            cachedCoreObj_ = coreObj;
         }
     }
-    return nullptr;
+    return coreObj ? coreObj->GetComponent<Irufemi::EffectMaskComponent>() : nullptr;
 }
 
 void BossStateCoreExposed::Enter(BossComponent* boss) {
     Irufemi::Log::OutPutLog(std::cout, "Boss entered CoreExposed State (Vulnerable)\n");
+    hitFlashTimer_ = 0.0f;
 
     // 【Juice】画面中央に SHIELD BREAK! 特大バナーを通知 ＆ スナップSE
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
@@ -58,7 +57,7 @@ void BossStateCoreExposed::Enter(BossComponent* boss) {
     SoundHelper::Play(GameSE::HudSnap);
 
     // ボスコアのEffectMaskComponentを解決・キャッシュ（毎フレーム線形探索を完全排除）
-    cachedCoreMask_ = nullptr;
+    cachedCoreObj_.reset();
     if (auto coreMask = GetCoreEffectMask(boss)) {
         if (!hasCachedOriginal_) {
             originalCoreColor_ = coreMask->GetCustomParams().color1;
@@ -100,6 +99,10 @@ void BossStateCoreExposed::Update(BossComponent* boss) {
 }
 
 void BossStateCoreExposed::Exit(BossComponent* boss) {
+    // Enter時に元のパラメータを退避済みの場合のみ復元（未退避時の初期値上書きを防止）
+    if (!hasCachedOriginal_) {
+        return;
+    }
     // コア露出終了時：通常時の深紅・標準太さに完全復元
     if (auto coreMask = GetCoreEffectMask(boss)) {
         auto params = coreMask->GetCustomParams();

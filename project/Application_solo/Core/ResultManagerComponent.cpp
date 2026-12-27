@@ -187,18 +187,23 @@ void ResultManagerComponent::Initialize() {
     }
 
     // 2. 自分自身のGameObjectに TextRendererComponent を追加（または既存のものを取得）
-    auto text = gameObject_->GetComponent<Irufemi::TextRendererComponent>();
-    if (!text) {
-        text = gameObject_->AddComponent<Irufemi::TextRendererComponent>().get();
-    }
+    if (gameObject_) {
+        auto text = gameObject_->GetComponent<Irufemi::TextRendererComponent>();
+        if (!text) {
+            auto addedText = gameObject_->AddComponent<Irufemi::TextRendererComponent>();
+            text = addedText.get();
+        }
 
-    // ResultScene に渡された静的フラグを使って表示文字を決定
-    text->SetFontId(fontId_);
-    text->SetText(ResultScene::IsClear() ? L"STAGE CLEAR" : L"GAME OVER");
-    text->SetBaseScale(baseTitleScale_ * kTitleInitialScaleRatio); // 出現時は拡大から開始
-    text->SetAlignment(TextAlignment::Center);
-    // クリア時はネオンシアン・グリーン、失敗時は重力警告レッド
-    text->SetColor(ResultScene::IsClear() ? kColorTitleClear : kColorTitleGameOver);
+        if (text) {
+            // ResultScene に渡された静的フラグを使って表示文字を決定
+            text->SetFontId(fontId_);
+            text->SetText(ResultScene::IsClear() ? L"STAGE CLEAR" : L"GAME OVER");
+            text->SetBaseScale(baseTitleScale_ * kTitleInitialScaleRatio); // 出現時は拡大から開始
+            text->SetAlignment(TextAlignment::Center);
+            // クリア時はネオンシアン・グリーン、失敗時は重力警告レッド
+            text->SetColor(ResultScene::IsClear() ? kColorTitleClear : kColorTitleGameOver);
+        }
+    }
 
     // 3. "Press SPACE to Return" 用のテキストオブジェクトを事前に生成し非アクティブ化
     if (gameObject_ && gameObject_->GetScene()) {
@@ -210,12 +215,13 @@ void ResultManagerComponent::Initialize() {
                 t->SetPosition({centerX, kReturnTextPosY, 0.0f});
             }
 
-            auto returnText = uiObj->AddComponent<Irufemi::TextRendererComponent>().get();
-            returnText->SetFontId(fontId_);
-            returnText->SetText(L"Press SPACE / A to Return");
-            returnText->SetBaseScale(kReturnTextScale);
-            returnText->SetAlignment(TextAlignment::Center);
-            returnText->SetColor(kColorReturnGuideRgb);
+            if (auto returnText = uiObj->AddComponent<Irufemi::TextRendererComponent>()) {
+                returnText->SetFontId(fontId_);
+                returnText->SetText(L"Press SPACE / A to Return");
+                returnText->SetBaseScale(kReturnTextScale);
+                returnText->SetAlignment(TextAlignment::Center);
+                returnText->SetColor(kColorReturnGuideRgb);
+            }
 
             uiObj->Initialize();
             uiObj->SetActive(false); // 初期状態は非表示
@@ -255,7 +261,7 @@ void ResultManagerComponent::Update() {
     }
 
     // タイトル文字のスケールスナップ演出 (1.35 -> 1.0)
-    if (auto text = gameObject_->GetComponent<Irufemi::TextRendererComponent>()) {
+    if (auto text = gameObject_ ? gameObject_->GetComponent<Irufemi::TextRendererComponent>() : nullptr) {
         float scaleProgress = std::clamp(timer_ / kTitleScaleSnapDuration, 0.0f, 1.0f);
         float scaleOffset = kTitleScaleSnapOffset * std::pow(1.0f - scaleProgress, kCubicDecayPower);
         text->SetBaseScale(baseTitleScale_ * (1.0f + scaleOffset));
@@ -322,15 +328,16 @@ void ResultManagerComponent::Update() {
             UISound::PlayDecide(1.0f);
             engine->SetTimeScale(1.0f);
 
-            // BGMの滑らかなフェードアウト (0.75秒で対数減衰し、Titleへ静かに遷移)
+            // BGMの滑らかなフェードアウト（CVarのユーザー設定音量を変更せずボイス単位で減衰停止）
             if (auto am = engine->GetAudioManager()) {
-                am->FadeCategoryVolume(AudioCategory::BGM, 0.0f, kBgmFadeOutDuration);
+                am->StopCategory(AudioCategory::BGM, kBgmFadeOutDuration);
             }
 
             // 重力歪曲（RadialBlur）でタイトルへ帰還 (世界観に合致した重力シアンブラック指定)
-            engine->GetSceneManager()->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur,
-                                                    kExitTransitionDuration, EaseType::EaseInCubic,
-                                                    kColorExitTransition);
+            if (auto sm = engine->GetSceneManager()) {
+                sm->TransitionTo(nextSceneName_, Irufemi::SceneTransition::Type::RadialBlur, kExitTransitionDuration,
+                                 EaseType::EaseInCubic, kColorExitTransition);
+            }
         }
     }
 }

@@ -3,7 +3,6 @@
 #include <cstdint>
 #include "Core/Utility/ObjectPool.h"
 #include <memory>
-#include <unordered_map>
 #include <vector>
 
 namespace Irufemi {
@@ -16,7 +15,6 @@ class EffectMaskComponent;
 namespace Irufemi {
 class ModelBatchRendererComponent;
 }
-#include "Renderer/Object/Batch/ModelBatch.h"
 
 class DroneManagerComponent : public Irufemi::Component {
 public:

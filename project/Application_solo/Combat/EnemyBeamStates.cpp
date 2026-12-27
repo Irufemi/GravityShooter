@@ -18,6 +18,7 @@
 
 void BeamChargingState::OnEnter(EnemyBeamComponent& /*owner*/) {
     stateTimer_ = 0.0f;
+    warningRatio_ = 0.0f;
     isAimLocked_ = false;
 }
 
@@ -56,11 +57,8 @@ void BeamChargingState::OnUpdate(EnemyBeamComponent& owner, float deltaTime) {
         }
     }
 
-    // AOE パラメータの更新 (warningRatio)
-    if (engine && engine->GetDirectXCommon()) {
-        uint32_t frameIndex = engine->GetDirectXCommon()->GetCurrentBackBufferIndex();
-        owner.UpdateAOEParams(t, frameIndex);
-    }
+    // AOE 進行度を保持（GPU定数バッファへの反映は OnDraw() 内で現フレームスロットへ安全書込）
+    warningRatio_ = t;
 
     // 予兆シリンダーの姿勢・サイズ更新
     if (auto telegraph = owner.GetTelegraphCylinder()) {
@@ -127,6 +125,9 @@ void BeamChargingState::OnUpdate(EnemyBeamComponent& owner, float deltaTime) {
 }
 
 void BeamChargingState::OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) {
+    // 描画フェーズの現フレームスロットへ AOE パラメータを安全反映
+    owner.UpdateAOEParams(warningRatio_, frameIndex);
+
     // AOE予兆円柱の描画
     if (auto telegraph = owner.GetTelegraphCylinder()) {
         telegraph->SetCustomPSO("AOEWarning", Irufemi::BlendMode::kBlendModeAdd,
