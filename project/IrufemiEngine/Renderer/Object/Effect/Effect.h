@@ -45,7 +45,6 @@ public:
 
     /**
      * @brief エフェクトの初期化
-     * @param camera 使用するカメラ
      * @param type エフェクトの種類
      */
     void Initialize(EffectType type);
@@ -208,7 +207,7 @@ private:
     std::unique_ptr<Primitive3DObject> swingObject_;         //!< スイング用プリミティブオブジェクト
     std::unique_ptr<Primitive3DObject> explosionObject_;     //!< 3D爆風コア用プリミティブ
     std::unique_ptr<Primitive3DObject> explosionWaveObject_; //!< 衝撃波用プリミティブ
-    EffectType type_;
+    EffectType type_ = EffectType::kHit;
 
     HitEffectConfig hitConfig_;
     ImpactConfig impactConfig_;

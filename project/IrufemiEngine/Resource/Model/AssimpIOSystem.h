@@ -36,9 +36,6 @@ public:
                     i += 2;
                     continue;
                 }
-            } else if (in[i] == '+') {
-                out.push_back(' ');
-                continue;
             }
             out.push_back(in[i]);
         }
@@ -46,6 +43,9 @@ public:
     }
 
     Assimp::IOStream* Open(const char* pFile, const char* pMode = "rb") override {
+        if (!pFile) {
+            return nullptr;
+        }
         if (Assimp::DefaultIOSystem::Exists(pFile)) {
             return Assimp::DefaultIOSystem::Open(pFile, pMode);
         }
@@ -54,6 +54,9 @@ public:
     }
 
     bool Exists(const char* pFile) const override {
+        if (!pFile) {
+            return false;
+        }
         if (Assimp::DefaultIOSystem::Exists(pFile)) {
             return true;
         }

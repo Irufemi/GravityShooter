@@ -4,6 +4,8 @@
 #include "Renderer/Camera/CameraManager.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 
 #include "Renderer/Object/PrimitiveManager.h"
 #include "Resource/Texture/TextureManager.h"
@@ -135,9 +137,9 @@ void Primitive3DObject::Draw(const Camera& camera, bool isUI) {
             break;
         }
 
-        // スケールを考慮した最終半径（異方性スケールの最大値を採用）
-        float maxScale =
-            (std::max)({transform_.transform.scale.x, transform_.transform.scale.y, transform_.transform.scale.z});
+        // スケールを考慮した最終半径（負スケールも考慮し、異方性スケールの絶対値最大を採用）
+        float maxScale = (std::max)({std::abs(transform_.transform.scale.x), std::abs(transform_.transform.scale.y),
+                                     std::abs(transform_.transform.scale.z)});
         float finalRadius = baseRadius * maxScale;
 
         Irufemi::Sphere boundingSphere;

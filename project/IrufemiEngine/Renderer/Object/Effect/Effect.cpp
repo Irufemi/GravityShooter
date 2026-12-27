@@ -111,8 +111,10 @@ void Effect::InitializeAura() {
 
     // 炎のように立ち上る形状（底面半径0.6f, 上面半径0.05f, 高さ2.5f, 底面原点）を動的生成して適用
     // 上面をほぼ尖らせることで炎の先端のシルエットを表現。セグメント24で滑らかに。
-    PrimitiveData customAuraData = PrimitiveManager::CreateCylinder(0.6f, 0.05f, 2.5f, 24, false, false, false);
-    engine_->GetPrimitiveManager()->CreateGPUResource(customAuraData, customAuraResource_);
+    if (engine_ && engine_->GetPrimitiveManager()) {
+        PrimitiveData customAuraData = PrimitiveManager::CreateCylinder(0.6f, 0.05f, 2.5f, 24, false, false, false);
+        engine_->GetPrimitiveManager()->CreateGPUResource(customAuraData, customAuraResource_);
+    }
 
     if (auraObject_->GetMesh().resource) {
         auraObject_->GetMesh().resource->SetVertexBufferView(customAuraResource_.vertexBufferView);
@@ -147,7 +149,7 @@ void Effect::InitializeSwing() {
     ringParams.startAlpha = 0.0f;
     ringParams.endAlpha = 0.0f;
 
-    PrimitiveData ringData = engine_->GetPrimitiveManager()->CreateRing(ringParams);
+    PrimitiveData ringData = PrimitiveManager::CreateRing(ringParams);
 
     // 頂点座標を XZ平面に寝かせる（ハンマーの軌道に沿ったレールにする）
     for (auto& vertex : ringData.vertices) {
@@ -216,6 +218,9 @@ void Effect::InitializeExplosion() {
 }
 
 void Effect::Update() {
+    if (!engine_) {
+        return;
+    }
     float dt = engine_->GetDeltaTime();
 
     if (type_ == EffectType::kImpact && impactRingObject_ && isActive_) {
@@ -223,7 +228,8 @@ void Effect::Update() {
         if (lifeTimer_ <= 0.0f) {
             isActive_ = false;
         } else {
-            float t = 1.0f - (lifeTimer_ / impactConfig_.lifeMax);
+            const float safeLifeMax = (std::max)(impactConfig_.lifeMax, 1e-4f);
+            float t = std::clamp(1.0f - (lifeTimer_ / safeLifeMax), 0.0f, 1.0f);
 
             Irufemi::Vector3 ringScale;
             ringScale.x = Lerp(impactConfig_.ringStartScaleMax.x, impactConfig_.ringEndScaleMax.x, t) * baseScale_.x;
@@ -274,7 +280,8 @@ void Effect::Update() {
             isActive_ = false;
         } else {
             // 生存割合の計算 (0.0f -> 1.0f)
-            float t = 1.0f - (lifeTimer_ / swingConfig_.lifeTime);
+            const float safeLifeTime = (std::max)(swingConfig_.lifeTime, 1e-4f);
+            float t = std::clamp(1.0f - (lifeTimer_ / safeLifeTime), 0.0f, 1.0f);
 
             // スケールを startScale から endScale へ線形補間
             Irufemi::Vector3 currentScale;
@@ -361,7 +368,8 @@ void Effect::Update() {
             isActive_ = false;
         } else {
             // 生存割合 (0.0f -> 1.0f)
-            float t = 1.0f - (lifeTimer_ / explosionConfig_.lifeTime);
+            const float safeLifeTime = (std::max)(explosionConfig_.lifeTime, 1e-4f);
+            float t = std::clamp(1.0f - (lifeTimer_ / safeLifeTime), 0.0f, 1.0f);
 
             // イージング（急激に膨張して減速するイージングアウト）
             float easeOut = 1.0f - std::pow(1.0f - t, 3.0f); // Cubic Ease Out
@@ -453,8 +461,12 @@ void Effect::SyncBeforeDraw() {
 }
 
 void Effect::Draw() {
+    auto* engine = GPUParticleSystem::GetEngine();
+    if (!engine) {
+        return;
+    }
+
     if (type_ == EffectType::kImpact && impactRingObject_ && isActive_) {
-        auto* engine = GPUParticleSystem::GetEngine();
         Irufemi::BlendMode prevBlend = engine->GetBlend();
         PSOManager::DepthWrite prevDepth = engine->GetDepthWrite();
         PSOManager::CullMode prevCull = engine->GetCull();
@@ -470,8 +482,6 @@ void Effect::Draw() {
         engine->SetCull(prevCull);
     }
     if (type_ == EffectType::kAura && auraObject_) {
-        auto* engine = GPUParticleSystem::GetEngine();
-
         // 現在のステートを退避
         Irufemi::BlendMode prevBlend = engine->GetBlend();
         PSOManager::DepthWrite prevDepth = engine->GetDepthWrite();
@@ -491,8 +501,6 @@ void Effect::Draw() {
         engine->SetCull(prevCull);
     }
     if (type_ == EffectType::kSwing && swingObject_ && isActive_) {
-        auto* engine = GPUParticleSystem::GetEngine();
-
         // 現在のステートを退避
         Irufemi::BlendMode prevBlend = engine->GetBlend();
         PSOManager::DepthWrite prevDepth = engine->GetDepthWrite();
@@ -537,8 +545,6 @@ void Effect::Draw() {
         engine->SetCull(prevCull);
     }
     if (type_ == EffectType::kExplosion && isActive_) {
-        auto* engine = GPUParticleSystem::GetEngine();
-
         // 現在のステートを退避
         Irufemi::BlendMode prevBlend = engine->GetBlend();
         PSOManager::DepthWrite prevDepth = engine->GetDepthWrite();

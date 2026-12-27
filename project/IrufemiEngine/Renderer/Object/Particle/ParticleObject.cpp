@@ -625,8 +625,8 @@ void ParticleObject::Deserialize(const nlohmann::json& j) {
         midPoint_ = j["midPoint"].get<float>();
     }
 
-    if (j.contains("direction")) {
-        auto dir = j["direction"];
+    if (j.contains("direction") && j["direction"].is_array() && j["direction"].size() >= 3) {
+        const auto& dir = j["direction"];
         direction_ = {dir[0], dir[1], dir[2]};
     }
     if (j.contains("emitterModelPath")) {
@@ -900,7 +900,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
             }
             if (emitType_ == 6) {
                 char pathBuf[256];
-                strncpy_s(pathBuf, emitterModelPath_.c_str(), sizeof(pathBuf));
+                strncpy_s(pathBuf, sizeof(pathBuf), emitterModelPath_.c_str(), _TRUNCATE);
                 if (ImGui::InputText("Model Path", pathBuf, sizeof(pathBuf))) {
                     SetEmitterModelPath(pathBuf);
                 }
