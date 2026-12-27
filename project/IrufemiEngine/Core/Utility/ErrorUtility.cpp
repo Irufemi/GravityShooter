@@ -1,4 +1,5 @@
 #include "Core/Utility/ErrorUtility.h"
+#include <comdef.h>
 #include <cstdint>
 #include "Core/Utility/Log.h"
 #include "Core/Utility/StringUtility.h"

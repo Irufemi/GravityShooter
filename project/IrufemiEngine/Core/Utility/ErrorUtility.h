@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <string>
 #include <stdexcept>
-#include <comdef.h>
 
 namespace Irufemi {
 
@@ -66,7 +65,11 @@ public:
  *          例: if (!IRUFEMI_CHECK_HR(hr, "Failed to create texture!")) { return; }
  */
 #define IRUFEMI_CHECK_HR(hr, msg)                                                                                      \
-    (SUCCEEDED(hr) ? true : Irufemi::ErrorUtility::ReportDxError((hr), (msg), __FUNCTION__, __FILE__, __LINE__))
+    ([&](HRESULT hrVal_) -> bool {                                                                                     \
+        return SUCCEEDED(hrVal_)                                                                                       \
+                   ? true                                                                                              \
+                   : Irufemi::ErrorUtility::ReportDxError(hrVal_, (msg), __FUNCTION__, __FILE__, __LINE__);            \
+    }((hr)))
 
 /**
  * @brief 致命的なDirectXアサーションマクロ

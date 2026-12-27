@@ -4,6 +4,7 @@
 #include "Framework/Scene/BaseScene.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Audio/AudioManager.h"
+#include <filesystem>
 
 namespace Irufemi {
 
@@ -69,13 +70,15 @@ void AudioSourceComponent::InitializeAudio() {
             player_->SetAudioType(static_cast<Irufemi::AudioType>(audioType_));
         }
 
-        std::string fullPath = "resources/" + audioPath_;
-        if (audioPath_.find("resources/") == 0) {
-            fullPath = audioPath_;
+        std::string normalizedPath = std::filesystem::path(audioPath_).lexically_normal().generic_string();
+        if (normalizedPath.rfind("./", 0) == 0) {
+            normalizedPath.erase(0, 2);
         }
+        std::string fullPath = (normalizedPath.rfind("resources/", 0) == 0) ? normalizedPath : ("resources/" + normalizedPath);
         player_->Initialize(fullPath);
         player_->SetVolume(volume_);
         lastVolume_ = volume_;
+        lastAudioType_ = audioType_;
         loadedAudioPath_ = audioPath_;
     }
 }
@@ -101,10 +104,16 @@ void AudioSourceComponent::Update() {
         }
     }
 
-    // インスペクターからの動的変更を反映（変更があった場合のみSetVolumeを実行）
-    if (player_ && lastVolume_ != volume_) {
-        player_->SetVolume(volume_);
-        lastVolume_ = volume_;
+    // インスペクターからの動的変更を反映（変更があった場合のみ適用）
+    if (player_) {
+        if (lastAudioType_ != audioType_) {
+            player_->SetAudioType(static_cast<Irufemi::AudioType>(audioType_));
+            lastAudioType_ = audioType_;
+        }
+        if (lastVolume_ != volume_) {
+            player_->SetVolume(volume_);
+            lastVolume_ = volume_;
+        }
     }
 }
 
@@ -141,6 +150,7 @@ void AudioSourceComponent::SetAudioType(Irufemi::AudioType type) {
     audioType_ = static_cast<int32_t>(type);
     if (player_) {
         player_->SetAudioType(type);
+        lastAudioType_ = audioType_;
     }
 }
 

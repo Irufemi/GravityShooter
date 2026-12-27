@@ -3,8 +3,6 @@
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
 #include "Framework/Component/Renderer/SkinnedMeshRendererComponent.h"
-#include "Core/Utility/Log.h"
-#include <iostream>
 
 namespace Irufemi {
 
@@ -45,29 +43,10 @@ void ParticleEmitterComponent::OnAwake() {
     }
 }
 
-void ParticleEmitterComponent::OnSpawned() {
-    if (particleObj_) {
-        if (auto* transform = GetTransform()) {
-            particleObj_->SetPosition(transform->GetWorldPosition());
-            particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
-        }
-        if (particleObj_->GetEmitType() == 6 &&
-            particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
-            SkinnedMeshRendererComponent* target =
-                overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
-            particleObj_->SetBoundSkinnedMesh(target);
-        }
-    }
-}
-
-void ParticleEmitterComponent::SyncRenderState() {
+void ParticleEmitterComponent::SyncEmitterTransformAndMesh(bool clearWhenUnbound) {
     if (!particleObj_) {
         return;
     }
-    Update();
-}
-
-void ParticleEmitterComponent::Update() {
     if (auto* transform = GetTransform()) {
         particleObj_->SetPosition(transform->GetWorldPosition());
         particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
@@ -78,10 +57,27 @@ void ParticleEmitterComponent::Update() {
         SkinnedMeshRendererComponent* target =
             overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
         particleObj_->SetBoundSkinnedMesh(target);
-    } else {
+    } else if (clearWhenUnbound) {
         particleObj_->SetBoundSkinnedMesh(nullptr);
     }
+}
 
+void ParticleEmitterComponent::OnSpawned() {
+    SyncEmitterTransformAndMesh(false);
+}
+
+void ParticleEmitterComponent::SyncRenderState() {
+    if (!particleObj_) {
+        return;
+    }
+    Update();
+}
+
+void ParticleEmitterComponent::Update() {
+    if (!particleObj_) {
+        return;
+    }
+    SyncEmitterTransformAndMesh(true);
     particleObj_->Update();
 }
 
@@ -104,23 +100,16 @@ void ParticleEmitterComponent::OnDestroy() {
 }
 
 void ParticleEmitterComponent::Play() {
+    if (!particleObj_) {
+        return;
+    }
     particleObj_->Play();
 }
 
 void ParticleEmitterComponent::Restart(bool withChildren) {
     if (particleObj_) {
         // GPU側に放出リクエストを送る前に、最新のワールド座標およびスキニング参照を即座に反映する
-        if (auto* transform = GetTransform()) {
-            particleObj_->SetPosition(transform->GetWorldPosition());
-            particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
-        }
-        if (particleObj_->GetEmitType() == 6 &&
-            particleObj_->GetMeshBindingMode() == MeshBindingMode::AutoParentOrSelf) {
-            SkinnedMeshRendererComponent* target =
-                overrideTargetSkinnedMesh_ ? overrideTargetSkinnedMesh_ : FindSkinnedMeshInSelfOrAncestors(gameObject_);
-            particleObj_->SetBoundSkinnedMesh(target);
-        }
-
+        SyncEmitterTransformAndMesh(false);
         particleObj_->Restart();
     }
 
@@ -143,6 +132,9 @@ void ParticleEmitterComponent::Stop() {
 }
 
 void ParticleEmitterComponent::EmitBurst(int32_t count) {
+    if (!particleObj_) {
+        return;
+    }
     particleObj_->EmitBurst(count);
 }
 

@@ -89,6 +89,7 @@ void FogComponent::SyncToEngine() {
 
 std::shared_ptr<Component> FogComponent::Clone() {
     auto clone = std::make_shared<FogComponent>();
+    clone->CopyPropertiesFrom(this);
     clone->fogColor_ = fogColor_;
     clone->fogStart_ = fogStart_;
     clone->fogEnd_ = fogEnd_;
@@ -111,26 +112,28 @@ nlohmann::json FogComponent::Serialize() {
 
 void FogComponent::Deserialize(const nlohmann::json& j) {
     Component::Deserialize(j);
-    if (j.contains("enabled")) {
+    if (j.contains("enabled") && j["enabled"].is_boolean()) {
         enabled_ = j["enabled"].get<bool>();
     }
-    if (j.contains("fogColor") && j["fogColor"].is_array() && j["fogColor"].size() >= 3) {
+    if (j.contains("fogColor") && j["fogColor"].is_array() && j["fogColor"].size() >= 3 &&
+        j["fogColor"][0].is_number() && j["fogColor"][1].is_number() && j["fogColor"][2].is_number()) {
         fogColor_.x = j["fogColor"][0].get<float>();
         fogColor_.y = j["fogColor"][1].get<float>();
         fogColor_.z = j["fogColor"][2].get<float>();
     }
-    if (j.contains("fogStart")) {
+    if (j.contains("fogStart") && j["fogStart"].is_number()) {
         fogStart_ = j["fogStart"].get<float>();
     }
-    if (j.contains("fogEnd")) {
+    if (j.contains("fogEnd") && j["fogEnd"].is_number()) {
         fogEnd_ = j["fogEnd"].get<float>();
     }
-    if (j.contains("fogDensity")) {
+    if (j.contains("fogDensity") && j["fogDensity"].is_number()) {
         fogDensity_ = j["fogDensity"].get<float>();
     }
-    if (j.contains("fogType")) {
+    if (j.contains("fogType") && j["fogType"].is_number_integer()) {
         fogType_ = j["fogType"].get<int32_t>();
     }
+    isDirty_ = true;
 }
 
 } // namespace Irufemi

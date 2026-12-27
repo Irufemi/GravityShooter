@@ -1,5 +1,6 @@
 #include "Core/Utility/ErrorUtility.h"
 #include "RHI/DirectX12/DirectXCommon.h"
+#include <comdef.h>
 #include "RHI/DirectX12/DeferredResource.h"
 #include <atomic>
 

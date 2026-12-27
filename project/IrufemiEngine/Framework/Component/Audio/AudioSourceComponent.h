@@ -93,6 +93,7 @@ private:
     std::string audioPath_ = "";                                       // デフォルト
     std::string loadedAudioPath_ = "";                                 ///< 現在ロードされている音源パス
     int32_t audioType_ = static_cast<int32_t>(Irufemi::AudioType::SE); // シリアライズ用
+    int32_t lastAudioType_ = -1;                                       ///< AudioType変更検知用キャッシュ
     bool playOnAwake_ = false;
     bool loop_ = false;
     float volume_ = 1.0f;

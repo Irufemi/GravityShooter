@@ -133,6 +133,8 @@ public:
     }
 
 private:
+    void SyncEmitterTransformAndMesh(bool clearWhenUnbound = false);
+
     std::unique_ptr<Irufemi::ParticleObject> particleObj_;
     Irufemi::SkinnedMeshRendererComponent* overrideTargetSkinnedMesh_ = nullptr;
 };
