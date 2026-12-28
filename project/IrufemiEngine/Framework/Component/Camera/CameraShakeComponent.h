@@ -33,10 +33,15 @@ public:
     CameraShakeComponent();
     ~CameraShakeComponent() override;
 
+    /// @brief コンポーネントの初期化処理を行う
     void Initialize() override;
+    /// @brief 生成時の初期セットアップ（CameraComponent 取得等）を行う
     void OnAwake() override;
+    /// @brief 毎フレームのシェイク更新処理を行う
     void Update() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "CameraShakeComponent";
     }
@@ -69,6 +74,7 @@ public:
     }
 
 protected:
+    /// @brief インスペクター編集用プロパティを登録する
     void OnRegisterProperties() override;
 
 private:

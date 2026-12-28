@@ -80,6 +80,8 @@ private:
 
     static constexpr size_t kMaxLogCount = 100;
 
+    /// @brief 入力されたコマンドライン文字列を実行し結果をログ履歴へ追記する
+    /// @param[in] commandLine 実行するコマンドライン文字列
     void Execute(const std::string& commandLine);
 };
 

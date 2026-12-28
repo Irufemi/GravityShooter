@@ -237,6 +237,7 @@ public:
     }
 
 private:
+    /// @brief 現在のシーンが初期化中かどうかを判定する
     bool IsCurrentSceneInitializing() const;
     DirectXCommon* dxCommon_ = nullptr;
     // NOTE: 非同期テクスチャロードタスク（ThreadPool）とメインスレッドからのテクスチャ検索・参照カウント更新の

@@ -42,6 +42,9 @@ public:
     void OnTakeDamage(BossComponent* boss, float damage) override;
 
 private:
+    /// @brief ボスコアのEffectMaskComponentを取得する（キャッシュ付き）
+    /// @param boss 対象のボスコンポーネント
+    /// @return 取得したEffectMaskComponentへのポインタ（未取得時はnullptr）
     Irufemi::EffectMaskComponent* GetCoreEffectMask(BossComponent* boss);
 
     std::weak_ptr<Irufemi::GameObject> cachedCoreObj_;

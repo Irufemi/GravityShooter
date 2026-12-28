@@ -16,6 +16,7 @@ namespace Irufemi {
  */
 class ImGuiPropertyVisitor {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ImGuiPropertyVisitor() = default;
     ~ImGuiPropertyVisitor() = default;
 

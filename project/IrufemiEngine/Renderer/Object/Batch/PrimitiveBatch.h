@@ -11,6 +11,7 @@ namespace Irufemi {
  */
 class PrimitiveBatch : public BaseBatch {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PrimitiveBatch() = default;
     ~PrimitiveBatch() override = default;
 

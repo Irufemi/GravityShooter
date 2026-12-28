@@ -37,33 +37,37 @@ class CVarSystem {
 public:
     using RegistryType = std::unordered_map<std::string, std::unique_ptr<CVar>>;
 
-    // マクロから自動登録される関数
+    /// @brief 各型（Int / Float / Bool / String）の CVar を既定値・説明文付きで登録する
     static void RegisterInt(const std::string& name, int32_t defaultValue, const std::string& description);
     static void RegisterFloat(const std::string& name, float defaultValue, const std::string& description);
     static void RegisterBool(const std::string& name, bool defaultValue, const std::string& description);
     static void RegisterString(const std::string& name, const std::string& defaultValue,
                                const std::string& description);
 
-    // 取得
+    /// @brief 指定名の CVar 値を各型（Int / Float / Bool / String）で取得する
     static int32_t GetInt(const std::string& name);
     static float GetFloat(const std::string& name);
     static bool GetBool(const std::string& name);
     static std::string GetString(const std::string& name);
 
-    // 更新
+    /// @brief 指定名の CVar 値を各型（Int / Float / Bool / String）で更新する
     static void SetInt(const std::string& name, int32_t value);
     static void SetFloat(const std::string& name, float value);
     static void SetBool(const std::string& name, bool value);
     static void SetString(const std::string& name, const std::string& value);
 
-    // コールバックの紐付け
+    /// @brief 指定名の CVar 値変更時に呼び出されるコールバックを登録する
+    /// @param[in] name CVar 名
+    /// @param[in] callback 値変更時コールバック
     static void SetOnChangeCallback(const std::string& name, std::function<void()> callback);
 
-    // ファイルI/O
+    /// @brief CVar 設定をファイルから読み込み／ファイルへ保存する
+    /// @param[in] filepath 読み書き対象のファイルパス
     static void Load(const std::string& filepath);
     static void Save(const std::string& filepath);
 
-    // スレッドセーフな内部辞書の取得
+    /// @brief スレッドセーフな内部 CVar レジストリへの参照を取得する
+    /// @return Synchronized で保護されたレジストリ参照
     static Synchronized<RegistryType>& GetSynchronizedRegistry();
 
     /**
@@ -96,6 +100,7 @@ template <typename T> class AutoCVarRef {
 public:
     explicit AutoCVarRef(const std::string& name) : name_(name) {}
 
+    /// @brief 紐づく CVar の現在値を取得する（未登録または型不一致時はフォールバック値を返す）
     T Get() const {
         return Get(T{});
     }
@@ -110,6 +115,8 @@ public:
         });
     }
 
+    /// @brief 紐づく CVar の値をスレッドセーフに更新し、変更コールバックを発火する
+    /// @param[in] value 設定する値
     void Set(const T& value) {
         std::function<void()> callbackToInvoke;
         CVarSystem::GetSynchronizedRegistry().WithWrite([&](CVarSystem::RegistryType& reg) {

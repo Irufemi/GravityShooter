@@ -9,6 +9,11 @@
  */
 class AABBColliderComponentEditor : public IComponentEditor {
 public:
+    /**
+     * @brief AABBColliderComponent のインスペクタ UI を描画する
+     * @param component 描画対象のコンポーネント
+     * @param actionManager Undo/Redo 用のアクションマネージャ
+     */
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 
@@ -18,6 +23,11 @@ public:
  */
 class OBBColliderComponentEditor : public IComponentEditor {
 public:
+    /**
+     * @brief OBBColliderComponent のインスペクタ UI を描画する
+     * @param component 描画対象のコンポーネント
+     * @param actionManager Undo/Redo 用のアクションマネージャ
+     */
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 
@@ -27,6 +37,11 @@ public:
  */
 class SphereColliderComponentEditor : public IComponentEditor {
 public:
+    /**
+     * @brief SphereColliderComponent のインスペクタ UI を描画する
+     * @param component 描画対象のコンポーネント
+     * @param actionManager Undo/Redo 用のアクションマネージャ
+     */
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 };
 

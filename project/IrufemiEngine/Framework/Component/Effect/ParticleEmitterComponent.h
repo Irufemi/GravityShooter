@@ -133,6 +133,8 @@ public:
     }
 
 private:
+    /// @brief エミッターのワールド変換とスキニングメッシュ参照を同期する
+    /// @param[in] clearWhenUnbound 未バインド時にメッシュ参照をクリアするかどうか
     void SyncEmitterTransformAndMesh(bool clearWhenUnbound = false);
 
     std::unique_ptr<Irufemi::ParticleObject> particleObj_;

@@ -23,6 +23,7 @@ class PrimitiveBatch;
  */
 class AnimatedMeshObject : public Irufemi::IComputeTask, public BaseModel {
 public:
+    /// @brief コンストラクタ・デストラクタ
     AnimatedMeshObject();
     ~AnimatedMeshObject() override;
 

@@ -22,6 +22,7 @@ enum class EnemyAIState {
  */
 class IRailShooterEnemyState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IRailShooterEnemyState() = default;
 
     /**

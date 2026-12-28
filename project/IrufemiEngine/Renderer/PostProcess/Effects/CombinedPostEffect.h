@@ -13,6 +13,7 @@ namespace Irufemi {
  */
 class CombinedPostEffect : public IPostProcessEffect {
 public:
+    /// @brief コンストラクタ・デストラクタ
     CombinedPostEffect() = default;
     ~CombinedPostEffect() override = default;
 
@@ -39,10 +40,13 @@ public:
         Reset(PostProcessManager::Layer::All);
     }
 
+    /// @brief 独立パス要求の有無を返す（統合パスのため false）
     bool RequiresSeparatePass() const override {
         return false;
     }
+    /// @brief 統合ポストプロセスエフェクトの描画コマンドを発行する
     void Render(const PostProcessRenderContext& context) override;
+    /// @brief 統合ポストプロセスパスを RenderGraph へ登録する
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
@@ -66,6 +70,7 @@ public:
     static void RenderFinalCopyPass(const PostProcessRenderContext& context);
 
     // --- シングルパスパラメータ アクセサ ---
+    /// @brief トーンマッピングパラメータの編集・取得・設定
     ToneMappingParams& EditToneMappingParams() {
         return toneMappingParams_;
     }
@@ -76,6 +81,7 @@ public:
         toneMappingParams_ = p;
     }
 
+    /// @brief HSV色調整パラメータの編集・取得・設定
     HSVParams& EditHSVParams() {
         return hsvParams_;
     }
@@ -86,6 +92,7 @@ public:
         hsvParams_ = p;
     }
 
+    /// @brief ビネットパラメータの編集・取得・設定
     VignetteParams& EditVignetteParams() {
         return vignetteParams_;
     }
@@ -96,6 +103,7 @@ public:
         vignetteParams_ = p;
     }
 
+    /// @brief アウトラインパラメータの編集・取得・設定
     OutlineParams& EditOutlineParams() {
         return outlineParams_;
     }
@@ -106,6 +114,7 @@ public:
         outlineParams_ = p;
     }
 
+    /// @brief 放射状ブラーパラメータの編集・取得
     RadialBlurParams& EditRadialBlurParams() {
         return radialBlurParams_;
     }
@@ -113,6 +122,7 @@ public:
         return radialBlurParams_;
     }
 
+    /// @brief フェードパラメータの編集・取得
     FadeParams& EditFadeParams() {
         return fadeParams_;
     }
@@ -120,6 +130,7 @@ public:
         return fadeParams_;
     }
 
+    /// @brief スライドパラメータの編集・取得
     SlideParams& EditSlideParams() {
         return slideParams_;
     }
@@ -127,6 +138,7 @@ public:
         return slideParams_;
     }
 
+    /// @brief ディゾルブパラメータの編集・取得
     DissolveParams& EditDissolveParams() {
         return dissolveParams_;
     }
@@ -134,6 +146,7 @@ public:
         return dissolveParams_;
     }
 
+    /// @brief ノイズパラメータの編集・取得
     NoiseParams& EditNoiseParams() {
         return noiseParams_;
     }
@@ -141,6 +154,7 @@ public:
         return noiseParams_;
     }
 
+    /// @brief グリッチパラメータの編集・取得
     GlitchParams& EditGlitchParams() {
         return glitchParams_;
     }
@@ -148,6 +162,7 @@ public:
         return glitchParams_;
     }
 
+    /// @brief 輝度ベースアウトラインパラメータの編集・取得
     LuminanceOutlineParams& EditLuminanceOutlineParams() {
         return luminanceOutlineParams_;
     }
@@ -155,6 +170,7 @@ public:
         return luminanceOutlineParams_;
     }
 
+    /// @brief ピクセレーションパラメータの編集・取得
     PixelationParams& EditPixelationParams() {
         return pixelationParams_;
     }
@@ -162,6 +178,7 @@ public:
         return pixelationParams_;
     }
 
+    /// @brief 点描画パラメータの編集・取得
     PointillismParams& EditPointillismParams() {
         return pointillismParams_;
     }
@@ -169,6 +186,7 @@ public:
         return pointillismParams_;
     }
 
+    /// @brief ポスタリゼーションパラメータの編集・取得
     PosterizationParams& EditPosterizationParams() {
         return posterizationParams_;
     }
@@ -176,6 +194,7 @@ public:
         return posterizationParams_;
     }
 
+    /// @brief 暗視ゴーグルパラメータの編集・取得
     NightVisionParams& EditNightVisionParams() {
         return nightVisionParams_;
     }
@@ -183,6 +202,7 @@ public:
         return nightVisionParams_;
     }
 
+    /// @brief 万華鏡パラメータの編集・取得
     KaleidoscopeParams& EditKaleidoscopeParams() {
         return kaleidoscopeParams_;
     }
@@ -190,6 +210,7 @@ public:
         return kaleidoscopeParams_;
     }
 
+    /// @brief 色収差パラメータの編集・取得
     ChromaticAberrationParams& EditChromaticAberrationParams() {
         return chromaticAberrationParams_;
     }
@@ -197,6 +218,7 @@ public:
         return chromaticAberrationParams_;
     }
 
+    /// @brief ディスプレイスメントマップパラメータの編集・取得
     DisplacementMapParams& EditDisplacementMapParams() {
         return displacementMapParams_;
     }
@@ -204,6 +226,7 @@ public:
         return displacementMapParams_;
     }
 
+    /// @brief 方向ブラーパラメータの編集・取得
     DirectionalBlurParams& EditDirectionalBlurParams() {
         return directionalBlurParams_;
     }
@@ -211,6 +234,7 @@ public:
         return directionalBlurParams_;
     }
 
+    /// @brief ハーフトーンパラメータの編集・取得
     HalftoneParams& EditHalftoneParams() {
         return halftoneParams_;
     }
@@ -218,6 +242,7 @@ public:
         return halftoneParams_;
     }
 
+    /// @brief 被写界深度パラメータの編集・取得
     DepthOfFieldParams& EditDepthOfFieldParams() {
         return dofParams_;
     }
@@ -225,6 +250,7 @@ public:
         return dofParams_;
     }
 
+    /// @brief 平滑化ブラーパラメータの編集・取得
     SmoothingParams& EditSmoothingParams() {
         return smoothingParams_;
     }
@@ -232,6 +258,7 @@ public:
         return smoothingParams_;
     }
 
+    /// @brief ガウスブラーパラメータの編集・取得
     GaussianParams& EditGaussianParams() {
         return gaussianParams_;
     }
@@ -239,6 +266,7 @@ public:
         return gaussianParams_;
     }
 
+    /// @brief 重力波ディストーションパラメータの編集・取得
     GravityDistortionParams& EditGravityDistortionParams() {
         return gravityDistortionParams_;
     }
@@ -246,6 +274,7 @@ public:
         return gravityDistortionParams_;
     }
 
+    /// @brief ブラックホール／超新星パラメータの編集・取得
     BlackHoleSupernovaParams& EditBlackHoleSupernovaParams() {
         return blackHoleSupernovaParams_;
     }
@@ -253,6 +282,7 @@ public:
         return blackHoleSupernovaParams_;
     }
 
+    /// @brief バンド・デシネ調アウトラインパラメータの編集・取得
     BandeDessineeOutlineParams& EditBandeDessineeOutlineParams() {
         return bdOutlineParams_;
     }
@@ -260,6 +290,7 @@ public:
         return bdOutlineParams_;
     }
 
+    /// @brief 超高圧電磁カタクリズムパラメータの編集・取得
     LightningCataclysmParams& EditLightningCataclysmParams() {
         return lightningCataclysmParams_;
     }
@@ -269,10 +300,12 @@ public:
 
     // MultiPass/voidエフェクト用ダミースタブ（SSOTマクロ自動展開時の完全な構文合法性を保証）
     struct DummyParam {
+        /// @brief 任意の代入を無視するダミー演算子
         template <typename T> DummyParam& operator=(const T&) {
             return *this;
         }
     };
+    /// @brief SSOTマクロ展開互換用のダミーパラメータアクセサ群
     DummyParam& Editvoid() {
         static DummyParam s;
         return s;

@@ -11,6 +11,11 @@ class EditorActionManager;
  */
 class EditorShortcutManager {
 public:
+    /**
+     * @brief コンストラクタ
+     * @param editor 親となる EditorManager のポインタ
+     * @param actionManager 操作実行用の EditorActionManager のポインタ
+     */
     EditorShortcutManager(EditorManager* editor, EditorActionManager* actionManager);
 
     /**

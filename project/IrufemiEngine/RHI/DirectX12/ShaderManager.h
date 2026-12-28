@@ -68,6 +68,7 @@ private:
         std::wstring entryPoint;
         std::vector<std::pair<std::wstring, std::wstring>> macros;
 
+        /// @brief キャッシュマップ格納用の辞書順比較演算子
         bool operator<(const ShaderKey& other) const {
             return std::tie(filePath, entryPoint, macros) < std::tie(other.filePath, other.entryPoint, other.macros);
         }

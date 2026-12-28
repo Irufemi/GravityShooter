@@ -16,6 +16,7 @@ namespace Irufemi {
  */
 class Primitive2DBatch : public BaseBatch {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Primitive2DBatch();
     ~Primitive2DBatch() override;
 

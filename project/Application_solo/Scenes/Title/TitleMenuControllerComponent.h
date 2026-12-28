@@ -22,6 +22,7 @@ public: // 状態定義
     using MenuState = TitleMenuStateType;
 
 public: // メンバ関数(システム)
+    /// @brief コンストラクタ・デストラクタ
     TitleMenuControllerComponent() = default;
     ~TitleMenuControllerComponent() override = default;
 
@@ -115,24 +116,46 @@ public: // メンバ関数(システム)
     void RestoreFocusOnResume();
 
     // --- State Pattern 用アクセサ・ヘルパー群 (カプセル化準拠) ---
+    /// @brief 現在選択中インデックスに合わせて各ボタンの目標スケールを再設定する
     void ResetTargetScalesForCurrentIndex();
+    /// @brief スティック連続入力防止用のクールダウンタイマーを減算更新する
+    /// @param dt デルタタイム（秒）
     void UpdateStickCooldown(float dt);
+    /// @brief キーボード・ゲームパッド・マウスホバーによる項目移動入力を処理する
     void HandleNavigationInput();
+    /// @brief 決定ボタンおよびクリックによるメニュー選択入力を処理する
     void HandleSelectionInput();
+    /// @brief 各ボタンのスケール・ハイライト表示を補間更新する
+    /// @param dt デルタタイム（秒）
     void UpdateButtonVisuals(float dt);
+    /// @brief ステート内経過タイマーを0にリセットする
     void ResetStateTimer() {
         stateTimer_ = 0.0f;
     }
+    /// @brief モーダル決定時の押し込み・他項目フェードアニメーションを更新する
+    /// @param dt デルタタイム（秒）
     void UpdateOpeningModalAnimation(float dt);
+    /// @brief 待機中のモーダルシーンをシーンスタックへPushする
     void PushPendingModalScene();
+    /// @brief 仮想カーソルオブジェクトを非表示にする
     void HideVirtualCursor();
+    /// @brief タイトルディレクターへ出撃シーケンス開始を指示する
     void TriggerLaunchSequence();
+    /// @brief UI重力拡散・フェード消滅アニメーションを更新する
+    /// @param dt デルタタイム（秒）
     void UpdateDismissAnimation(float dt);
 
 private: // 内部処理
+    /// @brief マウスおよびゲームパッド左スティックによる仮想カーソル位置を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateVirtualCursor(float deltaTime);
+    /// @brief 全画面インパクト白光フラッシュの減衰を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateScreenFlash(float deltaTime);
+    /// @brief タイトルロゴの呼吸・パルスビジュアルを更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateTitleTextVisual(float deltaTime);
+    /// @brief 現在選択中のメニュー項目に応じた遷移・終了処理を実行する
     void ExecuteSelection();
 
     /**

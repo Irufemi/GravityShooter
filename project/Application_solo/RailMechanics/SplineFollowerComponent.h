@@ -15,25 +15,38 @@ class SplineComponent;
  */
 class SplineFollowerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     SplineFollowerComponent() = default;
     ~SplineFollowerComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に追従対象スプラインを解決し初期位置へ配置する
     void Start() override;
+    /// @brief 毎フレーム進行距離を進め、スプライン上の位置と姿勢を更新する
     void Update() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "SplineFollowerComponent";
     }
 
+    /// @brief スプライン上の現在の進行距離（m）を取得する
     float GetCurrentDistance() const {
         return currentDistance_;
     }
+    /// @brief キャッシュ済みの追従対象スプラインコンポーネントを取得する
+    /// @return スプラインコンポーネントのポインタ（未取得時は nullptr）
     Irufemi::SplineComponent* GetCachedPath() const;
+    /// @brief 追従対象スプラインのオブジェクトIDを取得する
     uint64_t GetTargetPathID() const {
         return targetPathID_;
     }
+    /// @brief 基本前進速度（m/s）を取得する
     float GetSpeed() const {
         return speed_;
     }
@@ -130,6 +143,8 @@ public:
         return rotationSmoothSpeed_;
     }
 
+    /// @brief オブジェクトID再割り当て時に追従対象スプラインIDを更新する
+    /// @param idMap 旧IDから新IDへの対応マップ
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
 private:

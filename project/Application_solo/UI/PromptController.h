@@ -17,6 +17,7 @@ class InputManager;
  */
 class PromptController {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PromptController();
     ~PromptController() = default;
 

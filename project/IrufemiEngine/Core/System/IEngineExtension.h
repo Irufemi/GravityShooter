@@ -11,6 +11,7 @@ class IrufemiEngine;
  */
 class IEngineExtension {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IEngineExtension() = default;
 
     /**

@@ -34,6 +34,7 @@ struct Controller {
     float openDuration = 0.16f;
     float closeDuration = 0.12f;
 
+    /// @brief オープン・クローズアニメーションを開始する
     void StartOpen() {
         state = State::Opening;
         timer = 0.0f;
@@ -44,6 +45,7 @@ struct Controller {
         timer = 0.0f;
     }
 
+    /// @brief 現在の開閉状態（通常表示中・オープン中・クローズ中・遷移中）を判定する
     bool IsOpen() const {
         return state == State::Open;
     }
@@ -121,11 +123,14 @@ struct UIElementState {
  */
 class UIAnimator {
 public:
+    /// @brief キャッシュ済みUI要素リストをクリアする
     void Clear() {
         cachedElements_.clear();
         isCached_ = false;
     }
 
+    /// @brief UI要素がキャッシュ済みか判定する
+    /// @return キャッシュ済みなら true
     bool IsCached() const {
         return isCached_;
     }

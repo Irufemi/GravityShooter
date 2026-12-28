@@ -14,11 +14,13 @@ namespace Irufemi {
  */
 class MultiBufferSyncState {
 public:
+    /// @brief コンストラクタ（全フレームのダーティフラグを有効化する）
     MultiBufferSyncState() {
         // 初期状態ではすべてのフレームのバッファ更新が必要
         MarkAsDirty();
     }
 
+    /// @brief 仮想デストラクタ
     virtual ~MultiBufferSyncState() = default;
 
     /**

@@ -29,6 +29,7 @@ class DrawManager;
  */
 class BaseBatch : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BaseBatch();
     virtual ~BaseBatch();
 

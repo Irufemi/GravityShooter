@@ -41,32 +41,56 @@ enum class EditContext {
  */
 class EditorManager : public Irufemi::IEngineExtension {
 public:
+    /// @brief コンストラクタ
     EditorManager();
+    /// @brief デストラクタ
     ~EditorManager() override;
 
+    /**
+     * @brief EditorManager のシングルトンインスタンスを取得する
+     * @return EditorManager のポインタ（未生成時は nullptr）
+     */
     static EditorManager* GetInstance();
 
+    /**
+     * @brief エディタの初期化を行う
+     * @param engine 関連付ける IrufemiEngine のポインタ
+     */
     void OnInitialize(Irufemi::IrufemiEngine* engine) override;
+
+    /**
+     * @brief エディタの毎フレーム更新処理を行う
+     * @param deltaTime 経過時間（秒）
+     */
     void OnUpdate(float deltaTime) override;
+
+    /// @brief エディタの ImGui UI を描画する
     void OnDrawUI() override;
+
+    /// @brief エディタ専用の 3D ギズモ等を描画する
     void OnDraw() override;
 
     /** @name 各パネルからアクセスするための状態管理 Getter/Setter */
     ///@{
+    /// @brief 関連付けられた IrufemiEngine を取得する
     Irufemi::IrufemiEngine* GetEngine() const {
         return engine_;
     }
 
+    /// @brief EditorActionManager を取得する
     EditorActionManager* GetActionManager() const {
         return actionManager_.get();
     }
+    /// @brief EditorShortcutManager を取得する
     EditorShortcutManager* GetShortcutManager() const {
         return shortcutManager_.get();
     }
+    /// @brief ComponentEditorRegistry を取得する
     ComponentEditorRegistry* GetComponentEditorRegistry() const {
         return componentEditorRegistry_.get();
     }
 
+    /// @brief プライマリ選択中の GameObject を取得・設定・解除する
     std::shared_ptr<Irufemi::GameObject> GetSelectedObject() const;
     void SetSelectedObject(std::shared_ptr<Irufemi::GameObject> obj);
     void ClearSelectedObject();
@@ -101,28 +125,36 @@ public:
      */
     size_t GetSelectedObjectCount() const;
 
+    /// @brief 現在のシミュレーション実行状態を取得する
     PlayState GetPlayState() const {
         return playState_;
     }
+    /// @brief 現在の編集コンテキスト（Scene / Prefab）を取得する
     EditContext GetEditContext() const {
         return editContext_;
     }
 
+    /// @brief プレイモード中（実行中または一時停止中）かどうかを判定する
     bool IsPlayMode() const {
         return playState_ == PlayState::Playing || playState_ == PlayState::Paused;
     }
+    /// @brief シミュレーション実行中かどうかを判定する
     bool IsPlaying() const {
         return playState_ == PlayState::Playing;
     }
+    /// @brief シミュレーション一時停止中かどうかを判定する
     bool IsPaused() const {
         return playState_ == PlayState::Paused;
     }
+    /// @brief Prefab 編集モード中かどうかを判定する
     bool IsPrefabMode() const {
         return editContext_ == EditContext::Prefab;
     }
+    /// @brief 編集中のプレハブルートオブジェクトを取得する
     std::shared_ptr<Irufemi::GameObject> GetEditingPrefabRoot() const {
         return editingPrefabRoot_;
     }
+    /// @brief 編集中のプレハブファイルパスを取得する
     const std::string& GetEditingPrefabPath() const {
         return editingPrefabPath_;
     }
@@ -132,6 +164,7 @@ public:
      */
     void SaveCurrent();
 
+    /// @brief プレイモード中のオブジェクトピッキング許可フラグを取得・設定する
     bool IsPickingAllowedInPlayMode() const {
         return isPickingAllowedInPlayMode_;
     }
@@ -175,24 +208,50 @@ public:
 
     /** @name PrefabMode専用 プレビューアクター環境（非保存・エディタ専用） */
     ///@{
+    /**
+     * @brief プレビュー用モデルを設定する
+     * @param modelPath モデルファイルのパス
+     */
     void SetPrefabPreviewModel(const std::string& modelPath);
+
+    /**
+     * @brief プレビュー用アニメーションを設定する
+     * @param animationPath アニメーションファイルのパス
+     */
     void SetPrefabPreviewAnimation(const std::string& animationPath);
+
+    /**
+     * @brief プレビューアニメーションの再生・停止を設定する
+     * @param playing 再生する場合 true
+     */
     void SetPrefabPreviewAnimPlaying(bool playing);
+
+    /**
+     * @brief プレビューアクターの表示・非表示を設定する
+     * @param visible 表示する場合 true
+     */
     void SetPrefabPreviewVisible(bool visible);
+
+    /// @brief プレビューアクターを破棄してクリアする
     void ClearPrefabPreviewActor();
 
+    /// @brief プレビューモデルのパスを取得する
     const std::string& GetPrefabPreviewModelPath() const {
         return prefabPreviewModelPath_;
     }
+    /// @brief プレビューアニメーションのパスを取得する
     const std::string& GetPrefabPreviewAnimationPath() const {
         return prefabPreviewAnimationPath_;
     }
+    /// @brief プレビューアニメーションが再生中かどうかを判定する
     bool IsPrefabPreviewAnimPlaying() const {
         return isPrefabPreviewAnimPlaying_;
     }
+    /// @brief プレビューアクターが表示中かどうかを判定する
     bool IsPrefabPreviewVisible() const {
         return isPrefabPreviewVisible_;
     }
+    /// @brief プレビューアクターの SkinnedMeshRendererComponent を取得する
     Irufemi::SkinnedMeshRendererComponent* GetPrefabPreviewSkinnedMesh() const;
     ///@}
 
@@ -212,6 +271,12 @@ public:
         hasCameraFrameRequest_ = true;
     }
 
+    /**
+     * @brief 保留中のカメラフレーミング要求を消費して取得する
+     * @param[out] outTarget 注視点の出力先
+     * @param[out] outRadius バウンディング半径の出力先
+     * @return 要求が存在して消費された場合 true
+     */
     bool ConsumeCameraFrameRequest(Irufemi::Vector3& outTarget, float& outRadius) {
         if (hasCameraFrameRequest_) {
             outTarget = cameraFrameTarget_;

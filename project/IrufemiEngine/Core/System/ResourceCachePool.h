@@ -36,6 +36,7 @@ public:
      * @param initialCapacity プールの初期容量
      */
     ResourceCachePool(size_t maxMemoryBytes = 0, size_t initialCapacity = 256);
+    /// @brief デストラクタ
     ~ResourceCachePool();
 
     /**

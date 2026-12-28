@@ -94,6 +94,8 @@ struct ManagedModel {
     uint64_t lastLoadTime = 0;  // ホットリロード用のタイムスタンプ
     std::string sourceFilePath; // ロード元のファイルパス
 
+    /// @brief ロード状態を更新し、待機中の全スレッドへ通知する
+    /// @param[in] newStatus 設定するロード状態
     void SetStatusAndNotify(LoadingStatus newStatus) {
         {
             std::lock_guard<std::mutex> lock(loadCvMutex);

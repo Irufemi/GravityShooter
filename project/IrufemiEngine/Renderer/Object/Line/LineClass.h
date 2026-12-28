@@ -26,6 +26,7 @@ class DescriptorPool;
 // 3Dラインのインスタンス描画用クラス
 class Line3DBatch : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Line3DBatch() {
         instancingSrvIndex_.fill(UINT32_MAX);
     }

@@ -12,6 +12,7 @@ namespace Irufemi {
  */
 class PostProcessPass : public IRenderPass {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PostProcessPass() = default;
     ~PostProcessPass() override = default;
 

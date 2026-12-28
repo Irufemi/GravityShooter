@@ -18,6 +18,7 @@ struct Matrix3x3 final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief 行列の複合代入演算子（加算・減算・乗算）
     constexpr Matrix3x3& operator+=(const Matrix3x3& rhs) noexcept {
         for (int32_t i = 0; i < 3; ++i) {
             for (int32_t j = 0; j < 3; ++j) {
@@ -54,6 +55,7 @@ struct Matrix3x3 final {
 /** @name 非メンバ演算子 */
 /** @{ */
 
+/// @brief 行列の二項演算子（加算・減算・乗算）
 [[nodiscard]] constexpr inline Matrix3x3 operator+(const Matrix3x3& lhs, const Matrix3x3& rhs) noexcept {
     Matrix3x3 result = lhs;
     return result += rhs;

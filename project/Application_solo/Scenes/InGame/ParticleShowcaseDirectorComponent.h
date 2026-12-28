@@ -27,6 +27,7 @@ class ParticleShowcaseDirectorComponent;
  */
 class IParticleShowcaseState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IParticleShowcaseState() = default;
 
     /**
@@ -88,13 +89,19 @@ public:
         static constexpr float kBossCoreDamageTime = 3.8f;    ///< [Phase 5] ボスコア直撃・連鎖大爆散発火タイミング (秒)
     };
 
+    /// @brief コンストラクタ・デストラクタ
     ParticleShowcaseDirectorComponent() = default;
     ~ParticleShowcaseDirectorComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に参照キャッシュと初回演出ステートを開始する
     void Start() override;
+    /// @brief 毎フレームの演出ステートを更新する
     void Update() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "ParticleShowcaseDirectorComponent";
     }
@@ -128,18 +135,23 @@ public:
         demoEnemies_.clear();
     }
 
+    /// @brief 管理中のデモ敵オブジェクト弱参照リストを取得する
     const std::vector<std::weak_ptr<Irufemi::GameObject>>& GetDemoEnemies() const {
         return demoEnemies_;
     }
 
+    /// @brief 今回の周回がボス撃破クリア演出周か判定する
+    /// @return クリア周の場合 true
     bool IsClearShowcase() const {
         return isClearShowcase_;
     }
 
+    /// @brief キャッシュ済みのボスオブジェクトを取得する
     std::shared_ptr<Irufemi::GameObject> GetBossObject() const {
         return bossObj_.lock();
     }
 
+    /// @brief キャッシュ済みの各主要コンポーネント参照を取得する
     GravityPlayerComponent* GetGravityComponent() const;
     PlayerHealthComponent* GetHealthComponent() const;
     PlayerTargetingComponent* GetTargetingComponent() const;
@@ -148,7 +160,9 @@ public:
     BossComponent* GetBossComponent() const;
 
 private:
+    /// @brief シーン内のプレイヤー・ボス・各マネージャー参照をキャッシュする
     void CacheReferences();
+    /// @brief キャッシュ済み参照の有効性を検証し無効なポインタをクリアする
     void ValidateCachedReferences();
 
 private:

@@ -17,11 +17,13 @@ enum class Stick8 { Neutral, Up, UpRight, Right, DownRight, Down, DownLeft, Left
  */
 class GamePad {
 public:
+    /// @brief コンストラクタ・デストラクタ
     GamePad() = default;
     ~GamePad() = default;
 
     /** @name 初期化・更新 */
     ///@{
+    /// @brief ゲームパッドの入力状態を初期化する
     void Initialize();
     /**
      * @brief ゲームパッド（XInput等）の最新の入力状態を取得して更新する。
@@ -35,6 +37,9 @@ public:
 
     /** @name ボタン入力状態 */
     ///@{
+    /// @brief 指定したボタンが現在押されているか判定する
+    /// @param[in] button ボタンのフラグ
+    /// @return 押されていれば true
     bool IsButtonDown(WORD button) const;
     /**
      * @brief 指定したボタンが現在押されていない（離されている）状態かどうかを判定する。
@@ -50,6 +55,8 @@ public:
 
     /** @name アナログスティック・トリガー */
     ///@{
+    /// @brief 左スティックのX軸（水平）の傾きを取得する
+    /// @return 傾き (-1.0f 〜 1.0f)
     float GetLeftStickX() const;
     /**
      * @brief 左スティックのY軸（垂直）の傾きを取得する。
@@ -165,6 +172,8 @@ public:
 
     /** @name D-Pad 8方向入力 */
     ///@{
+    /// @brief 現在のD-Pad入力を8方向として取得する
+    /// @return 現在の8方向
     Stick8 DPad8Now() const;
     /**
      * @brief D-Pad が指定した8方向に押されているか判定
@@ -237,6 +246,9 @@ public:
 
     /** @name トリガー（しきい値デジタル判定） */
     ///@{
+    /// @brief 左トリガーのアナログ値（デッドゾーン考慮）を取得する
+    /// @param[in] deadzone デッドゾーン閾値
+    /// @return 正規化されたトリガー押し込み量
     float LeftTriggerAnalog(float deadzone = 30.0f) const;
     /**
      * @brief RightTriggerAnalog を実行する。
@@ -283,6 +295,7 @@ public:
 
     /** @name 特殊ボタンショートカット */
     ///@{
+    /// @brief LBボタンの押下・押された瞬間・離された瞬間を判定する
     bool LBDown() const;
     bool LBPressed() const;
     bool LBReleased() const;

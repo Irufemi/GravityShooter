@@ -25,6 +25,7 @@ struct PrimitiveData;
  */
 class Primitive3DObject : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Primitive3DObject() = default;
     ~Primitive3DObject() override {
         // Object3DResource 側との二重解放を防ぐため非所有コピーをクリアしてから MaterialDesc 側で解放する

@@ -32,12 +32,15 @@ public:
      * @brief Create を実行する。
      */
     static std::shared_ptr<Component> Create(const std::string& typeName);
+    /// @brief 登録済みコンポーネントのファクトリマップ（読み取り専用）を取得する
+    /// @return 型名と登録エントリのマップ
     static const std::unordered_map<std::string, ComponentRegistration>& GetFactoryMap();
 
     /// @brief エンジン組み込みのコンポーネントを一括登録する
     static void RegisterAllCoreComponents();
 
 private:
+    /// @brief 内部の静的ファクトリマップへの参照を取得する
     static std::unordered_map<std::string, ComponentRegistration>& GetMap();
 };
 

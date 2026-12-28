@@ -20,6 +20,7 @@ namespace Irufemi {
  */
 class TelemetryReceiver {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TelemetryReceiver();
     ~TelemetryReceiver();
 
@@ -44,6 +45,7 @@ public:
     void ProcessPendingCommands();
 
 private:
+    /// @brief TCP 受信・返信処理を行うワーカースレッドメインループ
     void ThreadLoop();
 
     /**

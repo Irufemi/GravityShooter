@@ -22,6 +22,7 @@ class EffectMaskComponent;
  */
 class EnemySpawnerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EnemySpawnerComponent() = default;
     ~EnemySpawnerComponent() override;
 
@@ -45,6 +46,8 @@ public:
      */
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "EnemySpawnerComponent";
     }
@@ -148,6 +151,10 @@ private:
         std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>> pool;
     };
 
+    /// @brief 指定プレハブのプールデータを取得または新規作成する
+    /// @param prefabPath プレハブファイルパス
+    /// @param poolSize プール最大数（0の場合はデフォルト値）
+    /// @return プレハブプールデータへのポインタ
     PrefabPoolData* GetOrCreatePrefabPool(const std::string& prefabPath, uint32_t poolSize = 0);
 
 private:

@@ -36,6 +36,11 @@ inline void TransitionBarrier(ID3D12GraphicsCommandList* cmdList, ID3D12Resource
     cmdList->ResourceBarrier(1, &barrier);
 }
 
+/**
+ * @brief 単一リソース（または全リソース）の UAV バリアを構築し、コマンドリストに積むヘルパー関数
+ * @param[in] cmdList コマンドリスト
+ * @param[in] resource 対象リソース（nullptr で全 UAV 対象）
+ */
 inline void UAVBarrier(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* resource = nullptr) {
     if (!cmdList) {
         return;

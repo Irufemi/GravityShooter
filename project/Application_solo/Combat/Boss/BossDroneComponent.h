@@ -13,13 +13,19 @@
  */
 class BossDroneComponent : public Irufemi::Component, public IDamageable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BossDroneComponent() = default;
     ~BossDroneComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 有効化時に耐久値・撃破フラグをリセットする
     void OnEnable() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "BossDroneComponent";
     }
@@ -30,6 +36,8 @@ public:
      */
     void TakeDamage(float damage) override;
 
+    /// @brief ダメージ対象の種別を取得する
+    /// @return 敵種別（DamageableType::Enemy）
     DamageableType GetDamageableType() const override {
         return DamageableType::Enemy;
     }

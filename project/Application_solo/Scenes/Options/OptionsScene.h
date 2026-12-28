@@ -42,13 +42,20 @@ class InputManager;
  */
 class OptionsScene : public Irufemi::BaseScene {
 public:
+    /// @brief コンストラクタ・デストラクタ
     OptionsScene() = default;
     ~OptionsScene() override = default;
 
+    /// @brief オプションシーンを初期化する
+    /// @param engine エンジン本体ポインタ
     void Initialize(Irufemi::IrufemiEngine* engine) override;
+    /// @brief 毎フレームのトランジション・仮想カーソル・スライダー操作を更新する
     void Update() override;
+    /// @brief シーン終了時の後処理を行う
     void Finalize() override;
+    /// @brief スタック積載時の演出開始・UIバインド準備を行う
     void OnEnter() override;
+    /// @brief スタック離脱時に変更した設定を保存・クリーンアップする
     void OnExit() override;
 
     // --- スタック管理用フラグ ---
@@ -73,9 +80,11 @@ public:
         return false;
     }
 
+    /// @brief 下層シーンのフレームデータを上書きしない
     bool OverridesFrameData() const override {
         return false;
     }
+    /// @brief ウォームアップ時にグローバルシステムをリセットしない
     bool ResetsGlobalSystemsOnWarmUp() const override {
         return false;
     }
@@ -87,6 +96,10 @@ private:
         float y = 0.0f;
         float halfW = 0.0f;
         float halfH = 0.0f;
+        /// @brief 指定座標が矩形領域内に含まれるか判定する
+        /// @param px 判定するX座標
+        /// @param py 判定するY座標
+        /// @return 領域内なら true
         bool Contains(float px, float py) const {
             return std::abs(px - x) <= halfW && std::abs(py - y) <= halfH;
         }
@@ -106,17 +119,27 @@ private:
         std::function<void(float, Irufemi::InputManager*)> applyValue;
     };
 
+    /// @brief 各スライダーと設定項目（CVar）のバインディングテーブルを初期化する
     void InitSliderBindings();
+    /// @brief 構築済みのスライダーバインディング一覧を取得する
     const std::vector<SliderBinding>& GetSliderBindings() const {
         return sliderBindings_;
     }
 
+    /// @brief シーン内のUI要素をトランジションアニメーターへキャッシュする
     void CacheUIElements();
+    /// @brief 開閉トランジション進行度をUI要素へ適用する
+    /// @param progress 開閉進行度 (0.0〜1.0)
     void ApplyTransition(float progress);
 
+    /// @brief シーン内のスライダー・ボタン・テキストコンポーネント参照を解決しバインドする
     void BindUIComponents();
+    /// @brief マウスおよびゲームパッド左スティックによる仮想カーソル位置を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateVirtualCursor(float deltaTime);
+    /// @brief 仮想カーソルによるスライダーのドラッグ操作を更新する
     void UpdateSliderDrag();
+    /// @brief 各スライダーの現在値を数値表示テキストへ反映する
     void UpdateValueTexts();
 
     ModalTransition::Controller transition_;

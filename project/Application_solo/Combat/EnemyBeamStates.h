@@ -50,15 +50,31 @@ struct BeamConfig {
  */
 class IBeamState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IBeamState() = default;
 
+    /// @brief ステート突入時の初期化処理を行う
+    /// @param owner 所有するビームコンポーネント
     virtual void OnEnter(EnemyBeamComponent& owner) {}
+    /// @brief 毎フレームのステート更新処理を行う
+    /// @param owner 所有するビームコンポーネント
+    /// @param deltaTime 経過時間（秒）
     virtual void OnUpdate(EnemyBeamComponent& owner, float deltaTime) = 0;
+    /// @brief ステートに応じたビーム描画処理を行う
+    /// @param owner 所有するビームコンポーネント
+    /// @param frameIndex バックバッファインデックス
     virtual void OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) = 0;
+    /// @brief ステート離脱時の終了処理を行う
+    /// @param owner 所有するビームコンポーネント
     virtual void OnExit(EnemyBeamComponent& owner) {}
+    /// @brief 射線が固定（ロックオン）されているかを取得する
+    /// @return 射線ロック中であれば true
     virtual bool IsAimLocked() const {
         return false;
     }
+    /// @brief チャージ完了までの残り時間（秒）を取得する
+    /// @param owner 所有するビームコンポーネント
+    /// @return 残り秒数（チャージ中以外は負値）
     virtual float GetChargeTimeRemaining(const EnemyBeamComponent& /*owner*/) const {
         return -1.0f;
     }
@@ -70,13 +86,28 @@ public:
  */
 class BeamChargingState : public IBeamState {
 public:
+    /// @brief チャージ開始時の初期化処理を行う
+    /// @param owner 所有するビームコンポーネント
     void OnEnter(EnemyBeamComponent& owner) override;
+    /// @brief チャージ進行・予兆追尾・射線ロックを更新する
+    /// @param owner 所有するビームコンポーネント
+    /// @param deltaTime 経過時間（秒）
     void OnUpdate(EnemyBeamComponent& owner, float deltaTime) override;
+    /// @brief チャージ球およびAOE予兆円柱を描画する
+    /// @param owner 所有するビームコンポーネント
+    /// @param frameIndex バックバッファインデックス
     void OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) override;
+    /// @brief チャージ終了時の後処理を行う
+    /// @param owner 所有するビームコンポーネント
     void OnExit(EnemyBeamComponent& owner) override;
+    /// @brief 射線がロックされているかを返す
+    /// @return ロック中であれば true
     bool IsAimLocked() const override {
         return isAimLocked_;
     }
+    /// @brief チャージ完了までの残り時間（秒）を返す
+    /// @param owner 所有するビームコンポーネント
+    /// @return 残り秒数
     float GetChargeTimeRemaining(const EnemyBeamComponent& owner) const override;
 
 private:
@@ -91,9 +122,19 @@ private:
  */
 class BeamFiringState : public IBeamState {
 public:
+    /// @brief ビーム照射開始時の初期化・カメラシェイク発火を行う
+    /// @param owner 所有するビームコンポーネント
     void OnEnter(EnemyBeamComponent& owner) override;
+    /// @brief ビーム照射タイマーと当たり判定を更新する
+    /// @param owner 所有するビームコンポーネント
+    /// @param deltaTime 経過時間（秒）
     void OnUpdate(EnemyBeamComponent& owner, float deltaTime) override;
+    /// @brief レーザーコアおよび外側オーラを描画する
+    /// @param owner 所有するビームコンポーネント
+    /// @param frameIndex バックバッファインデックス
     void OnDraw(EnemyBeamComponent& owner, uint32_t frameIndex) override;
+    /// @brief ビーム照射終了時の後処理を行う
+    /// @param owner 所有するビームコンポーネント
     void OnExit(EnemyBeamComponent& owner) override;
 
 private:

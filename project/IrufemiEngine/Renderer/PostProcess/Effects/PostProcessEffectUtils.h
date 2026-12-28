@@ -7,6 +7,16 @@
 
 namespace Irufemi {
 
+/**
+ * @brief ポストプロセス出力先に応じたビューポートとシザー矩形を計算して設定する
+ * @param[in] engine エンジン本体
+ * @param[in] dxCommon DirectXCommon インスタンス
+ * @param[in] isBackBufferTarget 出力先がバックバッファか（レターボックス適用判定用）
+ * @param[in] explicitViewport 明示指定ビューポート（任意）
+ * @param[in] explicitScissor 明示指定シザー矩形（任意）
+ * @param[out] outViewport 計算された出力ビューポート
+ * @param[out] outScissor 計算された出力シザー矩形
+ */
 inline void SetupOutputViewport(IrufemiEngine* engine, DirectXCommon* dxCommon, bool isBackBufferTarget,
                                 const D3D12_VIEWPORT* explicitViewport, const D3D12_RECT* explicitScissor,
                                 D3D12_VIEWPORT& outViewport, D3D12_RECT& outScissor) {

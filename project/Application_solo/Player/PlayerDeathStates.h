@@ -9,6 +9,7 @@
  */
 class IPlayerDeathState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IPlayerDeathState() = default;
 
     /**
@@ -42,8 +43,14 @@ public:
  */
 class PlayerDeathStateMeltdown : public IPlayerDeathState {
 public:
+    /// @brief メルトダウン状態開始時の演出を初期化する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief メルトダウン演出を更新し次状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（Meltdown）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::Meltdown;
     }
@@ -58,8 +65,14 @@ private:
  */
 class PlayerDeathStateBlackHole : public IPlayerDeathState {
 public:
+    /// @brief ブラックホール収束状態開始時の演出を初期化する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief ブラックホール収束演出を更新し次状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（BlackHole）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::BlackHole;
     }
@@ -74,8 +87,14 @@ private:
  */
 class PlayerDeathStateVacuumFreeze : public IPlayerDeathState {
 public:
+    /// @brief 静寂タメ状態開始時の演出を初期化する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief 静寂タメ演出を更新し次状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（VacuumFreeze）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::VacuumFreeze;
     }
@@ -90,8 +109,14 @@ private:
  */
 class PlayerDeathStateSupernovaBurst : public IPlayerDeathState {
 public:
+    /// @brief スーパーノヴァ爆散状態開始時の演出を発火する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief スーパーノヴァ爆散演出を更新し次状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（SupernovaBurst）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::SupernovaBurst;
     }
@@ -106,8 +131,14 @@ private:
  */
 class PlayerDeathStatePlasmaAfterglow : public IPlayerDeathState {
 public:
+    /// @brief プラズマ余韻状態開始時の演出を初期化する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief プラズマ余韻演出を更新し次状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（PlasmaAfterglow）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::PlasmaAfterglow;
     }
@@ -122,8 +153,14 @@ private:
  */
 class PlayerDeathStateWhiteoutFade : public IPlayerDeathState {
 public:
+    /// @brief ホワイトアウト状態開始時のフェードを設定する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief ホワイトアウト維持時間を更新し完了状態へ遷移する
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（WhiteoutFade）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::WhiteoutFade;
     }
@@ -138,8 +175,14 @@ private:
  */
 class PlayerDeathStateCompleted : public IPlayerDeathState {
 public:
+    /// @brief 死亡演出完了通知を発火する
+    /// @param visualizer コンポーネント本体
     void Enter(PlayerDamageVisualizerComponent* visualizer) override;
+    /// @brief 完了状態の更新処理（無処理）
+    /// @param visualizer コンポーネント本体
+    /// @param dt 実時間デルタタイム
     void Update(PlayerDamageVisualizerComponent* visualizer, float dt) override;
+    /// @brief 対応するフェーズ識別子（Completed）を取得する
     PlayerDamageVisualizerComponent::DeathSequencePhase GetPhase() const override {
         return PlayerDamageVisualizerComponent::DeathSequencePhase::Completed;
     }

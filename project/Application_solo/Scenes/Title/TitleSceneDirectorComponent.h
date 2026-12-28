@@ -28,15 +28,23 @@ class TitleCosmicNebulaComponent;
  */
 class TitleSceneDirectorComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TitleSceneDirectorComponent() = default;
     ~TitleSceneDirectorComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 毎フレームの待機アニメーション・出撃シーケンス・小惑星シミュレーションを更新する
     void Update() override;
+    /// @brief 描画前にアステロイドベルトのインスタンシング状態を同期する
     void SyncRenderState() override;
+    /// @brief 破棄時にアステロイド群とポストプロセスを安全に解放する
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "TitleSceneDirectorComponent";
     }
@@ -155,30 +163,37 @@ public:
     void TriggerGravitationalShockwave(float power = 1.0f);
 
     // --- State パターン内部アクセス用アクセサ ---
+    /// @brief 初期の自機ワールド座標を取得する
     const Irufemi::Vector3& GetInitialShipPos() const {
         return initialShipPos_;
     }
+    /// @brief 初期の自機オイラー回転を取得する
     const Irufemi::Vector3& GetInitialShipRot() const {
         return initialShipRot_;
     }
+    /// @brief 出撃開始時の自機オイラー回転を取得・設定する
     const Irufemi::Vector3& GetLaunchStartRot() const {
         return launchStartRot_;
     }
     void SetLaunchStartRot(const Irufemi::Vector3& rot) {
         launchStartRot_ = rot;
     }
+    /// @brief 初期の自機クォータニオン回転を取得する
     const Irufemi::Quaternion& GetInitialShipRotQuat() const {
         return initialShipRotQuat_;
     }
+    /// @brief 出撃開始時の自機クォータニオン回転を取得・設定する
     const Irufemi::Quaternion& GetLaunchStartRotQuat() const {
         return launchStartRotQuat_;
     }
     void SetLaunchStartRotQuat(const Irufemi::Quaternion& rot) {
         launchStartRotQuat_ = rot;
     }
+    /// @brief 初期のカメラワールド座標を取得する
     const Irufemi::Vector3& GetInitialCameraPos() const {
         return initialCameraPos_;
     }
+    /// @brief 初期のカメラFOV（ラジアン）を取得する
     float GetInitialCameraFov() const {
         return initialCameraFov_;
     }
@@ -210,6 +225,7 @@ public:
         return asteroidInstances_;
     }
 
+    /// @brief 自機・カメラ・スラスターオブジェクトの弱参照を取得する
     std::weak_ptr<Irufemi::GameObject> GetShipObject() const {
         return shipObj_;
     }
@@ -219,6 +235,8 @@ public:
     std::weak_ptr<Irufemi::GameObject> GetThrusterObject() const {
         return thrusterObj_;
     }
+    /// @brief スラスターの目標Zスケールを設定する
+    /// @param scale 目標のZスケール
     void SetTargetThrusterScaleZ(float scale) {
         targetThrusterScaleZ_ = scale;
     }
@@ -245,18 +263,21 @@ public:
      * @brief 常駐リグの右手重力パルス（GravityCastPulseRoot）を右手ボーン位置で発火する
      */
     void TriggerShipGravityPulse();
+    /// @brief 出撃前の初期BGM音量を取得・設定する
     float GetInitialBgmVolume() const {
         return initialBgmVolume_;
     }
     void SetInitialBgmVolume(float volume) {
         initialBgmVolume_ = volume;
     }
+    /// @brief 臨界蓄圧（マイクロフリーズ）中かを取得・設定する
     bool IsMicroFreezing() const {
         return isMicroFreezing_;
     }
     void SetMicroFreezing(bool freezing) {
         isMicroFreezing_ = freezing;
     }
+    /// @brief マイクロフリーズ経過タイマーを取得・設定・加算する
     float GetFreezeTimer() const {
         return freezeTimer_;
     }
@@ -266,23 +287,29 @@ public:
     void AddFreezeTimer(float dt) {
         freezeTimer_ += dt;
     }
+    /// @brief 臨界解放マイルストーン発火済みかを取得・設定する
     bool HasTriggeredRelease() const {
         return hasTriggeredRelease_;
     }
     void SetTriggeredRelease(bool triggered) {
         hasTriggeredRelease_ = triggered;
     }
+    /// @brief 臨界解放マイルストーン演出を発火する
     void TriggerImpactRelease() {
         OnImpactRelease();
     }
+    /// @brief シーン遷移発火済みかを取得・設定する
     bool HasTriggeredSceneTransition() const {
         return hasTriggeredSceneTransition_;
     }
     void SetTriggeredSceneTransition(bool triggered) {
         hasTriggeredSceneTransition_ = triggered;
     }
+    /// @brief 設定された遷移先シーンへフェード遷移を実行する
+    /// @param fadeDuration フェード時間（秒、負値の場合は設定値を使用）
     void TriggerSceneTransition(float fadeDuration = -1.0f);
 
+    /// @brief シーン遷移フェード時間（秒）を取得・設定する
     float GetTransitionDuration() const {
         return transitionDuration_;
     }
@@ -291,6 +318,7 @@ public:
     }
 
     // --- データ駆動 SE パスアクセサ ---
+    /// @brief 出撃演出用SE（チャージ・粉砕・ブースト・ワープ）のファイルパスを取得する
     const std::string& GetChargeSePath() const {
         return chargeSePath_;
     }
@@ -317,13 +345,24 @@ public:
     void StopChargeVoice();
 
 private:
+    /// @brief 自機・カメラ・星雲などタイトル演出対象エンティティをキャッシュする
     void CacheEntities();
+    /// @brief 待機中の自機ホバリングとカメラ呼吸微動を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateIdling(float deltaTime);
+    /// @brief 出撃シーケンスのステートマシンおよび関連演出を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateLaunchSequence(float deltaTime);
+    /// @brief 42基のアステロイドの公転・自転・衝撃波反発を更新する
+    /// @param deltaTime デルタタイム（秒）
     void UpdateAsteroidSimulation(float deltaTime);
+    /// @brief 自機のスラスターおよび重力パルスVFXリグをセットアップする
     void SetupThrusterEffect();
+    /// @brief 背景アステロイドベルトの初期配置を生成する
     void SpawnAsteroidBelt();
+    /// @brief 背景アステロイドベルトのインスタンスデータを解放する
     void CleanupAsteroidBelt();
+    /// @brief アステロイド群の行列をGPUインスタンシングバッチへ提出する
     void RenderAsteroidBelt();
 
     /**

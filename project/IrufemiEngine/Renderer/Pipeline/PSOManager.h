@@ -82,6 +82,15 @@ public:
     PSOManager() = default;
     ~PSOManager();
 
+    /**
+     * @brief PSO管理マネージャを初期化する
+     * @param[in] device D3D12デバイス
+     * @param[in] rootSig 共通ルートシグネチャ
+     * @param[in] inputLayout デフォルト入力レイアウト
+     * @param[in] rtvFormat デフォルトRTVフォーマット
+     * @param[in] dsvFormat デフォルトDSVフォーマット
+     * @param[in] topology デフォルトプリミティブトポロジ
+     */
     void Initialize(ID3D12Device* device, ID3D12RootSignature* rootSig, const D3D12_INPUT_LAYOUT_DESC& inputLayout,
                     DXGI_FORMAT rtvFormat, DXGI_FORMAT dsvFormat,
                     D3D12_PRIMITIVE_TOPOLOGY_TYPE topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE);
@@ -188,12 +197,18 @@ private:
     /** @brief キャッシュキー構造体 */
     struct Key {
         uint64_t hash;
+        /// @brief ハッシュ値の等価比較を行う
+        /// @param[in] o 比較対象キー
+        /// @return 一致する場合 true
         bool operator==(const Key& o) const {
             return hash == o.hash;
         }
     };
     /** @brief キャッシュキーのハッシュ関数 */
     struct KeyHash {
+        /// @brief キャッシュキーのハッシュ値を返す
+        /// @param[in] k 対象キー
+        /// @return ハッシュ値
         size_t operator()(const Key& k) const {
             return static_cast<size_t>(k.hash);
         }
@@ -228,6 +243,9 @@ private:
         DepthWrite depth;
         CullMode cull;
 
+        /// @brief レコード間の等価比較を行う
+        /// @param[in] o 比較対象レコード
+        /// @return 全設定が一致する場合 true
         bool operator==(const GraphicsPSORecord& o) const {
             return name == o.name && blend == o.blend && depth == o.depth && cull == o.cull;
         }
@@ -237,6 +255,9 @@ private:
      * @brief GraphicsPSORecord を unordered_map のキーとして使用するためのハッシュファンクタ
      */
     struct GraphicsPSORecordHash {
+        /// @brief レコードのハッシュ値を計算する
+        /// @param[in] r 対象レコード
+        /// @return ハッシュ値
         size_t operator()(const GraphicsPSORecord& r) const {
             return static_cast<size_t>(Hash(r.name, r.blend, r.depth, r.cull));
         }
@@ -249,6 +270,9 @@ private:
 
     /** @name ディスクキャッシュ (PSO Blob) */
     ///@{
+    /// @brief ディスクにキャッシュされたPSOバイナリを読み込む
+    /// @param[in] cacheFileName キャッシュファイル名
+    /// @return 読み込んだバイナリデータ（未存在時は空）
     std::vector<uint8_t> LoadCachedBlob(const std::string& cacheFileName) const;
     /**
      * @brief SaveCachedBlob を実行する。

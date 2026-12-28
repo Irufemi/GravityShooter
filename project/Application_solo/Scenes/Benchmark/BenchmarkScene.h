@@ -12,6 +12,7 @@
  */
 class BenchmarkScene : public Irufemi::BaseScene {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BenchmarkScene() = default;
     ~BenchmarkScene() override;
 
@@ -27,13 +28,20 @@ public:
      */
     static const Irufemi::BenchmarkConfig& GetConfiguredRun();
 
+    /// @brief シーンを初期化する
+    /// @param engine エンジン本体ポインタ
     void Initialize(Irufemi::IrufemiEngine* engine) override;
+    /// @brief ベンチマークランナーの毎フレーム更新を行う
     void Update() override;
+    /// @brief アクティブなベンチマークケースの描画を行う
     void Draw() override;
+    /// @brief シーン終了時の後処理を行う
     void Finalize() override;
 
 private:
+    /// @brief 再現性確保のための固定カメラとライティングを構築する
     void SetupFixedCameraAndLighting();
+    /// @brief 標準のA/B比較ベンチマークスイートをランナーに登録する
     void RegisterDefaultSuite();
 
     Irufemi::BenchmarkRunner runner_;

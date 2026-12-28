@@ -40,6 +40,7 @@ enum class EffectType {
  */
 class Effect : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Effect();
     ~Effect();
 
@@ -251,18 +252,41 @@ private:
     bool isBillboard_ = true;
 
 private:
-    // エフェクト種別ごとの初期化ハンドラ（データ駆動ディスパッチ用）
+    /// @brief ヒットエフェクトを初期化する
     void InitializeHit();
+    /// @brief 衝撃波エフェクトを初期化する
     void InitializeImpact();
+    /// @brief オーラエフェクトを初期化する
     void InitializeAura();
+    /// @brief スイングエフェクトを初期化する
     void InitializeSwing();
+    /// @brief 爆発エフェクトを初期化する
     void InitializeExplosion();
 
-    // エフェクト種別ごとの再生ハンドラ（データ駆動ディスパッチ用）
+    /// @brief ヒットエフェクトを再生する
+    /// @param[in] position 発生ワールド座標
+    /// @param[in] rotation 発生回転角
+    /// @param[in] scale 発生スケール倍率
     void PlayHit(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    /// @brief 衝撃波エフェクトを再生する
+    /// @param[in] position 発生ワールド座標
+    /// @param[in] rotation 発生回転角
+    /// @param[in] scale 発生スケール倍率
     void PlayImpact(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    /// @brief オーラエフェクトを再生する
+    /// @param[in] position 発生ワールド座標
+    /// @param[in] rotation 発生回転角
+    /// @param[in] scale 発生スケール倍率
     void PlayAura(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    /// @brief スイングエフェクトを再生する
+    /// @param[in] position 発生ワールド座標
+    /// @param[in] rotation 発生回転角
+    /// @param[in] scale 発生スケール倍率
     void PlaySwing(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation, const Irufemi::Vector3& scale);
+    /// @brief 爆発エフェクトを再生する
+    /// @param[in] position 発生ワールド座標
+    /// @param[in] rotation 発生回転角
+    /// @param[in] scale 発生スケール倍率
     void PlayExplosion(const Irufemi::Vector3& position, const Irufemi::Vector3& rotation,
                        const Irufemi::Vector3& scale);
 };

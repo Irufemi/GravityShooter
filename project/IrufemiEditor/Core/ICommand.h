@@ -8,6 +8,7 @@
  */
 class ICommand {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~ICommand() = default;
 
     /**

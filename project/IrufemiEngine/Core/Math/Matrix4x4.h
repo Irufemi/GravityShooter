@@ -11,6 +11,7 @@ struct Matrix4x4 final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief 行列の複合代入演算子（加算・減算・乗算）
     constexpr Matrix4x4& operator+=(const Matrix4x4& rhs) noexcept {
         for (int32_t i = 0; i < 4; ++i) {
             for (int32_t j = 0; j < 4; ++j) {

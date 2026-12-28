@@ -170,17 +170,24 @@ public:
     void UnregisterThreadBuffer(ThreadLocalBuffer* buffer);
 
 private:
+    /// @brief コンストラクタ・デストラクタ
     CpuProfiler();
     ~CpuProfiler();
     CpuProfiler(const CpuProfiler&) = delete;
     CpuProfiler& operator=(const CpuProfiler&) = delete;
 
+    /// @brief 全スレッドローカルバッファからイベントを統合バッファへ回収する
     void DrainAllThreadBuffers();
+    /// @brief 記録されたイベント一覧からスコープ別集計サマリーを構築する
     std::vector<ProfileScopeSummary> BuildSummary(const std::vector<ProfileEvent>& events) const;
+    /// @brief Chrome Tracing / Perfetto 互換 JSON ファイルを書き出す
     bool WriteChromeTraceJson(const std::string& filepath, const std::vector<ProfileEvent>& events) const;
+    /// @brief ホットスポット集計結果の Markdown サマリーを書き出す
     bool WriteSummaryMarkdown(const std::string& filepath, const std::string& sessionName,
                               const std::vector<ProfileScopeSummary>& summaries, size_t totalEventCount) const;
+    /// @brief JSON 文字列用に特殊文字をエスケープする
     static std::string EscapeJsonString(const std::string& src);
+    /// @brief ファイル名として安全な文字列へサニタイズする
     static std::string SanitizeFilename(const std::string& src);
 
     std::atomic<bool> isActive_{false};

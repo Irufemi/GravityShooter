@@ -47,6 +47,7 @@ public:
      * @brief Draw を実行する。
      */
     void Draw() override;
+    /// @brief 描画開始前に Transform 等の最新描画ステートを同期する
     void SyncRenderState() override;
 
     /**

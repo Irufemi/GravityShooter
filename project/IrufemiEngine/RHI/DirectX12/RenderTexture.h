@@ -19,9 +19,11 @@ class DirectXCommon;
  */
 class RenderTexture {
 public:
+    /// @brief コンストラクタ・デストラクタ
     RenderTexture() = default;
     ~RenderTexture();
 
+    /// @brief コピー禁止
     RenderTexture(const RenderTexture&) = delete;
     RenderTexture& operator=(const RenderTexture&) = delete;
     // ---------------------------------------------------------

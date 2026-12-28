@@ -20,6 +20,7 @@ struct ResourceHandle {
         return index != 0xFFFFFFFF && generation != 0 && generation != 0xFFFFFFFF;
     }
 
+    /// @brief 等値・非等値比較演算子
     bool operator==(const ResourceHandle& other) const {
         return index == other.index && generation == other.generation;
     }

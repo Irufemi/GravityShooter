@@ -23,15 +23,23 @@ class ScreenEffectComponent;
  */
 class PlayerDamageVisualizerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlayerDamageVisualizerComponent();
     ~PlayerDamageVisualizerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にヘルスイベント購読と各種参照キャッシュを行う
     void Start() override;
+    /// @brief 毎フレームの被弾点滅・のけぞり・死亡シーケンスを更新する
     void Update() override;
+    /// @brief 破棄時にリスナー解除と演出リソースの解放を行う
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "PlayerDamageVisualizerComponent";
     }
@@ -76,6 +84,7 @@ public:
      */
     void HideInGameHUD();
 
+    /// @brief 点滅間隔（秒）を取得・設定する
     float GetFlashInterval() const {
         return flashInterval_;
     }
@@ -83,6 +92,7 @@ public:
         flashInterval_ = interval;
     }
 
+    /// @brief 点滅持続時間（秒）を取得・設定する
     float GetFlashDuration() const {
         return flashDuration_;
     }
@@ -90,6 +100,7 @@ public:
         flashDuration_ = duration;
     }
 
+    /// @brief 点滅カラーを取得・設定する
     const Irufemi::Vector4& GetFlashColor() const {
         return flashColor_;
     }
@@ -136,46 +147,62 @@ public:
     void SetDeathPhase(DeathSequencePhase newPhase);
 
     // --- State クラス向け各種アクセサ・操作メソッド ---
+    /// @brief 撃墜時のワールド座標を取得する
     const Irufemi::Vector3& GetDeathWorldPos() const {
         return deathWorldPos_;
     }
+    /// @brief 撃墜時のワールド回転を取得する
     const Irufemi::Vector3& GetDeathWorldRot() const {
         return deathWorldRot_;
     }
+    /// @brief 収縮前の元スケールを取得する
     const Irufemi::Vector3& GetOriginalScale() const {
         return originalScale_;
     }
+    /// @brief 撃墜前の元ローカル座標を取得する
     const Irufemi::Vector3& GetOriginalLocalPos() const {
         return originalLocalPos_;
     }
+    /// @brief 撃墜地点のスクリーンUV座標を取得する
     const Irufemi::Vector2& GetDeathScreenUV() const {
         return deathScreenUV_;
     }
 
+    /// @brief ブラックホールポストプロセスハンドルを設定・解放する
     void SetBlackHoleHandle(Irufemi::ScopedEffectHandle handle) {
         blackHoleHandle_ = std::move(handle);
     }
     void ReleaseBlackHoleHandle() {
         blackHoleHandle_.Release();
     }
+    /// @brief 死亡フェード用ポストプロセスハンドルを設定する
+    /// @param handle 所有権を移譲するエフェクトハンドル
     void SetDeathFadeHandle(Irufemi::ScopedEffectHandle handle) {
         deathFadeHandle_ = std::move(handle);
     }
 
+    /// @brief 点滅中フラグを設定する
+    /// @param flashing 点滅中なら true
     void SetIsFlashing(bool flashing) {
         isFlashing_ = flashing;
     }
+    /// @brief 元カラーのキャッシュ済み状態を取得・設定する
     bool IsColorCached() const {
         return colorCached_;
     }
     void SetColorCached(bool cached) {
         colorCached_ = cached;
     }
+    /// @brief 点滅復元用の元ベースカラーを設定する
+    /// @param color 復元先のベースカラー
     void SetOriginalBaseColor(const Irufemi::Vector4& color) {
         originalBaseColor_ = color;
     }
 
+    /// @brief 演出対象となる自機モデルを取得する
+    /// @return 対象モデルのポインタ（未取得時は nullptr）
     Irufemi::BaseModel* GetTargetModel();
+    /// @brief 登録済みの死亡演出完了コールバックを呼び出す
     void InvokeDeathCompletedCallback() {
         if (onDeathSequenceCompleted_) {
             onDeathSequenceCompleted_();

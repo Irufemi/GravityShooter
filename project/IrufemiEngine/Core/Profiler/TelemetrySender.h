@@ -20,6 +20,7 @@ namespace Irufemi {
  */
 class TelemetrySender {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TelemetrySender();
     ~TelemetrySender();
 
@@ -73,6 +74,7 @@ public:
     void OnFrameEnd();
 
 private:
+    /// @brief テレメトリデータを UDP 送信するワーカースレッドメインループ
     void ThreadLoop();
 
     std::thread workerThread_;

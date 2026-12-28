@@ -18,6 +18,8 @@ namespace Irufemi {
  * @brief CoTaskMemFree を用いてメモリを解放するカスタムデリータ
  */
 struct CoTaskMemDeleter {
+    /// @brief CoTaskMemFree でポインタを解放する
+    /// @param[in] p 解放対象のポインタ
     void operator()(void* p) const {
         if (p) {
             CoTaskMemFree(p);
@@ -32,6 +34,7 @@ struct CoTaskMemDeleter {
  */
 class Sound {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Sound() = default;
     ~Sound() = default;
 

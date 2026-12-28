@@ -128,6 +128,8 @@ public:
     const Vector3& GetDefaultAnimationOffsetRotation() const {
         return defaultAnimationOffsetRotation_;
     }
+    /// @brief デフォルトアニメーション名を取得する
+    /// @return デフォルトアニメーション名
     const std::string& GetDefaultAnimation() const {
         return defaultAnimation_;
     }
@@ -151,6 +153,7 @@ public:
         return rootBoneName_;
     }
 
+    /// @brief コンポーネントの状態を JSON へシリアライズ／JSON からデシリアライズする
     nlohmann::json Serialize() override;
     void Deserialize(const nlohmann::json& j) override;
 
@@ -186,6 +189,8 @@ public:
     }
 
 private:
+    /// @brief 指定アニメーションに対応するクリップ回転オフセットを適用する
+    /// @param[in] animationName 対象のアニメーション名
     void ApplyClipOffsetForAnimation(const std::string& animationName);
 
     std::unique_ptr<Irufemi::Animator> animator_;

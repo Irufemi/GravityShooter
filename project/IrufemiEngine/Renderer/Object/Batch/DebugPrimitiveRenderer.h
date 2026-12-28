@@ -27,6 +27,7 @@ enum class DebugCategory : uint32_t {
     All = 0xFFFFFFFF
 };
 
+/// @brief DebugCategory のビット演算子（論理和・論理積・反転）
 inline constexpr DebugCategory operator|(DebugCategory a, DebugCategory b) {
     return static_cast<DebugCategory>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
 }
@@ -49,6 +50,7 @@ public:
      */
     DebugPrimitiveRenderer() = default;
 
+    /// @brief デストラクタ
     ~DebugPrimitiveRenderer();
 
     /**

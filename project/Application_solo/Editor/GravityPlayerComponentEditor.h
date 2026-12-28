@@ -11,6 +11,9 @@
  */
 class GravityPlayerComponentEditor : public IComponentEditor {
 public:
+    /// @brief GravityPlayerComponent用のカスタムインスペクタUIを描画する
+    /// @param component 編集対象のコンポーネント
+    /// @param actionManager Undo/Redo管理用アクションマネージャー
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 
 private:

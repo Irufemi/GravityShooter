@@ -19,14 +19,21 @@ class GameObject;
  */
 class EnemyBeamComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EnemyBeamComponent() = default;
     ~EnemyBeamComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 毎フレームの更新処理を行う
     void Update() override;
+    /// @brief ビーム演出の描画処理を行う
     void Draw() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "EnemyBeamComponent";
     }
@@ -71,10 +78,13 @@ public:
     void ChangeState(std::unique_ptr<IBeamState> newState);
 
     // --- 各種データ・オブジェクトアクセサ (State側から利用) ---
+    /// @brief ビーム設定パラメータを取得する
+    /// @return ビーム設定へのconst参照
     const BeamConfig& GetConfig() const {
         return config_;
     }
 
+    /// @brief ビーム発射起点座標の取得・設定を行う
     const Irufemi::Vector3& GetStartPos() const {
         return startPos_;
     }
@@ -82,6 +92,7 @@ public:
         startPos_ = pos;
     }
 
+    /// @brief ビーム照射方向ベクトルの取得・設定を行う
     const Irufemi::Vector3& GetDirection() const {
         return direction_;
     }
@@ -89,6 +100,7 @@ public:
         direction_ = dir;
     }
 
+    /// @brief ビーム演出用の各種プリミティブ描画オブジェクト（チャージ球・予兆円柱・レーザーコア・外側オーラ）を取得する
     Irufemi::Primitive3DObject* GetChargeSphere() {
         return chargeSphere_.get();
     }
@@ -130,6 +142,7 @@ public:
         return auraParamsBuffer_.GetGPUVirtualAddress(frameIndex);
     }
 
+    /// @brief 現在のビーム照射で既にプレイヤーへ命中済みかどうかの設定・取得を行う
     void SetHasHitCurrentBeam(bool hit) {
         hasHitCurrentBeam_ = hit;
     }
@@ -137,12 +150,19 @@ public:
         return hasHitCurrentBeam_;
     }
 
+    /// @brief プレイヤーのGameObjectを取得する
+    /// @return プレイヤーGameObjectへのポインタ（未発見時はnullptr）
     Irufemi::GameObject* GetPlayerObject();
+    /// @brief 現在の砲口ワールド座標を取得する
+    /// @return 砲口のワールド座標
     Irufemi::Vector3 GetCurrentMuzzlePosition() const;
+    /// @brief ビームの当たり判定を行い、プレイヤーへのダメージを適用する
     void CheckBeamCollision();
 
 private:
+    /// @brief ビーム描画用プリミティブおよび定数バッファの遅延初期化を保証する
     void EnsureResources();
+    /// @brief シェーダー用定数バッファパラメータを更新する
     void UpdateParameters();
 
     BeamConfig config_;

@@ -19,7 +19,9 @@ struct SceneViewGUIContext;
  */
 class ComponentEditorRegistry {
 public:
+    /// @brief コンストラクタ
     ComponentEditorRegistry();
+    /// @brief デストラクタ
     ~ComponentEditorRegistry();
 
     /**
@@ -48,6 +50,11 @@ public:
     bool DrawComponentSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine,
                                    EditorActionManager* actionManager, const SceneViewGUIContext& ctx);
 
+    /**
+     * @brief コンポーネント型に対応するカスタムエディタを登録する
+     * @tparam TComponent 対象のコンポーネント型
+     * @tparam TEditor 登録するエディタ型
+     */
     template <typename TComponent, typename TEditor> void RegisterEditor() {
         editors_[typeid(TComponent)] = std::make_unique<TEditor>();
     }

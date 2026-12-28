@@ -245,6 +245,7 @@ public: // メンバ関数
 public: // ゲッター
     /** @name D3D12 コアオブジェクトの取得 */
     ///@{
+    /// @brief D3D12 デバイスを取得する
     ID3D12Device* GetDevice() {
         return device_.Get();
     }
@@ -267,6 +268,7 @@ public: // ゲッター
 
     /** @name スワップチェーン関連の取得 */
     ///@{
+    /// @brief スワップチェーンを取得する
     IDXGISwapChain4* GetSwapChain();
     /**
      * @brief SwapChainResources を取得する。
@@ -293,6 +295,7 @@ public: // ゲッター
 
     /** @name 同期・フェンス関連の取得 */
     ///@{
+    /// @brief 同期用フェンスを取得する
     ID3D12Fence* GetFence();
     /**
      * @brief FenceEvent を取得する。
@@ -339,6 +342,7 @@ public: // ゲッター
 
     /** @name デスクリプタヒープ・ハンドルの取得 */
     ///@{
+    /// @brief SRV 用デスクリプタヒープを取得する
     ID3D12DescriptorHeap* GetSrvDescriptorHeap() {
         return srvPool_ ? srvPool_->GetHeap() : nullptr;
     }
@@ -409,6 +413,7 @@ public: // ゲッター
 
     /** @name ビューポート・矩形情報の取得 */
     ///@{
+    /// @brief ビューポートを取得する
     const D3D12_VIEWPORT& GetViewport() const {
         return viewport_;
     }
@@ -423,6 +428,7 @@ public: // ゲッター
 
     /** @name その他情報の取得 */
     ///@{
+    /// @brief ウィンドウハンドルを取得する
     HWND GetHwnd() const {
         return hwnd_;
     }
@@ -511,6 +517,7 @@ public: // ゲッター
 
     /** @name Compute Shader 関連の取得 */
     ///@{
+    /// @brief コンピュートシェーダー用ルートシグネチャを取得する
     ID3D12RootSignature* GetComputeRootSignature() const {
         return rootSignatureManager_ ? rootSignatureManager_->GetComputeRootSignature() : nullptr;
     }
@@ -563,6 +570,7 @@ private:
 private: // 初期化用プライベートメソッド
     /** @name 初期化工程の分割 */
     ///@{
+    /// @brief DirectX 12 デバッグレイヤーを有効化する
     void EnableDebugLayer();
     /**
      * @brief InitializeDXGI を実行する。

@@ -29,12 +29,17 @@ class BaseScene;
  */
 class PlayerStatusHUDComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlayerStatusHUDComponent();
     ~PlayerStatusHUDComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にHUD要素生成とプレイヤーコンポーネントへのバインドを行う
     void Start() override;
+    /// @brief 毎フレームのHP・デブリスロット・シフトクールダウン表示を更新する
     void Update() override;
+    /// @brief 破棄時に登録済みイベントリスナーを安全に解除する
     void OnDestroy() override;
 
     /**
@@ -51,15 +56,30 @@ public:
     static PlayerStatusHUDComponent* GetOrCreate(Irufemi::BaseScene* scene);
 
 private:
+    /// @brief HPバー・デブリPip・シフトバーの各UI要素の生成を保証する
     void EnsureUIElements();
+    /// @brief シーン内のプレイヤー各コンポーネントを検索しイベントリスナーを登録する
     void BindPlayerComponents();
+    /// @brief 最大保持数に応じたデブリPipスロット群を動的構築する
+    /// @param maxCount デブリ最大保持数
     void SetupDebrisPips(int32_t maxCount);
+    /// @brief HPバー・Ghost遅延バー・被弾フラッシュを更新する
+    /// @param dt デルタタイム（秒）
     void UpdateHealthAnimation(float dt);
+    /// @brief デブリ保持数に応じたPip点灯状態とポップアニメーションを更新する
+    /// @param dt デルタタイム（秒）
     void UpdateDebrisPips(float dt);
+    /// @brief グラビティ・シフトのクールダウンバーと完了・拒否フラッシュを更新する
+    /// @param dt デルタタイム（秒）
     void UpdateShiftCooldown(float dt);
+    /// @brief 低HP時の警告パルス演出を更新する
+    /// @param dt デルタタイム（秒）
     void UpdateCriticalPulse(float dt);
+    /// @brief クールダウン中のシフト入力拒否通知を受け取り警告フラッシュを発火する
     void OnShiftRejected();
+    /// @brief シフト拒否リスナーを安全に解除する
     void UnbindShiftRejectedListener();
+    /// @brief HP変動リスナーを安全に解除する
     void UnbindHealthChangedListener();
 
 private:

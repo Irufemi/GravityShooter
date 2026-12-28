@@ -17,13 +17,20 @@ class EffectMaskComponent;
  */
 class PlayerHealthComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlayerHealthComponent() = default;
     ~PlayerHealthComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にステータス読み込みと初期HP通知を行う
     void Start() override;
+    /// @brief 毎フレームの無敵タイマーおよび死亡シーケンス経過を更新する
     void Update() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "PlayerHealthComponent";
     }
@@ -109,8 +116,10 @@ public:
         onPlayerDiedListeners_.clear();
     }
 
+    /// @brief 外部JSONファイルから最大HPや無敵時間等のステータスを読み込む
     void LoadStatusFromJson();
 
+    /// @brief ステータスJSONのファイルパスを取得・設定する
     std::string GetStatusDataPath() const {
         return statusDataPath_;
     }
@@ -118,6 +127,8 @@ public:
         statusDataPath_ = path;
     }
 
+    /// @brief プレイヤーにダメージを与え、HP減少・被弾通知・死亡判定を行う
+    /// @param damage 与えるダメージ量
     void TakeDamage(int32_t damage);
 
     /**
@@ -146,31 +157,40 @@ public:
     bool IsEvasionInvincible() const {
         return evasionInvincibilityTimer_ > 0.0f;
     }
+    /// @brief 残りの被弾無敵時間（秒）を取得する
     float GetInvincibilityTimer() const {
         return invincibilityTimer_;
     }
+    /// @brief 最大被弾無敵時間（秒）を取得する
     float GetMaxInvincibilityTime() const {
         return maxInvincibilityTime_;
     }
+    /// @brief 無敵デバッグモード（ゴッドモード）を設定する
+    /// @param godMode 有効にする場合 true
     void SetGodMode(bool godMode) {
         isGodMode_ = godMode;
     }
 
+    /// @brief 現在のHPを取得する
     int32_t GetHp() const {
         return hp_;
     }
+    /// @brief 最大HPを取得する
     int32_t GetMaxHp() const {
         return maxHp_;
     }
+    /// @brief 死亡シーケンスの総時間（秒）を取得・設定する
     float GetDeathSequenceDuration() const {
         return deathSequenceDuration_;
     }
     void SetDeathSequenceDuration(float duration) {
         deathSequenceDuration_ = duration;
     }
+    /// @brief プレイヤーが死亡状態か判定する
     bool IsDead() const {
         return isDead_;
     }
+    /// @brief ゴッドモードが有効か判定する
     bool IsGodMode() const {
         return isGodMode_;
     }
@@ -220,6 +240,8 @@ private:
         std::function<void()> callback;
     };
 
+    /// @brief 所有オブジェクトのコライダーコンポーネントを取得する
+    /// @return コライダーコンポーネントのポインタ（未アタッチ時は nullptr）
     Irufemi::ColliderComponent* GetCollider() const;
 
     std::vector<DamageTakenListenerEntry> onDamageTakenListeners_;

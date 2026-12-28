@@ -36,6 +36,7 @@ struct Quaternion final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief クォータニオンの複合代入演算子（加算・減算・スカラー乗算・スカラー除算）
     constexpr Quaternion& operator+=(const Quaternion& rhs) noexcept {
         x += rhs.x;
         y += rhs.y;

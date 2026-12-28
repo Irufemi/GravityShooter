@@ -32,6 +32,7 @@ enum class GameObjectLifeState : uint8_t {
  */
 class GameObject : public std::enable_shared_from_this<GameObject> {
 public:
+    /// @brief コンストラクタ・名前指定コンストラクタ・仮想デストラクタ
     GameObject();
     GameObject(const std::string& name);
     virtual ~GameObject();
@@ -288,7 +289,7 @@ public:
     void SetIsActive(bool isActive);
     /**
      * @brief ゲームオブジェクトの有効/無効を切り替える。無効なオブジェクトはUpdateや描画が行われない。
-     * @param[in] active trueで有効、falseで無効
+     * @param[in] isActive trueで有効、falseで無効
      */
     void SetActive(bool isActive) {
         SetIsActive(isActive);

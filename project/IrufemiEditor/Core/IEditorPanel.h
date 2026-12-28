@@ -10,6 +10,7 @@ class EditorManager;
  */
 class IEditorPanel {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IEditorPanel() = default;
 
     /**

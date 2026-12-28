@@ -41,16 +41,23 @@ public:
     static constexpr int32_t kGutter = 2;              ///< アトラス配置時のグリフ間安全マージン（Atlas Bleeding防止）
     static constexpr float kDefaultLineSpacing = 1.2f; ///< デフォルトの行間倍率
 
+    /// @brief MSDFグリフ生成基準サイズを取得する
+    /// @return グリフ基準サイズ（ピクセル）
     static constexpr float GetBaseGlyphSize() {
         return kBaseGlyphSize;
     }
+    /// @brief MSDF距離場スプレッド幅を取得する
+    /// @return ピクセルレンジ
     static constexpr float GetPxRange() {
         return kPxRange;
     }
+    /// @brief デフォルトの行間倍率を取得する
+    /// @return 行間倍率
     static constexpr float GetDefaultLineSpacing() {
         return kDefaultLineSpacing;
     }
 
+    /// @brief コンストラクタ・デストラクタ
     FontManager();
     ~FontManager();
 
@@ -126,6 +133,9 @@ public:
     uint64_t GetAtlasVersion() const;
 
 private:
+    /// @brief 文字列の未生成グリフをMSDF化してアトラスに登録する内部処理
+    /// @param[in] fontId 対象フォントID
+    /// @param[in] text プリキャッシュ対象文字列
     void PrecacheTextInternal(const std::string& fontId, const std::wstring& text);
 
     // Pimplイディオム：FreeType, msdfgen, stb_rect_pack などの依存を隠蔽する

@@ -37,6 +37,7 @@ constexpr float RadToDeg = 180.0f / PI;
 
 /** @name 角度変換ユーティリティ */
 /** @{ */
+/// @brief 度数法から弧度法（ラジアン）、および弧度法から度数法へ変換する
 constexpr float ToRadian(float degree) {
     return degree * DegToRad;
 }

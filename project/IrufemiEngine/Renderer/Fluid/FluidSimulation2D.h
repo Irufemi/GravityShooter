@@ -78,6 +78,7 @@ public: // 内部定数・構造体
     static constexpr uint32_t kMaxInjectionsPerFrame = 64; ///< 1フレームあたりの最大外力・染料注入スロット数
 
 public: // メンバ関数
+    /// @brief コンストラクタ・デストラクタ
     FluidSimulation2D() = default;
     ~FluidSimulation2D() override;
 
@@ -189,8 +190,11 @@ public: // メンバ関数
     }
 
 private: // 内部ヘルパー
+    /// @brief 流体シミュレーション用の各テクスチャリソースを作成する
     void CreateTextures();
+    /// @brief SRV/UAVデスクリプタを作成する
     void CreateDescriptors();
+    /// @brief コンピュートシェーダー用パイプラインステートを作成する
     void CreatePipelines();
 
 private: // メンバ変数

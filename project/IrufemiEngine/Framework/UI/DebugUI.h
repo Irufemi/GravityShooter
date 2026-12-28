@@ -134,6 +134,10 @@ public: // メンバ関数
 
     /** @name マテリアル・テクスチャのデバッグ */
     ///@{
+    /**
+     * @brief 3Dオブジェクト用マテリアルのプロパティ（カラー、ライティング、UV変換等）を編集するImGui UIを表示する
+     * @param[in,out] material 編集対象のマテリアル
+     */
     static void DebugMaterialBy3D(Irufemi::Material* material);
 
     /**

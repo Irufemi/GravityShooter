@@ -20,6 +20,7 @@ class IPlayerCommand;
  */
 class GravityPlayerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     GravityPlayerComponent() = default;
     ~GravityPlayerComponent() override = default;
 

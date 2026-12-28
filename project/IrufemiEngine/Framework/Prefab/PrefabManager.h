@@ -20,9 +20,11 @@ class GameObject;
  */
 class PrefabManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PrefabManager() = default;
     ~PrefabManager();
 
+    /// @brief コピー禁止
     PrefabManager(const PrefabManager&) = delete;
     PrefabManager& operator=(const PrefabManager&) = delete;
 

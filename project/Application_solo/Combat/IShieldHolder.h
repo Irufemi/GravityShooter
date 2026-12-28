@@ -11,6 +11,7 @@ class GameObject;
  */
 class IShieldHolder {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IShieldHolder() = default;
 
     /**

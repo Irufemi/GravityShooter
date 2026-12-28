@@ -41,6 +41,7 @@ struct Vector2 final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief ベクトルの複合代入演算子（加算・減算・乗算・除算）
     constexpr Vector2& operator+=(const Vector2& rhs) noexcept {
         x += rhs.x;
         y += rhs.y;
@@ -78,6 +79,7 @@ struct Vector2 final {
 
     /** @name 比較演算子 */
     /** @{ */
+    /// @brief 2つのベクトルが等しいか（または異なるか）を比較する
     bool operator==(const Vector2& rhs) const {
         return x == rhs.x && y == rhs.y;
     }
@@ -94,6 +96,7 @@ struct Vector2 final {
 
     /** @name 数学関数 */
     /** @{ */
+    /// @brief ベクトルの長さの2乗を返す
     inline float LengthSquared() const {
         return x * x + y * y;
     }
@@ -133,6 +136,7 @@ struct Vector2 final {
 
     /** @name データアクセサ */
     /** @{ */
+    /// @brief 成分配列の先頭ポインタを取得する（const）
     const float* data() const {
         return &x;
     }
@@ -154,6 +158,7 @@ inline constexpr Vector2 Vector2::up{0.0f, 1.0f};
 /** @name 非メンバ演算子 */
 /** @{ */
 
+/// @brief ベクトルの加減算・単項符号・スカラー乗除算演算子
 [[nodiscard]] constexpr inline Vector2 operator+(const Vector2& lhs, const Vector2& rhs) noexcept {
     return {lhs.x + rhs.x, lhs.y + rhs.y};
 }
@@ -178,7 +183,7 @@ inline constexpr Vector2 Vector2::up{0.0f, 1.0f};
     return {v.x * inv, v.y * inv};
 }
 
-// 要素ごとの乗除算
+/// @brief 要素ごとの乗除算演算子
 [[nodiscard]] constexpr inline Vector2 operator*(const Vector2& lhs, const Vector2& rhs) noexcept {
     return {lhs.x * rhs.x, lhs.y * rhs.y};
 }

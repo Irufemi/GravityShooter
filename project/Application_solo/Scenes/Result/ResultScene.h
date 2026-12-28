@@ -9,13 +9,19 @@
  */
 class ResultScene : public Irufemi::BaseScene {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ResultScene() = default;
     ~ResultScene() override;
+    /// @brief シーン退出時の後処理を行う
     void OnExit() override;
+    /// @brief 今回のリザルトがクリア結果か判定する
+    /// @return クリアの場合 true
     bool IsClearResult() const {
         return isClearResult_;
     }
 
+    /// @brief リザルトシーンを初期化する
+    /// @param engine エンジン本体ポインタ
     void Initialize(Irufemi::IrufemiEngine* engine) override;
 
     // --- シーンスタック・オーバーレイの設定 ---
@@ -42,6 +48,7 @@ public:
     }
 
     // --- クリア結果受け渡し用のフラグ ---
+    /// @brief 次回表示するリザルトのクリア状態を設定・取得する
     static void SetIsClear(bool isClear) {
         sIsClearPending = isClear;
     }

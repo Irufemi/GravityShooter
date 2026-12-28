@@ -15,6 +15,7 @@ class TelemetrySender;
  */
 class TelemetryGatherer {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TelemetryGatherer() = default;
     ~TelemetryGatherer() = default;
 

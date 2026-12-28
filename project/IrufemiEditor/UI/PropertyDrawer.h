@@ -14,6 +14,7 @@ class EditorActionManager;
  */
 class IPropertyDrawer {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IPropertyDrawer() = default;
 
     /**
@@ -34,6 +35,10 @@ public:
  */
 class PropertyDrawerRegistry {
 public:
+    /**
+     * @brief PropertyDrawerRegistry のシングルトンインスタンスを取得する
+     * @return PropertyDrawerRegistry の参照
+     */
     static PropertyDrawerRegistry& GetInstance();
 
     /**
@@ -47,7 +52,10 @@ public:
     IPropertyDrawer* GetDrawer(Irufemi::ComponentPropertyType type) const;
 
 private:
+    /// @brief コンストラクタ（デフォルト Drawer を登録）
     PropertyDrawerRegistry();
+
+    /// @brief 標準の各種プロパティ型 Drawer を一括登録する
     void RegisterDefaultDrawers();
 
     std::unordered_map<Irufemi::ComponentPropertyType, std::unique_ptr<IPropertyDrawer>> drawers_;

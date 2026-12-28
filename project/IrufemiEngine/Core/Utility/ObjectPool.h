@@ -35,6 +35,7 @@ public:
         bool IsValid() const {
             return index != kInvalidIndex;
         }
+        /// @brief 等値・非等値比較演算子
         bool operator==(const Handle& other) const {
             return index == other.index && generation == other.generation;
         }
@@ -81,6 +82,7 @@ public:
         freeCount_ = capacity;
     }
 
+    /// @brief デストラクタ
     ~ObjectPool() = default;
 
     /**

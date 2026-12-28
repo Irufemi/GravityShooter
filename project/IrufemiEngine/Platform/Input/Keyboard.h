@@ -14,11 +14,13 @@ class Keyboard {
 public:
     static constexpr size_t kKeyCount = 256;
 
+    /// @brief コンストラクタ・デストラクタ
     Keyboard() = default;
     ~Keyboard() = default;
 
     /** @name 初期化・更新 */
     ///@{
+    /// @brief キーボード入力状態を初期化する
     void Initialize();
     /**
      * @brief キーボードの入力状態（Windows API GetKeyboardState）を毎フレーム更新する

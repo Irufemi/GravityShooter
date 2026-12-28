@@ -54,21 +54,35 @@ struct CenterBannerData {
  */
 class ScoreManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ScoreManagerComponent();
     ~ScoreManagerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 毎フレームの更新処理を行う
     void Update() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
     // --- イベントリスナー通知関数（戦闘アクターから呼ばれる疎結合API） ---
+    /// @brief 敵撃破イベントを通知し、スコア加算・マルチキル集計を行う
+    /// @param baseScore 基本スコア
+    /// @param isMultiLock マルチロック撃破かどうか
+    /// @param batchCount 同時撃破数
     void NotifyEnemyKilled(int32_t baseScore = 100, bool isMultiLock = false, int32_t batchCount = 1);
+    /// @brief ガレキによる敵弾防御イベントを通知する
     void NotifyBulletBlocked();
+    /// @brief ボスコアへのダメージイベントを通知する
+    /// @param damage 与えたダメージ量
     void NotifyBossCoreDamaged(float damage);
+    /// @brief プレイヤー被弾イベントを通知する
     void NotifyPlayerDamaged();
 
     // --- ゲッター（HUD表示およびリザルト集計用） ---
+    /// @brief 現在スコア・累計撃破数・最大同時撃破数・セッション統計を取得する
     int32_t GetCurrentScore() const {
         return currentScore_;
     }
@@ -99,11 +113,20 @@ public:
     void TriggerCenterBanner(const std::wstring& title, const std::wstring& subTitle = L"",
                              const Irufemi::Vector4& color = {1.0f, 0.85f, 0.2f, 1.0f}, float duration = 1.2f);
 
+    /// @brief アクティブな ScoreManagerComponent の静的インスタンスを取得する
+    /// @return インスタンスへのポインタ（未登録時は nullptr）
     static ScoreManagerComponent* GetInstance();
+    /// @brief シーンから ScoreManagerComponent を取得し、存在しない場合は自動生成して返す
+    /// @param scene 検索・生成先のシーン
+    /// @return ScoreManagerComponent へのポインタ
     static ScoreManagerComponent* GetOrCreate(Irufemi::BaseScene* scene);
 
 private:
+    /// @brief マルチキル集計ウィンドウを確定し、ボーナススコアとポップアップを反映する
     void FinalizeMultiKillBatch();
+    /// @brief 同時撃破数に応じたマルチキルスコアを算出する
+    /// @param count 同時撃破数
+    /// @return 獲得スコア
     int32_t CalculateMultiKillScore(int32_t count) const;
 
     inline static ScoreManagerComponent* instance_ = nullptr;

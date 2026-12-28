@@ -28,9 +28,11 @@ public:
      * @brief 危険ボタンスタイルをRAIIで適用・自動破棄するスコープガード
      */
     struct ScopedDangerButton {
+        /// @brief コンストラクタ（危険ボタンスタイルを適用）
         ScopedDangerButton() {
             PushDangerButtonStyle();
         }
+        /// @brief デストラクタ（ボタンスタイルを解除）
         ~ScopedDangerButton() {
             PopButtonStyle();
         }

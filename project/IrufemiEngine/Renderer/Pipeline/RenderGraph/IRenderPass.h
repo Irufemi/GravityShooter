@@ -13,6 +13,7 @@ struct RenderContext;
  */
 class IRenderPass {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IRenderPass() = default;
 
     /**

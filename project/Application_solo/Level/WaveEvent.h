@@ -26,6 +26,7 @@ struct WaveEventData {
  */
 class IWaveEventHandler {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IWaveEventHandler() = default;
 
     /**

@@ -7,11 +7,19 @@
  */
 class EnemyAttackStrategyPredictiveSniper : public IEnemyAttackStrategy {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EnemyAttackStrategyPredictiveSniper() = default;
     ~EnemyAttackStrategyPredictiveSniper() override = default;
 
+    /// @brief 交戦開始時に予兆リソースと射撃タイマーを初期化する
+    /// @param enemy 制御対象の敵コンポーネント
     void OnEnterCombat(RailShooterEnemyComponent* enemy) override;
+    /// @brief 予兆レーザー追従・射線ロック・偏差射撃のサイクルを更新する
+    /// @param enemy 制御対象の敵コンポーネント
+    /// @param dt デルタタイム（秒）
     void UpdateCombat(RailShooterEnemyComponent* enemy, float dt) override;
+    /// @brief 交戦終了時に予兆ステートをリセットする
+    /// @param enemy 制御対象の敵コンポーネント
     void OnExitCombat(RailShooterEnemyComponent* enemy) override;
 
 private:

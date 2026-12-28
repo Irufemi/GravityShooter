@@ -19,20 +19,30 @@ class SplineComponent;
  */
 class RailRelativeFollowerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     RailRelativeFollowerComponent() = default;
     ~RailRelativeFollowerComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に追従対象ターゲットの参照を解決する
     void Start() override;
+    /// @brief ターゲットの進行距離とオフセットに基づき自身の位置・姿勢を更新する
     void Update() override;
 
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "RailRelativeFollowerComponent";
     }
 
+    /// @brief オブジェクトID再割り当て時に追従対象IDを更新する
+    /// @param idMap 旧IDから新IDへの対応マップ
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
+    /// @brief ターゲット前方との距離オフセット（m）を取得・設定する
     float GetDistanceOffset() const {
         return distanceOffset_;
     }
@@ -40,6 +50,7 @@ public:
         distanceOffset_ = offset;
     }
 
+    /// @brief レール中心からのローカルオフセットを取得・設定する
     const Irufemi::Vector3& GetLocalOffset() const {
         return localOffset_;
     }

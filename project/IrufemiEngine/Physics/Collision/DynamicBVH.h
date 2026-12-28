@@ -38,6 +38,7 @@ struct BVHNode {
  */
 class DynamicBVH {
 public:
+    /// @brief コンストラクタ・デストラクタ
     DynamicBVH();
     ~DynamicBVH() = default;
 

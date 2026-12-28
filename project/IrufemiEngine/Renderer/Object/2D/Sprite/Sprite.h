@@ -26,7 +26,12 @@ class CameraManager;
  */
 class Sprite : public IRenderable {
 public:
+    /// @brief コンストラクタ
     Sprite() = default;
+    /// @brief 依存マネージャを指定して初期化するコンストラクタ
+    /// @param[in] tm TextureManager のポインタ
+    /// @param[in] dm DrawManager のポインタ
+    /// @param[in] cm CameraManager のポインタ
     explicit Sprite(TextureManager* tm, DrawManager* dm = nullptr, CameraManager* cm = nullptr)
         : instTextureManager_(tm), instDrawManager_(dm), instCameraManager_(cm) {}
 
@@ -333,6 +338,9 @@ public: // メンバ関数
 
     /** @name 便利エイリアス */
     ///@{
+    /// @brief アンカーを左上に設定し、座標を設定する
+    /// @param[in] x X座標
+    /// @param[in] y Y座標
     void SetPositionTopLeft(float x, float y) {
         SetAnchor(0.0f, 0.0f);
         SetPosition(x, y);
@@ -427,6 +435,8 @@ public: // メンバ関数
 
     /** @name 静的メンバ設定（エンジン内部用） */
     ///@{
+    /// @brief 静的フォールバック用の TextureManager を設定する
+    /// @param[in] texM TextureManager のポインタ
     static void SetTextureManager(Irufemi::TextureManager* texM) {
         textureManager_ = texM;
     }

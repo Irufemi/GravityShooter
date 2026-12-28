@@ -37,6 +37,7 @@ struct BootSplashConfig {
  */
 class PlatformSplash final {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlatformSplash() = default;
     ~PlatformSplash();
 
@@ -72,11 +73,19 @@ public:
     }
 
 private:
+    /// @brief スプラッシュ専用UIスレッドのメインループ
     void ThreadMain();
+    /// @brief 設定された背景画像パスからビットマップを読み込む
     void LoadBackgroundBitmap();
+    /// @brief スプラッシュウィンドウの描画処理を行う
+    /// @param[in] hwnd 描画対象ウィンドウハンドル
     void Paint(HWND hwnd);
 
+    /// @brief スプラッシュウィンドウのメッセージプロシージャ
     static LRESULT CALLBACK SplashWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+    /// @brief 0xRRGGBB 形式の色値を Win32 の COLORREF へ変換する
+    /// @param[in] rgb 0xRRGGBB 形式の色値
+    /// @return 変換後の COLORREF
     static COLORREF ToColorRef(uint32_t rgb);
 
 private:

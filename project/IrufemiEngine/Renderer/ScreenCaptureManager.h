@@ -42,6 +42,7 @@ struct ScreenCaptureRequest {
  */
 class ScreenCaptureManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ScreenCaptureManager();
     ~ScreenCaptureManager();
 
@@ -60,11 +61,37 @@ public:
     void Update(); // 毎フレームの完了チェックなど
 
     // キャプチャリクエストAPI
+    /**
+     * @brief スクリーンキャプチャを予約する
+     * @param[in] filePath 出力先ファイルパス
+     * @param[in] type キャプチャ種別（シーンのみ／UI込み）
+     * @param[in] onComplete 保存完了時コールバック
+     * @return 予約に成功した場合 true
+     */
     bool RequestCapture(const std::wstring& filePath, ScreenCaptureType type,
                         std::function<void()> onComplete = nullptr);
+    /**
+     * @brief メタデータJSON出力付きでスクリーンキャプチャを予約する
+     * @param[in] filePath 出力先ファイルパス
+     * @param[in] type キャプチャ種別（シーンのみ／UI込み）
+     * @param[in] onComplete 保存完了時コールバック
+     * @return 予約に成功した場合 true
+     */
     bool RequestCaptureWithMetadata(const std::wstring& filePath, ScreenCaptureType type,
                                     std::function<void()> onComplete = nullptr);
+    /**
+     * @brief アルファ透過付きスクリーンキャプチャを予約する
+     * @param[in] filePath 出力先ファイルパス
+     * @param[in] onComplete 保存完了時コールバック
+     * @return 予約に成功した場合 true
+     */
     bool RequestCaptureWithAlpha(const std::wstring& filePath, std::function<void()> onComplete = nullptr);
+    /**
+     * @brief 深度バッファのキャプチャを予約する
+     * @param[in] filePath 出力先ファイルパス
+     * @param[in] onComplete 保存完了時コールバック
+     * @return 予約に成功した場合 true
+     */
     bool RequestCaptureDepth(const std::wstring& filePath, std::function<void()> onComplete = nullptr);
 
     // 内部用のフック呼び出し（描画パイプラインから呼ばれる）

@@ -43,6 +43,7 @@ struct Vector3 final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief ベクトルの複合代入演算子（加算・減算・乗算・除算）
     constexpr Vector3& operator+=(const Vector3& rhs) noexcept {
         x += rhs.x;
         y += rhs.y;
@@ -86,6 +87,7 @@ struct Vector3 final {
 
     /** @name 比較演算子 */
     /** @{ */
+    /// @brief 2つのベクトルが等しいか（または異なるか）を比較する
     bool operator==(const Vector3& rhs) const {
         return x == rhs.x && y == rhs.y && z == rhs.z;
     }
@@ -102,6 +104,7 @@ struct Vector3 final {
 
     /** @name 数学関数 */
     /** @{ */
+    /// @brief ベクトルの長さの2乗を返す
     inline float LengthSquared() const {
         return x * x + y * y + z * z;
     }
@@ -154,6 +157,7 @@ struct Vector3 final {
 
     /** @name データアクセサ */
     /** @{ */
+    /// @brief 成分配列の先頭ポインタを取得する（const）
     const float* data() const {
         return &x;
     }
@@ -176,6 +180,7 @@ inline constexpr Vector3 Vector3::forward{0.0f, 0.0f, 1.0f};
 /** @name 非メンバ演算子 */
 /** @{ */
 
+/// @brief ベクトルの加減算・単項符号・スカラー乗除算演算子
 [[nodiscard]] constexpr inline Vector3 operator+(const Vector3& lhs, const Vector3& rhs) noexcept {
     return {lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z};
 }
@@ -200,7 +205,7 @@ inline constexpr Vector3 Vector3::forward{0.0f, 0.0f, 1.0f};
     return {v.x * inv, v.y * inv, v.z * inv};
 }
 
-// 要素ごとの乗除算
+/// @brief 要素ごとの乗除算演算子
 [[nodiscard]] constexpr inline Vector3 operator*(const Vector3& lhs, const Vector3& rhs) noexcept {
     return {lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z};
 }

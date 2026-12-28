@@ -12,6 +12,9 @@ namespace Irufemi {
  */
 class AssimpIOSystem : public Assimp::DefaultIOSystem {
 public:
+    /// @brief URL パーセントエンコーディング（%XX）を元の文字列へデコードする
+    /// @param[in] in エンコード済み文字列
+    /// @return デコード後の文字列
     static std::string UrlDecode(const std::string& in) {
         std::string out;
         out.reserve(in.size());
@@ -42,6 +45,10 @@ public:
         return out;
     }
 
+    /// @brief 指定ファイルを開く（見つからない場合は URL デコード後のパスで再試行する）
+    /// @param[in] pFile ファイルパス
+    /// @param[in] pMode オープンモード
+    /// @return オープンされた IOStream（失敗時は nullptr）
     Assimp::IOStream* Open(const char* pFile, const char* pMode = "rb") override {
         if (!pFile) {
             return nullptr;
@@ -53,6 +60,9 @@ public:
         return Assimp::DefaultIOSystem::Open(decodedPath.c_str(), pMode);
     }
 
+    /// @brief 指定ファイルの存在を確認する（見つからない場合は URL デコード後のパスで確認する）
+    /// @param[in] pFile ファイルパス
+    /// @return 存在すれば true
     bool Exists(const char* pFile) const override {
         if (!pFile) {
             return false;

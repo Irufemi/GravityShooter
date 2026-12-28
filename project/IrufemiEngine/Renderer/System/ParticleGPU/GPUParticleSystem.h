@@ -204,6 +204,7 @@ struct ParticleField {
     Vector3 axis = {0.0f, 1.0f, 0.0f}; // Vortex用の回転軸
     float pad2 = 0.0f;
 
+    /// @brief フィールドパラメータの等価比較演算子
     bool operator==(const ParticleField& other) const = default;
 };
 static_assert(sizeof(ParticleField) % 16 == 0, "ParticleField must be 16-byte aligned for GPU StructuredBuffer.");
@@ -217,6 +218,7 @@ public:
     static const uint32_t kMaxEmitters = 2048;
     static const uint32_t kMaxFields = 64;
 
+    /// @brief コンストラクタ・デストラクタ
     GPUParticleSystem();
     ~GPUParticleSystem();
 
@@ -256,8 +258,13 @@ public:
 
     /** @name 初期化・更新・描画 */
     ///@{
+    /// @brief パーティクル更新・放出のコンピュートシェーダをディスパッチする
     void DispatchCompute() override;
+    /// @brief RenderGraph構築時にパーティクルリソースの依存状態を宣言する
+    /// @param[in,out] builder RenderGraphビルダー
     void Setup(RenderGraphBuilder& builder) override;
+    /// @brief ComputePass内の実行フェーズ優先度を返す
+    /// @return ComputePhase::Particle
     ComputePhase GetComputePhase() const override {
         return ComputePhase::Particle;
     }
@@ -285,6 +292,8 @@ public:
 
     /** @name 再生制御 */
     ///@{
+    /// @brief パーティクルの放出再生を開始する
+    /// @param[in] emitterIndex 対象エミッタースロット番号
     void Play(uint32_t emitterIndex = 0) {
         isPlaying_ = true;
         if (emitterIndex < emittersData_.size()) {
@@ -477,6 +486,8 @@ public:
 
     /** @name 描画設定（パイプライン） */
     ///@{
+    /// @brief ブレンドモードを設定する
+    /// @param[in] blend 設定するブレンドモード
     void SetBlendMode(BlendMode blend) {
         selectedBlend_ = blend;
     }
@@ -518,6 +529,11 @@ public:
 
     /** @name タイプ別エミッター設定 */
     ///@{
+    /// @brief 球体エミッターを設定する
+    /// @param[in] pos 放出中心座標
+    /// @param[in] radius 球半径
+    /// @param[in] emissionRate 1秒あたりの連続放出数
+    /// @param[in] emitterIndex 対象エミッタースロット番号
     void SetSphereEmitter(const Vector3& pos, float radius, float emissionRate, uint32_t emitterIndex = 0);
     /**
      * @brief HemisphereEmitter を設定する。
@@ -626,6 +642,8 @@ public:
 
     /** @name 静的マネージャ設定 */
     ///@{
+    /// @brief DirectXCommon を設定する
+    /// @param[in] dxCommon DirectXCommon のポインタ
     static void SetDXCommon(DirectXCommon* dxCommon) {
         dxCommon_ = dxCommon;
     }

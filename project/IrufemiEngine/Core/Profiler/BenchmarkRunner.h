@@ -32,6 +32,7 @@ public:
         AllCompleted ///< 全ケース完了・レポート書き出し済み
     };
 
+    /// @brief コンストラクタ・デストラクタ
     BenchmarkRunner() = default;
     ~BenchmarkRunner();
 
@@ -102,20 +103,33 @@ public:
     std::string GetProgressSummary() const;
 
 private:
+    /// @brief 現在のベンチマークケースを開始する
     void BeginCurrentCase();
+    /// @brief 現在のベンチマークケースを終了し統計を集計する
     void FinishCurrentCase();
+    /// @brief 全ケース完了後のレポート出力および後処理を行う
     void FinalizeAllCases();
+    /// @brief GPU 完了同期とケース間のクリーンアップを行う
     void SyncGpuAndCleanup();
+    /// @brief 退避した VSync / FPS 設定を元へ復元する
     void RestoreDisplaySettings();
 
+    /// @brief 実行環境の CPU / GPU / 解像度メタデータを収集する
     BenchmarkEnvironmentInfo CollectEnvironmentInfo() const;
+    /// @brief CPU ブランド文字列を取得する
     static std::string DetectCpuBrandString();
+    /// @brief ビルド構成名（Debug / Release 等）を取得する
     static std::string GetBuildConfigName();
+    /// @brief 現在時刻のタイムスタンプ文字列を生成する
     static std::string GetCurrentTimestampString();
+    /// @brief 計測値配列から平均・中央値・パーセンタイル等の統計を算出する
     static BenchmarkMetricStats ComputeStats(std::vector<double> values);
+    /// @brief ソート済み配列から指定比率のパーセンタイル値を取得する
     static double PercentileSorted(const std::vector<double>& sorted, double ratio);
 
+    /// @brief 計測結果を CSV レポートとして書き出す
     bool WriteCsvReport(const std::string& filepath) const;
+    /// @brief 計測結果を Markdown レポートとして書き出す
     bool WriteMarkdownReport(const std::string& filepath) const;
 
     IrufemiEngine* engine_ = nullptr;

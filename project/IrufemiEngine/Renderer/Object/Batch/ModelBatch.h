@@ -17,6 +17,7 @@ class ModelManager;
  */
 class ModelBatch : public BaseBatch {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ModelBatch() = default;
     ~ModelBatch() override = default;
 

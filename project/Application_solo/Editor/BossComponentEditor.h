@@ -11,6 +11,9 @@
  */
 class BossComponentEditor : public IComponentEditor {
 public:
+    /// @brief BossComponent用のカスタムインスペクタUIを描画する
+    /// @param component 編集対象のコンポーネント
+    /// @param actionManager Undo/Redo管理用アクションマネージャー
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
 
 private:

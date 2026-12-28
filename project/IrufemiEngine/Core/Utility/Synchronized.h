@@ -42,8 +42,10 @@ public:
      */
     class ReadGuard {
     public:
+        /// @brief コンストラクタ（共有ロックを取得する）
         ReadGuard(const T& data, MutexType& mutex) : data_(data), lock_(mutex) {}
 
+        /// @brief 保護されたデータへの読み取り専用アクセス演算子およびゲッター
         const T* operator->() const noexcept {
             return &data_;
         }
@@ -67,8 +69,10 @@ public:
      */
     class WriteGuard {
     public:
+        /// @brief コンストラクタ（排他ロックを取得する）
         WriteGuard(T& data, MutexType& mutex) : data_(data), lock_(mutex) {}
 
+        /// @brief 保護されたデータへの読み書きアクセス演算子およびゲッター
         T* operator->() noexcept {
             return &data_;
         }
@@ -84,6 +88,7 @@ public:
         std::unique_lock<MutexType> lock_;
     };
 
+    /// @brief コンストラクタ群（デフォルト・コピー・ムーブ・直接構築）およびデストラクタ
     Synchronized() = default;
     explicit Synchronized(const T& initialValue) : data_(initialValue) {}
     explicit Synchronized(T&& initialValue) : data_(std::move(initialValue)) {}

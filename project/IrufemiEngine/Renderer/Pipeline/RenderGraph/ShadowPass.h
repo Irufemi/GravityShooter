@@ -9,6 +9,7 @@ namespace Irufemi {
  */
 class ShadowPass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~ShadowPass() override = default;
 
     /**

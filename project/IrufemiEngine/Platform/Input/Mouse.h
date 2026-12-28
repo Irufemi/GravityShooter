@@ -25,11 +25,14 @@ public:
         Middle, ///< 中ボタン（ホイールクリック）
     };
 
+    /// @brief コンストラクタ・デストラクタ
     Mouse() = default;
     ~Mouse() = default;
 
     /** @name 初期化・更新 */
     ///@{
+    /// @brief マウス入力を初期化する
+    /// @param[in] hwnd ウィンドウハンドル
     void Initialize(HWND hwnd);
     /**
      * @brief ゲーム解像度を設定する（レターボックス計算用）
@@ -50,6 +53,9 @@ public:
 
     /** @name ボタン入力状態 */
     ///@{
+    /// @brief 指定したマウスボタンが押されているか判定する
+    /// @param[in] button マウスボタン種別
+    /// @return 押されていれば true
     bool IsButtonDown(Button button) const;
     /** @brief ボタンが押された瞬間か判定 */
     bool IsButtonPressed(Button button) const;

@@ -8,6 +8,7 @@ class BossComponent;
  */
 class IBossState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IBossState() = default;
 
     /**

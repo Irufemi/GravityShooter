@@ -23,6 +23,7 @@ enum class ComputePhase : int32_t {
  */
 class IComputeTask {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IComputeTask() = default;
 
     /**

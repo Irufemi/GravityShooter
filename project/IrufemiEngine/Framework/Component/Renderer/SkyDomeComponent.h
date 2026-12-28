@@ -66,11 +66,13 @@ public:
     void Deserialize(const nlohmann::json& j) override;
 
     // --- ゲッター・セッター ---
+    /// @brief 空テクスチャパスを取得・設定する
     const std::string& GetTexturePath() const {
         return texturePath_;
     }
     void SetTexturePath(const std::string& path);
 
+    /// @brief 空のカラー乗数を取得・設定する
     const Irufemi::Vector4& GetColor() const {
         return color_;
     }
@@ -79,6 +81,7 @@ public:
         isDirty_ = true;
     }
 
+    /// @brief 空の輝度乗数を取得・設定する
     float GetIntensity() const {
         return intensity_;
     }
@@ -87,6 +90,7 @@ public:
         isDirty_ = true;
     }
 
+    /// @brief UV オフセットを取得・設定する
     const Irufemi::Vector2& GetUvOffset() const {
         return uvOffset_;
     }
@@ -95,6 +99,7 @@ public:
         isDirty_ = true;
     }
 
+    /// @brief UV タイリング倍率を取得・設定する
     const Irufemi::Vector2& GetUvTiling() const {
         return uvTiling_;
     }
@@ -110,7 +115,9 @@ protected:
     void OnRegisterProperties() override;
 
 private:
+    /// @brief マテリアル定数バッファを最新パラメータで更新する
     void UpdateMaterialBuffer();
+    /// @brief 現在の texturePath_ から空テクスチャを再読み込みする
     void ReloadTexture();
 
 private:

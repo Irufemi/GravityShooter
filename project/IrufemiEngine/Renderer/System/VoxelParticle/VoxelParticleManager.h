@@ -20,6 +20,7 @@ struct OBB;
  */
 class VoxelParticleManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     VoxelParticleManager() = default;
     ~VoxelParticleManager() = default;
 
@@ -67,6 +68,7 @@ public:
             return systemId != 0 && emitterIndex != 0xFFFF;
         }
 
+        /// @brief ハンドルの等価・非等価比較演算子
         bool operator==(const EmitterHandle& other) const {
             return systemId == other.systemId && emitterIndex == other.emitterIndex && generation == other.generation;
         }
@@ -121,10 +123,14 @@ public:
                        const Irufemi::Vector3& rotate, const Irufemi::Vector3& scale, const VoxelEmitter& params,
                        const Irufemi::Vector3Int& resolution);
 
+    /// @brief 現在稼働しているボクセルパーティクルシステムの数を取得する
+    /// @return アクティブなシステム数
     uint32_t GetActiveSystemCount() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         return static_cast<uint32_t>(systems_.size());
     }
+    /// @brief 使用中の全ボクセルエミッター数を取得する
+    /// @return 使用中エミッターの総数
     uint32_t GetTotalEmittersUsed() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         uint32_t count = 0;
@@ -150,6 +156,7 @@ private:
         std::string modelName;
         Irufemi::Vector3Int resolution;
 
+        /// @brief キーの等価比較演算子
         bool operator==(const SystemKey& other) const {
             return modelName == other.modelName && resolution.x == other.resolution.x &&
                    resolution.y == other.resolution.y && resolution.z == other.resolution.z;
@@ -171,6 +178,9 @@ private:
      * @brief SystemKey を unordered_map のキーとして使用するためのハッシュファンクタ
      */
     struct SystemKeyHasher {
+        /// @brief SystemKey のハッシュ値を計算する
+        /// @param[in] k 対象キー
+        /// @return 計算されたハッシュ値
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.modelName);
             auto hashCombine = [](std::size_t& s, int32_t v) {

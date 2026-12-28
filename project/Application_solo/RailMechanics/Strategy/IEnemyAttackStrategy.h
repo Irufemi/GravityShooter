@@ -8,6 +8,7 @@ class RailShooterEnemyComponent;
  */
 class IEnemyAttackStrategy {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IEnemyAttackStrategy() = default;
 
     /**

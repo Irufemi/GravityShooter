@@ -18,6 +18,10 @@ class EditorManager;
  */
 class EditorActionManager {
 public:
+    /**
+     * @brief コンストラクタ
+     * @param editor 親となる EditorManager のポインタ
+     */
     explicit EditorActionManager(EditorManager* editor);
 
     /** @name コマンド管理 (Undo/Redo) */

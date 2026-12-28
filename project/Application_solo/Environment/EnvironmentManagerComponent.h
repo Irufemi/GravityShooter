@@ -21,18 +21,28 @@ class GameObject;
  */
 class EnvironmentManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EnvironmentManagerComponent() = default;
     ~EnvironmentManagerComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 毎フレームの環境オブジェクト更新処理を行う
     void Update() override;
+    /// @brief 環境オブジェクトの描画処理を行う
     void Draw() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "EnvironmentManagerComponent";
     }
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief エディタモード中にも更新を実行するかどうかを返す
+    /// @return 常に true
     bool CanUpdateInEditMode() const override {
         return true;
     }

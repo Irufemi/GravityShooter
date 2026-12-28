@@ -14,11 +14,19 @@ namespace Irufemi {
  */
 class ScopedEffectHandle {
 public:
+    /// @brief デフォルトコンストラクタ（無効ハンドルを生成）
     ScopedEffectHandle() = default;
 
+    /**
+     * @brief エフェクトの自動解除を管理するハンドルを構築する
+     * @param[in] manager 対象の PostProcessManager
+     * @param[in] mode 管理対象のエフェクトモード
+     * @param[in] layer 適用レイヤー
+     */
     ScopedEffectHandle(PostProcessManager* manager, PostProcessMode mode, PostProcessManager::Layer layer)
         : manager_(manager), mode_(mode), layer_(layer), active_(true) {}
 
+    /// @brief デストラクタ（有効なエフェクトを自動解除する）
     ~ScopedEffectHandle() {
         Release();
     }
@@ -27,7 +35,7 @@ public:
     ScopedEffectHandle(const ScopedEffectHandle&) = delete;
     ScopedEffectHandle& operator=(const ScopedEffectHandle&) = delete;
 
-    // ムーブセマンティクス対応
+    /// @brief ムーブコンストラクタ・ムーブ代入演算子（所有権を移譲する）
     ScopedEffectHandle(ScopedEffectHandle&& other) noexcept
         : manager_(other.manager_), mode_(other.mode_), layer_(other.layer_), active_(other.active_) {
         other.manager_ = nullptr;
@@ -67,10 +75,14 @@ public:
         return active_;
     }
 
+    /// @brief 管理対象のエフェクトモードを取得する
+    /// @return エフェクトモード
     PostProcessMode GetMode() const {
         return mode_;
     }
 
+    /// @brief 管理対象の適用レイヤーを取得する
+    /// @return 適用レイヤー
     PostProcessManager::Layer GetLayer() const {
         return layer_;
     }

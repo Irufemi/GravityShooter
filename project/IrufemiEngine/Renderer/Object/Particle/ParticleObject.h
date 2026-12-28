@@ -26,6 +26,7 @@ class SkinnedMeshRendererComponent;
  */
 class ParticleObject {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ParticleObject();
     ~ParticleObject();
 
@@ -817,6 +818,8 @@ public:
 
     // --- Mesh / SkinnedMesh Sampling API ---
 
+    /// @brief メッシュバインディングモードを設定・取得する
+    /// @param[in] mode バインディングモード
     void SetMeshBindingMode(MeshBindingMode mode) {
         if (meshBindingMode_ != mode) {
             meshBindingMode_ = mode;
@@ -827,6 +830,8 @@ public:
         return meshBindingMode_;
     }
 
+    /// @brief メッシュ法線ベースの初速モードを設定・取得する
+    /// @param[in] mode 法線速度モード
     void SetMeshNormalVelocityMode(MeshNormalVelocityMode mode) {
         if (meshNormalVelMode_ != mode) {
             meshNormalVelMode_ = mode;
@@ -837,6 +842,8 @@ public:
         return meshNormalVelMode_;
     }
 
+    /// @brief メッシュ表面からの発生オフセット距離を設定・取得する
+    /// @param[in] offset 法線方向のオフセット距離
     void SetMeshSurfaceOffset(float offset) {
         if (meshSurfaceOffset_ != offset) {
             meshSurfaceOffset_ = offset;
@@ -847,6 +854,8 @@ public:
         return meshSurfaceOffset_;
     }
 
+    /// @brief メッシュ部位サンプリングフィルタを設定・取得する
+    /// @param[in] filter 部位抽出フィルタ設定
     void SetMeshSamplingFilter(const MeshSamplingFilter& filter) {
         if (meshSamplingFilter_ != filter) {
             meshSamplingFilter_ = filter;
@@ -952,7 +961,9 @@ private:
     uint32_t lastResolvedTotalVertices_ = 0;
     bool lastResolvedIsSkinned_ = false;
 
+    /// @brief 静的モデルサンプリング用キャッシュを破棄する
     void ClearStaticModelCache();
+    /// @brief 静的モデルおよび結合頂点バッファのロードを保証する
     void EnsureStaticModelLoaded();
 
     // エミッターの基本パラメータ

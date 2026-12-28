@@ -240,72 +240,87 @@ public:
      */
     void RebuildMesh();
 
+    /// @brief 内部の Primitive3DObject ポインタを取得する
+    /// @return Primitive3DObject 生ポインタ
     Irufemi::Primitive3DObject* GetPrimitive() const {
         return primitive_.get();
     }
+    /// @brief 現在のプリミティブ形状インデックスを取得する
+    /// @return 形状タイプインデックス
     int32_t GetCurrentTypeIndex() const {
         return currentTypeIndex_;
     }
+    /// @brief 汎用プリミティブの半径を取得・設定する
     float GetRadius() const {
         return radius_;
     }
     void SetRadius(float radius) {
         radius_ = radius;
     }
+    /// @brief 汎用プリミティブの分割数を取得・設定する
     int32_t GetSubdivisions() const {
         return subdivisions_;
     }
     void SetSubdivisions(int32_t subdivisions) {
         subdivisions_ = subdivisions;
     }
+    /// @brief プリミティブの高さを取得・設定する
     float GetHeight() const {
         return height_;
     }
     void SetHeight(float height) {
         height_ = height;
     }
+    /// @brief 円柱／円錐の上面半径を取得・設定する
     float GetTopRadius() const {
         return topRadius_;
     }
     void SetTopRadius(float topRadius) {
         topRadius_ = topRadius;
     }
+    /// @brief 円柱／円錐の底面半径を取得・設定する
     float GetBottomRadius() const {
         return bottomRadius_;
     }
     void SetBottomRadius(float bottomRadius) {
         bottomRadius_ = bottomRadius;
     }
+    /// @brief 円柱／円錐の上面キャップ有無を取得・設定する
     bool HasTop() const {
         return hasTop_;
     }
     void SetHasTop(bool hasTop) {
         hasTop_ = hasTop;
     }
+    /// @brief 円柱／円錐の底面キャップ有無を取得・設定する
     bool HasBottom() const {
         return hasBottom_;
     }
     void SetHasBottom(bool hasBottom) {
         hasBottom_ = hasBottom;
     }
+    /// @brief トーラスの大半径を取得・設定する
     float GetTorusMajorRadius() const {
         return torusMajorRadius_;
     }
     void SetTorusMajorRadius(float r) {
         torusMajorRadius_ = r;
     }
+    /// @brief トーラスの小半径を取得・設定する
     float GetTorusMinorRadius() const {
         return torusMinorRadius_;
     }
     void SetTorusMinorRadius(float r) {
         torusMinorRadius_ = r;
     }
+    /// @brief トーラスの主軸分割数を取得・設定する
     int32_t GetTorusMajorSegments() const {
         return torusMajorSegments_;
     }
     void SetTorusMajorSegments(int32_t s) {
         torusMajorSegments_ = s;
     }
+    /// @brief トーラスの断面分割数を取得・設定する
     int32_t GetTorusMinorSegments() const {
         return torusMinorSegments_;
     }
@@ -339,7 +354,9 @@ private:
     PSOManager::CullMode customCull_ = PSOManager::CullMode::Back;
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
 
+    /// @brief 内部の Primitive3DObject が未生成であれば生成する
     void EnsurePrimitiveCreated();
+    /// @brief キャッシュされたカスタム PSO・CBV 設定を内部オブジェクトへ反映する
     void ApplyCustomRenderState();
 
     // --- メッシュ生成用パラメータ ---

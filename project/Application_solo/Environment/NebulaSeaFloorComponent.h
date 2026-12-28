@@ -61,23 +61,34 @@ public: // 頂点構造体
     };
 
 public: // メンバ関数
+    /// @brief コンストラクタ・デストラクタ
     NebulaSeaFloorComponent() = default;
     ~NebulaSeaFloorComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 毎フレームの経過時間・パラメータ更新処理を行う
     void Update() override;
+    /// @brief 描画状態と定数バッファの同期処理を行う
     void SyncRenderState() override;
+    /// @brief 星雲雲海メッシュの描画処理を行う
     void Draw() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "NebulaSeaFloorComponent";
     }
 
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
 private:
+    /// @brief シェーダー用定数バッファを生成・初期化する
     void CreateConstantBuffer();
+    /// @brief カメラ追従用の星雲雲海グリッドメッシュを生成する
     void CreateMeshGrid();
+    /// @brief カメラのXZ座標へグリッドをスナップ同期する
     void SyncCameraSnap();
 
 private: // メンバ変数

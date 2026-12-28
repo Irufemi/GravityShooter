@@ -78,6 +78,9 @@ private:
     static std::unordered_map<std::string, CommandEntry> registry_;
     static std::mutex mutex_;
 
+    /// @brief コマンドライン文字列を空白区切りトークン配列へ分解する
+    /// @param[in] commandLine 入力コマンドライン文字列
+    /// @return 分解されたトークン配列
     static std::vector<std::string> Tokenize(const std::string& commandLine);
 };
 

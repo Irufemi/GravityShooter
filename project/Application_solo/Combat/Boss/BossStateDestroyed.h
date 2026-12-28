@@ -12,6 +12,7 @@ class BossComponent;
  */
 class IDeathSequenceStep {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IDeathSequenceStep() = default;
 
     /**

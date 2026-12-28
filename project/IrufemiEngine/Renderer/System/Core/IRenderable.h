@@ -9,6 +9,7 @@ namespace Irufemi {
  */
 class IRenderable {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IRenderable() = default;
 
     /**

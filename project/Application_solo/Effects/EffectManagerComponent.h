@@ -17,14 +17,22 @@ class GameObject;
  */
 class EffectManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EffectManagerComponent();
     ~EffectManagerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 毎フレームの再生中エフェクト回収処理を行う
     void Update() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "EffectManagerComponent";
     }

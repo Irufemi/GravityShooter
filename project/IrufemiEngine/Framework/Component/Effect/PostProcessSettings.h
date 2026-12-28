@@ -13,20 +13,24 @@ namespace Irufemi {
 struct IPostProcessSettings {
     virtual ~IPostProcessSettings() = default;
 
-    // エフェクトの識別子
+    /// @brief エフェクトの識別子（PostProcessMode）を取得する
+    /// @return 対応するポストプロセスモード
     virtual PostProcessMode GetMode() const = 0;
 
-    // UI用の表示名
+    /// @brief UI 用の表示名を取得する
+    /// @return 表示名文字列
     virtual const char* GetName() const = 0;
 
-    // PostProcessManagerへの適用
+    /// @brief PostProcessManager へ設定を適用する
+    /// @param[in] manager 適用先の PostProcessManager
     virtual void ApplyToManager(class PostProcessManager* manager) = 0;
 
-    // シリアライズ / デシリアライズ
+    /// @brief 設定を JSON へシリアライズ／JSON からデシリアライズする
     virtual void Serialize(nlohmann::json& j) const = 0;
     virtual void Deserialize(const nlohmann::json& j) = 0;
 
-    // クローン
+    /// @brief 設定のクローンを作成する
+    /// @return 複製された設定インスタンス
     virtual std::shared_ptr<IPostProcessSettings> Clone() const = 0;
 
     bool enabled = true;
@@ -36,6 +40,7 @@ struct IPostProcessSettings {
 // Bloom Settings
 // ---------------------------------------------------------
 struct BloomSettings : public IPostProcessSettings {
+    /// @brief モード識別子と UI 表示名を取得する
     PostProcessMode GetMode() const override {
         return PostProcessMode::Bloom;
     }
@@ -43,6 +48,7 @@ struct BloomSettings : public IPostProcessSettings {
         return "Bloom";
     }
 
+    /// @brief PostProcessManager への適用・JSON シリアライズ・デシリアライズ・クローンを行う
     void ApplyToManager(PostProcessManager* manager) override;
     void Serialize(nlohmann::json& j) const override;
     void Deserialize(const nlohmann::json& j) override;
@@ -57,7 +63,7 @@ struct BloomSettings : public IPostProcessSettings {
 // Color Grading Settings (ToneMapping + HSV)
 // ---------------------------------------------------------
 struct ColorGradingSettings : public IPostProcessSettings {
-    // 代表して ToneMapping を Mode として返す（UI等の識別用）
+    /// @brief モード識別子（代表として ToneMapping）と UI 表示名を取得する
     PostProcessMode GetMode() const override {
         return PostProcessMode::ToneMapping;
     }
@@ -65,6 +71,7 @@ struct ColorGradingSettings : public IPostProcessSettings {
         return "Color Grading";
     }
 
+    /// @brief PostProcessManager への適用・JSON シリアライズ・デシリアライズ・クローンを行う
     void ApplyToManager(PostProcessManager* manager) override;
     void Serialize(nlohmann::json& j) const override;
     void Deserialize(const nlohmann::json& j) override;
@@ -80,6 +87,7 @@ struct ColorGradingSettings : public IPostProcessSettings {
 // Vignette Settings
 // ---------------------------------------------------------
 struct VignetteSettings : public IPostProcessSettings {
+    /// @brief モード識別子と UI 表示名を取得する
     PostProcessMode GetMode() const override {
         return PostProcessMode::Vignette;
     }
@@ -87,6 +95,7 @@ struct VignetteSettings : public IPostProcessSettings {
         return "Vignette";
     }
 
+    /// @brief PostProcessManager への適用・JSON シリアライズ・デシリアライズ・クローンを行う
     void ApplyToManager(PostProcessManager* manager) override;
     void Serialize(nlohmann::json& j) const override;
     void Deserialize(const nlohmann::json& j) override;
@@ -103,6 +112,7 @@ struct VignetteSettings : public IPostProcessSettings {
  * @brief アウトライン描画設定構造体
  */
 struct OutlineSettings : public IPostProcessSettings {
+    /// @brief モード識別子と UI 表示名を取得する
     PostProcessMode GetMode() const override {
         return PostProcessMode::DepthBasedOutline;
     }
@@ -110,6 +120,7 @@ struct OutlineSettings : public IPostProcessSettings {
         return "Outline";
     }
 
+    /// @brief PostProcessManager への適用・JSON シリアライズ・デシリアライズ・クローンを行う
     void ApplyToManager(PostProcessManager* manager) override;
     void Serialize(nlohmann::json& j) const override;
     void Deserialize(const nlohmann::json& j) override;
@@ -126,6 +137,7 @@ struct OutlineSettings : public IPostProcessSettings {
  * @brief バンド・デシネ調 スタイライズド・アウトライン描画設定構造体
  */
 struct BandeDessineeOutlineSettings : public IPostProcessSettings {
+    /// @brief モード識別子と UI 表示名を取得する
     PostProcessMode GetMode() const override {
         return PostProcessMode::BandeDessineeOutline;
     }
@@ -133,6 +145,7 @@ struct BandeDessineeOutlineSettings : public IPostProcessSettings {
         return "BandeDessineeOutline";
     }
 
+    /// @brief PostProcessManager への適用・JSON シリアライズ・デシリアライズ・クローンを行う
     void ApplyToManager(PostProcessManager* manager) override;
     void Serialize(nlohmann::json& j) const override;
     void Deserialize(const nlohmann::json& j) override;
@@ -151,6 +164,8 @@ struct BandeDessineeOutlineSettings : public IPostProcessSettings {
 // ---------------------------------------------------------
 class PostProcessSettingsFactory {
 public:
+    /// @brief ポストプロセスモードまたは型名から対応する設定インスタンスを生成する
+    /// @return 生成された設定インスタンス（未対応時は nullptr）
     static std::shared_ptr<IPostProcessSettings> Create(PostProcessMode mode);
     static std::shared_ptr<IPostProcessSettings> Create(const std::string& typeName);
 };

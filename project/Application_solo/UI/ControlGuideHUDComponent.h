@@ -22,20 +22,28 @@ class BaseScene;
  */
 class ControlGuideHUDComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ControlGuideHUDComponent();
     ~ControlGuideHUDComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に操作ガイドUI要素を生成・配置する
     void Start() override;
+    /// @brief 毎フレームのレイアウトおよび入力デバイスに応じたガイド表示を更新する
     void Update() override;
 
+    /// @brief 操作ガイドHUD全体の表示・非表示を切り替える
+    /// @param visible 表示する場合 true
     void SetVisible(bool visible);
 
     /// @brief シーン上に存在する ControlGuideHUDComponent を取得（未存在時は自動プロビジョニング）
     static ControlGuideHUDComponent* GetOrCreate(Irufemi::BaseScene* scene);
 
 private:
+    /// @brief 操作ガイドを構成する背景プレート・テキスト要素の生成を保証する
     void EnsureUIElements();
+    /// @brief 画面解像度に合わせて操作ガイドの配置を更新する
     void UpdateLayout();
 
     std::weak_ptr<Irufemi::GameObject> containerObj_;

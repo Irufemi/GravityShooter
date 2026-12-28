@@ -34,17 +34,24 @@ public: // 定数バッファ構造体 (HLSL: register b6 / RootSlot::Special)
     static_assert(sizeof(CosmicNebulaParams) % 256 == 0, "CosmicNebulaParams must be 256-byte aligned.");
 
 public: // メンバ関数
+    /// @brief コンストラクタ・デストラクタ
     TitleCosmicNebulaComponent() = default;
     ~TitleCosmicNebulaComponent() override;
 
+    /// @brief 星雲描画用の定数バッファと初期パラメータを初期化する
     void Initialize() override;
+    /// @brief 毎フレームの時間経過・パルス減衰・マウス軌跡流体場を更新する
     void Update() override;
+    /// @brief 最奥深度パスとして深宇宙星雲を全画面描画する
     void Draw() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "TitleCosmicNebulaComponent";
     }
 
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
     /**
@@ -77,6 +84,7 @@ public: // メンバ関数
     }
 
 private:
+    /// @brief 星雲シェーダー用の256バイト整列定数バッファを生成する
     void CreateConstantBuffer();
 
 private: // メンバ変数

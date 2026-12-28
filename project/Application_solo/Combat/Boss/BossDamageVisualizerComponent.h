@@ -19,14 +19,21 @@ class CameraComponent;
  */
 class BossDamageVisualizerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BossDamageVisualizerComponent() = default;
     ~BossDamageVisualizerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "BossDamageVisualizerComponent";
     }
@@ -173,6 +180,8 @@ public:
     const Irufemi::Vector4& GetDeathLightningColor() const {
         return deathLightningColor_;
     }
+    /// @brief 撃破時の稲妻放電カラーを設定する
+    /// @param color 放電カラー
     void SetDeathLightningColor(const Irufemi::Vector4& color) {
         deathLightningColor_ = color;
     }
@@ -183,6 +192,8 @@ public:
     const Irufemi::Vector4& GetDeathBlastColor() const {
         return deathBlastColor_;
     }
+    /// @brief 撃破時のEMPドーナツ爆炎カラーを設定する
+    /// @param color 爆炎カラー
     void SetDeathBlastColor(const Irufemi::Vector4& color) {
         deathBlastColor_ = color;
     }
@@ -193,6 +204,8 @@ public:
     const Irufemi::Vector4& GetDeathVoxelColor() const {
         return deathVoxelColor_;
     }
+    /// @brief 撃破時のVoxel爆縮・爆散プラズマカラーを設定する
+    /// @param color プラズマカラー
     void SetDeathVoxelColor(const Irufemi::Vector4& color) {
         deathVoxelColor_ = color;
     }

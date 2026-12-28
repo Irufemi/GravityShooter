@@ -10,6 +10,7 @@ namespace Irufemi {
  */
 class ComputePass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~ComputePass() override = default;
 
     /**

@@ -14,14 +14,17 @@ namespace Irufemi {
 // マルチバッファリング対応 汎用定数バッファ管理クラステンプレート
 template <typename T> class ConstantBuffer {
 public:
+    /// @brief コンストラクタ・デストラクタ（破棄時に自動アンマップ）
     ConstantBuffer() = default;
     ~ConstantBuffer() {
         Unmap();
     }
 
+    /// @brief コピー禁止
     ConstantBuffer(const ConstantBuffer&) = delete;
     ConstantBuffer& operator=(const ConstantBuffer&) = delete;
 
+    /// @brief ムーブコンストラクタ・ムーブ代入演算子
     ConstantBuffer(ConstantBuffer&& other) noexcept
         : resources_(std::move(other.resources_)), mappedData_(other.mappedData_), dxCommon_(other.dxCommon_) {
         other.mappedData_.fill(nullptr);
@@ -85,7 +88,9 @@ public:
         }
     }
 
-    // マッピングされたメモリへの直接アクセス
+    /// @brief 指定フレームインデックスのマッピング済みメモリポインタを取得する
+    /// @param[in] frameIndex フレームインデックス
+    /// @return マッピングされた定数データへのポインタ
     T* operator[](uint32_t frameIndex) {
         return mappedData_[frameIndex];
     }

@@ -232,6 +232,9 @@ private: // 内部ヘルパ
      * @brief StartsWith を実行する。
      */
     static bool StartsWith(const std::string& s, const std::string& prefix);
+    /// @brief フルパスをディレクトリ部とファイル名部に分割する
+    /// @param[in] full 分割対象のフルパス
+    /// @return {ディレクトリパス, ファイル名} のペア
     static std::pair<std::string, std::string> SplitDirectoryAndFile(const std::string& full);
     /**
      * @brief FindFileRecursive を実行する。

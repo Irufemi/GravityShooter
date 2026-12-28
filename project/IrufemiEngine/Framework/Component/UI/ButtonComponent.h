@@ -26,6 +26,7 @@ public:
      * @brief Initialize を実行する。
      */
     void Initialize() override;
+    /// @brief 生成時の初期セットアップ（同一オブジェクト内レンダラー取得等）を行う
     void OnAwake() override;
     /**
      * @brief Update を実行する。

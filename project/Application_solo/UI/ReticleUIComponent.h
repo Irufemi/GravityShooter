@@ -14,12 +14,17 @@ class Primitive2DRendererComponent;
  */
 class ReticleUIComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ReticleUIComponent() = default;
     ~ReticleUIComponent() override = default;
 
+    /// @brief レティクル描画コンポーネント参照を初期化する
     void Initialize() override;
+    /// @brief 照準位置追従・敵ホバー時の吸着・パルス演出・ブート演出を更新する
     void Update() override;
+    /// @brief 描画前にレティクルのスケールおよび色状態を同期する
     void SyncRenderState() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
 
     /**
@@ -27,6 +32,8 @@ public:
      */
     void TriggerBootupAnimation();
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "ReticleUIComponent";
     }

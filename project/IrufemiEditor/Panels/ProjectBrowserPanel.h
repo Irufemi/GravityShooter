@@ -43,11 +43,24 @@ struct DirectoryNode {
  */
 class ProjectBrowserPanel : public IEditorPanel {
 public:
+    /// @brief コンストラクタ
     ProjectBrowserPanel();
+    /// @brief デストラクタ
     ~ProjectBrowserPanel() override;
 
+    /**
+     * @brief パネルの初期化を行う
+     * @param editorManager 親となる EditorManager のポインタ
+     */
     void Initialize(EditorManager* editorManager) override;
+
+    /// @brief プロジェクトブラウザの ImGui UI を描画する
     void Draw() override;
+
+    /**
+     * @brief パネル名を取得する
+     * @return パネル名 ("Project")
+     */
     const char* GetName() const override {
         return "Project";
     }
@@ -63,10 +76,34 @@ public:
     void RequestAsyncRefresh();
 
 private:
+    /// @brief 非同期スキャンの完了を確認し、キャッシュへ反映する
     void PollAsyncRefresh();
+
+    /**
+     * @brief ディレクトリツリーを再帰的に描画する
+     * @param node 描画対象のディレクトリノード
+     */
     void DrawProjectBrowserTree(const DirectoryNode* node);
+
+    /**
+     * @brief 指定パスに対応するディレクトリノードをツリーから検索する
+     * @param node 探索開始ノード
+     * @param targetPath 検索対象のパス
+     * @return 見つかったノードのポインタ（見つからない場合は nullptr）
+     */
     const DirectoryNode* FindNode(const DirectoryNode* node, const std::filesystem::path& targetPath) const;
+
+    /**
+     * @brief 指定ノード配下のファイル・サブディレクトリ情報を再帰的に構築する
+     * @param node 構築対象のディレクトリノード
+     */
     static void BuildDirectoryTree(DirectoryNode* node);
+
+    /**
+     * @brief スキャン対象から除外すべきディレクトリ名かどうかを判定する
+     * @param folderName フォルダ名
+     * @return 除外対象の場合 true
+     */
     static bool ShouldIgnoreDirectory(const std::string& folderName);
 
     EditorManager* editorManager_ = nullptr;

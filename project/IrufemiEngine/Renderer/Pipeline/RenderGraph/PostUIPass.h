@@ -10,6 +10,7 @@ namespace Irufemi {
  */
 class PostUIPass : public IRenderPass {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PostUIPass() = default;
     ~PostUIPass() override = default;
 

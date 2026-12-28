@@ -25,10 +25,18 @@ public:
     VoiceInstance(const VoiceInstance&) = delete;
     VoiceInstance& operator=(const VoiceInstance&) = delete;
 
+    /**
+     * @brief コンストラクタ
+     * @param[in] voice XAudio2 ソースボイスへのポインタ
+     * @param[in] callback 再生状態通知用コールバック
+     * @param[in] category オーディオカテゴリ
+     * @param[in] sound 再生対象サウンドの共有ポインタ
+     */
     VoiceInstance(IXAudio2SourceVoice* voice, std::unique_ptr<VoiceCallback> callback,
                   AudioCategory category = AudioCategory::SE, std::shared_ptr<Sound> sound = nullptr)
         : voice_(voice), callback_(std::move(callback)), category_(category), sound_(std::move(sound)) {}
 
+    /// @brief デストラクタ
     ~VoiceInstance() {
         Destroy();
     }
@@ -127,10 +135,18 @@ public:
         return callback_.get();
     }
 
+    /**
+     * @brief 再生が終了したかどうかを判定する
+     * @return 再生終了していれば true
+     */
     bool IsFinished() const {
         return callback_ && callback_->IsFinished();
     }
 
+    /**
+     * @brief オーディオカテゴリを取得する
+     * @return オーディオカテゴリ
+     */
     AudioCategory GetCategory() const {
         return category_;
     }

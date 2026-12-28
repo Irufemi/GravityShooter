@@ -29,8 +29,11 @@ public:
 private:
     std::vector<int32_t> p_;
 
+    /// @brief 補間用のフェード曲線関数 (6t^5 - 15t^4 + 10t^3)
     float Fade(float t) const;
+    /// @brief 2値間の線形補間を行う
     float Lerp(float t, float a, float b) const;
+    /// @brief ハッシュ値から勾配ベクトルと距離ベクトルの内積を計算する
     float Grad(int32_t hash, float x, float y, float z) const;
 };
 

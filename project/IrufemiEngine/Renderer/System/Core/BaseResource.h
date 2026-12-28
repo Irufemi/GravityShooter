@@ -15,6 +15,7 @@ class DirectXCommon;
  */
 class BaseResource : public MultiBufferSyncState {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BaseResource() = default;
     explicit BaseResource(DirectXCommon* dxCommon) : dxCommon_(dxCommon) {}
     virtual ~BaseResource() = default;

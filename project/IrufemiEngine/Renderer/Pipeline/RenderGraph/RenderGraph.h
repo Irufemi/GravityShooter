@@ -36,6 +36,7 @@ struct RenderGraphFrameStats {
  */
 class RenderGraph {
 public:
+    /// @brief コンストラクタ・デストラクタ
     RenderGraph() = default;
     ~RenderGraph() = default;
 

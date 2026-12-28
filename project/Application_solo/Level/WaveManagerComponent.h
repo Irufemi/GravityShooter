@@ -21,25 +21,41 @@ class EnemySpawnerComponent;
  */
 class WaveManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     WaveManagerComponent();
     ~WaveManagerComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にレベルデータ読み込みと参照キャッシュを行う
     void Start() override;
+    /// @brief 進行距離に応じて発火条件を満たしたウェーブイベントを実行する
     void Update() override;
+    /// @brief エディタ用プレビューギズモやモデルを描画する
     void Draw() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief エディタモード中も更新を許可する
+    /// @return 常に true
     bool CanUpdateInEditMode() const override {
         return true;
     }
 
+    /// @brief JSONからコンポーネント設定を復元する
+    /// @param j 読み込み元のJSONオブジェクト
     void Deserialize(const nlohmann::json& j) override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "WaveManagerComponent";
     }
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief オブジェクトID再割り当て時に参照IDを更新する
+    /// @param idMap 旧IDから新IDへの対応マップ
     void OnIDRemapped(const std::unordered_map<uint64_t, uint64_t>& idMap) override;
 
+    /// @brief 設定されたパスのレベルデータを再読み込みする
     void ReloadLevelData();
 
     /**
@@ -47,6 +63,9 @@ public:
      */
     void PreloadWaveAssets();
 
+    /// @brief エディタプレビュー用のモデルバッチレンダラーを取得する
+    /// @param modelPath プレビュー表示するモデルパス
+    /// @return バッチレンダラーの共有ポインタ
     std::shared_ptr<Irufemi::ModelBatchRendererComponent> GetPreviewBatchRenderer(const std::string& modelPath);
 
     /**
@@ -71,13 +90,16 @@ public:
      */
     EnemySpawnerComponent* GetEnemySpawner() const;
 
+    /// @brief 全ウェーブイベントのリストを設定・取得する
     void SetAllEvents(const std::vector<WaveEventData>& events) {
         allEvents_ = events;
     }
     const std::vector<WaveEventData>& GetAllEvents() const {
         return allEvents_;
     }
+    /// @brief 全イベントをトリガー距離の昇順にソートする
     void SortEventsByDistance();
+    /// @brief レベルデータJSONのパスを取得・設定する
     const std::string& GetLevelDataPath() const {
         return levelDataPath_;
     }
@@ -85,9 +107,11 @@ public:
         levelDataPath_ = path;
     }
 
+    /// @brief 現在のイベント一覧をJSONファイルへ保存する
     void SaveLevelData();
     void SaveLevelData(const std::string& filePath);
 
+    /// @brief エディタプレビュー用のレール距離を取得・設定する
     float GetEditorPreviewDistance() const {
         return editorPreviewDistance_;
     }
@@ -95,6 +119,7 @@ public:
         editorPreviewDistance_ = dist;
     }
 
+    /// @brief エディタ上で選択中のイベントインデックスを取得・設定する
     int32_t GetSelectedEventIndex() const {
         return selectedEventIndex_;
     }
@@ -103,6 +128,8 @@ public:
     }
 
 private:
+    /// @brief 指定ファイルパスからレベルデータJSONを読み込みキューを構築する
+    /// @param filePath 読み込むJSONファイルのパス
     void LoadLevelData(const std::string& filePath);
 
     std::priority_queue<WaveEventData, std::vector<WaveEventData>, std::greater<WaveEventData>> eventQueue_;

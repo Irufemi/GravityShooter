@@ -22,6 +22,7 @@ enum class TitleMenuStateType {
  */
 class ITitleMenuState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~ITitleMenuState() = default;
 
     /**

@@ -14,13 +14,20 @@ class EnemyBulletManagerComponent;
  */
 class EnemyBulletComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     EnemyBulletComponent() = default;
     ~EnemyBulletComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 毎フレームの移動・寿命更新処理を行う
     void Update() override;
+    /// @brief 他オブジェクトとの衝突開始時処理を行う
+    /// @param other 衝突相手のGameObject
     void OnCollisionEnter(Irufemi::GameObject* other) override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "EnemyBulletComponent";
     }

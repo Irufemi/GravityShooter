@@ -20,6 +20,7 @@ class Camera;
  */
 class LineResource : public BaseResource {
 public:
+    /// @brief コンストラクタ・デストラクタ
     LineResource() = default;
     virtual ~LineResource();
 
@@ -46,6 +47,7 @@ public:
 
 public:
     // --- バッファビュー & 描画情報アクセサ ---
+    /// @brief 頂点バッファビューを取得・設定する
     const D3D12_VERTEX_BUFFER_VIEW& GetVertexBufferView() const {
         return vertexBufferView_;
     }
@@ -53,6 +55,7 @@ public:
         vertexBufferView_ = vbv;
     }
 
+    /// @brief インデックスバッファビューを取得・設定する
     const D3D12_INDEX_BUFFER_VIEW& GetIndexBufferView() const {
         return indexBufferView_;
     }
@@ -60,6 +63,7 @@ public:
         indexBufferView_ = ibv;
     }
 
+    /// @brief インデックス数を取得・設定する
     uint32_t GetIndexCount() const {
         return indexCount_;
     }
@@ -67,6 +71,7 @@ public:
         indexCount_ = count;
     }
 
+    /// @brief 頂点バッファリソースを取得・設定する
     Microsoft::WRL::ComPtr<ID3D12Resource> GetVertexResource() const {
         return vertexResource_.GetComPtr();
     }
@@ -74,6 +79,7 @@ public:
         vertexResource_ = std::move(res);
     }
 
+    /// @brief インデックスバッファリソースを取得・設定する
     Microsoft::WRL::ComPtr<ID3D12Resource> GetIndexResource() const {
         return indexResource_.GetComPtr();
     }
@@ -81,12 +87,14 @@ public:
         indexResource_ = std::move(res);
     }
 
+    /// @brief マップ済み頂点データポインタを取得する
     Irufemi::VertexData* GetVertexData() {
         return vertexData_;
     }
     const Irufemi::VertexData* GetVertexData() const {
         return vertexData_;
     }
+    /// @brief マップ済みインデックスデータポインタを取得する
     uint32_t* GetIndexData() {
         return indexData_;
     }
@@ -95,6 +103,7 @@ public:
     }
 
     // --- トランスフォームアクセサ ---
+    /// @brief トランスフォームの取得・編集・設定を行う
     const Irufemi::Transform& GetTransform() const {
         return transform_;
     }
@@ -105,6 +114,7 @@ public:
         transform_ = transform;
     }
 
+    /// @brief 変換行列構造体の取得・編集を行う
     const Irufemi::TransformationMatrix& GetTransformationMatrix() const {
         return transformationMatrix_;
     }
@@ -113,6 +123,7 @@ public:
     }
 
     // --- マテリアルアクセサ ---
+    /// @brief CPU側マテリアルデータへのポインタを取得する
     Irufemi::Material* GetMaterialData() {
         return &cpuMaterialData_;
     }

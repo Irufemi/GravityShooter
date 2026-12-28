@@ -19,11 +19,15 @@ class TextRendererComponent;
  */
 class TutorialHUDComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TutorialHUDComponent() = default;
     ~TutorialHUDComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にHUD要素生成とチュートリアル用フォントのプリキャッシュを行う
     void Start() override;
+    /// @brief 毎フレームの達成フラッシュ・プロンプト点滅・スキップバー表示を更新する
     void Update() override;
 
     /**
@@ -33,6 +37,8 @@ public:
         return true;
     }
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "TutorialHUDComponent";
     }
@@ -76,8 +82,11 @@ public:
     void SetSkipHintVisible(bool visible);
 
 private:
+    /// @brief パネル背景・テキスト・スキップ進捗バーのUI要素生成を保証する
     void EnsureUIElements();
+    /// @brief チュートリアル中に使用する日本語グリフを事前にフォントキャッシュへ登録する
     void PrecacheTutorialFonts();
+    /// @brief テキスト長に応じてパネル幅と各要素の配置を動的調整する
     void UpdateDynamicLayout();
 
     std::weak_ptr<Irufemi::GameObject> containerObj_;

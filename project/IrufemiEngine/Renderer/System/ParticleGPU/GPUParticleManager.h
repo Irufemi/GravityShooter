@@ -17,6 +17,7 @@ namespace Irufemi {
  */
 class GPUParticleManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     GPUParticleManager() = default;
     ~GPUParticleManager() = default;
 
@@ -64,6 +65,7 @@ public:
             return systemId != 0 && emitterIndex != 0xFFFF;
         }
 
+        /// @brief ハンドルの等価・非等価比較演算子
         bool operator==(const EmitterHandle& other) const {
             return systemId == other.systemId && emitterIndex == other.emitterIndex && generation == other.generation;
         }
@@ -131,6 +133,7 @@ public:
             return index != kInvalidIndex;
         }
 
+        /// @brief ハンドルの等価・非等価比較演算子
         bool operator==(const FieldHandle& other) const {
             return index == other.index && generation == other.generation;
         }
@@ -188,6 +191,7 @@ private:
         bool enableLighting;
         PSOManager::DepthWrite depthWrite;
 
+        /// @brief キーの等価比較演算子
         bool operator==(const SystemKey& other) const {
             return texturePath == other.texturePath && blendMode == other.blendMode &&
                    isUnscaledTime == other.isUnscaledTime && enableLighting == other.enableLighting &&
@@ -200,6 +204,9 @@ private:
      * @brief SystemKey を unordered_map のキーとして使用するためのハッシュファンクタ
      */
     struct SystemKeyHasher {
+        /// @brief SystemKey のハッシュ値を計算する
+        /// @param[in] k 対象キー
+        /// @return 計算されたハッシュ値
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.texturePath);
             auto hashCombine = [](std::size_t& s, std::size_t h) { s ^= h + 0x9e3779b9 + (s << 6) + (s >> 2); };

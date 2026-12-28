@@ -23,6 +23,8 @@ public:
 
     /** @name 静的メンバ設定 */
     ///@{
+    /// @brief 共有の DirectXCommon インスタンスを設定する
+    /// @param[in] dxCommon 設定する DirectXCommon ポインタ
     static void SetDirectXCommon(DirectXCommon* dxCommon) {
         dxCommon_ = dxCommon;
     }
@@ -134,6 +136,7 @@ public:
 
     /** @name サイズ取得・設定 */
     ///@{
+    /// @brief テクスチャの幅（ピクセル）を取得する
     uint32_t GetWidth() const {
         return width_;
     }
@@ -157,6 +160,7 @@ public:
 
     /** @name 下位互換用（段階移行用） */
     ///@{
+    /// @brief レガシー静的 SRV インデックスを取得する
     static uint32_t GetStaticSRVIndex() {
         return index_;
     }

@@ -20,10 +20,30 @@
 
 namespace Irufemi::Editor::UI {
 
+/**
+ * @brief 指定 GameObject が保持するコンポーネントの shared_ptr を取得する
+ * @param go 対象の GameObject
+ * @param comp 検索対象のコンポーネント生ポインタ
+ * @return 該当する shared_ptr（見つからない場合は nullptr）
+ */
 std::shared_ptr<Component> GetSharedComponent(GameObject* go, Component* comp);
+
+/**
+ * @brief コライダーコンポーネントの種類を Undo/Redo 対応で切り替える
+ * @param go 対象の GameObject
+ * @param oldComp 置換前のコライダーコンポーネント
+ * @param newType 切り替え先のコライダー種別
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ */
 void SwitchColliderType(GameObject* go, ColliderComponent* oldComp, ColliderComponent::ColliderType newType,
                         EditorActionManager* actionManager);
 
+/**
+ * @brief 直前の ImGui ドラッグ/スライダー編集を監視し、編集完了時に Undo コマンドを登録する
+ * @tparam T 編集対象の値型
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ * @param valuePtr 編集対象の値へのポインタ
+ */
 template <typename T> void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr) {
     if (!actionManager || !valuePtr) {
         return;
@@ -48,6 +68,14 @@ template <typename T> void CheckUndoRedoDrag(EditorActionManager* actionManager,
     }
 }
 
+/**
+ * @brief コールバック付きで ImGui ドラッグ編集を監視し、編集完了時に Undo コマンドを登録する
+ * @tparam T 編集対象の値型
+ * @tparam Func 値適用セッターまたは変更後コールバック型
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ * @param valuePtr 編集対象の値へのポインタ
+ * @param callback 値の適用または変更通知に用いるコールバック関数
+ */
 template <typename T, typename Func>
 void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr, Func&& callback) {
     if (!actionManager || !valuePtr) {
@@ -84,6 +112,15 @@ void CheckUndoRedoDrag(EditorActionManager* actionManager, T* valuePtr, Func&& c
     }
 }
 
+/**
+ * @brief チェックボックスやコンボボックス等の即時変更に対して Undo コマンドを登録・実行する
+ * @tparam T 変更対象の値型
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ * @param oldVal 変更前の値
+ * @param newVal 変更後の値
+ * @param valuePtr 値を書き戻す対象ポインタ
+ * @param onChanged 値変更後に呼び出す追加コールバック（省略可）
+ */
 template <typename T>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, T* valuePtr,
                      std::function<void()> onChanged = nullptr) {
@@ -107,6 +144,15 @@ void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const 
         }));
 }
 
+/**
+ * @brief セッター関数を用いて即時変更に対する Undo コマンドを登録・実行する
+ * @tparam T 変更対象の値型
+ * @tparam Func 値適用セッター関数型
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ * @param oldVal 変更前の値
+ * @param newVal 変更後の値
+ * @param setter 値を適用するセッター関数
+ */
 template <typename T, typename Func, std::enable_if_t<std::is_invocable_v<Func, CommandParamType<T>>, int32_t> = 0>
 void PushInstantUndo(EditorActionManager* actionManager, const T& oldVal, const T& newVal, Func&& setter) {
     if (!actionManager) {
@@ -143,8 +189,21 @@ void DrawPropertyLabel(const char* label, const char* tooltip = nullptr);
  */
 void DrawPropertyResetButton(const char* id, bool isModified, std::function<void()> resetAction);
 
+/**
+ * @brief コリジョンのレイヤーおよびマスク設定 UI を描画する
+ * @param comp 対象コンポーネント
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ * @param[in,out] layer コリジョンレイヤーのビットフラグ
+ * @param[in,out] mask 衝突対象マスクのビットフラグ
+ */
 void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, uint32_t& layer, uint32_t& mask);
 
+/**
+ * @brief コライダー共通プロパティ（種別切替・オフセット・サイズ/半径・トリガー・レイヤー）の UI を描画する
+ * @tparam T コライダーコンポーネントの具象型
+ * @param comp 対象のコライダーコンポーネント
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ */
 template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionManager* actionManager) {
     if (!comp) {
         return;
@@ -282,6 +341,11 @@ template <typename T> void DrawColliderCommonProperties(T* comp, EditorActionMan
     comp->SetMask(mask);
 }
 
+/**
+ * @brief カスタムエディタ未登録コンポーネント向けの汎用リフレクションプロパティ UI を描画する
+ * @param component 描画対象のコンポーネント
+ * @param actionManager Undo/Redo 用のアクションマネージャ
+ */
 void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* actionManager);
 
 /**

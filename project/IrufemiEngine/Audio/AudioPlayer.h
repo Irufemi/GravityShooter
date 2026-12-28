@@ -21,6 +21,10 @@ public:
      * @param[in] type オーディオの種類 (BGM or SE)
      */
     AudioPlayer(AudioManager* audioManager, AudioType type = AudioType::SE);
+
+    /**
+     * @brief デストラクタ
+     */
     ~AudioPlayer();
 
     // コピー・ムーブ禁止（デストラクタで再生中ボイスを停止するため所有権を一意に保つ）

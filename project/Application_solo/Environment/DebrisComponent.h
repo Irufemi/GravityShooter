@@ -24,17 +24,27 @@ enum class DebrisState {
  */
 class DebrisComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     DebrisComponent() = default;
     ~DebrisComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 有効化時の処理を行う
     void OnEnable() override;
+    /// @brief 無効化時の処理を行う
     void OnDisable() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief 他オブジェクトとの衝突開始時処理を行う
+    /// @param hitObject 衝突相手のGameObject
     void OnCollisionEnter(Irufemi::GameObject* hitObject) override;
 
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "DebrisComponent";
     }
@@ -220,6 +230,7 @@ public:
         hasHaloSlot_ = true;
     }
 
+    /// @brief Halo周回スロットの予約状態・位相オフセット・段番号・現在公転角を取得する
     bool HasHaloSlot() const {
         return hasHaloSlot_;
     }
@@ -232,6 +243,7 @@ public:
     float GetOrbitAngle() const {
         return orbitAngle_;
     }
+    /// @brief 再整列時の目標公転角を設定・解除する
     void SetTargetOrbitAngle(float targetAngle) {
         targetOrbitAngle_ = targetAngle;
         hasTargetOrbitAngle_ = true;
@@ -296,15 +308,18 @@ public:
      */
     void PlayBreakEffect(const Irufemi::Vector3& hitPos);
 
+    /// @brief 着弾エフェクトキーを取得する
     const std::string& GetHitEffectKey() const {
         return hitEffectKey_;
     }
+    /// @brief 破砕爆発用モデルパスの取得・設定を行う
     const std::string& GetExplosionModelPath() const {
         return explosionModelPath_;
     }
     void SetExplosionModelPath(const std::string& path) {
         explosionModelPath_ = path;
     }
+    /// @brief 投擲起点座標・投擲方向の取得および設定を行う
     const Irufemi::Vector3& GetThrowOrigin() const {
         return throwOrigin_;
     }
@@ -314,6 +329,14 @@ public:
     void SetThrowOrigin(const Irufemi::Vector3& origin) {
         throwOrigin_ = origin;
     }
+    /// @brief ボス周囲シールド公転の3軸初期角度・角速度・半径オフセットを設定する
+    /// @param angleX 初期X軸回転角
+    /// @param angleY 初期Y軸回転角
+    /// @param angleZ 初期Z軸回転角
+    /// @param speedX X軸角速度
+    /// @param speedY Y軸角速度
+    /// @param speedZ Z軸角速度
+    /// @param radiusOffset 基準半径からのオフセット
     void SetBossOrbitParams(float angleX, float angleY, float angleZ, float speedX, float speedY, float speedZ,
                             float radiusOffset);
 
@@ -330,7 +353,7 @@ private:
     // 投擲元（オーナー/Instigator）
     std::weak_ptr<Irufemi::GameObject> ownerObject_;
 
-    // パラメータ取得用ヘルパー（Managerから取得）
+    /// @brief 親マネージャーから各種ガレキ挙動・演出・スケールパラメータを取得するヘルパー群
     float GetPullSpeed() const;
     float GetThrowSpeed() const;
     float GetOrbitSpeed() const;

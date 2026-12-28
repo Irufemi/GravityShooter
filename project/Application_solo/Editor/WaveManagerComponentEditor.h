@@ -12,9 +12,13 @@
  */
 class WaveManagerComponentEditor : public IComponentEditor {
 public:
+    /// @brief コンストラクタ・デストラクタ
     WaveManagerComponentEditor() = default;
     ~WaveManagerComponentEditor() override = default;
 
+    /// @brief WaveManagerComponent用のタイムライン・ウェーブ編集UIを描画する
+    /// @param component 編集対象のコンポーネント
+    /// @param actionManager Undo/Redo管理用アクションマネージャー
     void Draw(Irufemi::Component* component, class EditorActionManager* actionManager) override;
 
 private:

@@ -24,15 +24,23 @@ class LockonMarkerUIComponent;
  */
 class PlayerTargetingComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlayerTargetingComponent() = default;
     ~PlayerTargetingComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にロックオンマーカーUIの検索を行う
     void Start() override;
+    /// @brief 毎フレームのホバーターゲット更新・非同期レイキャスト結果回収・アウトライン更新を行う
     void Update() override;
+    /// @brief 破棄時に非同期タスクとアウトラインハイライトを解放する
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "PlayerTargetingComponent";
     }
@@ -55,6 +63,8 @@ public:
      */
     void AddExplicitTarget(const std::shared_ptr<Irufemi::GameObject>& target);
 
+    /// @brief 現在ロックオンキューに積まれているターゲット一覧を取得する
+    /// @return ターゲットオブジェクトのキュー参照
     const std::deque<std::shared_ptr<Irufemi::GameObject>>& GetQueuedTargets() const {
         return queuedTargets_;
     }
@@ -71,6 +81,8 @@ public:
      */
     std::shared_ptr<Irufemi::GameObject> PopTarget();
 
+    /// @brief 最大ロックオン上限数を設定する
+    /// @param count 設定する最大ロックオン数
     void SetMaxLockonCount(size_t count) {
         maxLockonCount_ = static_cast<int32_t>(count);
     }
@@ -124,6 +136,8 @@ public:
      */
     void SetEnabled(bool enabled);
 
+    /// @brief ターゲティング処理が有効か判定する
+    /// @return 有効な場合 true
     bool IsEnabled() const {
         return isEnabled_;
     }
@@ -159,8 +173,11 @@ private:
     std::vector<std::shared_ptr<Irufemi::GameObject>> confirmedTargetsBuffer_; ///< SyncTargets 受け渡し用再利用バッファ
     std::vector<uint64_t> currentTargetIdsBuffer_;                             ///< ハイライト判定用再利用バッファ
 
+    /// @brief 未完了の非同期レイキャストタスクとハイライト状態を安全にクリーンアップする
     void CleanupAsyncTasksAndHighlights();
+    /// @brief 照準付近の候補から最優先のホバーターゲットを更新する
     void UpdateHoverTarget();
+    /// @brief シーン内のロックオンマーカーUIコンポーネントを検索してキャッシュする
     void TryFindLockonMarkerUI();
 
     float lockonRadius2D_ = 200.0f; ///< スクリーン上の許容半径（ピクセル）
@@ -172,7 +189,9 @@ private:
     static constexpr float kUISearchInterval = 0.5f; ///< UI再検索の実行間隔（秒）
 
     // ロックオン・ホバー時のアウトラインハイライト制御 (Juice)
+    /// @brief ロックオン・ホバー対象オブジェクトのアウトライン色ハイライトを更新する
     void UpdateOutlineHighlights();
+    /// @brief 変更した全オブジェクトのアウトライン色を元の色へ復元する
     void RestoreAllOutlineHighlights();
     std::unordered_map<uint64_t, Irufemi::Vector4> originalOutlineColors_; ///< ハイライト前の初期色キャッシュ
     std::function<void(size_t)> onTargetMarkedCallback_;                   ///< ロック確定時通知コールバック

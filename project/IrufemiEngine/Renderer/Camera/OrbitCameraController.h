@@ -35,9 +35,13 @@ public:
      */
     void Frame(Camera* camera, const Irufemi::Vector3& center, float radius);
 
+    /// @brief 現在の注視点座標を取得する
+    /// @return 注視点のワールド座標
     const Irufemi::Vector3& GetTarget() const {
         return target_;
     }
+    /// @brief カメラと注視点の距離を取得する
+    /// @return 注視点までの距離
     float GetDistance() const {
         return distance_;
     }

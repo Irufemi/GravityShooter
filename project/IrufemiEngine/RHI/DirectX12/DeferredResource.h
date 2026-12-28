@@ -31,11 +31,13 @@ public:
      */
     static DirectXCommon* GetReleaseSink() noexcept;
 
+    /// @brief コンストラクタ群（デフォルト・nullptr・ComPtr/生ポインタからの生成）
     DeferredResource() noexcept = default;
     DeferredResource(std::nullptr_t) noexcept {}
     DeferredResource(Microsoft::WRL::ComPtr<ID3D12Resource> resource) noexcept : resource_(std::move(resource)) {}
     explicit DeferredResource(ID3D12Resource* resource) noexcept : resource_(resource) {}
 
+    /// @brief デストラクタ（保持リソースを遅延解放キューへ送出する）
     ~DeferredResource() {
         Reset();
     }
@@ -44,6 +46,7 @@ public:
     DeferredResource(const DeferredResource&) = delete;
     DeferredResource& operator=(const DeferredResource&) = delete;
 
+    /// @brief ムーブコンストラクタ・ムーブ代入演算子
     DeferredResource(DeferredResource&& other) noexcept = default;
 
     DeferredResource& operator=(DeferredResource&& other) noexcept {
@@ -88,6 +91,7 @@ public:
         return resource_.GetAddressOf();
     }
 
+    /// @brief 保持中の生ポインタを取得する（アロー演算子および ComPtr 参照を含む）
     ID3D12Resource* Get() const noexcept {
         return resource_.Get();
     }
@@ -100,6 +104,7 @@ public:
         return resource_;
     }
 
+    /// @brief 有効なリソースを保持しているかどうかを判定する（nullptr 比較演算子を含む）
     explicit operator bool() const noexcept {
         return resource_ != nullptr;
     }

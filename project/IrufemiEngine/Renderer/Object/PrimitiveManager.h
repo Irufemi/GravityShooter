@@ -230,6 +230,7 @@ public:
     ///@}
 
 public:
+    /// @brief コンストラクタ・デストラクタ
     PrimitiveManager() = default;
     ~PrimitiveManager() = default;
     PrimitiveManager(const PrimitiveManager&) = delete;

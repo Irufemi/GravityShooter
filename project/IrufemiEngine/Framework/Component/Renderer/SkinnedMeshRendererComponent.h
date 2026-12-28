@@ -40,6 +40,7 @@ public:
      * @brief Draw を実行する。
      */
     void Draw() override;
+    /// @brief 描画開始前に Transform 等の最新描画ステートを同期する
     void SyncRenderState() override;
 
     /**
@@ -183,6 +184,7 @@ public:
      */
     void SetCustomCBVAddress(D3D12_GPU_VIRTUAL_ADDRESS addr);
 
+    /// @brief ローカル座標オフセットを取得・設定する
     const Irufemi::Vector3& GetLocalOffsetPosition() const {
         return localOffsetPosition_;
     }
@@ -190,6 +192,7 @@ public:
         localOffsetPosition_ = pos;
     }
 
+    /// @brief ローカル回転オフセットを取得・設定する
     const Irufemi::Vector3& GetLocalOffsetRotation() const {
         return localOffsetRotation_;
     }
@@ -197,6 +200,7 @@ public:
         localOffsetRotation_ = rot;
     }
 
+    /// @brief ローカルスケールオフセットを取得・設定する
     const Irufemi::Vector3& GetLocalOffsetScale() const {
         return localOffsetScale_;
     }
@@ -307,6 +311,8 @@ public:
         materialOverrides_.erase(meshIndex);
         materialOverridesDirty_ = true;
     }
+    /// @brief 設定されている全マテリアルオーバーライドのマップを取得する
+    /// @return メッシュインデックスとマテリアルの対応マップ
     const std::unordered_map<size_t, Irufemi::ObjMaterial>& GetAllMaterialOverrides() const {
         return materialOverrides_;
     }

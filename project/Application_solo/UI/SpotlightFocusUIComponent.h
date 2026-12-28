@@ -45,11 +45,15 @@ public:
     static_assert(sizeof(SpotlightParamsCB) % 256 == 0,
                   "SpotlightParamsCB must be 256-byte aligned for D3D12 Constant Buffer.");
 
+    /// @brief コンストラクタ・デストラクタ
     SpotlightFocusUIComponent() = default;
     ~SpotlightFocusUIComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にSDFスポットライト用オーバーレイと定数バッファを構築する
     void Start() override;
+    /// @brief 毎フレームのフェード・スナップ補間・3D追従投影・定数バッファ更新を行う
     void Update() override;
 
     /**
@@ -59,6 +63,8 @@ public:
         return true;
     }
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "SpotlightFocusUIComponent";
     }
@@ -168,7 +174,12 @@ private:
         Irufemi::Vector2 lastUiPos{640.0f, 360.0f};
     };
 
+    /// @brief スポットライト描画用オーバレイスプライトと定数バッファの生成を保証する
     void EnsureResources();
+    /// @brief 3Dワールド座標をUI論理スクリーン座標へ投影する
+    /// @param worldPos 投影対象のワールド座標
+    /// @param outUiPos 算出されたUI論理座標の出力先
+    /// @return カメラ前方で投影に成功した場合 true
     bool ProjectWorldToUI(const Irufemi::Vector3& worldPos, Irufemi::Vector2& outUiPos) const;
 
     std::shared_ptr<Irufemi::GameObject> overlayObj_;

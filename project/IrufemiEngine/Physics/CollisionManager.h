@@ -52,6 +52,7 @@ enum class DebugCategory : uint32_t;
  */
 class CollisionManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     CollisionManager() = default;
     ~CollisionManager();
 
@@ -198,6 +199,9 @@ private:
 
     // 前フレームの衝突ペアを保持（Enter / Stay / Exit 用）
     struct ColliderPairHash {
+        /// @brief コライダーポインタペアのハッシュ値を算出する
+        /// @param[in] pair ハッシュ対象のコライダーペア
+        /// @return 算出されたハッシュ値
         size_t
         operator()(const std::pair<Irufemi::ColliderComponent*, Irufemi::ColliderComponent*>& pair) const noexcept {
             uint64_t a = reinterpret_cast<uintptr_t>(pair.first);

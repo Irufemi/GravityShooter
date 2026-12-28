@@ -22,6 +22,7 @@ namespace Irufemi {
  */
 class InputManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     InputManager() = default;
     ~InputManager() = default;
 
@@ -125,6 +126,9 @@ public:
     /** @name キーボード入力（互換用API） */
     /** @name キー状態の取得 */
     ///@{
+    /// @brief 指定した仮想キーが押されているか判定する
+    /// @param[in] key 仮想キーコード
+    /// @return 押されていれば true
     bool IsKeyDown(uint8_t key) const;
     /**
      * @brief 指定したキーが今フレームで離された瞬間かどうかを判定する。
@@ -161,6 +165,9 @@ public:
 
     /** @name DIK互換API */
     ///@{
+    /// @brief 指定した DirectInput キー（DIK）が押されているか判定する
+    /// @param[in] dik DirectInput キーコード
+    /// @return 押されていれば true
     bool IsKeyDownDIK(uint8_t dik) const;
     /**
      * @brief IsKeyUpDIK かどうかを判定する。
@@ -184,6 +191,9 @@ public:
     ///@{
     /** @name ボタン入力状態 */
     ///@{
+    /// @brief 指定したゲームパッドボタンが押されているか判定する
+    /// @param[in] button ボタンフラグ
+    /// @return 押されていれば true
     bool IsButtonDown(WORD button) const;
     /**
      * @brief IsButtonUp かどうかを判定する。

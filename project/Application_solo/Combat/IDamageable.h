@@ -11,6 +11,7 @@ enum class DamageableType { Unknown = 0, Enemy, Boss, Environment, Player };
  */
 class IDamageable {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IDamageable() = default;
 
     /**

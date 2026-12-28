@@ -19,12 +19,18 @@ class TextRendererComponent;
  */
 class ResultManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     ResultManagerComponent() = default;
     ~ResultManagerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 毎フレームの演出進行・入力監視処理を行う
     void Update() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "ResultManagerComponent";
     }
@@ -49,8 +55,12 @@ private:
     float baseTitleScale_ = 48.0f;
     std::string fontId_ = "toro_glitch";
 
+    /// @brief リザルト導入時のポストプロセス演出を適用する
     void ApplyEntryPostProcess();
+    /// @brief リザルト導入ポストプロセスの進行度を更新する
+    /// @param progress 演出進行度（0.0f〜1.0f）
     void UpdateEntryPostProcess(float progress);
+    /// @brief リザルト導入ポストプロセスを解除する
     void RemoveEntryPostProcess();
 
     bool isPostProcessActive_ = false;
@@ -109,8 +119,13 @@ private:
     };
     std::vector<DecorTextUI> panelDecorTexts_;
 
+    /// @brief 統計表示用UIオブジェクト群を構築する
     void SetupStatsUI();
+    /// @brief 統計項目のカウントアップロール演出を更新する
+    /// @param dt 経過時間（秒）
     void UpdateStatsRoll(float dt);
+    /// @brief ランク評価のスタンプ着弾演出を発火する
     void TriggerRankStamp();
+    /// @brief 演出をスキップしてリターン待機状態（Ready）へ即時移行する
     void SkipToReady();
 };

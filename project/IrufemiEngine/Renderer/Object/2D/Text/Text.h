@@ -28,6 +28,7 @@ enum class TextVerticalAlignment { Top, Middle, Bottom };
  */
 class Text : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Text();
     ~Text() = default;
 

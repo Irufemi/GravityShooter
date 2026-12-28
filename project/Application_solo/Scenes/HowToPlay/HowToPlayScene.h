@@ -19,6 +19,7 @@ class IrufemiEngine;
  */
 class HowToPlayScene : public Irufemi::BaseScene {
 public: // メンバ関数(システム)
+    /// @brief コンストラクタ・デストラクタ
     HowToPlayScene() = default;
     ~HowToPlayScene() override = default;
 
@@ -66,7 +67,10 @@ public: // メンバ関数(システム)
     void OnEnter() override;
 
 private:
+    /// @brief シーン内のモーダルUI要素をアニメーターへキャッシュする
     void CacheUIElements();
+    /// @brief トランジション進行度をUI要素へ適用する
+    /// @param progress 開閉進行度 (0.0〜1.0)
     void ApplyTransition(float progress);
 
     ModalTransition::Controller transition_;

@@ -20,10 +20,15 @@ public:
     SliderComponent() = default;
     ~SliderComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 生成時の初期セットアップを行う
     void OnAwake() override;
+    /// @brief 開始時にハンドルオブジェクト解決と位置同期を行う
     void Start() override;
+    /// @brief 毎フレームのドラッグ入力・ハンドル同期処理を行う
     void Update() override;
+    /// @brief 無効化時にドラッグ状態を解除する
     void OnDisable() override;
 
     /**
@@ -34,9 +39,12 @@ public:
         return true;
     }
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "SliderComponent";
     }
+    /// @brief インスペクター編集用プロパティを登録する
     void OnRegisterProperties() override;
 
     /**
@@ -94,7 +102,9 @@ public:
     float CalculateValueFromPosition(float posX) const;
 
 private:
+    /// @brief 現在の value_ に応じてハンドル（ツマミ）の座標を更新する
     void UpdateHandlePosition();
+    /// @brief handleObjectID_ からハンドル用 GameObject を解決してキャッシュする
     void ResolveHandleObject();
 
     SpriteRendererComponent* backgroundSprite_ = nullptr;

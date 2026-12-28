@@ -7,6 +7,7 @@ namespace Irufemi {
 // SourceVoiceの再生完了・エラー終了を受け取り、完了フラグを通知するためのコールバック
 class VoiceCallback : public IXAudio2VoiceCallback {
 public:
+    /// @brief デストラクタ
     virtual ~VoiceCallback() {}
     /**
      * @brief OnStreamEnd を実行する。

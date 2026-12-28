@@ -25,6 +25,7 @@ public:
      */
     ~SphereColliderComponent() override = default;
 
+    /// @brief インスペクター編集用プロパティを登録する
     void OnRegisterProperties() override;
 
     /**
@@ -73,6 +74,12 @@ public:
     Irufemi::AABB GetBoundingBox() const override;
 
     // --- Double Dispatch Pattern ---
+    /**
+     * @brief 他のコライダーおよび各形状（AABB/Sphere/OBB）との衝突判定を行う（二重ディスパッチ）
+     * @param[in] other 判定対象のコライダー
+     * @param[out] outResult 衝突結果
+     * @return 衝突していれば true
+     */
     bool TestCollision(const ColliderComponent* other, Irufemi::Collision::CollisionResult& outResult) const override;
     bool TestCollisionWithAABB(const AABBColliderComponent* aabb,
                                Irufemi::Collision::CollisionResult& outResult) const override;

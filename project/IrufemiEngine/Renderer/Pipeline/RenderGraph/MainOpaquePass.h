@@ -9,6 +9,7 @@ namespace Irufemi {
  */
 class MainOpaquePass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~MainOpaquePass() override = default;
 
     /**

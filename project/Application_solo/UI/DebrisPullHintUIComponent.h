@@ -27,13 +27,19 @@ class SpotlightFocusUIComponent;
  */
 class DebrisPullHintUIComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     DebrisPullHintUIComponent() = default;
     ~DebrisPullHintUIComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にUI要素生成とシーン参照キャッシュを行う
     void Start() override;
+    /// @brief 最優先ガレキの投影座標とスキャン枠パルス表示を毎フレーム更新する
     void Update() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "DebrisPullHintUIComponent";
     }
@@ -42,8 +48,12 @@ public:
     static DebrisPullHintUIComponent* GetOrCreate(Irufemi::BaseScene* scene);
 
 private:
+    /// @brief ひし形スキャン枠およびキーラベルUI要素の生成を保証する
     void EnsureUIElements();
+    /// @brief プレイヤー・ガレキマネージャー・スポットライト等のシーン参照をキャッシュする
     void CacheSceneRefs();
+    /// @brief スキャン枠とキーラベルの表示・非表示を一括切り替えする
+    /// @param active 表示する場合 true
     void SetVisualActive(bool active);
 
     std::weak_ptr<Irufemi::GameObject> containerObj_;

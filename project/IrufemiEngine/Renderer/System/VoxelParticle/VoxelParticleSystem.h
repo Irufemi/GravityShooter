@@ -101,6 +101,7 @@ public:
 public:
     static constexpr uint32_t kMaxSupportedInstances = 32; ///< 同時稼働エミッターの理論上限
 
+    /// @brief コンストラクタ・デストラクタ
     VoxelParticleSystem();
     ~VoxelParticleSystem();
 
@@ -167,6 +168,8 @@ public:
     bool IsLoaded() const {
         return status_.load() == LoadingStatus::Loaded;
     }
+    /// @brief ロードが完了または失敗して待機不要な状態か判定する
+    /// @return 完了または失敗している場合 true
     bool IsReady() const {
         auto s = status_.load();
         return s == LoadingStatus::Loaded || s == LoadingStatus::Failed;

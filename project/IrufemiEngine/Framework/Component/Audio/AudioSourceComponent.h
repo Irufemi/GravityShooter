@@ -95,6 +95,7 @@ public:
     void SetAudioType(Irufemi::AudioType type);
 
 private:
+    /// @brief 内部の AudioPlayer を生成・初期化する
     void InitializeAudio();
 
     std::string audioPath_ = "";                                       // デフォルト

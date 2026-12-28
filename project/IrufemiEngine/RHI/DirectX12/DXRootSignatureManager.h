@@ -12,6 +12,7 @@ namespace Irufemi {
  */
 class DXRootSignatureManager {
 public:
+    /// @brief コンストラクタ・デストラクタ（破棄時に自動解放）
     DXRootSignatureManager() = default;
     ~DXRootSignatureManager() {
         Finalize();

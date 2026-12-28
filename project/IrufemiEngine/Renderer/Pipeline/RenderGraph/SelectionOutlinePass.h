@@ -11,6 +11,7 @@ namespace Irufemi {
  */
 class SelectionOutlinePass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~SelectionOutlinePass() override = default;
 
     /**

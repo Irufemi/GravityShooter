@@ -30,10 +30,13 @@ struct LockonMarkerState {
 class LockonMarkerUIComponent : public Irufemi::Component,
                                 public std::enable_shared_from_this<LockonMarkerUIComponent> {
 public:
+    /// @brief コンストラクタ・デストラクタ
     LockonMarkerUIComponent() = default;
     ~LockonMarkerUIComponent() override = default;
 
+    /// @brief マーカー描画用SpriteBatchを初期化する
     void Initialize() override;
+    /// @brief 毎フレームの各マーカーのスクリーン投影・スケールアニメーション・バッチ描画を更新する
     void Update() override;
 
     /**
@@ -43,10 +46,14 @@ public:
      */
     void SyncTargets(const std::vector<std::shared_ptr<Irufemi::GameObject>>& confirmedTargets,
                      const std::shared_ptr<Irufemi::GameObject>& hoverTarget = nullptr);
+    /// @brief 表示する最大ロックオン数を設定する
+    /// @param count 最大ロックオン数
     void SetMaxLockonCount(size_t count) {
         maxLockonCount_ = count;
     }
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "LockonMarkerUIComponent";
     }

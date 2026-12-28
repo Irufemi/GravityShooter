@@ -19,17 +19,30 @@ class Object2DResource;
  */
 class LoadingScreen : public Irufemi::ILoadingScreen {
 public:
+    /// @brief コンストラクタ・デストラクタ
     LoadingScreen();
     ~LoadingScreen() override;
 
+    /// @brief ローディング画面の背景・テキスト・重力流体膜リソースを初期化する
+    /// @param engine エンジン本体ポインタ
     void Initialize(Irufemi::IrufemiEngine* engine);
+    /// @brief 確保したローディング画面リソースを解放する
     void Finalize();
+    /// @brief ローディングアニメーションおよび点滅タイマーを更新する
+    /// @param deltaTime デルタタイム（秒）
     void Update(float deltaTime);
+    /// @brief ローディング画面全体を描画する
+    /// @param engine エンジン本体ポインタ
     void Draw(Irufemi::IrufemiEngine* engine);
 
     // ILoadingScreen の実装
+    /// @brief SceneManager から呼び出されるローディング画面の更新・描画フック
+    /// @param engine エンジン本体ポインタ
+    /// @param deltaTime デルタタイム（秒）
     void OnDrawLoadingScreen(Irufemi::IrufemiEngine* engine, float deltaTime) override;
 
+    /// @brief ローディング画面全体のフェード不透明度を設定する
+    /// @param alpha 不透明度 (0.0〜1.0)
     void SetFadeAlpha(float alpha) override {
         masterAlpha_ = alpha;
     }

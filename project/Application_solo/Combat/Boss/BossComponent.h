@@ -27,14 +27,18 @@ class BossBulletManagerComponent;
  */
 class BossComponent : public Irufemi::Component, public IDamageable, public IShieldHolder {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BossComponent();
     ~BossComponent() override {
         onDamageTakenListeners_.clear();
         onBossDiedListeners_.clear();
     }
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 毎フレームの更新処理を行う
     void Update() override;
 
     /**
@@ -158,13 +162,18 @@ public:
      */
     void NotifyDeathSequenceFinished();
 
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "BossComponent";
     }
 
+    /// @brief JSONファイルからボスのステータスデータを読み込む
     void LoadStatusFromJson();
 
+    /// @brief ステータスJSONファイルパスの取得・設定を行う
     std::string GetStatusDataPath() const {
         return statusDataPath_;
     }
@@ -199,6 +208,8 @@ public:
      */
     void TakeDamage(float damage) override;
 
+    /// @brief ダメージ対象の種別を取得する
+    /// @return ボス種別（DamageableType::Boss）
     DamageableType GetDamageableType() const override {
         return DamageableType::Boss;
     }
@@ -208,6 +219,7 @@ public:
      */
     void ChangeState(std::unique_ptr<IBossState> newState);
 
+    /// @brief 現在HP・最大HPを取得する
     float GetHp() const {
         return hp_;
     }

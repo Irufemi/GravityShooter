@@ -21,14 +21,21 @@ class BossComponent;
  */
 class BossStatusHUDComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BossStatusHUDComponent();
     ~BossStatusHUDComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にHUD要素の生成とボス参照のバインドを行う
     void Start() override;
+    /// @brief 毎フレームのHPゲージ補間・シールド状態表示を更新する
     void Update() override;
+    /// @brief 破棄時にボスイベントリスナーを解除する
     void OnDestroy() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "BossStatusHUDComponent";
     }
@@ -41,10 +48,16 @@ public:
     static BossStatusHUDComponent* GetOrCreate(Irufemi::BaseScene* scene);
 
 private:
+    /// @brief ボスHUDを構成するスプライト・テキスト要素の生成を保証する
     void EnsureUIElements();
+    /// @brief シーン内のボスコンポーネントを検索してダメージ通知リスナーを登録する
     void BindBossComponent();
+    /// @brief 登録済みのボスダメージ通知リスナーを安全に解除する
     void UnbindBossComponent();
+    /// @brief 画面解像度に合わせてボスHUDの配置・サイズを更新する
     void UpdateLayout();
+    /// @brief HPバー・後追いGhostバー・被弾フラッシュ・シールド表示を更新する
+    /// @param dt デルタタイム（秒）
     void UpdateHealthAndShieldVisuals(float dt);
 
 private:

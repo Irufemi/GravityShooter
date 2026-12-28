@@ -19,6 +19,7 @@ public:
      * @param[in] name コンテキスト名（例: "Gameplay", "UI", "PauseMenu"）
      */
     explicit InputMappingContext(std::string name = "Default") : name_(std::move(name)) {}
+    /// @brief デストラクタ
     ~InputMappingContext() = default;
 
     /** @brief コンテキスト名を取得する */

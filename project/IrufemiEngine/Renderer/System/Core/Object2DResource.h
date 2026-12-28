@@ -22,6 +22,7 @@ class TextureManager;
  */
 class Object2DResource : public BaseResource {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~Object2DResource();
 
     /**
@@ -47,6 +48,7 @@ public:
 
 public:
     // --- バッファビュー & 描画情報アクセサ ---
+    /// @brief 頂点バッファビューを取得・設定する
     const D3D12_VERTEX_BUFFER_VIEW& GetVertexBufferView() const {
         return vertexBufferView_;
     }
@@ -54,6 +56,7 @@ public:
         vertexBufferView_ = vbv;
     }
 
+    /// @brief インデックスバッファビューを取得・設定する
     const D3D12_INDEX_BUFFER_VIEW& GetIndexBufferView() const {
         return indexBufferView_;
     }
@@ -61,6 +64,7 @@ public:
         indexBufferView_ = ibv;
     }
 
+    /// @brief インデックス数を取得・設定する
     uint32_t GetIndexCount() const {
         return indexCount_;
     }
@@ -68,6 +72,7 @@ public:
         indexCount_ = count;
     }
 
+    /// @brief 頂点バッファリソースを取得・設定する
     Microsoft::WRL::ComPtr<ID3D12Resource> GetVertexResource() const {
         return vertexResource_;
     }
@@ -84,6 +89,7 @@ public:
         vertexResource_ = std::move(res);
     }
 
+    /// @brief インデックスバッファリソースを取得・設定する
     Microsoft::WRL::ComPtr<ID3D12Resource> GetIndexResource() const {
         return indexResource_;
     }
@@ -101,6 +107,7 @@ public:
     }
 
     // --- トランスフォームアクセサ ---
+    /// @brief トランスフォームの取得・編集・設定を行う
     const Irufemi::Transform& GetTransform() const {
         return transform_;
     }
@@ -111,6 +118,7 @@ public:
         transform_ = transform;
     }
 
+    /// @brief UVトランスフォームの取得・編集・設定を行う
     const Irufemi::Transform& GetUVTransform() const {
         return uvTransform_;
     }
@@ -121,6 +129,7 @@ public:
         uvTransform_ = uvTransform;
     }
 
+    /// @brief 変換行列構造体の取得・編集を行う
     const Irufemi::TransformationMatrix& GetTransformationMatrix() const {
         return transformationMatrix_;
     }
@@ -129,6 +138,7 @@ public:
     }
 
     // --- マテリアルアクセサ ---
+    /// @brief CPU側マテリアルデータへのポインタを取得する
     Irufemi::Material* GetMaterialData() {
         return &cpuMaterialData_;
     }
@@ -137,6 +147,7 @@ public:
     }
 
     // --- テクスチャアクセサ ---
+    /// @brief テクスチャハンドルを取得・設定する
     Irufemi::ResourceHandle GetTextureHandle() const {
         return textureHandle_;
     }
@@ -144,6 +155,7 @@ public:
         textureHandle_ = handle;
     }
 
+    /// @brief 参照する TextureManager を設定・取得する
     void SetTextureManager(Irufemi::TextureManager* tm) {
         textureManager_ = tm;
     }
@@ -152,6 +164,7 @@ public:
     }
 
     // --- 頂点・インデックス配列アクセサ ---
+    /// @brief CPU側頂点配列・マップ済み頂点バッファへのアクセサ
     std::vector<Irufemi::VertexData>& EditVertexDataList() {
         return vertexDataList_;
     }
@@ -162,6 +175,7 @@ public:
         return vertexData_;
     }
 
+    /// @brief CPU側インデックス配列・マップ済みインデックスバッファへのアクセサ
     std::vector<uint32_t>& EditIndexDataList() {
         return indexDataList_;
     }

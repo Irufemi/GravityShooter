@@ -27,6 +27,7 @@ class DrawManager;
  */
 class Primitive2DObject : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     Primitive2DObject() = default;
     ~Primitive2DObject() = default;
 
@@ -280,15 +281,23 @@ public:
     }
 
     // --- インスタンス単位の依存注入 (DI) ---
+    /// @brief インスタンス固有の TextureManager を設定する
+    /// @param[in] texM TextureManager のポインタ
     void SetTextureManagerInstance(Irufemi::TextureManager* texM) {
         instTextureManager_ = texM;
     }
+    /// @brief インスタンス固有の DrawManager を設定する
+    /// @param[in] drawM DrawManager のポインタ
     void SetDrawManagerInstance(Irufemi::DrawManager* drawM) {
         instDrawManager_ = drawM;
     }
+    /// @brief インスタンス固有の DebugUI を設定する
+    /// @param[in] ui DebugUI のポインタ
     void SetDebugUIInstance(DebugUI* ui) {
         instUi_ = ui;
     }
+    /// @brief インスタンス固有の IrufemiEngine を設定する
+    /// @param[in] engine IrufemiEngine のポインタ
     void SetEngineInstance(IrufemiEngine* engine) {
         instEngine_ = engine;
     }
@@ -339,15 +348,23 @@ private:
     int32_t selectedTextureIndex_ = 0; //!< デバッグUI用
 
     // インスタンス単位の依存参照（未設定時は静的フォールバックを使用）
+    /// @brief 使用する TextureManager を取得する
+    /// @return TextureManager のポインタ
     TextureManager* GetTextureManagerInstance() const {
         return instTextureManager_ ? instTextureManager_ : textureManager_;
     }
+    /// @brief 使用する DrawManager を取得する
+    /// @return DrawManager のポインタ
     DrawManager* GetDrawManagerInstance() const {
         return instDrawManager_ ? instDrawManager_ : drawManager_;
     }
+    /// @brief 使用する DebugUI を取得する
+    /// @return DebugUI のポインタ
     DebugUI* GetDebugUIInstance() const {
         return instUi_ ? instUi_ : ui_;
     }
+    /// @brief 使用する IrufemiEngine を取得する
+    /// @return IrufemiEngine のポインタ
     IrufemiEngine* GetEngineInstance() const {
         return instEngine_ ? instEngine_ : engine_;
     }

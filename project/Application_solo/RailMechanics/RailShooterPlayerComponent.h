@@ -34,13 +34,20 @@ public:
     using ShiftRejectedCallback = std::function<void()>;
     using ListenerId = uint32_t;
 
+    /// @brief コンストラクタ・デストラクタ
     RailShooterPlayerComponent() = default;
     ~RailShooterPlayerComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にアニメーター・ヘルス参照をキャッシュする
     void Start() override;
+    /// @brief 毎フレームの移動入力・慣性・3軸姿勢・グラビティシフトを更新する
     void Update() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "RailShooterPlayerComponent";
     }
@@ -151,9 +158,17 @@ public:
     }
 
 private:
+    /// @brief 入力量と現在速度から飛行ステート遷移を判定・実行する
+    /// @param inputLen 移動入力ベクトルの長さ
+    /// @param currentSpeed 現在の移動速度
     void UpdateStateTransitions(float inputLen, float currentSpeed);
+    /// @brief 指定方向へグラビティ・シフト（高速スライド回避）を発動する
+    /// @param shiftDir 正規化されたシフト方向ベクトル
     void TriggerGravityShift(const Irufemi::Vector3& shiftDir);
+    /// @brief グラビティ・シフト中の人型体幹ボーン姿勢をプロシージャル更新する
+    /// @param dt デルタタイム（秒）
     void UpdateShiftBodyPose(float dt);
+    /// @brief プロシージャル体幹ボーン姿勢のオフセットを解除する
     void ClearShiftBodyPose();
 
     bool inputEnabled_ = true; ///< プレイヤー操作入力の受付可否（ステージ開始演出時はfalse）

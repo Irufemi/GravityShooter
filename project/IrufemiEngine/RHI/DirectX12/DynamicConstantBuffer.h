@@ -27,11 +27,13 @@ public:
     /// @brief 割り当て失敗・未割り当てを示す無効インデックス
     static constexpr uint32_t kInvalidIndex = (std::numeric_limits<uint32_t>::max)();
 
+    /// @brief コンストラクタ・デストラクタ（破棄時に自動アンマップ）
     DynamicConstantBuffer() = default;
     ~DynamicConstantBuffer() {
         Unmap();
     }
 
+    /// @brief コピー禁止
     DynamicConstantBuffer(const DynamicConstantBuffer&) = delete;
     DynamicConstantBuffer& operator=(const DynamicConstantBuffer&) = delete;
 

@@ -17,15 +17,23 @@ enum class PlayerFlightState;
  */
 class PlayerThrusterVisualizerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PlayerThrusterVisualizerComponent() = default;
     ~PlayerThrusterVisualizerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時にスラスター参照とイベントリスナーを登録する
     void Start() override;
+    /// @brief 毎フレームのスラスター伸長・重力オーラ・カメラ演出を更新する
     void Update() override;
+    /// @brief 破棄時にリスナー解除とカメラ・ポストプロセス演出を復元する
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "PlayerThrusterVisualizerComponent";
     }

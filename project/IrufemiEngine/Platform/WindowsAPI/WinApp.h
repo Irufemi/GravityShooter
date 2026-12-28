@@ -72,6 +72,8 @@ public:
 
     /** @name ゲッター */
     ///@{
+    /// @brief ウィンドウハンドルを取得する
+    /// @return ウィンドウハンドル
     HWND GetHwnd() const {
         return hwnd_;
     }

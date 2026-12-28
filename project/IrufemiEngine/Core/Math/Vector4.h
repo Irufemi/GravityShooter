@@ -44,6 +44,7 @@ struct Vector4 final {
 
     /** @name 単項演算子 */
     /** @{ */
+    /// @brief 単項演算子（正・符号反転）
     constexpr Vector4 operator+() const noexcept {
         return *this;
     }
@@ -54,6 +55,7 @@ struct Vector4 final {
 
     /** @name 複合代入演算子 */
     /** @{ */
+    /// @brief ベクトルの複合代入演算子（加算・減算・乗算・除算）
     constexpr Vector4& operator+=(const Vector4& v) noexcept {
         x += v.x;
         y += v.y;
@@ -103,6 +105,7 @@ struct Vector4 final {
 
     /** @name 比較演算子 */
     /** @{ */
+    /// @brief 2つのベクトルが等しいか（または異なるか）を比較する
     bool operator==(const Vector4& v) const {
         return x == v.x && y == v.y && z == v.z && w == v.w;
     }
@@ -120,6 +123,7 @@ struct Vector4 final {
 
     /** @name 数学関数 */
     /** @{ */
+    /// @brief ベクトルの長さの2乗を返す
     inline float LengthSquared() const {
         return x * x + y * y + z * z + w * w;
     }
@@ -161,6 +165,7 @@ struct Vector4 final {
 
     /** @name データアクセサ */
     /** @{ */
+    /// @brief 成分配列の先頭ポインタを取得する（const）
     const float* data() const {
         return &x;
     }
@@ -183,6 +188,7 @@ inline constexpr Vector4 Vector4::forward{0.0f, 0.0f, 1.0f, 0.0f};
 /** @name 非メンバ演算子 */
 /** @{ */
 
+/// @brief ベクトルの加減算およびスカラー乗除算演算子
 [[nodiscard]] constexpr inline Vector4 operator+(const Vector4& v1, const Vector4& v2) noexcept {
     return {v1.x + v2.x, v1.y + v2.y, v1.z + v2.z, v1.w + v2.w};
 }
@@ -201,7 +207,7 @@ inline constexpr Vector4 Vector4::forward{0.0f, 0.0f, 1.0f, 0.0f};
     return {v.x * inv, v.y * inv, v.z * inv, v.w * inv};
 }
 
-// 要素ごとの乗除算
+/// @brief 要素ごとの乗除算演算子
 [[nodiscard]] constexpr inline Vector4 operator*(const Vector4& lhs, const Vector4& rhs) noexcept {
     return {lhs.x * rhs.x, lhs.y * rhs.y, lhs.z * rhs.z, lhs.w * rhs.w};
 }

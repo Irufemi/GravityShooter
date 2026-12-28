@@ -8,13 +8,23 @@
  */
 class RailShooterEnemyStateDive : public IRailShooterEnemyState {
 public:
+    /// @brief コンストラクタ・デストラクタ
     RailShooterEnemyStateDive() = default;
     ~RailShooterEnemyStateDive() override = default;
 
+    /// @brief 特攻急降下フェーズ開始時のタメ状態と開始座標を記録する
+    /// @param enemy 対象の敵コンポーネント
     void Enter(RailShooterEnemyComponent* enemy) override;
+    /// @brief 予備動作および自機位置への急加速突進を更新する
+    /// @param enemy 対象の敵コンポーネント
+    /// @param dt デルタタイム（秒）
     void Update(RailShooterEnemyComponent* enemy, float dt) override;
+    /// @brief 特攻急降下フェーズ終了時の後処理を行う
+    /// @param enemy 対象の敵コンポーネント
     void Exit(RailShooterEnemyComponent* enemy) override;
 
+    /// @brief 現在のステートタイプ（Dive）を取得する
+    /// @return 状態タイプ
     EnemyAIState GetStateType() const override {
         return EnemyAIState::Dive;
     }

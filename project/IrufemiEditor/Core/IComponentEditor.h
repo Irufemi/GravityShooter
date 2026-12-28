@@ -29,6 +29,7 @@ struct SceneViewGUIContext {
  */
 class IComponentEditor {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IComponentEditor() = default;
 
     /**

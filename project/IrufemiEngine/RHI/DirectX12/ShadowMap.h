@@ -60,6 +60,7 @@ public:
 
     /** @name ゲッター */
     ///@{
+    /// @brief シャドウマップの SRV GPU デスクリプタハンドルを取得する
     D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandle() const {
         return srvHandleGPU_;
     }

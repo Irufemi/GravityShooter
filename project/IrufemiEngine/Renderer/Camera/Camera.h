@@ -415,6 +415,7 @@ public: // メンバ関数
     void UpdateViewportMatrix();
 
 private:
+    /// @brief ビュープロジェクション行列と視錐台を再構築する
     void RebuildViewProjectionAndFrustum();
     Irufemi::Frustum frustum_;
 

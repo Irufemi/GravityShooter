@@ -32,6 +32,7 @@ class DescriptorPool;
  */
 class SpriteBatch : public IRenderable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     SpriteBatch();
     ~SpriteBatch() override;
 

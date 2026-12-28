@@ -20,6 +20,7 @@ class GpuProfiler {
 public:
     static constexpr uint32_t kInvalidScopeId = UINT32_MAX;
 
+    /// @brief コンストラクタ・デストラクタ
     GpuProfiler() = default;
     ~GpuProfiler();
 
@@ -107,6 +108,7 @@ private:
         bool closed = false;
     };
 
+    /// @brief GPU タイムスタンプ値を CpuProfiler セッション基準のマイクロ秒へ変換する
     uint64_t ConvertGpuTickToSessionUs(uint64_t gpuTick) const;
 
     Microsoft::WRL::ComPtr<ID3D12QueryHeap> queryHeap_;
@@ -143,6 +145,7 @@ private:
  */
 class ScopedGpuProfileTimer {
 public:
+    /// @brief コンストラクタ（GPU スコープ計測を開始する）
     ScopedGpuProfileTimer(GpuProfiler* profiler, ID3D12GraphicsCommandList* commandList, const char* name)
         : profiler_(profiler), commandList_(commandList) {
         if (profiler_ && commandList_) {
@@ -150,6 +153,7 @@ public:
         }
     }
 
+    /// @brief デストラクタ（GPU スコープ計測を終了する）
     ~ScopedGpuProfileTimer() {
         if (profiler_ && commandList_ && scopeId_ != GpuProfiler::kInvalidScopeId) {
             profiler_->EndScope(commandList_, scopeId_);

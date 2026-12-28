@@ -19,13 +19,18 @@ class DirectXCommon;
  */
 class BloomEffect : public IPostProcessEffect {
 public:
+    /// @brief コンストラクタ・デストラクタ
     BloomEffect() = default;
     ~BloomEffect() override = default;
 
+    /// @brief 対応するポストプロセスモードを取得する
+    /// @return PostProcessMode::Bloom
     PostProcessMode GetMode() const {
         return PostProcessMode::Bloom;
     }
 
+    /// @brief 独立パス要求の有無を返す
+    /// @return 常に true
     bool RequiresSeparatePass() const override {
         return true;
     }
@@ -36,15 +41,21 @@ public:
     void Initialize(ID3D12Device* device, DirectXCommon* dxCommon, ID3D12RootSignature* rootSig,
                     D3D12_SHADER_BYTECODE vsBytecode, DXGI_FORMAT rtvFormat);
 
+    /// @brief 抽出・ブラー用の一時リソースを RenderGraphBuilder へ申告する
     void DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) override;
+    /// @brief RenderGraph から確保済み一時リソースを解決する
     void ResolveResources(RenderGraph* renderGraph) override;
+    /// @brief ブルームパラメータを初期値へリセットする
     void Reset() override {
         SetParams(BloomParams{});
     }
+    /// @brief ブルームエフェクトの描画コマンドを発行する
     void Render(const PostProcessRenderContext& context) override;
+    /// @brief ブルームの各サブパスを RenderGraph へ登録する
     void PopulatePasses(RenderGraph* renderGraph, PostProcessManager* manager, TransientResourceHandle inputHandle,
                         TransientResourceHandle outputHandle, bool writeToScreen) override;
 
+    /// @brief ブルームパラメータの取得・編集・設定を行う
     BloomParams& EditParams() {
         return params_;
     }
@@ -53,9 +64,11 @@ public:
     }
     void SetParams(const BloomParams& params);
 
+    /// @brief 高輝度抽出用PSOを取得する
     ID3D12PipelineState* GetExtractPSO() const {
         return extractPSO_.Get();
     }
+    /// @brief ブラー用PSO（水平・垂直）を取得する
     ID3D12PipelineState* GetBlurPSO() const {
         return blurPSO_.Get();
     }
@@ -65,12 +78,17 @@ public:
     ID3D12PipelineState* GetBlurVPSO() const {
         return blurPSO_.Get();
     }
+    /// @brief 中間合成用PSOを取得する
     ID3D12PipelineState* GetCombinePSO() const {
         return combinePSO_.Get();
     }
+    /// @brief 最終画面出力合成用PSOを取得する
     ID3D12PipelineState* GetFinalCombinePSO() const {
         return finalCombinePSO_.Get();
     }
+    /// @brief 指定スロットの定数バッファGPU仮想アドレスを取得する
+    /// @param[in] slot スロット番号（0: Extract/Combine, 1: BlurH, 2: BlurV）
+    /// @return GPU仮想アドレス（未初期化時は0）
     D3D12_GPU_VIRTUAL_ADDRESS GetConstantBufferAddress(size_t slot = 0) const {
         if (!dxCommon_ || slot >= constantBuffers_.size() || !constantBuffers_[slot].IsInitialized()) {
             return 0;
@@ -79,6 +97,8 @@ public:
     }
 
 private:
+    /// @brief 指定フレームインデックス用の定数バッファ群を同期する
+    /// @param[in] frameIndex フレームインデックス
     void SyncConstantBuffersForFrame(uint32_t frameIndex);
 
     DirectXCommon* dxCommon_ = nullptr;

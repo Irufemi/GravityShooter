@@ -244,6 +244,11 @@ private: // メンバ関数(内部処理)
 public: // スクリーンショットAPI
     /** @name スクリーンショット機能 */
     ///@{
+    /**
+     * @brief ゲーム画面のスクリーンショットを保存する
+     * @param[in] filePath 保存先のファイルパス
+     * @return 保存に成功した場合は true
+     */
     bool SaveScreenShot(const std::wstring& filePath);
     /**
      * @brief UIを含めた現在の画面のスクリーンショットを保存する。
@@ -274,6 +279,10 @@ public: // スクリーンショットAPI
 public: // ゲッター
     /** @name グラフィックス関連の取得 */
     ///@{
+    /**
+     * @brief CommandList を取得する
+     * @return 取得された CommandList
+     */
     ID3D12GraphicsCommandList* GetCommandList() {
         return dxCommon_->GetCommandList();
     }
@@ -433,6 +442,10 @@ public: // ゲッター
 
     /** @name マネージャ類の取得 */
     ///@{
+    /**
+     * @brief DirectXCommon を取得する
+     * @return 取得された DirectXCommon
+     */
     Irufemi::DirectXCommon* GetDirectXCommon() {
         return this->dxCommon_.get();
     }
@@ -605,6 +618,10 @@ public: // ゲッター
 
     /** @name 画面情報の取得 */
     ///@{
+    /**
+     * @brief ClientWidth を取得する
+     * @return 取得された ClientWidth
+     */
     int32_t GetClientWidth() const {
         return dxCommon_->GetClientWidth();
     }
@@ -752,9 +769,18 @@ public: // ゲッター
         timeScale_ = (std::max)(slowScale, 0.001f);
     }
 
+    /**
+     * @brief GPU 待機を除いた純粋な CPU 処理時間（ミリ秒）を取得する
+     * @return 純粋 CPU 時間 (ms)
+     */
     float GetPureCpuTimeMs() const {
         return pureCpuTimeMs_;
     }
+
+    /**
+     * @brief 指数移動平均（EMA）で平滑化された FPS を取得する
+     * @return 平滑化 FPS
+     */
     float GetEmaFps() const {
         return emaFps_;
     }
@@ -924,21 +950,24 @@ public: // セッター
 
     /**
      * @brief 画面のクリアカラー（背景色）を設定する。
-     * @param[in] color クリアカラー(RGBA)
+     * @param[in] r 赤成分 (0.0〜1.0)
+     * @param[in] g 緑成分 (0.0〜1.0)
+     * @param[in] b 青成分 (0.0〜1.0)
+     * @param[in] a アルファ成分 (0.0〜1.0)
      */
     void SetClearColor(float r, float g, float b, float a = 1.0f) {
         clearColor_ = {r, g, b, a};
     }
     /**
      * @brief 画面のクリアカラー（背景色）を設定する。
-     * @param[in] color クリアカラー(RGBA)
+     * @param[in] c クリアカラー(RGBA配列)
      */
     void SetClearColor(const std::array<float, 4>& c) {
         clearColor_ = c;
     }
     /**
      * @brief 画面のクリアカラー（背景色）を設定する。
-     * @param[in] color クリアカラー(RGBA)
+     * @param[in] c クリアカラー(RGBAベクトル)
      */
     void SetClearColor(const Irufemi::Vector4& c) {
         clearColor_ = {c.x, c.y, c.z, c.w};

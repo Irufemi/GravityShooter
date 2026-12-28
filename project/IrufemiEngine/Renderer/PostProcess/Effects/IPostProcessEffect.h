@@ -30,6 +30,7 @@ struct PostProcessRenderContext {
  */
 class IPostProcessEffect {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IPostProcessEffect() = default;
 
     /**

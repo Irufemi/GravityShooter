@@ -74,6 +74,7 @@ public:
         std::vector<RenderPackets::SpritePacket> textQueue;
         std::vector<RenderPackets::SpritePacket> topMostTextQueue;
 
+        /// @brief すべてのローカル描画キューをクリアする
         void Clear() {
             standard3DQueue.clear();
             transparent3DQueue.clear();
@@ -322,6 +323,7 @@ public:
 public: // メンバ関数
     /** @name 初期化・終了処理 */
     ///@{
+    /// @brief コンストラクタ・デストラクタ
     DrawManager();
     ~DrawManager();
 
@@ -401,6 +403,8 @@ public: // メンバ関数
         computeTasks_.push_back(task);
     }
 
+    /// @brief 登録されているComputeタスク一覧を取得する
+    /// @return Computeタスクのポインタ配列
     const std::vector<IComputeTask*>& GetComputeTasks() const {
         return computeTasks_;
     }
@@ -447,6 +451,10 @@ public: // メンバ関数
 
     /** @name GPU Culling */
     ///@{
+    /**
+     * @brief モデルバッチに対するGPUカリングを実行する
+     * @param[in] packet カリング対象のモデルバッチパケット
+     */
     void DispatchGPUCulling(const RenderPackets::ModelBatchPacket& packet);
     ///@}
     ///@}
@@ -764,21 +772,35 @@ public:
 
     /** @name 状態取得・ユーティリティ */
     ///@{
+    /// @brief 現在フレームのPerFrameDataへのポインタを取得する
+    /// @return フレーム共通データへのポインタ
     PerFrameData* GetPerFrameData() const {
         return frameResources_[dxCommon_->GetFrameIndex()].perFrameData;
     }
+    /// @brief 現在フレームのカメラ定数バッファGPU仮想アドレスを取得する
+    /// @return カメラCBVのGPU仮想アドレス
     D3D12_GPU_VIRTUAL_ADDRESS GetCameraCBVAddress() const {
         return frameResources_[dxCommon_->GetFrameIndex()].frameData.camera;
     }
+    /// @brief 現在フレームのフォグ定数バッファGPU仮想アドレスを取得する
+    /// @return フォグCBVのGPU仮想アドレス
     D3D12_GPU_VIRTUAL_ADDRESS GetFogCBVAddress() const {
         return frameResources_[dxCommon_->GetFrameIndex()].frameData.fog;
     }
+    /// @brief フォグパラメータを設定・取得する
+    /// @param[in] params 設定するフォグパラメータ
     void SetFogParams(const FogParams& params) {
         fogParams_ = params;
     }
     const FogParams& GetFogParams() const {
         return fogParams_;
     }
+    /**
+     * @brief フェードオーバーレイ用定数バッファを更新し、GPU仮想アドレスを取得する
+     * @param[in] color フェード色（RGBA）
+     * @param[in] intensity フェード強度（0.0〜1.0）
+     * @return 更新後の定数バッファGPU仮想アドレス
+     */
     D3D12_GPU_VIRTUAL_ADDRESS UpdateAndGetFadeConstantBuffer(const Irufemi::Vector4& color, float intensity);
     /**
      * @brief RenderGraph を取得する。

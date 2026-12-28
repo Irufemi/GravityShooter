@@ -16,6 +16,7 @@ namespace Irufemi {
  */
 class CameraManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     CameraManager() = default;
     ~CameraManager() = default;
 

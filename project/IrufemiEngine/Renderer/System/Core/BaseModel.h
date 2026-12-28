@@ -32,6 +32,7 @@ class Object3DResource;
  */
 class BaseModel : public IRenderable, public MultiBufferSyncState {
 public: // メンバ関数
+    /// @brief 仮想デストラクタ
     virtual ~BaseModel();
 
     /**
@@ -113,14 +114,20 @@ public: // ゲッター・セッター
         materialOverrides_ = std::move(overrides);
         MarkAsDirty();
     }
+    /// @brief 指定メッシュのマテリアルオーバーライドを設定する
+    /// @param[in] meshIndex 対象メッシュのインデックス
+    /// @param[in] material 上書き適用するマテリアル
     void SetMaterialOverride(size_t meshIndex, const Irufemi::ObjMaterial& material) {
         materialOverrides_[meshIndex] = material;
         MarkAsDirty();
     }
+    /// @brief 登録された全マテリアルオーバーライドをクリアする
     void ClearMaterialOverrides() {
         materialOverrides_.clear();
         MarkAsDirty();
     }
+    /// @brief マテリアルオーバーライドマップを取得する
+    /// @return メッシュインデックスとマテリアルのマップ
     const std::unordered_map<size_t, Irufemi::ObjMaterial>& GetMaterialOverrides() const {
         return materialOverrides_;
     }

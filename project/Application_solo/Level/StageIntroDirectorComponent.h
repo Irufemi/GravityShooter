@@ -30,15 +30,23 @@ public:
         Active   ///< [Phase 4: 通常戦闘] 起動完了・プレイヤー操作権委譲
     };
 
+    /// @brief コンストラクタ・デストラクタ
     StageIntroDirectorComponent() = default;
     ~StageIntroDirectorComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に自機および演出の初期状態を構築する
     void Start() override;
+    /// @brief 毎フレームのイントロ演出ステートとビジュアルを更新する
     void Update() override;
+    /// @brief 破棄時にポストプロセスや物理膜リソースを解放する
     void OnDestroy() override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "StageIntroDirectorComponent";
     }
@@ -70,24 +78,50 @@ public:
     void SkipIntroSequence();
 
 private:
+    /// @brief 演出対象の自機参照と初期ローカル姿勢を初期化する
+    /// @return 初期化に成功した場合 true
     bool EnsureShipInitialized();
+    /// @brief ゲーム中HUDの有効・無効を切り替える
+    /// @param active 有効にする場合 true
     void SetHUDActive(bool active);
+    /// @brief 自機スラスターの点灯・消灯を切り替える
+    /// @param active 点灯する場合 true
     void SetShipThrusterActive(bool active);
+    /// @brief 自機スラスターのZスケールを設定する
+    /// @param targetScaleZ 目標のZスケール
+    /// @param snap 即座に反映する場合 true
     void SetShipThrusterScale(float targetScaleZ, bool snap = false);
+    /// @brief イントロ演出ステートを遷移させる
+    /// @param newState 遷移先のステート
     void SetIntroState(StageIntroState newState);
     struct PhaseConfig;
+    /// @brief 指定ステートの演出設定パラメータを取得する
+    /// @param state 対象のイントロステート
+    /// @return ステートに対応する設定構造体への参照
     static const PhaseConfig& GetPhaseConfig(StageIntroState state);
 
+    /// @brief 到着フェーズにおける機体の慣性・姿勢収束を適用する
+    /// @param progress フェーズ進行度 (0.0〜1.0)
     void ApplyArrivalInertia(float progress);
+    /// @brief FCSシステム起動チャイムとHUD点灯シーケンスを開始する
     void TriggerFCSBootupSequence();
+    /// @brief 重力膜突破時のフラッシュ・カメラシェイク・SEを発火する
     void TriggerBreachImpulse();
 
+    /// @brief 突入演出のFOV・ラジアルブラー等のビジュアルを更新する
+    /// @param progress 突入フェーズ進行度 (0.0〜1.0)
     void UpdateWarpVisuals(float progress);
+    /// @brief 突入演出で変更したカメラFOVやポストプロセスを復元する
     void CleanupWarpVisuals();
 
     // 物理的な重力水面膜（3Dメッシュ & EffectMask）管理
+    /// @brief 重力水面膜オブジェクトの生成・初期化を保証する
+    /// @return 初期化済みの場合 true
     bool EnsureMembraneInitialized();
+    /// @brief 重力水面膜の歪み・表示ビジュアルを更新する
+    /// @param progress 突入フェーズ進行度 (0.0〜1.0)
     void UpdateMembraneVisuals(float progress);
+    /// @brief 生成した重力水面膜オブジェクトを破棄する
     void DestroyMembraneObject();
 
     /// @brief ワープ演出ビジュアルおよび物理膜オブジェクトを一括で安全解放する
@@ -134,6 +168,8 @@ private:
     Irufemi::Vector3 initialShipLocalRot_{0.0f, 0.0f, 0.0f};
 
     // カメラFOV & ポストプロセス管理
+    /// @brief 演出対象のメインカメラコンポーネントを取得する
+    /// @return カメラコンポーネントのポインタ（未取得時は nullptr）
     Irufemi::CameraComponent* GetCameraComponent() const;
     std::weak_ptr<Irufemi::GameObject> cameraObj_;
     float baseCameraFov_ = 0.785398f;

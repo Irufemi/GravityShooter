@@ -19,6 +19,7 @@ class GpuProfiler;
  */
 class DXCommandManager {
 public:
+    /// @brief コンストラクタ・デストラクタ（破棄時に自動解放）
     DXCommandManager() = default;
     ~DXCommandManager() {
         Finalize();

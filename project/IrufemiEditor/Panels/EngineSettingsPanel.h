@@ -9,12 +9,24 @@
  */
 class EngineSettingsPanel : public IEditorPanel {
 public:
+    /// @brief デフォルトコンストラクタ
     EngineSettingsPanel() = default;
+    /// @brief デフォルトデストラクタ
     ~EngineSettingsPanel() override = default;
 
+    /**
+     * @brief パネルの初期化を行う
+     * @param editorManager 親となる EditorManager のポインタ
+     */
     void Initialize(EditorManager* editorManager) override;
+
+    /// @brief エンジン環境設定の ImGui UI を描画する
     void Draw() override;
 
+    /**
+     * @brief パネル名を取得する
+     * @return パネル名 ("Engine Settings")
+     */
     const char* GetName() const override {
         return "Engine Settings";
     }

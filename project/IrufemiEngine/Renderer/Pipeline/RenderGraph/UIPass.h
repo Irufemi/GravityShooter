@@ -9,6 +9,7 @@ namespace Irufemi {
  */
 class UIPass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~UIPass() override = default;
 
     /**

@@ -275,6 +275,7 @@ private:
     PSOManager::CullMode customCull_ = PSOManager::CullMode::None;
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress_ = 0;
 
+    /// @brief キャッシュされたカスタム PSO・CBV 設定を内部スプライトへ反映する
     void ApplyCustomRenderState();
 };
 

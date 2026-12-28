@@ -15,6 +15,7 @@ namespace Irufemi {
  */
 class DXSwapChainManager {
 public:
+    /// @brief コンストラクタ・デストラクタ（破棄時に自動解放）
     DXSwapChainManager() = default;
     ~DXSwapChainManager() {
         Finalize();
@@ -81,6 +82,7 @@ public:
 
     /** @name ゲッター */
     ///@{
+    /// @brief スワップチェーンを取得する
     IDXGISwapChain4* GetSwapChain() const {
         return swapChain_.Get();
     }

@@ -12,6 +12,7 @@ class IrufemiEngine;
  */
 class TitleScene : public Irufemi::BaseScene {
 public: // メンバ関数(システム)
+    /// @brief デストラクタ
     ~TitleScene() override;
 
     /**

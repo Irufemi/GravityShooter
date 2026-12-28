@@ -28,12 +28,17 @@ class TargetableComponent : public Irufemi::Component {
 public:
     using TargetablePredicate = std::function<bool()>;
 
+    /// @brief コンストラクタ・デストラクタ
     TargetableComponent() = default;
     ~TargetableComponent() override;
 
+    /// @brief 有効化時にターゲット候補一覧へ自身を登録する
     void OnEnable() override;
+    /// @brief 無効化時にターゲット候補一覧から自身を解除する
     void OnDisable() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "TargetableComponent";
     }

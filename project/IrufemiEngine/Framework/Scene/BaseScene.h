@@ -200,6 +200,7 @@ public:
      */
     virtual void OnResume() override {}
 
+    /// @brief 別シーンの重畳時／復帰時にシーン内のオーディオを一時停止・再開する
     void OnSuspendAudio(IrufemiEngine* engine) override;
     void OnResumeAudio(IrufemiEngine* engine) override;
 
@@ -306,6 +307,7 @@ private:
     std::vector<std::unique_ptr<Irufemi::AreaLight>> areaLights_;
 
     // --- フレームデータの自動送信 ---
+    /// @brief カメラ・ライト情報を現在の描画フレームデータとしてエンジンへ送信する
     void SubmitFrameData();
 
     /// @brief 遅延登録・削除キュー内の GameObject を確定反映する

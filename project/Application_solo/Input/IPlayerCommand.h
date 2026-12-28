@@ -8,6 +8,7 @@ class GravityPlayerComponent;
  */
 class IPlayerCommand {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IPlayerCommand() = default;
 
     /**

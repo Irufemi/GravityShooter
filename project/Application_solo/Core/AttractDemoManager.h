@@ -52,10 +52,16 @@ public:
      * @param config アトラクトデモの初期構成設定
      */
     explicit AttractDemoManager(const Config& config = Config{});
+    /// @brief デストラクタ
     ~AttractDemoManager() override = default;
 
+    /// @brief エンジン拡張の初期化処理を行う
+    /// @param engine エンジン本体へのポインタ
     void OnInitialize(Irufemi::IrufemiEngine* engine) override;
+    /// @brief 毎フレームのデモ制御更新処理を行う
+    /// @param deltaTime 経過時間（秒）
     void OnUpdate(float deltaTime) override;
+    /// @brief エンジン拡張の終了処理を行う
     void OnFinalize() override;
 
     /**
@@ -143,13 +149,24 @@ private:
     static inline bool isKioskModeActive_ = false;
     static inline bool isAttractModeActive_ = false;
     static inline bool particleShowcaseTargetIsClearStatic_ = true;
+    /// @brief 開発用ホットキー（F5〜F8）入力を監視・処理する
+    /// @param deltaTime 経過時間（秒）
     void UpdateF8Input(float deltaTime);
+    /// @brief タイトルシーンでのデモタイムラインを更新する
+    /// @param deltaTime 経過時間（秒）
     void UpdateTitleScene(float deltaTime);
+    /// @brief インゲームシーンでのデモ進行・帰還制御を更新する
+    /// @param deltaTime 経過時間（秒）
     void UpdateInGameScene(float deltaTime);
+    /// @brief リザルトシーンでのデモ自動遷移を更新する
+    /// @param deltaTime 経過時間（秒）
     void UpdateResultScene(float deltaTime);
 
+    /// @brief タイトル画面でのアトラクトデモを開始・停止する
     void StartTitleDemo();
     void StopTitleDemo();
+    /// @brief 全デモ処理を停止し、必要に応じてタイトル画面へ帰還する
+    /// @param returnToTitle タイトル画面へ遷移する場合は true
     void StopAllDemo(bool returnToTitle);
 
     /**
@@ -157,6 +174,10 @@ private:
      */
     void TriggerDemoGameLaunch(Irufemi::BaseScene* currentScene, TitleSceneDirectorComponent* dirComp);
 
+    /// @brief 指定UIボタンの中心スクリーン座標を取得する
+    /// @param btnName ボタンのGameObject名
+    /// @param fallbackPos 見つからない場合のフォールバック座標
+    /// @return ボタン中心座標
     Irufemi::Vector2 GetButtonCenter(const std::string& btnName, const Irufemi::Vector2& fallbackPos) const;
 
     /**

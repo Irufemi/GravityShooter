@@ -38,15 +38,24 @@ struct PullCandidateInfo {
  */
 class DebrisManagerComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     DebrisManagerComponent() = default;
     ~DebrisManagerComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
+    /// @brief 毎フレームのガレキ更新・補充処理を行う
     void Update() override;
+    /// @brief 描画状態の同期処理を行う
     void SyncRenderState() override;
+    /// @brief 破棄時のクリーンアップ処理を行う
     void OnDestroy() override;
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "DebrisManagerComponent";
     }
@@ -78,13 +87,21 @@ public:
      */
     void MarkForDestroy(int32_t virtualId, int32_t variationIndex);
 
+    /// @brief 指定ステートの管理リストへガレキを登録・解除する
+    /// @param debris 対象のガレキコンポーネント
+    /// @param state 登録・解除対象のステート
     void RegisterDebris(DebrisComponent* debris, DebrisState state);
     void UnregisterDebris(DebrisComponent* debris, DebrisState state);
 
-    // プレイヤーからの引き寄せ処理用：指定座標から一番近い未昇格のがれきを実体化して返す
+    /// @brief プレイヤーからの引き寄せ処理用：指定座標から一番近い未昇格のがれきを実体化して返す
+    /// @param pos 検索基準座標
+    /// @param radius 最大検索半径
+    /// @return 実体化されたガレキGameObject（見つからない場合は nullptr）
     std::shared_ptr<Irufemi::GameObject> ExtractNearestIdleDebris(const Irufemi::Vector3& pos, float radius);
 
-    // 破壊通知
+    /// @brief 仮想ガレキの破壊を通知し、管理データを更新する
+    /// @param virtualId 仮想インスタンスID
+    /// @param variationIndex バリエーションインデックス
     void NotifyDestroyed(int32_t virtualId, int32_t variationIndex);
 
     /**
@@ -166,7 +183,7 @@ public:
      */
     void ReleasePooledMemory(bool clearVirtualInstances = true);
 
-    // Debris パラメータのゲッター
+    /// @brief ガレキの移動速度・ダメージ・オーラ色・判定距離などの各種パラメータを取得するゲッター群
     float GetDebrisPullSpeed() const {
         return debrisPullSpeed_;
     }
@@ -210,6 +227,7 @@ public:
         return bossShieldRadius_;
     }
 
+    /// @brief ガレキ基準スケール・当たり判定半径・オーラスケール・最大投擲距離二乗のゲッター群
     Irufemi::Vector3 GetDebrisBaseScale() const {
         return debrisBaseScale_;
     }
@@ -223,7 +241,7 @@ public:
         return maxThrowDistance_ * maxThrowDistance_;
     }
 
-    // --- 重力圧縮スケーリング・オーラ・楕円軌道パラメータゲッター ---
+    /// @brief 重力圧縮スケーリング・オーラ倍率・楕円軌道係数のパラメータを取得するゲッター群
     float GetOrbitScaleMultiplier() const {
         return orbitScaleMultiplier_;
     }
@@ -374,17 +392,41 @@ private:
     std::vector<std::shared_ptr<Irufemi::GameObject>> pendingReleases_;
     std::vector<std::pair<int32_t, int32_t>> pendingDestroys_;
 
+    /// @brief 引き寄せ中ガレキの一括移動更新を行う
+    /// @param deltaTime 経過時間（秒）
     void UpdatePulledDebris(float deltaTime);
+    /// @brief プレイヤー周回中ガレキの一括軌道更新を行う
+    /// @param deltaTime 経過時間（秒）
+    /// @param cartDelta レール移動による前フレームからの差分ベクトル
     void UpdateOrbitingDebris(float deltaTime, const Irufemi::Vector3& cartDelta);
+    /// @brief ボス周回シールドガレキの一括軌道更新を行う
+    /// @param deltaTime 経過時間（秒）
     void UpdateBossOrbitingDebris(float deltaTime);
+    /// @brief 投擲飛翔中ガレキの一括移動・寿命更新を行う
+    /// @param deltaTime 経過時間（秒）
     void UpdateThrownDebris(float deltaTime);
+    /// @brief 捕縛時の局所重力波紋エフェクトプールを初期化する
     void InitializeCaptureRipplePool();
+    /// @brief 指定ワールド座標に捕縛波紋エフェクトを発生させる
+    /// @param worldPos 発生ワールド座標
     void SpawnCaptureRipple(const Irufemi::Vector3& worldPos);
+    /// @brief 再生中の捕縛波紋エフェクト群を更新する
+    /// @param deltaTime 経過時間（秒）
+    /// @param cartDelta レール移動差分ベクトル
     void UpdateCaptureRipples(float deltaTime, const Irufemi::Vector3& cartDelta);
+    /// @brief 全ての捕縛波紋エフェクトをリセット・非アクティブ化する
     void ResetAllCaptureRipples();
+    /// @brief 破砕ボクセルプールを初回のみ事前確保する
     void ReserveVoxelPoolsOnce();
+    /// @brief 上限を超過した仮想ガレキインスタンスを整理・間引きする
+    /// @param var 対象のバリエーションデータ
     void TrimExcessVirtualInstances(DebrisVariation& var);
+    /// @brief 出現重みに基づきガレキのバリエーションインデックスを抽選する
+    /// @return 選択されたバリエーションインデックス
     int32_t SelectWeightedVariationIndex() const;
+    /// @brief 指定ステートに対応する管理リストを取得する
+    /// @param state ガレキステート
+    /// @return 対応リストへのポインタ（該当なしの場合は nullptr）
     std::vector<std::weak_ptr<Irufemi::GameObject>>* GetDebrisList(DebrisState state);
 
     bool hasReservedVoxelPools_ = false; ///< ボクセルプール事前確保済みフラグ（Initialize/Start間の重複防止）

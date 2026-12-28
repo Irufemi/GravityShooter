@@ -11,6 +11,7 @@ namespace Irufemi {
  */
 class TopMostPass : public IRenderPass {
 public:
+    /// @brief デストラクタ
     ~TopMostPass() override = default;
 
     /**

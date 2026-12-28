@@ -18,8 +18,28 @@ struct SkeletonData;
  */
 class ParticleEmitterComponentEditor : public IComponentEditor {
 public:
+    /**
+     * @brief ParticleEmitterComponent のインスペクタ UI を描画する
+     * @param component 描画対象のコンポーネント
+     * @param actionManager Undo/Redo 用のアクションマネージャ
+     */
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;
+
+    /**
+     * @brief エミッタ形状やサンプリングガイドの 3D ギズモを描画する
+     * @param component 描画対象のコンポーネント
+     * @param engine エンジンインスタンス
+     */
     void OnDrawGizmos(Irufemi::Component* component, Irufemi::IrufemiEngine* engine) override;
+
+    /**
+     * @brief SceneView 上のボーンピッカーおよびバウンズハンドル操作を処理する
+     * @param component 描画対象のコンポーネント
+     * @param engine エンジンインスタンス
+     * @param actionManager Undo/Redo 用のアクションマネージャ
+     * @param ctx SceneView 描画コンテキスト
+     * @return マウス入力を消費した場合 true
+     */
     bool OnSceneViewGUI(Irufemi::Component* component, Irufemi::IrufemiEngine* engine,
                         EditorActionManager* actionManager, const SceneViewGUIContext& ctx) override;
 

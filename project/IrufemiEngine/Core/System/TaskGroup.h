@@ -12,6 +12,7 @@ namespace Irufemi {
  */
 class TaskGroup {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TaskGroup() : pendingCount_(0) {}
     ~TaskGroup() = default;
 

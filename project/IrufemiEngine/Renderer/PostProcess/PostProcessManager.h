@@ -37,6 +37,9 @@ struct PostProcessModeInfo {
     PostProcessMode mode;
     int32_t priority = 0; // 大きいほど後（手前）に描画される
 
+    /// @brief 優先順位による比較演算子
+    /// @param[in] other 比較対象
+    /// @return 自身の優先度が低い場合 true
     bool operator<(const PostProcessModeInfo& other) const {
         return priority < other.priority;
     }
@@ -60,6 +63,7 @@ enum class EffectLayer {
  */
 class PostProcessManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PostProcessManager();
     ~PostProcessManager();
 
@@ -313,9 +317,20 @@ public:
               D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle, Layer layer = Layer::PreUI, bool isBackBufferTarget = false,
               const D3D12_VIEWPORT* targetViewport = nullptr, const D3D12_RECT* targetScissor = nullptr);
 
+    /**
+     * @brief Bindlessテクスチャインデックス用定数バッファをリングから確保・書き込む
+     * @param[in] mainTextureIndex メイン入力テクスチャのSRVインデックス
+     * @param[in] extraTextureIndex 追加テクスチャ（ノイズ・深度等）のSRVインデックス
+     * @param[in] maskTextureIndex マスクテクスチャのSRVインデックス
+     * @return 確保された定数バッファのGPU仮想アドレス
+     */
     D3D12_GPU_VIRTUAL_ADDRESS AllocateBindlessParams(uint32_t mainTextureIndex, uint32_t extraTextureIndex = 0,
                                                      uint32_t maskTextureIndex = 0);
 
+    /// @brief オブジェクト固有のカスタムエフェクトパラメータを登録・解除する
+    /// @param[in] objectId オブジェクト識別子
+    /// @param[in] params 登録するカスタムパラメータ
+    /// @return 割り当てられたスロット番号
     uint32_t RegisterCustomEffectParams(uint64_t objectId, const CustomEffectParams& params);
     uint32_t RegisterCustomEffectParams(const CustomEffectParams& params) {
         return RegisterCustomEffectParams(0, params);
@@ -352,11 +367,13 @@ public:
     void ExecuteCustomPass(ID3D12GraphicsCommandList* commandList, const CustomPostProcessPass& pass,
                            Irufemi::RenderTexture* srcTexture, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle);
 
+    /// @brief Bindless定数バッファのリングオフセットを上限内で進める
     void TryIncrementBindlessOffset() {
         if (bindlessBufferOffset_ + 1 < kMaxPostProcessBufferEntries) {
             bindlessBufferOffset_++;
         }
     }
+    /// @brief Combined定数バッファのリングオフセットを上限内で進める
     void TryIncrementCombinedOffset() {
         if (combinedBufferOffset_ + 1 < kMaxPostProcessBufferEntries) {
             combinedBufferOffset_++;
@@ -420,59 +437,86 @@ public:
                                   float maxRadius = 1.3f, float chromaticRatio = 0.035f, float waveWidth = 0.18f);
 
     // --- 各ポストプロセスパラメータへの安全な委譲アクセサ（Facade API） ---
+    /// @brief フェードエフェクトパラメータの編集・取得
     FadeParams& EditFadeParams();
     const FadeParams& GetFadeParams() const;
+    /// @brief 放射状ブラーパラメータの編集・取得
     RadialBlurParams& EditRadialBlurParams();
     const RadialBlurParams& GetRadialBlurParams() const;
+    /// @brief 色収差パラメータの編集・取得
     ChromaticAberrationParams& EditChromaticAberrationParams();
     const ChromaticAberrationParams& GetChromaticAberrationParams() const;
+    /// @brief ディスプレイスメントマップパラメータの編集・取得
     DisplacementMapParams& EditDisplacementMapParams();
     const DisplacementMapParams& GetDisplacementMapParams() const;
+    /// @brief 重力波ディストーションパラメータの編集・取得
     GravityDistortionParams& EditGravityDistortionParams();
     const GravityDistortionParams& GetGravityDistortionParams() const;
+    /// @brief ブラックホール／超新星パラメータの編集・取得
     BlackHoleSupernovaParams& EditBlackHoleSupernovaParams();
     const BlackHoleSupernovaParams& GetBlackHoleSupernovaParams() const;
+    /// @brief バンド・デシネ調アウトラインパラメータの編集・取得
     BandeDessineeOutlineParams& EditBandeDessineeOutlineParams();
     const BandeDessineeOutlineParams& GetBandeDessineeOutlineParams() const;
+    /// @brief 超高圧電磁カタクリズムパラメータの編集・取得
     LightningCataclysmParams& EditLightningCataclysmParams();
     const LightningCataclysmParams& GetLightningCataclysmParams() const;
+    /// @brief ディゾルブパラメータの編集・取得
     DissolveParams& EditDissolveParams();
     const DissolveParams& GetDissolveParams() const;
+    /// @brief スライドパラメータの編集・取得
     SlideParams& EditSlideParams();
     const SlideParams& GetSlideParams() const;
+    /// @brief ノイズパラメータの編集・取得
     NoiseParams& EditNoiseParams();
     const NoiseParams& GetNoiseParams() const;
+    /// @brief グリッチパラメータの編集・取得
     GlitchParams& EditGlitchParams();
     const GlitchParams& GetGlitchParams() const;
+    /// @brief ビネットパラメータの編集・取得
     VignetteParams& EditVignetteParams();
     const VignetteParams& GetVignetteParams() const;
+    /// @brief 深度ベースアウトラインパラメータの編集・取得
     OutlineParams& EditOutlineParams();
     const OutlineParams& GetOutlineParams() const;
+    /// @brief HSV色調整パラメータの編集・取得
     HSVParams& EditHSVParams();
     const HSVParams& GetHSVParams() const;
+    /// @brief トーンマッピングパラメータの編集・取得
     ToneMappingParams& EditToneMappingParams();
     const ToneMappingParams& GetToneMappingParams() const;
+    /// @brief ブルームパラメータの編集・取得
     BloomParams& EditBloomParams();
     const BloomParams& GetBloomParams() const;
+    /// @brief ライトシャフトパラメータの編集・取得
     LightShaftsParams& EditLightShaftsParams();
     const LightShaftsParams& GetLightShaftsParams() const;
+    /// @brief デュアルカワセブラーパラメータの編集・取得
     DualKawaseBlurParams& EditDualKawaseBlurParams();
     const DualKawaseBlurParams& GetDualKawaseBlurParams() const;
+    /// @brief 被写界深度パラメータの編集・取得
     DepthOfFieldParams& EditDepthOfFieldParams();
     const DepthOfFieldParams& GetDepthOfFieldParams() const;
+    /// @brief 方向ブラーパラメータの編集・取得
     DirectionalBlurParams& EditDirectionalBlurParams();
     const DirectionalBlurParams& GetDirectionalBlurParams() const;
+    /// @brief ハーフトーンパラメータの編集・取得
     HalftoneParams& EditHalftoneParams();
     const HalftoneParams& GetHalftoneParams() const;
+    /// @brief 輝度ベースアウトラインパラメータの編集・取得
     LuminanceOutlineParams& EditLuminanceOutlineParams();
     const LuminanceOutlineParams& GetLuminanceOutlineParams() const;
+    /// @brief ピクセレーションパラメータの編集・取得
     PixelationParams& EditPixelationParams();
     const PixelationParams& GetPixelationParams() const;
+    /// @brief 点描画パラメータの編集・取得
     PointillismParams& EditPointillismParams();
     const PointillismParams& GetPointillismParams() const;
+    /// @brief ポスタリゼーションパラメータの編集・取得
     PosterizationParams& EditPosterizationParams();
     const PosterizationParams& GetPosterizationParams() const;
 
+    /// @brief ディゾルブ用ノイズテクスチャのSRVインデックスを設定・取得する
     void SetDissolveNoiseIndex(int32_t index, uint32_t srvIndex) {
         if (index >= 0 && index < 2) {
             dissolveNoiseIndex_[index] = srvIndex;
@@ -485,6 +529,7 @@ public:
         return 0;
     }
 
+    /// @brief 深度バッファのSRVインデックスを設定・取得する
     void SetDepthSrvIndex(uint32_t srvIndex) {
         depthSrvIndex_ = srvIndex;
     }
@@ -492,6 +537,7 @@ public:
         return depthSrvIndex_;
     }
 
+    /// @brief 法線バッファのSRVインデックスを設定・取得する
     void SetNormalSrvIndex(uint32_t srvIndex) {
         normalSrvIndex_ = srvIndex;
     }
@@ -499,6 +545,7 @@ public:
         return normalSrvIndex_;
     }
 
+    /// @brief マテリアルバッファのSRVインデックスを設定・取得する
     void SetMaterialSrvIndex(uint32_t srvIndex) {
         materialSrvIndex_ = srvIndex;
     }
@@ -506,6 +553,7 @@ public:
         return materialSrvIndex_;
     }
 
+    /// @brief 速度バッファのSRVインデックスを設定・取得する
     void SetVelocitySrvIndex(uint32_t srvIndex) {
         velocitySrvIndex_ = srvIndex;
     }
@@ -514,15 +562,25 @@ public:
     }
 
     // --- サブエフェクト（IPostProcessEffect）向け描画連携API ---
+    /// @brief ポストプロセス用ルートシグネチャを取得する
     ID3D12RootSignature* GetRootSignature() const {
         return rootSig_;
     }
+    /// @brief 統合ポストプロセス用PSOを取得する
+    /// @param[in] isFinal 最終バックバッファ出力用PSOか
+    /// @return 対応するPSO
     ID3D12PipelineState* GetCombinedPSO(bool isFinal) const {
         return isFinal ? finalCombinedPSO_.Get() : combinedPSO_.Get();
     }
+    /// @brief 平滑化ブラー用PSOを取得する
+    /// @param[in] isFinal 最終バックバッファ出力用PSOか
+    /// @return 対応するPSO
     ID3D12PipelineState* GetSmoothingBlurPSO(bool isFinal) const {
         return isFinal ? finalSmoothingBlurPSO_.Get() : smoothingBlurPSO_.Get();
     }
+    /// @brief ガウスブラー用PSOを取得する
+    /// @param[in] isFinal 最終バックバッファ出力用PSOか
+    /// @return 対応するPSO
     ID3D12PipelineState* GetGaussianBlurPSO(bool isFinal) const {
         return isFinal ? finalGaussianBlurPSO_.Get() : gaussianBlurPSO_.Get();
     }
@@ -558,15 +616,21 @@ public:
         *reinterpret_cast<GaussianParams*>(mappedGaussian_ + offset) = gaussianParams_;
         return gaussianCB_->GetGPUVirtualAddress() + offset;
     }
+    /// @brief 平滑化ブラーの方向パラメータをスロット0へ更新する
     void UpdateSmoothingDirection(const Irufemi::Vector2& direction) {
         UploadSmoothingDirection(direction, 0);
     }
+    /// @brief ガウスブラーの方向パラメータをスロット0へ更新する
     void UpdateGaussianDirection(const Irufemi::Vector2& direction) {
         UploadGaussianDirection(direction, 0);
     }
+    /// @brief 統合ポストプロセス用定数バッファ構造体の編集参照を取得する
     CombinedParams& EditCombinedParams() {
         return combinedParams_;
     }
+    /// @brief Bindlessパラメータをリングバッファへ書き込み、GPU仮想アドレスを返す
+    /// @param[in] params 書き込むBindlessパラメータ
+    /// @return バインド用GPU仮想アドレス
     D3D12_GPU_VIRTUAL_ADDRESS UploadBindlessCB(const BindlessParams& params) {
         if (!mappedBindless_ || !bindlessCB_) {
             return 0;
@@ -578,6 +642,8 @@ public:
         TryIncrementBindlessOffset();
         return addr;
     }
+    /// @brief 現在の統合ポストプロセスパラメータをリングバッファへ書き込み、GPU仮想アドレスを返す
+    /// @return バインド用GPU仮想アドレス
     D3D12_GPU_VIRTUAL_ADDRESS UploadCombinedCB() {
         if (!mappedCombined_ || !combinedCB_) {
             return 0;
@@ -589,6 +655,8 @@ public:
         TryIncrementCombinedOffset();
         return addr;
     }
+    /// @brief カスタムエフェクトパラメータ配列定数バッファのGPU仮想アドレスを取得する
+    /// @return GPU仮想アドレス（未初期化時は0）
     D3D12_GPU_VIRTUAL_ADDRESS GetCustomEffectParamsCBAddress() const {
         return customEffectParamsCB_ ? customEffectParamsCB_->GetGPUVirtualAddress() : 0;
     }

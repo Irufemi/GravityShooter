@@ -36,6 +36,7 @@ struct TransientMemoryStats {
  */
 class TransientResourceManager {
 public:
+    /// @brief コンストラクタ・デストラクタ
     TransientResourceManager() = default;
     ~TransientResourceManager() = default;
 

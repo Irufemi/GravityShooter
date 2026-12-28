@@ -148,24 +148,28 @@ public:
     void SetOutTangent(size_t index, const Irufemi::Vector3& tangent, bool mirror = false);
 
     // --- エディタ 3D ギズモハンドル編集用の選択状態（非シリアライズ） ---
+    /// @brief 3D ギズモ編集中のウェイポイントインデックスを取得・設定する
     int32_t GetEditingHandleWaypointIndex() const {
         return editingHandleWaypointIndex_;
     }
     void SetEditingHandleWaypointIndex(int32_t index) {
         editingHandleWaypointIndex_ = index;
     }
+    /// @brief 3D ギズモ編集中のハンドルが Out 側かどうかを取得・設定する
     bool IsEditingHandleOut() const {
         return editingHandleIsOut_;
     }
     void SetEditingHandleIsOut(bool isOut) {
         editingHandleIsOut_ = isOut;
     }
+    /// @brief ベジェハンドルの対称ミラー連動の有効/無効を取得・設定する
     bool GetMirrorBezierHandles() const {
         return mirrorBezierHandles_;
     }
     void SetMirrorBezierHandles(bool mirror) {
         mirrorBezierHandles_ = mirror;
     }
+    /// @brief ベジェ接線ハンドルのデバッグ描画有効/無効を取得・設定する
     bool GetDrawBezierHandles() const {
         return drawBezierHandles_;
     }
@@ -190,6 +194,7 @@ public:
      */
     void Draw() override;
 
+    /// @brief デバッグ用レール曲線の描画有効/無効を取得・設定する
     bool GetDrawDebugRail() const {
         return drawDebugRail_;
     }
@@ -197,6 +202,7 @@ public:
         drawDebugRail_ = enable;
     }
 
+    /// @brief デバッグ用ウェイポイントノード球体の描画有効/無効を取得・設定する
     bool GetDrawDebugNodes() const {
         return drawDebugNodes_;
     }
@@ -204,6 +210,7 @@ public:
         drawDebugNodes_ = enable;
     }
 
+    /// @brief ウェイポイント球体ギズモの描画半径を取得・設定する
     float GetNodeRadius() const {
         return nodeRadius_;
     }

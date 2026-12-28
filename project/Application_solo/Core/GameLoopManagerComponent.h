@@ -28,6 +28,7 @@ public:
         Finished ///< クリアまたはゲームオーバー演出終了後
     };
 
+    /// @brief コンストラクタ・デストラクタ
     GameLoopManagerComponent() = default;
     ~GameLoopManagerComponent() override;
 
@@ -72,6 +73,8 @@ public:
      */
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "GameLoopManagerComponent";
     }

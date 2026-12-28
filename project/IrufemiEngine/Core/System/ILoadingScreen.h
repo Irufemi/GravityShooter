@@ -13,6 +13,7 @@ class IrufemiEngine;
  */
 class ILoadingScreen {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~ILoadingScreen() = default;
 
     /**

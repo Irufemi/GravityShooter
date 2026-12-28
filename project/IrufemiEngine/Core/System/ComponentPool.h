@@ -104,6 +104,7 @@ public:
     }
 
 private:
+    /// @brief コンストラクタ・デストラクタ（確保済み要素を破棄して解放する）
     ComponentPool() = default;
     ~ComponentPool() {
         // 静的破棄順序によりプールが先に解体された場合でも、残存 shared_ptr のカスタムデリータが

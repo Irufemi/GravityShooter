@@ -20,6 +20,7 @@ struct CustomEffectParams {
     float param3 = 0.0f;                                // Noise Type, Softness, etc.
     float param4 = 0.0f;                                // Time, Angle, etc.
 
+    /// @brief パラメータ間の等価・非等価比較演算子
     bool operator==(const CustomEffectParams& other) const {
         return color1 == other.color1 && color2 == other.color2 && param1 == other.param1 && param2 == other.param2 &&
                param3 == other.param3 && param4 == other.param4;
@@ -28,6 +29,7 @@ struct CustomEffectParams {
         return !(*this == other);
     }
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.ColorEdit4("Color 1", color1);
         v.ColorEdit4("Color 2", color2);
@@ -49,6 +51,7 @@ struct NoiseParams {
     float intensity = 0.5f; ///< ノイズの強度 (0.0 ~ 1.0)
     float time = 0.0f;      ///< 時間経過（内部で更新される）
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.SliderFloat("Noise Intensity", intensity, 0.0f, 1.0f);
     }
@@ -64,6 +67,7 @@ struct VignetteParams {
     float softness = 0.5f;                             ///< 減衰の柔らかさ (0.0~1.0)
     float pad[2];                                      // 16バイトアライメント用パディング
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.ColorEdit4("Vignette Color", color);
         v.DragFloat("Vignette Radius", radius, 0.01f, 0.0f, 2.0f);
@@ -80,6 +84,7 @@ struct SmoothingParams {
     int32_t kernelSize = 3;                    ///< カーネルサイズ (奇数推奨)
     float pad;
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.SliderKernelSize("Kernel Size", kernelSize, 1, 31);
     }
@@ -94,6 +99,7 @@ struct GaussianParams {
     float sigma = 2.0f;                        ///< 標準偏差（ぼけ具合）
     int32_t kernelSize = 3;                    ///< カーネルサイズ (奇数推奨)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Sigma", sigma, 0.01f, 0.01f, 10.0f);
         v.SliderKernelSize("Kernel Size", kernelSize, 1, 31);
@@ -109,6 +115,7 @@ struct RadialBlurParams {
     float blurWidth = 0.01f;                ///< ぼかしの幅
     int32_t numSamples = 10;                ///< サンプル数
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Center", center, 0.01f, 0.0f, 1.0f);
         v.DragFloat("Blur Width", blurWidth, 0.001f, 0.0f, 0.1f);
@@ -126,6 +133,7 @@ struct OutlineParams {
     float pad[2];
     Irufemi::Matrix4x4 projectionInverse; ///< 逆投影行列 (自動でセットされる)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Outline Intensity", intensity, 0.1f, 0.0f, 20.0f);
         v.SliderInt("Mask Max Radius", maskMaxRadius, 1, 20);
@@ -141,6 +149,7 @@ struct LuminanceOutlineParams {
     float pad[3];                                             // 16バイトアライメント
     Irufemi::Vector4 outlineColor = {0.0f, 0.0f, 0.0f, 1.0f}; ///< アウトラインの色
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Threshold", threshold, 0.01f, 0.0f, 1.0f);
         v.ColorEdit4("Outline Color", outlineColor);
@@ -155,6 +164,7 @@ struct PixelationParams {
     float pixelSize = 4.0f; ///< 1ドットを構成するピクセル数（解像度ダウン係数）
     float pad[3];
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Pixel Size", pixelSize, 0.1f, 1.0f, 64.0f);
     }
@@ -169,6 +179,7 @@ struct PointillismParams {
     float colorSteps = 8.0f;  ///< 色の階調数
     float pad[2];
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Stroke Size", strokeSize, 0.1f, 1.0f, 50.0f);
         v.DragFloat("Color Steps", colorSteps, 0.1f, 2.0f, 32.0f);
@@ -186,6 +197,7 @@ struct DissolveParams {
     float edgeRange = 0.03f;                                     ///< 境界線の幅
     int32_t noiseType = 0;                                       ///< 使用するノイズテクスチャのインデックス (0 or 1)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.SliderFloat("Threshold", threshold, 0.0f, 1.0f);
         v.SliderFloat("Edge Range", edgeRange, 0.0f, 0.2f);
@@ -205,6 +217,7 @@ struct HSVParams {
     float saturation = 0.0f; ///< 彩度オフセット (-1.0 ~ 1.0)
     float value = 0.0f;      ///< 明度オフセット (-1.0 ~ 1.0)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("HueOffset", hue, 0.001f, -1.0f, 1.0f);
         v.DragFloat("SaturationOffset", saturation, 0.001f, -1.0f, 1.0f);
@@ -219,6 +232,7 @@ struct HSVParams {
 struct ToneMappingParams {
     float exposure = 1.0f; ///< 露出補正 (0.0 ~ )
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Exposure", exposure, 0.01f, 0.0f, 10.0f);
     }
@@ -232,6 +246,7 @@ struct FadeParams {
     Irufemi::Vector4 color = {0.0f, 0.0f, 0.0f, 1.0f}; ///< フェード色
     float intensity = 0.0f;                            ///< 強度 (0.0 ~ 1.0)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.ColorEdit4("Fade Color", color);
         v.SliderFloat("Fade Intensity", intensity, 0.0f, 1.0f);
@@ -246,6 +261,7 @@ struct SlideParams {
     Irufemi::Vector4 color = {0.0f, 0.0f, 0.0f, 1.0f}; ///< スライドの色
     float threshold = 0.0f;                            ///< 進行度 (0.0 ~ 1.0)
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.ColorEdit4("Slide Color", color);
         v.SliderFloat("Slide Threshold", threshold, 0.0f, 1.0f);
@@ -263,6 +279,7 @@ struct BloomParams {
     float intensity = 1.0f;                    ///< ブルームの強度
     int32_t kernelSize = 21;                   ///< ぼかしのカーネルサイズ
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Threshold", threshold, 0.01f, 0.0f, 5.0f);
         v.DragFloat("Sigma", sigma, 0.01f, 0.01f, 10.0f);
@@ -293,6 +310,7 @@ struct GlitchParams {
 
     Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 0.0f}; ///< rgb = 色, a = ブレンド強度
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.SliderFloat("Glitch Intensity", intensity, 0.0f, 5.0f);
         v.SliderFloat("Edge Mask Strength", edgeMaskStrength, 0.0f, 1.0f);
@@ -311,6 +329,7 @@ struct DualKawaseBlurParams {
     int32_t iterationCount = 4; ///< ダウン/アップサンプルの繰り返し回数（最大8等）
     float pad = 0.0f;           // 16バイトアライメント用
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Blur Radius Offset", blurRadius, 0.01f, 0.0f, 5.0f);
         v.SliderInt("Iteration Count", iterationCount, 1, 8);
@@ -325,6 +344,7 @@ struct DualKawaseBlurParams {
 struct PosterizationParams {
     float colorSteps = 8.0f; ///< 階調の段数（少ないほどベタ塗りになる）
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Color Steps", colorSteps, 0.1f, 2.0f, 32.0f);
     }
@@ -339,6 +359,7 @@ struct NightVisionParams {
     float time = 0.0f;      ///< 時間経過（内部で更新される）
     float pad[2];
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Intensity", intensity, 0.01f, 0.0f, 2.0f);
     }
@@ -352,6 +373,7 @@ struct KaleidoscopeParams {
     float segments = 6.0f; ///< 分割数
     float pad[3];
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Segments", segments, 0.1f, 1.0f, 32.0f);
     }
@@ -365,6 +387,7 @@ struct ChromaticAberrationParams {
     float intensity = 0.05f; ///< 色ズレの幅
     float pad[3];
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Intensity", intensity, 0.001f, 0.0f, 1.0f);
     }
@@ -380,6 +403,7 @@ struct DisplacementMapParams {
     float time = 0.0f;       ///< 時間
     float pad;
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Intensity", intensity, 0.001f, 0.0f, 1.0f);
         v.DragFloat("Time Scale", timeScale, 0.01f, 0.0f, 10.0f);
@@ -395,6 +419,7 @@ struct DirectionalBlurParams {
     float strength = 0.05f;                    ///< ブラーの強さ
     int32_t samples = 10;                      ///< サンプル数
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Direction", direction, 0.01f, -1.0f, 1.0f);
         v.DragFloat("Strength", strength, 0.001f, 0.0f, 1.0f);
@@ -412,6 +437,7 @@ struct HalftoneParams {
     float blend = 1.0f;      ///< 適用強度
     float pad;
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Scale", scale, 1.0f, 10.0f, 500.0f);
         v.SliderAngle("Angle", angle, -180.0f, 180.0f);
@@ -429,6 +455,7 @@ struct DepthOfFieldParams {
     float blurSize = 10.0f;      ///< 最大ブラーサイズ (ピクセル半径)
     int32_t samples = 16;        ///< ブラーのサンプリング数
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat("Focus Distance", focusDistance, 0.1f, 0.0f, 1000.0f);
         v.DragFloat("Focus Range", focusRange, 0.1f, 0.1f, 500.0f);
@@ -450,6 +477,7 @@ struct GravityDistortionParams {
     float time = 0.0f;                      ///< 経過時間
     float pad = 0.0f;
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Center UV", center, 0.01f, 0.0f, 1.0f);
         v.DragFloat("Radius", radius, 0.01f, 0.0f, 2.0f);
@@ -472,6 +500,7 @@ struct BlackHoleSupernovaParams {
     float supernovaChromaticRatio = 0.0f;   ///< GRAVITY DAZE 色収差比率
     float supernovaFlashIntensity = 0.0f;   ///< 瞬間ガンマ線バースト閃光強度
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Center UV", center, 0.01f, 0.0f, 1.0f);
         v.DragFloat("Black Hole Radius", blackHoleRadius, 0.01f, 0.0f, 1.0f);
@@ -496,6 +525,7 @@ struct BandeDessineeOutlineParams {
     float distanceFadeEnd = 120.0f;                          ///< 距離減衰終了（遠景ノイズゼロ）
     float pad[3];                                            ///< 16バイトアライメント
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.ColorEdit4("Ink Color", inkColor);
         v.DragFloat("Intensity", intensity, 0.1f, 0.0f, 20.0f);
@@ -521,6 +551,7 @@ struct LightningCataclysmParams {
     Irufemi::Vector4 flameColor = {0.4f, 2.2f, 4.5f, 1.0f};       ///< ドーナツ爆炎の波面カラー
     Irufemi::Vector4 lightningColor = {0.25f, 0.80f, 1.6f, 1.0f}; ///< アーク放電の光彩カラー
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Center UV", center, 0.01f, 0.0f, 1.0f);
         v.DragFloat("EMP Radius", empWaveRadius, 0.01f, 0.0f, 3.0f);
@@ -547,6 +578,7 @@ struct LightShaftsParams {
     int32_t samples = 64;                           ///< サンプリング数
     float pad;                                      ///< パディング
 
+    /// @brief Visitorパターンで各プロパティを巡回する
     template <typename Visitor> void Visit(Visitor&& v) {
         v.DragFloat2("Light Screen Pos", lightScreenPos, 0.01f, -1.0f, 2.0f);
         v.DragFloat("Density", density, 0.01f, 0.0f, 5.0f);

@@ -16,6 +16,7 @@ class BaseScene;
  */
 class IBenchmarkCase {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~IBenchmarkCase() = default;
 
     /**

@@ -114,6 +114,7 @@ public:
         rotationOffset_ = offset;
     }
 
+    /// @brief 演出用の座標・回転オフセットを取得する
     Irufemi::Vector3 GetPositionOffset() const {
         return positionOffset_;
     }

@@ -17,7 +17,13 @@ class ITransitionDriver {
 public:
     virtual ~ITransitionDriver() = default;
 
+    /// @brief 遷移演出の開始時にポストプロセスモードを有効化する
+    /// @param[in] ppm ポストプロセスマネージャ
+    /// @param[in,out] activeModes 有効化したモードの追跡リスト
     virtual void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) = 0;
+    /// @brief 遷移進行度 factor に応じてポストプロセス演出を更新する
+    /// @param[in] ppm ポストプロセスマネージャ
+    /// @param[in] factor 遷移進行度 (0.0f〜1.0f)
     virtual void OnUpdate(PostProcessManager* ppm, float factor) = 0;
 };
 
@@ -27,6 +33,7 @@ public:
  */
 class FadeTransitionDriver : public ITransitionDriver {
 public:
+    /// @brief フェード遷移演出の開始・更新処理を実行する
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 };
@@ -37,6 +44,7 @@ public:
  */
 class DissolveTransitionDriver : public ITransitionDriver {
 public:
+    /// @brief ディゾルブ遷移演出の開始・更新処理を実行する
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 };
@@ -47,6 +55,7 @@ public:
  */
 class SlideTransitionDriver : public ITransitionDriver {
 public:
+    /// @brief スライド遷移演出の開始・更新処理を実行する
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 };
@@ -61,10 +70,13 @@ public:
                                         const std::optional<Irufemi::Vector4>& customColor = std::nullopt)
         : isWhite_(isWhite), customColor_(customColor) {}
 
+    /// @brief フェード先カスタムカラーを設定する
+    /// @param[in] color カスタムカラー（std::nullopt で既定色）
     void SetCustomColor(const std::optional<Irufemi::Vector4>& color) {
         customColor_ = color;
     }
 
+    /// @brief 放射状ブラー遷移演出の開始・更新処理を実行する
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 
@@ -84,6 +96,8 @@ public:
     explicit GravitySingularityTransitionDriver(const std::optional<Irufemi::Vector4>& customColor = std::nullopt)
         : customColor_(customColor) {}
 
+    /// @brief フェード先カスタムカラーを設定する
+    /// @param[in] color カスタムカラー（std::nullopt で既定色）
     void SetCustomColor(const std::optional<Irufemi::Vector4>& color) {
         customColor_ = color;
     }
@@ -96,6 +110,7 @@ public:
         singularityCenter_ = center;
     }
 
+    /// @brief 重力特異点遷移演出の開始・更新処理を実行する
     void OnStart(PostProcessManager* ppm, std::vector<PostProcessMode>& activeModes) override;
     void OnUpdate(PostProcessManager* ppm, float factor) override;
 

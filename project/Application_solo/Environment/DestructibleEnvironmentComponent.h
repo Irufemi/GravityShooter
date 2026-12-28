@@ -15,12 +15,17 @@ class EffectManagerComponent;
  */
 class DestructibleEnvironmentComponent : public Irufemi::Component, public IDamageable {
 public:
+    /// @brief コンストラクタ・デストラクタ
     DestructibleEnvironmentComponent() = default;
     ~DestructibleEnvironmentComponent() override = default;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 開始処理を行う
     void Start() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "DestructibleEnvironmentComponent";
     }
@@ -40,7 +45,8 @@ public:
         return debrisSpawnCount_;
     }
 
-    // ダメージ処理
+    /// @brief ダメージを受け、HPが0以下になれば環境オブジェクトを破壊して破片を飛散させる
+    /// @param damage 与えるダメージ量
     void TakeDamage(float damage) override {
         int32_t intDamage = CalculateIntegerDamage(damage);
         if (intDamage > 0) {
@@ -49,6 +55,8 @@ public:
     }
     void TakeDamage(int32_t damage);
 
+    /// @brief ダメージ対象の種別を取得する
+    /// @return 環境物種別（DamageableType::Environment）
     DamageableType GetDamageableType() const override {
         return DamageableType::Environment;
     }

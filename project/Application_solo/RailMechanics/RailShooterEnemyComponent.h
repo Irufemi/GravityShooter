@@ -52,21 +52,34 @@ using EnemyDespawnListener = std::function<void(Irufemi::GameObject*, DespawnRea
  */
 class RailShooterEnemyComponent : public Irufemi::Component, public IDamageable, public IShieldHolder {
 public:
+    /// @brief コンストラクタ・デストラクタ
     RailShooterEnemyComponent();
     ~RailShooterEnemyComponent() override;
 
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief シーン開始時に弾マネージャー参照・AIステート・シールドを初期化する
     void Start() override;
+    /// @brief 毎フレームのAIステート・座標追従・ヒットフラッシュを更新する
     void Update() override;
+    /// @brief スナイパー予兆レーザー等の専用描画を行う
     void Draw() override;
+    /// @brief 無効化時にシールド解放と予兆リセットを行う
     void OnDisable() override;
+    /// @brief プレイヤー等との衝突時にダメージ・自爆処理を行う
+    /// @param other 衝突相手のオブジェクト
     void OnCollisionEnter(Irufemi::GameObject* other) override;
+    /// @brief インスペクター公開プロパティを登録する
     void OnRegisterProperties() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "RailShooterEnemyComponent";
     }
 
+    /// @brief ダメージを受け耐久力を減少させる（0以下で撃破処理を実行）
+    /// @param damage 受けるダメージ量
     void TakeDamage(float damage) override;
     void TakeDamage(int32_t damage);
 
@@ -102,10 +115,14 @@ public:
      */
     std::vector<std::shared_ptr<Irufemi::GameObject>> GetActiveShields() const;
 
+    /// @brief ダメージ対象カテゴリ（Enemy）を取得する
+    /// @return ダメージ対象種別
     DamageableType GetDamageableType() const override {
         return DamageableType::Enemy;
     }
 
+    /// @brief 敵が生存しているか判定する
+    /// @return HPが1以上の場合 true
     bool IsAlive() const {
         return hp_ > 0;
     }
@@ -263,72 +280,88 @@ public:
     EnemyAIState GetStateType() const;
 
     // --- State Pattern 用アクセサ群 (カプセル化準拠) ---
+    /// @brief レール上の自機からの現在相対距離オフセット（m）を取得・設定する
     float GetCurrentDistanceOffset() const {
         return currentDistanceOffset_;
     }
     void SetCurrentDistanceOffset(float offset) {
         currentDistanceOffset_ = offset;
     }
+    /// @brief 自機との目標維持距離（m）を取得する
     float GetTargetDistance() const {
         return targetDistance_;
     }
+    /// @brief 進入・離脱速度（m/s）を取得する
     float GetSpeed() const {
         return speed_;
     }
+    /// @brief フォーメーション基準のローカルXYオフセットを取得する
     const Irufemi::Vector2& GetBaseFormationOffset() const {
         return baseFormationOffset_;
     }
+    /// @brief 浮遊変動を含む現在のローカルXYオフセットを取得・設定する
     const Irufemi::Vector2& GetCurrentLocalOffset() const {
         return currentLocalOffset_;
     }
     void SetCurrentLocalOffset(const Irufemi::Vector2& offset) {
         currentLocalOffset_ = offset;
     }
+    /// @brief 交戦滞空の制限時間（秒）を取得する
     float GetCombatDuration() const {
         return combatDuration_;
     }
+    /// @brief 射撃インターバル（秒）を取得する
     float GetShootInterval() const {
         return shootInterval_;
     }
+    /// @brief 射撃タイマー（秒）を取得・設定する
     float GetShootTimer() const {
         return shootTimer_;
     }
     void SetShootTimer(float timer) {
         shootTimer_ = timer;
     }
+    /// @brief スナイパー予兆レーザーの照射時間（秒）を取得する
     float GetSniperTelegraphDuration() const {
         return sniperTelegraphDuration_;
     }
+    /// @brief スナイパー射撃前の射線固定時間（秒）を取得する
     float GetSniperLockLeadTime() const {
         return sniperLockLeadTime_;
     }
+    /// @brief 敵弾の飛翔速度（m/s）を取得する
     float GetBulletSpeed() const {
         return bulletSpeed_;
     }
+    /// @brief スナイパー射線がロック済みかを取得・設定する
     bool IsAimLocked() const {
         return isAimLocked_;
     }
     void SetAimLocked(bool locked) {
         isAimLocked_ = locked;
     }
+    /// @brief ロックされた射撃方向ベクトルを取得・設定する
     const Irufemi::Vector3& GetLockedAimDir() const {
         return lockedAimDir_;
     }
     void SetLockedAimDir(const Irufemi::Vector3& dir) {
         lockedAimDir_ = dir;
     }
+    /// @brief ロックされた予測目標座標を取得・設定する
     const Irufemi::Vector3& GetLockedTargetPos() const {
         return lockedTargetPos_;
     }
     void SetLockedTargetPos(const Irufemi::Vector3& pos) {
         lockedTargetPos_ = pos;
     }
+    /// @brief 特攻急降下時のロール角（ラジアン）を取得・設定する
     float GetDiveRollAngle() const {
         return diveRollAngle_;
     }
     void SetDiveRollAngle(float angle) {
         diveRollAngle_ = angle;
     }
+    /// @brief 推定されたプレイヤーのワールド速度ベクトルを取得する
     const Irufemi::Vector3& GetPlayerVelocity() const {
         return playerVelocity_;
     }

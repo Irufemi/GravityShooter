@@ -17,17 +17,25 @@ class SpriteRendererComponent;
  */
 class SceneTransitionButtonComponent : public Irufemi::Component {
 public:
+    /// @brief コンストラクタ・デストラクタ
     SceneTransitionButtonComponent() = default;
     ~SceneTransitionButtonComponent() override = default;
 
+    /// @brief 覚醒時の参照キャッシュ初期化を行う
     void OnAwake() override;
+    /// @brief 初期化処理を行う
     void Initialize() override;
+    /// @brief 有効化時に内部状態をリセットする
     void OnEnable() override;
+    /// @brief 毎フレームのクリック検知および遷移アニメーション更新を行う
     void Update() override;
 
+    /// @brief コンポーネント名を取得する
+    /// @return コンポーネント名文字列
     std::string GetComponentName() const override {
         return "SceneTransitionButtonComponent";
     }
+    /// @brief インスペクタ・シリアライズ対象のプロパティを登録する
     void OnRegisterProperties() override;
 
     /**

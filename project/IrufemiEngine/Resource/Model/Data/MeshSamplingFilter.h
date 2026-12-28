@@ -63,6 +63,7 @@ struct MeshSamplingFilter {
      */
     uint64_t ComputeHash() const;
 
+    /// @brief フィルタ条件の等価・非等価を比較する
     bool operator==(const MeshSamplingFilter& other) const;
     bool operator!=(const MeshSamplingFilter& other) const {
         return !(*this == other);
@@ -80,6 +81,8 @@ struct MeshSamplingRegion {
     uint32_t totalVertexCount = 0;                   ///< モデルの全頂点数
     bool isFiltered = false;                         ///< フィルタ適用済みか（falseなら全頂点直接参照可）
 
+    /// @brief 有効なサンプリング用頂点インデックスバッファを保持しているかを判定する
+    /// @return 有効なバッファかつサンプル数 > 0 なら true
     bool HasValidIndices() const {
         return indexBuffer != nullptr && gpuVirtualAddress != 0 && sampleCount > 0;
     }

@@ -27,6 +27,7 @@ class CombinedPostEffect;
  */
 class PostProcessRunner {
 public:
+    /// @brief コンストラクタ・デストラクタ
     PostProcessRunner();
     ~PostProcessRunner();
 
@@ -74,6 +75,8 @@ public:
      */
     void ResetAllEffects(PostProcessManager::Layer layer = PostProcessManager::Layer::All);
 
+    /// @brief KawaseBlurEffect インスタンスを取得する
+    /// @return KawaseBlurEffect へのポインタ
     Irufemi::KawaseBlurEffect* GetKawaseBlurEffect() const {
         return kawaseBlurEffect_.get();
     }
@@ -91,8 +94,15 @@ public:
     }
 
 private:
+    /// @brief 指定モードが独立したピンポンパスを要求するかを判定する
+    /// @param[in] mode 判定対象のポストプロセスモード
+    /// @return 独立パスが必要な場合 true
     bool RequiresSeparatePass(PostProcessManager::Mode mode) const;
 
+    /// @brief 必要に応じてリソースステート遷移バリアを発行する
+    /// @param[in] commandList コマンドリスト
+    /// @param[in] resource 対象リソース
+    /// @param[in] targetState 遷移先ステート
     void TransitionResource(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource,
                             D3D12_RESOURCE_STATES targetState);
 

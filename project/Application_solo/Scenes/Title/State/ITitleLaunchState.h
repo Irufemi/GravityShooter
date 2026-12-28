@@ -23,6 +23,7 @@ enum class TitleLaunchStateType {
  */
 class ITitleLaunchState {
 public:
+    /// @brief 仮想デストラクタ
     virtual ~ITitleLaunchState() = default;
 
     /**

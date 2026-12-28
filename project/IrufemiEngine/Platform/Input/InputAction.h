@@ -145,12 +145,18 @@ enum class InputModifier : uint8_t {
     Shift = 1 << 2 ///< VK_SHIFT (Shiftキー)
 };
 
+/// @brief InputModifier のビット論理和・論理積演算子
 inline InputModifier operator|(InputModifier a, InputModifier b) {
     return static_cast<InputModifier>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
 }
 inline InputModifier operator&(InputModifier a, InputModifier b) {
     return static_cast<InputModifier>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
 }
+
+/// @brief 指定した修飾キーフラグが含まれているか判定する
+/// @param[in] flags 検査対象のフラグ
+/// @param[in] test 確認する修飾キー
+/// @return 含まれていれば true
 inline bool HasModifier(InputModifier flags, InputModifier test) {
     return (static_cast<uint8_t>(flags) & static_cast<uint8_t>(test)) != 0;
 }
@@ -174,6 +180,7 @@ struct InputBinding {
     /** @brief Y軸に対するスケール値（用途は scaleX と同じ） */
     float scaleY = 1.0f;
 
+    /// @brief コンストラクタ（デフォルト／物理入力・修飾キー・スケール指定）
     InputBinding() = default;
     InputBinding(InputId inputId, float sx = 1.0f, float sy = 1.0f)
         : id(inputId), requiredModifiers(InputModifier::None), scaleX(sx), scaleY(sy) {}
