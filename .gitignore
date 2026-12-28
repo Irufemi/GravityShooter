@@ -33,6 +33,9 @@ project/logs/
 
 # Visual Studio cache/options
 .vs/
+*.vsix
+imgui.ini
+imgui_editor.ini
 Generated\ Files/
 
 # ====================================================================
