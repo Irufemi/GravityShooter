@@ -340,6 +340,9 @@ public:
             comboItems = mgr->GetAvailableAnimations();
         }
 
+        std::weak_ptr<GameObject> weakOwner =
+            (component && component->GetGameObject()) ? component->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
+
         if (!comboItems.empty()) {
             if (ImGui::BeginCombo(hiddenName.c_str(), str->c_str())) {
                 for (const auto& item : comboItems) {
@@ -351,13 +354,17 @@ public:
                         if (cb) {
                             cb();
                         }
-                        actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                            oldVal, *str, [str, cb](const std::string& v) {
-                                *str = v;
-                                if (cb) {
-                                    cb();
-                                }
-                            }));
+                        if (actionManager) {
+                            actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
+                                oldVal, *str, [weakOwner, str, cb](const std::string& v) {
+                                    if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                        *str = v;
+                                        if (cb) {
+                                            cb();
+                                        }
+                                    }
+                                }));
+                        }
                     }
                     if (isSelected) {
                         ImGui::SetItemDefaultFocus();
@@ -389,13 +396,17 @@ public:
                         if (cb) {
                             cb();
                         }
-                        actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                            oldVal, *str, [str, cb](const std::string& v) {
-                                *str = v;
-                                if (cb) {
-                                    cb();
-                                }
-                            }));
+                        if (actionManager) {
+                            actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
+                                oldVal, *str, [weakOwner, str, cb](const std::string& v) {
+                                    if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                        *str = v;
+                                        if (cb) {
+                                            cb();
+                                        }
+                                    }
+                                }));
+                        }
                     }
                     if (isSelected) {
                         ImGui::SetItemDefaultFocus();
@@ -438,13 +449,15 @@ public:
                     std::string startStr = it->second;
                     std::string endStr = *str;
                     activeStringSessions.erase(it);
-                    if (startStr != endStr) {
+                    if (startStr != endStr && actionManager) {
                         auto cb = prop.onChanged;
                         actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                            startStr, endStr, [str, cb](const std::string& v) {
-                                *str = v;
-                                if (cb) {
-                                    cb();
+                            startStr, endStr, [weakOwner, str, cb](const std::string& v) {
+                                if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                    *str = v;
+                                    if (cb) {
+                                        cb();
+                                    }
                                 }
                             }));
                     }
@@ -481,10 +494,12 @@ public:
                 if (actionManager) {
                     auto onChanged = prop.onChanged;
                     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                        oldVal, droppedPathStr, [str, onChanged](const std::string& v) {
-                            *str = v;
-                            if (onChanged) {
-                                onChanged();
+                        oldVal, droppedPathStr, [weakOwner, str, onChanged](const std::string& v) {
+                            if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                *str = v;
+                                if (onChanged) {
+                                    onChanged();
+                                }
                             }
                         }));
                 } else {
@@ -538,12 +553,21 @@ public:
             }
         }
 
+        std::weak_ptr<GameObject> weakOwner =
+            (component && component->GetGameObject()) ? component->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
+
         if (ImGui::BeginCombo(hiddenName.c_str(), currentName.c_str())) {
             if (ImGui::Selectable("None", *ptr == 0)) {
                 uint64_t oldVal = *ptr;
                 *ptr = 0;
-                actionManager->PushAndExecute(
-                    std::make_unique<ChangeValueCommand<uint64_t>>(oldVal, 0, [ptr](const uint64_t& v) { *ptr = v; }));
+                if (actionManager) {
+                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<uint64_t>>(
+                        oldVal, 0, [weakOwner, ptr](const uint64_t& v) {
+                            if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                *ptr = v;
+                            }
+                        }));
+                }
             }
             for (const auto& obj : allObjs) {
                 if (!obj || obj->IsDestroyed()) {
@@ -559,8 +583,14 @@ public:
                     uint64_t oldVal = *ptr;
                     uint64_t newVal = obj->GetInstanceID();
                     *ptr = newVal;
-                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<uint64_t>>(
-                        oldVal, newVal, [ptr](const uint64_t& v) { *ptr = v; }));
+                    if (actionManager) {
+                        actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<uint64_t>>(
+                            oldVal, newVal, [weakOwner, ptr](const uint64_t& v) {
+                                if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                                    *ptr = v;
+                                }
+                            }));
+                    }
                 }
                 if (isSelected) {
                     ImGui::SetItemDefaultFocus();

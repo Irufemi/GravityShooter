@@ -374,6 +374,7 @@ public:
 
 private:
     EnemyBulletManagerComponent* bulletManager_ = nullptr;   //!< キャッシュされた弾マネージャー
+    std::weak_ptr<Irufemi::GameObject> cachedSplineObj_;     //!< レールスプライン所有GameObjectの弱参照キャッシュ
     Irufemi::SplineComponent* cachedSpline_ = nullptr;       //!< キャッシュされたレールスプライン
     SplineFollowerComponent* playerFollower_ = nullptr;      //!< プレイヤーのスプライン追従情報
     std::weak_ptr<Irufemi::GameObject> cachedPlayerObj_;     //!< プレイヤーGameObjectの弱参照キャッシュ

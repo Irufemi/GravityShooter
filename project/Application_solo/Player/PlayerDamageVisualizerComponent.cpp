@@ -700,7 +700,7 @@ void PlayerDamageVisualizerComponent::Update() {
                 colorCached_ = true;
             }
 
-            if (fmod(flashTimer_, flashInterval_ * 2.0f) < flashInterval_) {
+            if (flashInterval_ > 0.0f && fmod(flashTimer_, flashInterval_ * 2.0f) < flashInterval_) {
                 model->SetColor(flashColor_);
             } else {
                 model->SetColor(originalBaseColor_);

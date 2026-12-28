@@ -157,6 +157,8 @@ TitleSceneDirectorComponent::~TitleSceneDirectorComponent() {
 }
 
 void TitleSceneDirectorComponent::OnDestroy() {
+    ChangeState(nullptr);
+    StopChargeVoice();
     CleanupLaunchPostProcess();
     CleanupAsteroidBelt();
 }
@@ -667,10 +669,10 @@ void TitleSceneDirectorComponent::OnImpactRelease() {
     hasTriggeredRelease_ = true;
     isMicroFreezing_ = false;
 
-    // 1. 最至近（手前）の小惑星1基を「白熱クリスタルVoxel」として星屑のように儚く散華
+    // 1. 先頭スロット（手前配置）の小惑星1基を「白熱クリスタルVoxel」として星屑のように儚く散華
     if (!hasTriggeredEtherealVoxel_ && !asteroidInstances_.empty()) {
         hasTriggeredEtherealVoxel_ = true;
-        auto& ast = asteroidInstances_[0]; // カメラ正面手前の小惑星
+        auto& ast = asteroidInstances_[0]; // 先頭スロットの小惑星
 
         if (auto engine = GetEngine()) {
             if (auto voxelMgr = engine->GetVoxelParticleManager()) {

@@ -141,7 +141,12 @@ void RailShooterEnemyComponent::SetRailTrackingParams(Irufemi::SplineComponent* 
                                                       SplineFollowerComponent* follower, float initialDistOffset,
                                                       float targetDistOffset, const Irufemi::Vector2& formationOffset) {
     cachedSpline_ = spline;
+    cachedSplineObj_ =
+        (spline && spline->GetGameObject()) ? spline->GetGameObject()->weak_from_this() : std::weak_ptr<Irufemi::GameObject>{};
     playerFollower_ = follower;
+    if (follower && follower->GetGameObject()) {
+        cachedPlayerObj_ = follower->GetGameObject()->weak_from_this();
+    }
     currentDistanceOffset_ = initialDistOffset;
     targetDistance_ = targetDistOffset;
     baseFormationOffset_ = formationOffset;
@@ -210,15 +215,32 @@ void RailShooterEnemyComponent::Update() {
         }
     }
 
+    // 生ポインタキャッシュの所有者生存確認（破棄済みなら無効化して UAF を防ぐ）
+    auto lockedPlayerObj = cachedPlayerObj_.lock();
+    if (!lockedPlayerObj || lockedPlayerObj->IsDestroyed()) {
+        playerFollower_ = nullptr;
+        cachedPlayerComp_ = nullptr;
+    }
+    auto lockedSplineObj = cachedSplineObj_.lock();
+    if (!lockedSplineObj || lockedSplineObj->IsDestroyed()) {
+        cachedSpline_ = nullptr;
+    }
+
     // スプライン追従情報が未解決の場合はプレイヤーから自動解決
     if (!playerFollower_ || !cachedSpline_) {
-        auto playerObj = GetPlayerObject();
-        if (playerObj) {
+        auto* playerObj = GetPlayerObject();
+        if (playerObj && !playerObj->IsDestroyed()) {
+            cachedPlayerObj_ = playerObj->weak_from_this();
+            lockedPlayerObj = cachedPlayerObj_.lock();
             if (!playerFollower_) {
                 playerFollower_ = playerObj->GetComponent<SplineFollowerComponent>();
             }
             if (playerFollower_ && !cachedSpline_) {
                 cachedSpline_ = playerFollower_->GetCachedPath();
+                if (cachedSpline_ && cachedSpline_->GetGameObject()) {
+                    cachedSplineObj_ = cachedSpline_->GetGameObject()->weak_from_this();
+                    lockedSplineObj = cachedSplineObj_.lock();
+                }
             }
         }
     }

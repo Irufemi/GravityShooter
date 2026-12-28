@@ -963,30 +963,30 @@ void EditorManager::OnDrawUI() {
         }
 
         if (ImGui::BeginMenu("GameObject")) {
-            if (ImGui::MenuItem("Create Empty")) {
+            if (ImGui::MenuItem("Create Empty") && actionManager_) {
                 actionManager_->CreatePrimitiveObject("Empty");
             }
             if (ImGui::BeginMenu("3D Object")) {
-                if (ImGui::MenuItem("Cube")) {
+                if (ImGui::MenuItem("Cube") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Cube");
                 }
-                if (ImGui::MenuItem("Sphere")) {
+                if (ImGui::MenuItem("Sphere") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Sphere");
                 }
-                if (ImGui::MenuItem("Cylinder")) {
+                if (ImGui::MenuItem("Cylinder") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Cylinder");
                 }
-                if (ImGui::MenuItem("Plane")) {
+                if (ImGui::MenuItem("Plane") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Plane");
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Model (MeshRenderer)")) {
+                if (ImGui::MenuItem("Model (MeshRenderer)") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Model");
                 }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("2D Object")) {
-                if (ImGui::MenuItem("Sprite")) {
+                if (ImGui::MenuItem("Sprite") && actionManager_) {
                     actionManager_->CreatePrimitiveObject("Sprite");
                 }
                 ImGui::EndMenu();
@@ -1198,8 +1198,9 @@ void EditorManager::OnDrawUI() {
     // 3. パフォーマンスパネルの描画
     if (showPerformancePanel) {
         ImGui::Begin("Performance", &showPerformancePanel, ImGuiWindowFlags_AlwaysAutoResize);
-        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate,
-                    ImGui::GetIO().Framerate);
+        const float fps = ImGui::GetIO().Framerate;
+        const float msPerFrame = (fps > 0.0f) ? (1000.0f / fps) : 0.0f;
+        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", msPerFrame, fps);
         if (engine_) {
             ImGui::Text("Real Delta Time: %f", engine_->GetRealDeltaTime());
             ImGui::Text("Game Delta Time: %f (Scale: %.2f)", engine_->GetDeltaTime(), engine_->GetTimeScale());

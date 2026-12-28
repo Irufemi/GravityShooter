@@ -633,7 +633,7 @@ void SceneViewPanel::HandlePicking(ImVec2 mousePos, ImVec2 minPos, ImVec2 maxPos
         GameObject* closestObj = nullptr;
         float closestDist = 1000.0f;
 
-        if (!engine) {
+        if (!engine || size.x <= 0.0f || size.y <= 0.0f) {
             return;
         }
         float targetWidth = static_cast<float>(engine->GetGameResolutionWidth());
