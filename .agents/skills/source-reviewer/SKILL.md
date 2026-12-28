@@ -34,6 +34,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`03_03`** | **処理コメント (Process Comments)** | [03_03_process_comments.md](references/03_03_process_comments.md) | 関数内の処理ブロックごとの意図・Whyコメント付与、自明な過剰コメント回避、コメントアウトされた旧コード残骸の完全排除 |
 | **`04_01`** | **プロジェクト整理 (Project Organization)** | [04_01_project_organization.md](references/04_01_project_organization.md) | VSフィルタ整理、Windowsフォルダ整理、ビルドプラットフォームx64のみ化、.gitignoreおよびGit追跡不要ファイルの完全除外 |
 | **`04_02`** | **就職作品全体のファイル構成 (Portfolio File Structure)** | [04_02_portfolio_file_structure.md](references/04_02_portfolio_file_structure.md) | 提出用ZIPのファイル構成確認（ZipTree.bat出力）、プロジェクト/実行フォルダの不要ファイル排除、externals隔離 |
+| **`04_03`** | **ポートフォリオ基本事項 (Portfolio Basics)** | [04_03_portfolio_basics.md](references/04_03_portfolio_basics.md) | PDF出力提出、5作品以上記載・最新主力作の先頭配置、基本事項7項目（タイトル/ジャンル/期間/人数/開発環境/動作環境/担当箇所）の1ページ集約 |
 
 
 ---
