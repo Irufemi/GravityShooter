@@ -141,8 +141,8 @@ void RailShooterEnemyComponent::SetRailTrackingParams(Irufemi::SplineComponent* 
                                                       SplineFollowerComponent* follower, float initialDistOffset,
                                                       float targetDistOffset, const Irufemi::Vector2& formationOffset) {
     cachedSpline_ = spline;
-    cachedSplineObj_ =
-        (spline && spline->GetGameObject()) ? spline->GetGameObject()->weak_from_this() : std::weak_ptr<Irufemi::GameObject>{};
+    cachedSplineObj_ = (spline && spline->GetGameObject()) ? spline->GetGameObject()->weak_from_this()
+                                                           : std::weak_ptr<Irufemi::GameObject>{};
     playerFollower_ = follower;
     if (follower && follower->GetGameObject()) {
         cachedPlayerObj_ = follower->GetGameObject()->weak_from_this();

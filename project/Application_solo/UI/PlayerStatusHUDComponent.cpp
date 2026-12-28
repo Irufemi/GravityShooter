@@ -439,8 +439,8 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
         ghostHpRatio_ = currentHpRatio_;
 
         std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
-        healthChangedListenerId_ = cachedHealthComp_->AddOnHealthChangedListener(
-            [this, weakSelf](int32_t currentHp, int32_t maxHp) {
+        healthChangedListenerId_ =
+            cachedHealthComp_->AddOnHealthChangedListener([this, weakSelf](int32_t currentHp, int32_t maxHp) {
                 if (weakSelf.expired()) {
                     return;
                 }

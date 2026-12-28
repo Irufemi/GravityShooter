@@ -254,7 +254,8 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
                 if (newSetting) {
                     size_t insertIndex = pp->GetOverrides().size();
                     if (actionManager) {
-                        actionManager->PushAndExecute(std::make_unique<AddOverrideCommand>(pp, newSetting, insertIndex));
+                        actionManager->PushAndExecute(
+                            std::make_unique<AddOverrideCommand>(pp, newSetting, insertIndex));
                     } else {
                         pp->InsertOverride(insertIndex, newSetting);
                     }

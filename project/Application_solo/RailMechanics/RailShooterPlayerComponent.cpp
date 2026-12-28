@@ -504,8 +504,7 @@ void RailShooterPlayerComponent::Update() {
 
     // --- 現在の速度とスロットル開度の算出 ---
     float currentSpeed = currentVelocity_.Length();
-    float throttle =
-        (maxSpeed_ > kMinDenominatorEpsilon) ? std::clamp(currentSpeed / maxSpeed_, 0.0f, 1.0f) : 0.0f;
+    float throttle = (maxSpeed_ > kMinDenominatorEpsilon) ? std::clamp(currentSpeed / maxSpeed_, 0.0f, 1.0f) : 0.0f;
 
     // 1. ステート遷移の更新（Stateパターン）
     UpdateStateTransitions(len, currentSpeed);

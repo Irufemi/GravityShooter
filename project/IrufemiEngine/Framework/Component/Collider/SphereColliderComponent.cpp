@@ -67,8 +67,8 @@ nlohmann::json SphereColliderComponent::Serialize() {
 void SphereColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
     const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
-    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 &&
-        j[offsetKey][0].is_number() && j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
+    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 && j[offsetKey][0].is_number() &&
+        j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
         localOffset_.x = j[offsetKey][0].get<float>();
         localOffset_.y = j[offsetKey][1].get<float>();
         localOffset_.z = j[offsetKey][2].get<float>();

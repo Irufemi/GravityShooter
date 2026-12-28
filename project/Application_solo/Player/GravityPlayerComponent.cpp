@@ -590,7 +590,8 @@ void GravityPlayerComponent::PlayRightHandGravityPulse() const {
         return;
     }
 
-    // 1. まずキャッシュ済み常駐VFXリグを参照し、未キャッシュまたは破棄時のみ Player 配下を探索（O(1) ゼロアロケーション再生）
+    // 1. まずキャッシュ済み常駐VFXリグを参照し、未キャッシュまたは破棄時のみ Player 配下を探索（O(1)
+    // ゼロアロケーション再生）
     std::shared_ptr<Irufemi::GameObject> attachedPulseRoot = cachedPulseRoot_.lock();
     if (!attachedPulseRoot || attachedPulseRoot->IsDestroyed()) {
         attachedPulseRoot = nullptr;

@@ -439,8 +439,8 @@ void WaveManagerComponent::SaveLevelData(const std::string& filePath) {
     if (file.is_open()) {
         file << j.dump(4);
     } else {
-        Irufemi::Log::OutPutLog(std::cerr, "[WaveManager] Error: Failed to open level data file for writing: " +
-                                               filePath + "\n");
+        Irufemi::Log::OutPutLog(std::cerr,
+                                "[WaveManager] Error: Failed to open level data file for writing: " + filePath + "\n");
     }
 }
 

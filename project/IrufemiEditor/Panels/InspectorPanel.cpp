@@ -529,8 +529,8 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                             if (std::abs(oldV - newV) > 1e-5f) {
                                 auto cb = targetProps[i]->onChanged;
                                 std::weak_ptr<Component> weakComp = matchedComps[i];
-                                batch->Add(std::make_unique<ChangeValueCommand<float>>(
-                                    oldV, newV, [weakComp, p, cb](float v) {
+                                batch->Add(
+                                    std::make_unique<ChangeValueCommand<float>>(oldV, newV, [weakComp, p, cb](float v) {
                                         if (auto comp = weakComp.lock()) {
                                             *p = v;
                                             if (cb) {

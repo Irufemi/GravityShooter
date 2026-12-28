@@ -226,8 +226,7 @@ void CombinedPostEffect::RenderWithBatch(const PostProcessRenderContext& context
     if (engine) {
         bindlessParams.maskTextureIndex =
             engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-        bindlessParams.normalTextureIndex =
-            engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+        bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
         bindlessParams.materialTextureIndex =
             engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
         bindlessParams.velocityTextureIndex =
@@ -279,8 +278,7 @@ void CombinedPostEffect::RenderFinalCopyPass(const PostProcessRenderContext& con
     if (engine) {
         bindlessParams.maskTextureIndex =
             engine->GetEffectMaskTexture() ? engine->GetEffectMaskTexture()->GetSrvIndex() : 0;
-        bindlessParams.normalTextureIndex =
-            engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
+        bindlessParams.normalTextureIndex = engine->GetNormalTexture() ? engine->GetNormalTexture()->GetSrvIndex() : 0;
         bindlessParams.materialTextureIndex =
             engine->GetMaterialTexture() ? engine->GetMaterialTexture()->GetSrvIndex() : 0;
         bindlessParams.velocityTextureIndex =

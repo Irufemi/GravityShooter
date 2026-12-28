@@ -47,8 +47,7 @@ struct FormationOffset {
     float back = 0.0f;
 };
 
-FormationOffset CalculateFormationOffset(const std::string& formation, int32_t count, int32_t index,
-                                         float spacing) {
+FormationOffset CalculateFormationOffset(const std::string& formation, int32_t count, int32_t index, float spacing) {
     FormationOffset offset{};
     if (count <= 1) {
         return offset;

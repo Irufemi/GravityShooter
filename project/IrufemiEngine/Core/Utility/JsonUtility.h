@@ -71,8 +71,7 @@ inline nlohmann::json ToJson(const Irufemi::Vector4& v) {
  */
 inline Irufemi::Vector4 ToVector4(const nlohmann::json& j,
                                   const Irufemi::Vector4& defaultValue = Irufemi::Vector4(0.0f, 0.0f, 0.0f, 0.0f)) {
-    if (j.is_array() && j.size() >= 4 && j[0].is_number() && j[1].is_number() && j[2].is_number() &&
-        j[3].is_number()) {
+    if (j.is_array() && j.size() >= 4 && j[0].is_number() && j[1].is_number() && j[2].is_number() && j[3].is_number()) {
         return Irufemi::Vector4(j[0].get<float>(), j[1].get<float>(), j[2].get<float>(), j[3].get<float>());
     }
     return defaultValue;

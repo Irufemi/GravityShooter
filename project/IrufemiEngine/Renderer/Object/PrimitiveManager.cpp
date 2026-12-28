@@ -692,8 +692,7 @@ PrimitiveData PrimitiveManager::CreateIcoSphere(float radius, uint32_t subdivisi
         const float ny = v.y * invRadius;
         const float nz = v.z * invRadius;
         vd.normal = {nx, ny, nz};
-        vd.texcoord = {0.5f + std::atan2(v.z, v.x) / (2.0f * pi),
-                       0.5f - std::asin(std::clamp(ny, -1.0f, 1.0f)) / pi};
+        vd.texcoord = {0.5f + std::atan2(v.z, v.x) / (2.0f * pi), 0.5f - std::asin(std::clamp(ny, -1.0f, 1.0f)) / pi};
         data.vertices.push_back(vd);
     }
     for (const auto& tri : triangles) {

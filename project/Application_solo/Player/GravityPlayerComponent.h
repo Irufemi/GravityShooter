@@ -206,12 +206,12 @@ private:
 
     std::string statusDataPath_ = "resources/GameData/PlayerStatus.json"; ///< ステータス設定ファイルパス
 
-    PlayerHealthComponent* healthComp_ = nullptr;          ///< プレイヤー体力コンポーネントの参照
-    RailShooterPlayerComponent* railPlayerComp_ = nullptr; ///< 入力有効状態の参照用コンポーネント
-    Irufemi::AnimatorComponent* animatorComp_ = nullptr;   ///< アニメーション制御コンポーネント（人型自機用）
-    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;              ///< リコイルシェイク用のメインカメラ弱参照
-    mutable std::weak_ptr<Irufemi::GameObject> cachedPulseRoot_;    ///< 右手重力パルス常駐VFXリグの弱参照キャッシュ
-    bool isHumanoidMaskInitialized_ = false;                        ///< レイヤー1（右腕）ボーンマスクの確立フラグ
+    PlayerHealthComponent* healthComp_ = nullptr;                ///< プレイヤー体力コンポーネントの参照
+    RailShooterPlayerComponent* railPlayerComp_ = nullptr;       ///< 入力有効状態の参照用コンポーネント
+    Irufemi::AnimatorComponent* animatorComp_ = nullptr;         ///< アニメーション制御コンポーネント（人型自機用）
+    std::weak_ptr<Irufemi::GameObject> mainCameraObj_;           ///< リコイルシェイク用のメインカメラ弱参照
+    mutable std::weak_ptr<Irufemi::GameObject> cachedPulseRoot_; ///< 右手重力パルス常駐VFXリグの弱参照キャッシュ
+    bool isHumanoidMaskInitialized_ = false;                     ///< レイヤー1（右腕）ボーンマスクの確立フラグ
 
     // チュートリアル・イベント向け段階制御フラグおよびコールバック
     bool isPullEnabled_ = true;

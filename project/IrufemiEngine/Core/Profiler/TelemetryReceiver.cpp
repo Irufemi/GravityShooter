@@ -175,9 +175,8 @@ void TelemetryReceiver::ThreadLoop() {
                     recvBuffer[bytesReceived] = '\0';
                     std::string& clientBuf = networkData_->clientBuffers_[id];
                     if (clientBuf.size() + static_cast<size_t>(bytesReceived) > kMaxClientBufferBytes) {
-                        Log::OutPutLog(std::cerr,
-                                       "[TelemetryReceiver] Client buffer overflow (ID: " + std::to_string(id) +
-                                           "). Disconnecting.\n");
+                        Log::OutPutLog(std::cerr, "[TelemetryReceiver] Client buffer overflow (ID: " +
+                                                      std::to_string(id) + "). Disconnecting.\n");
                         disconnectedClients.push_back(id);
                         continue;
                     }

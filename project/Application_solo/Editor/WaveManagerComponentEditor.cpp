@@ -314,8 +314,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         auto editIntParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
-            int32_t val =
-                (hasKey && ev.parameters[key].is_number_integer()) ? ev.parameters[key].get<int32_t>() : 0;
+            int32_t val = (hasKey && ev.parameters[key].is_number_integer()) ? ev.parameters[key].get<int32_t>() : 0;
             if (ImGui::InputInt(key, &val)) {
                 ev.parameters[key] = val;
             }

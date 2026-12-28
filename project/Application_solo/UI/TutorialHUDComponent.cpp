@@ -120,7 +120,8 @@ void TutorialHUDComponent::PrecacheTutorialFonts() {
     fm->PrecacheText(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
     fm->PrecacheText(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
     fm->PrecacheText(fontId_, L"CALIBRATION OK // STAGE 1 へ出撃");
-    fm->PrecacheText(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破（0 / 1） V字編隊を撃破（残り 3 機） LOCKED:");
+    fm->PrecacheText(
+        fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破（0 / 1） V字編隊を撃破（残り 3 機） LOCKED:");
     fm->PrecacheText(fontId_, L"浮遊質量を捕捉して回収せよ CALIBRATION COMPLETE TARGET DESTROYED");
     fm->PrecacheText(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
     fm->PrecacheText(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");

@@ -74,16 +74,16 @@ nlohmann::json OBBColliderComponent::Serialize() {
 void OBBColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
     const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
-    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 &&
-        j[offsetKey][0].is_number() && j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
+    if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 && j[offsetKey][0].is_number() &&
+        j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
         localOffset_.x = j[offsetKey][0].get<float>();
         localOffset_.y = j[offsetKey][1].get<float>();
         localOffset_.z = j[offsetKey][2].get<float>();
     }
 
     const char* sizeKey = j.contains("localSize") ? "localSize" : (j.contains("size") ? "size" : nullptr);
-    if (sizeKey && j[sizeKey].is_array() && j[sizeKey].size() >= 3 &&
-        j[sizeKey][0].is_number() && j[sizeKey][1].is_number() && j[sizeKey][2].is_number()) {
+    if (sizeKey && j[sizeKey].is_array() && j[sizeKey].size() >= 3 && j[sizeKey][0].is_number() &&
+        j[sizeKey][1].is_number() && j[sizeKey][2].is_number()) {
         localSize_.x = j[sizeKey][0].get<float>();
         localSize_.y = j[sizeKey][1].get<float>();
         localSize_.z = j[sizeKey][2].get<float>();

@@ -201,9 +201,8 @@ void TutorialDirectorComponent::CacheReferences() {
     spotlightObj_ = (spotlight_ && spotlight_->GetGameObject()) ? spotlight_->GetGameObject()->weak_from_this()
                                                                 : std::weak_ptr<Irufemi::GameObject>{};
     tutorialHud_ = TutorialHUDComponent::GetOrCreate(scene);
-    tutorialHudObj_ = (tutorialHud_ && tutorialHud_->GetGameObject())
-                          ? tutorialHud_->GetGameObject()->weak_from_this()
-                          : std::weak_ptr<Irufemi::GameObject>{};
+    tutorialHudObj_ = (tutorialHud_ && tutorialHud_->GetGameObject()) ? tutorialHud_->GetGameObject()->weak_from_this()
+                                                                      : std::weak_ptr<Irufemi::GameObject>{};
 }
 
 void TutorialDirectorComponent::ValidateCachedReferences() {

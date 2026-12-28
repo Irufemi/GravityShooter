@@ -203,10 +203,10 @@ private:
     std::unordered_map<std::string, std::vector<Key>>
         cacheKeysByName_; ///< ホットリロードのためのキートラッキング (名前ごとの生成済みキャッシュキー)
     std::unordered_map<std::string, ComPtr> computeCache_; ///< Compute PSO キャッシュ
-    std::vector<ComPtr> retiredPSOs_; ///< コールバック未設定時のフォールバック遅延解放リスト
-    std::function<void(ComPtr)> deferredReleaseCallback_; ///< GPUフェンス完了後にPSOを解放するコールバック
-    std::atomic<uint64_t> cacheRevision_{1}; ///< キャッシュ破棄・シェーダー再登録ごとに加算される世代番号
-    mutable std::shared_mutex psoMutex_;     ///< マルチスレッド並列アクセス保護用ミューテックス
+    std::vector<ComPtr> retiredPSOs_;                      ///< コールバック未設定時のフォールバック遅延解放リスト
+    std::function<void(ComPtr)> deferredReleaseCallback_;  ///< GPUフェンス完了後にPSOを解放するコールバック
+    std::atomic<uint64_t> cacheRevision_{1};               ///< キャッシュ破棄・シェーダー再登録ごとに加算される世代番号
+    mutable std::shared_mutex psoMutex_;                   ///< マルチスレッド並列アクセス保護用ミューテックス
 
     /** @brief 退避対象 PSO をフェンス連動解放（またはフォールバック退避リスト）へ送る（psoMutex_ ロック下で呼出） */
     void RetirePSO(ComPtr&& pso);

@@ -116,8 +116,8 @@ void HierarchyPanel::Draw() {
                     ImGui::Separator();
                     if (ImGui::Selectable("Save as Prefab")) {
                         std::error_code ec;
-                        std::filesystem::create_directories(
-                            "resources/prefabs", ec); // ディレクトリがないと保存に失敗するため
+                        std::filesystem::create_directories("resources/prefabs",
+                                                            ec); // ディレクトリがないと保存に失敗するため
                         if (!ec) {
                             std::string safeName = obj->GetName();
                             for (char& ch : safeName) {

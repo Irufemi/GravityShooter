@@ -340,8 +340,9 @@ public:
             comboItems = mgr->GetAvailableAnimations();
         }
 
-        std::weak_ptr<GameObject> weakOwner =
-            (component && component->GetGameObject()) ? component->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
+        std::weak_ptr<GameObject> weakOwner = (component && component->GetGameObject())
+                                                  ? component->GetGameObject()->weak_from_this()
+                                                  : std::weak_ptr<GameObject>{};
 
         if (!comboItems.empty()) {
             if (ImGui::BeginCombo(hiddenName.c_str(), str->c_str())) {
@@ -553,16 +554,17 @@ public:
             }
         }
 
-        std::weak_ptr<GameObject> weakOwner =
-            (component && component->GetGameObject()) ? component->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
+        std::weak_ptr<GameObject> weakOwner = (component && component->GetGameObject())
+                                                  ? component->GetGameObject()->weak_from_this()
+                                                  : std::weak_ptr<GameObject>{};
 
         if (ImGui::BeginCombo(hiddenName.c_str(), currentName.c_str())) {
             if (ImGui::Selectable("None", *ptr == 0)) {
                 uint64_t oldVal = *ptr;
                 *ptr = 0;
                 if (actionManager) {
-                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<uint64_t>>(
-                        oldVal, 0, [weakOwner, ptr](const uint64_t& v) {
+                    actionManager->PushAndExecute(
+                        std::make_unique<ChangeValueCommand<uint64_t>>(oldVal, 0, [weakOwner, ptr](const uint64_t& v) {
                             if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
                                 *ptr = v;
                             }

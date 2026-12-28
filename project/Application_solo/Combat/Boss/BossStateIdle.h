@@ -6,7 +6,7 @@
 namespace Irufemi {
 class EffectMaskComponent;
 class GameObject;
-}
+} // namespace Irufemi
 
 /**
  * @class BossStateIdle

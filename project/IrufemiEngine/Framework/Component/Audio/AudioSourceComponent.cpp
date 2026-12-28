@@ -74,7 +74,8 @@ void AudioSourceComponent::InitializeAudio() {
         if (normalizedPath.rfind("./", 0) == 0) {
             normalizedPath.erase(0, 2);
         }
-        std::string fullPath = (normalizedPath.rfind("resources/", 0) == 0) ? normalizedPath : ("resources/" + normalizedPath);
+        std::string fullPath =
+            (normalizedPath.rfind("resources/", 0) == 0) ? normalizedPath : ("resources/" + normalizedPath);
         player_->Initialize(fullPath);
         player_->SetVolume(volume_);
         lastVolume_ = volume_;

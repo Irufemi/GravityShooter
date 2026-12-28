@@ -266,8 +266,7 @@ void AudioManager::Update(float deltaTime) {
                 continue; // 遅延待機中
             }
             float fadeElapsed = task.elapsedTime - task.delayDuration;
-            float progress =
-                task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
+            float progress = task.fadeDuration > 0.0f ? std::clamp(fadeElapsed / task.fadeDuration, 0.0f, 1.0f) : 1.0f;
 
             float curVol = task.targetVolume;
             if (progress < 1.0f) {

@@ -232,7 +232,8 @@ public:
         }
     }
     /**
-     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1) で返却。ホットリロード時は自動再解決、メインスレッド専用）。
+     * @brief CustomPSO を取得する（事前解決済みキャッシュを O(1)
+     * で返却。ホットリロード時は自動再解決、メインスレッド専用）。
      * @return 取得された CustomPSO
      */
     ID3D12PipelineState* GetCustomPSO() const {

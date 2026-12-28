@@ -84,7 +84,8 @@ void InputManager::Update() {
         }
     }
 
-    // 1. 優先度降順で各アクションの有効バインディング（最上位コンテキスト）を確定する（再利用キャッシュでゼロアロケーション）
+    // 1.
+    // 優先度降順で各アクションの有効バインディング（最上位コンテキスト）を確定する（再利用キャッシュでゼロアロケーション）
     resolvedActionNamesCache_.clear();
     resolvedActionsCache_.clear();
     resolvedActionsCache_.reserve(currentActionValues_.size());
