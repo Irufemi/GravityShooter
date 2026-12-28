@@ -100,7 +100,8 @@ public:
         direction_ = dir;
     }
 
-    /// @brief ビーム演出用の各種プリミティブ描画オブジェクト（チャージ球・予兆円柱・レーザーコア・外側オーラ）を取得する
+    /// @brief
+    /// ビーム演出用の各種プリミティブ描画オブジェクト（チャージ球・予兆円柱・レーザーコア・外側オーラ）を取得する
     Irufemi::Primitive3DObject* GetChargeSphere() {
         return chargeSphere_.get();
     }
