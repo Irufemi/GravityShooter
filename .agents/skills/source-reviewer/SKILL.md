@@ -36,6 +36,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`04_02`** | **就職作品全体のファイル構成 (Portfolio File Structure)** | [04_02_portfolio_file_structure.md](references/04_02_portfolio_file_structure.md) | 提出用ZIPのファイル構成確認（ZipTree.bat出力）、プロジェクト/実行フォルダの不要ファイル排除、externals隔離 |
 | **`04_03`** | **ポートフォリオ基本事項 (Portfolio Basics)** | [04_03_portfolio_basics.md](references/04_03_portfolio_basics.md) | PDF出力提出、5作品以上記載・最新主力作の先頭配置、基本事項7項目（タイトル/ジャンル/期間/人数/開発環境/動作環境/担当箇所）の1ページ集約 |
 | **`04_04`** | **GitHubビルドテストとバッジ (GitHub Build Test & Badge)** | [04_04_github_build_test_badge.md](references/04_04_github_build_test_badge.md) | GitHub Actionsによる自動ビルドテスト実装、masterブランチのworkflow status badge表示、自動ビルドのpassing維持 |
+| **`04_05`** | **一般環境での動作確認 (General Environment Verification)** | [04_05_general_env_verification.md](references/04_05_general_env_verification.md) | Release構成の/MTスタティックリンク統一、VS・ランタイム未導入Windows 10/11 PCでの動作確認、作品ドキュメントへの明記 |
 
 
 ---
