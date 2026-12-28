@@ -91,7 +91,8 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
         return;
     }
 
-    containerObj_ = gameObject_->shared_from_this();
+    auto container = gameObject_->shared_from_this();
+    containerObj_ = container;
 
     if (auto engine = GetEngine()) {
         if (auto fm = engine->GetFontManager()) {
@@ -102,7 +103,7 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     // 1. 極細ひし形FCS質量スキャン枠 (Subdivision = 4 の Ring で45度傾いたダイヤ形状を描画)
     diamondObj_ = std::make_shared<Irufemi::GameObject>("PullHint_Diamond");
     scene->AddGameObject(diamondObj_);
-    containerObj_->AddChild(diamondObj_);
+    container->AddChild(diamondObj_);
     if (auto t = diamondObj_->GetTransform()) {
         t->SetPosition({0.0f, 0.0f, 0.0f});
     }
@@ -119,7 +120,7 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     // 2. 極小 [E] センサーラベル（控えめなアイスシアン）
     keyLabelObj_ = std::make_shared<Irufemi::GameObject>("PullHint_KeyLabel");
     scene->AddGameObject(keyLabelObj_);
-    containerObj_->AddChild(keyLabelObj_);
+    container->AddChild(keyLabelObj_);
     if (auto t = keyLabelObj_->GetTransform()) {
         t->SetPosition({0.0f, kKeyLabelOffsetY, 0.0f});
     }
@@ -144,6 +145,10 @@ void DebrisPullHintUIComponent::CacheSceneRefs() {
     }
 
     if (playerObj_.expired()) {
+        gravityPlayer_ = nullptr;
+        targetingComp_ = nullptr;
+        railPlayer_ = nullptr;
+        healthComp_ = nullptr;
         if (auto player = scene->FindGameObject("Player")) {
             playerObj_ = player;
             gravityPlayer_ = player->GetComponent<GravityPlayerComponent>();
@@ -152,13 +157,17 @@ void DebrisPullHintUIComponent::CacheSceneRefs() {
             healthComp_ = player->GetComponent<PlayerHealthComponent>();
         }
     }
-    if (!debrisMgr_) {
+    if (debrisMgrObj_.expired()) {
+        debrisMgr_ = nullptr;
         if (auto dm = scene->FindGameObject("DebrisManager")) {
+            debrisMgrObj_ = dm;
             debrisMgr_ = dm->GetComponent<DebrisManagerComponent>();
         }
     }
-    if (!spotlight_) {
+    if (spotlightObj_.expired()) {
+        spotlight_ = nullptr;
         if (auto sp = scene->FindGameObject("UI_SpotlightFocusOverlay")) {
+            spotlightObj_ = sp;
             spotlight_ = sp->GetComponent<SpotlightFocusUIComponent>();
         }
     }
@@ -192,7 +201,9 @@ void DebrisPullHintUIComponent::Update() {
 
     auto engine = GetEngine();
     auto player = playerObj_.lock();
-    if (!engine || !player || !debrisMgr_ || !gravityPlayer_) {
+    auto debrisMgrOwner = debrisMgrObj_.lock();
+    auto spotlightOwner = spotlightObj_.lock();
+    if (!engine || !player || !debrisMgrOwner || !debrisMgr_ || !gravityPlayer_) {
         SetVisualActive(false);
         return;
     }
@@ -200,7 +211,7 @@ void DebrisPullHintUIComponent::Update() {
     // イントロ中・死亡中・保持満タン・スポットライト点灯中は邪魔にならないよう非表示
     if ((railPlayer_ && !railPlayer_->IsInputEnabled()) || (healthComp_ && healthComp_->IsDead()) ||
         (gravityPlayer_->GetOrbitingDebrisCount() >= gravityPlayer_->GetMaxOrbitCount()) ||
-        (spotlight_ && spotlight_->IsFocusing())) {
+        (spotlightOwner && spotlight_ && spotlight_->IsFocusing())) {
         hasSmoothedPos_ = false;
         SetVisualActive(false);
         return;
@@ -279,8 +290,10 @@ void DebrisPullHintUIComponent::Update() {
         smoothedUiPos_.y = std::lerp(smoothedUiPos_.y, targetUiPos.y, lerpFactor);
     }
 
-    if (auto t = containerObj_->GetTransform()) {
-        t->SetPosition({smoothedUiPos_.x, smoothedUiPos_.y, 0.0f});
+    if (auto container = containerObj_.lock()) {
+        if (auto t = container->GetTransform()) {
+            t->SetPosition({smoothedUiPos_.x, smoothedUiPos_.y, 0.0f});
+        }
     }
 
     // 控えめなFCS呼吸パルス（シールド強奪ホバー時のみやや鮮明に強調）

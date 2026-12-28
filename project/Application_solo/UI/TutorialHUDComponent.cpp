@@ -98,19 +98,29 @@ void TutorialHUDComponent::PrecacheTutorialFonts() {
 
     // チュートリアル中に切り替わる全文字列を非同期スレッドプールで並列事前キャッシュ
     // （Engine::IsAssetLoading() -> FontManager::IsAllLoaded() によりローディング画面描画と並行して完了待機）
-    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 01 / 03 : 重力捕捉");
-    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 02 / 03 : 質量投擲");
-    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 03 / 03 : マルチロック一斉掃射");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 01 / 04 : 重力捕捉");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 02 / 04 : 質量投擲");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 03 / 04 : マルチロック一斉掃射");
+    fm->PrecacheText(fontId_, L"// FCS CALIBRATION 04 / 04 : グラビティ・シフト");
     fm->PrecacheText(fontId_, L"// FCS CALIBRATION COMPLETE");
     fm->PrecacheText(fontId_, L"[E / LT] 浮遊質量（瓦礫）を 3個 回収せよ");
     fm->PrecacheText(fontId_, L"[左クリック / RT] 標的を狙い 瓦礫を投擲せよ");
     fm->PrecacheText(fontId_, L"[右クリック / RB] で複数ロック → [左クリック / RT] 一斉投擲");
     fm->PrecacheText(fontId_, L"マルチロック捕捉中 — [左クリック / RT] で一斉投擲");
+    fm->PrecacheText(fontId_, L"WARNING // ボス高出力ビーム照射を検知 — 発射直前を待て");
+    fm->PrecacheText(fontId_, L"EVASION STANDBY : 回避シークエンス待機中");
+    fm->PrecacheText(fontId_, L"[移動 + Shift / Space / X] 重力スライドでビームを回避せよ！");
+    fm->PrecacheText(fontId_, L">> PRESS [Shift / Space / X] ビームを回避して再開 <<");
+    fm->PrecacheText(fontId_, L"EVASION ACTIVE // 重力スライド回避発動！");
+    fm->PrecacheText(fontId_, L"BEAM EVADED");
+    fm->PrecacheText(fontId_, L"SHIFT CALIBRATION OK // 短時間無敵＆左上ゲージ回復で再発動可能");
+    fm->PrecacheText(fontId_, L"EVASION COMPLETE");
     fm->PrecacheText(fontId_, L"火器管制システム較正完了 — STAGE 1 へ出撃");
     fm->PrecacheText(fontId_, L"CALIBRATION OK // 左上 DEBRIS 残量インジケータ同期完了");
     fm->PrecacheText(fontId_, L"TARGET DESTROYED // 残骸質量ドロップ確認 — 再回収可能");
     fm->PrecacheText(fontId_, L"EXCELLENT MULTI-LOCK // STAGE 1 へ出撃");
-    fm->PrecacheText(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破 V字編隊 残り機体 LOCKED");
+    fm->PrecacheText(fontId_, L"CALIBRATION OK // STAGE 1 へ出撃");
+    fm->PrecacheText(fontId_, L"PROGRESS [ ■ □ ] 0123 / 3 TARGET STATUS : 標的を撃破（0 / 1） V字編隊を撃破（残り 3 機） LOCKED:");
     fm->PrecacheText(fontId_, L"浮遊質量を捕捉して回収せよ CALIBRATION COMPLETE TARGET DESTROYED");
     fm->PrecacheText(fontId_, L">> PRESS [E / LT] 浮遊質量を捕捉して再開 <<");
     fm->PrecacheText(fontId_, L">> PRESS [SPACE / ENTER / A] 次へ進む <<");
@@ -132,9 +142,10 @@ void TutorialHUDComponent::EnsureUIElements() {
         return;
     }
 
-    containerObj_ = gameObject_->shared_from_this();
+    auto container = gameObject_->shared_from_this();
+    containerObj_ = container;
     const Irufemi::Vector2 res = engine->GetGameResolution();
-    if (auto t = containerObj_->GetTransform()) {
+    if (auto t = container->GetTransform()) {
         t->SetPosition({res.x * 0.5f, res.y * kContainerPosYRatio, 0.0f});
     }
 
@@ -144,7 +155,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 1. 半透明ダークネイビー・バックプレート (TopMost sortingOrder = 10)
     plateObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_Backplate");
     scene->AddGameObject(plateObj_);
-    containerObj_->AddChild(plateObj_);
+    container->AddChild(plateObj_);
     if (auto t = plateObj_->GetTransform()) {
         t->SetPosition({0.0f, 0.0f, 0.0f});
     }
@@ -159,7 +170,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 2. 上部ボーダーライン (TopMost sortingOrder = 11)
     topBorderObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_TopBorder");
     scene->AddGameObject(topBorderObj_);
-    containerObj_->AddChild(topBorderObj_);
+    container->AddChild(topBorderObj_);
     if (auto t = topBorderObj_->GetTransform()) {
         t->SetPosition({0.0f, -halfH, 0.0f});
     }
@@ -174,7 +185,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 3. 左端アクセントバー (TopMost sortingOrder = 11)
     leftBarObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_LeftBar");
     scene->AddGameObject(leftBarObj_);
-    containerObj_->AddChild(leftBarObj_);
+    container->AddChild(leftBarObj_);
     if (auto t = leftBarObj_->GetTransform()) {
         t->SetPosition({-halfW, 0.0f, 0.0f});
     }
@@ -189,7 +200,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 4. スキップ長押し進捗バー（下部）
     skipFillObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_SkipFill");
     scene->AddGameObject(skipFillObj_);
-    containerObj_->AddChild(skipFillObj_);
+    container->AddChild(skipFillObj_);
     if (auto t = skipFillObj_->GetTransform()) {
         t->SetPosition({-halfW, halfH - kSkipFillHeight * 0.5f, 0.0f});
     }
@@ -204,7 +215,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 5. ヘッダーテキスト（ステップ名）
     headerTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_HeaderText");
     scene->AddGameObject(headerTextObj_);
-    containerObj_->AddChild(headerTextObj_);
+    container->AddChild(headerTextObj_);
     if (auto t = headerTextObj_->GetTransform()) {
         t->SetPosition({-halfW + kInitialTextPadLeft, kHeaderTextPosY, 0.0f});
     }
@@ -221,7 +232,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 6. メイン操作指示テキスト
     instructionTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_InstructionText");
     scene->AddGameObject(instructionTextObj_);
-    containerObj_->AddChild(instructionTextObj_);
+    container->AddChild(instructionTextObj_);
     if (auto t = instructionTextObj_->GetTransform()) {
         t->SetPosition({-halfW + kInitialTextPadLeft, kInstructionTextPosY, 0.0f});
     }
@@ -238,7 +249,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 7. 進捗インジケータテキスト
     progressTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_ProgressText");
     scene->AddGameObject(progressTextObj_);
-    containerObj_->AddChild(progressTextObj_);
+    container->AddChild(progressTextObj_);
     if (auto t = progressTextObj_->GetTransform()) {
         t->SetPosition({-halfW + kInitialTextPadLeft, kProgressTextPosY, 0.0f});
     }
@@ -255,7 +266,7 @@ void TutorialHUDComponent::EnsureUIElements() {
     // 8. スキップ案内（パネル右下）
     skipHintTextObj_ = std::make_shared<Irufemi::GameObject>("Tutorial_SkipHintText");
     scene->AddGameObject(skipHintTextObj_);
-    containerObj_->AddChild(skipHintTextObj_);
+    container->AddChild(skipHintTextObj_);
     if (auto t = skipHintTextObj_->GetTransform()) {
         t->SetPosition({halfW - kSkipHintOffsetRight, kSkipHintPosY, 0.0f});
     }
@@ -324,8 +335,8 @@ void TutorialHUDComponent::SetSkipProgress(float progress) {
 
 void TutorialHUDComponent::SetVisible(bool visible) {
     isVisible_ = visible;
-    if (containerObj_) {
-        containerObj_->SetActive(visible);
+    if (auto container = containerObj_.lock()) {
+        container->SetActive(visible);
     }
 }
 
@@ -430,8 +441,9 @@ void TutorialHUDComponent::Update() {
 
     // 画面解像度への動的追従 ＆ テキスト実測幅によるパネル自動フィット
     const Irufemi::Vector2 res = engine->GetGameResolution();
-    if (containerObj_) {
-        if (auto t = containerObj_->GetTransform()) {
+    auto container = containerObj_.lock();
+    if (container) {
+        if (auto t = container->GetTransform()) {
             t->SetPosition({res.x * 0.5f, res.y * kContainerPosYRatio, 0.0f});
         }
     }
@@ -467,14 +479,14 @@ void TutorialHUDComponent::Update() {
         if (leftBarSprite_) {
             leftBarSprite_->SetColor(borderCol);
         }
-        if (containerObj_) {
+        if (container) {
             float punch = 1.0f + kClearPunchAmplitude * std::sin(rate * kPi);
-            if (auto t = containerObj_->GetTransform()) {
+            if (auto t = container->GetTransform()) {
                 t->SetScale({punch, punch, 1.0f});
             }
         }
-    } else if (containerObj_) {
-        if (auto t = containerObj_->GetTransform()) {
+    } else if (container) {
+        if (auto t = container->GetTransform()) {
             t->SetScale({1.0f, 1.0f, 1.0f});
         }
     }

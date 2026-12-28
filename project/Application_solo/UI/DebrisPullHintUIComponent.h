@@ -46,7 +46,7 @@ private:
     void CacheSceneRefs();
     void SetVisualActive(bool active);
 
-    std::shared_ptr<Irufemi::GameObject> containerObj_;
+    std::weak_ptr<Irufemi::GameObject> containerObj_;
     std::shared_ptr<Irufemi::GameObject> diamondObj_;
     std::shared_ptr<Irufemi::GameObject> keyLabelObj_;
 
@@ -54,6 +54,8 @@ private:
     Irufemi::TextRendererComponent* keyLabelText_ = nullptr;
 
     std::weak_ptr<Irufemi::GameObject> playerObj_;
+    std::weak_ptr<Irufemi::GameObject> debrisMgrObj_;
+    std::weak_ptr<Irufemi::GameObject> spotlightObj_;
     DebrisManagerComponent* debrisMgr_ = nullptr;
     GravityPlayerComponent* gravityPlayer_ = nullptr;
     PlayerTargetingComponent* targetingComp_ = nullptr;

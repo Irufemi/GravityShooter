@@ -60,6 +60,7 @@ private:
     void UpdateCriticalPulse(float dt);
     void OnShiftRejected();
     void UnbindShiftRejectedListener();
+    void UnbindHealthChangedListener();
 
 private:
     // UI階層オブジェクト
@@ -108,6 +109,7 @@ private:
     GravityPlayerComponent* cachedGravityComp_ = nullptr;
     RailShooterPlayerComponent* cachedRailPlayerComp_ = nullptr;
     uint32_t shiftRejectedListenerId_ = 0;
+    uint32_t healthChangedListenerId_ = 0;
 
     // HPアニメーションステート
     float currentHpRatio_ = 1.0f;

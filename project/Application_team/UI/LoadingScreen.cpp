@@ -82,7 +82,9 @@ void LoadingScreen::Update(float deltaTime) {
         dotCount_ = (dotCount_ + 1) % 4;
     }
 
-    camera_->Update();
+    if (camera_) {
+        camera_->Update();
+    }
     if (bgSprite_) {
         bgSprite_->Update();
     }
@@ -90,7 +92,9 @@ void LoadingScreen::Update(float deltaTime) {
         nowLoadingText_->Update();
     }
     for (auto& dot : dots_) {
-        dot->Update();
+        if (dot) {
+            dot->Update();
+        }
     }
 }
 

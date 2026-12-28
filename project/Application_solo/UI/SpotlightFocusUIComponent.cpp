@@ -289,6 +289,11 @@ void SpotlightFocusUIComponent::Update() {
     float scaleMult = std::lerp(kSnapStartMultiplier_, 1.0f, eased);
 
     // 4. 単一／複数ターゲットのスクリーン投影と定数バッファ構築
+    const float clampMinX = (std::min)(kScreenEdgeMarginPx, res.x * 0.5f);
+    const float clampMaxX = (std::max)(clampMinX, res.x - kScreenEdgeMarginPx);
+    const float clampMinY = (std::min)(kScreenEdgeMarginPx, res.y * 0.5f);
+    const float clampMaxY = (std::max)(clampMinY, res.y - kScreenEdgeMarginPx);
+
     if (trackingMode_ == TrackingMode::MultipleWorldObjects) {
         int32_t activeSpotCount = 0;
         for (auto& entry : multiSpots_) {
@@ -303,8 +308,8 @@ void SpotlightFocusUIComponent::Update() {
                             entry.lastUiPos = projected;
                         }
                     }
-                    float cx = std::clamp(entry.lastUiPos.x, kScreenEdgeMarginPx, res.x - kScreenEdgeMarginPx);
-                    float cy = std::clamp(entry.lastUiPos.y, kScreenEdgeMarginPx, res.y - kScreenEdgeMarginPx);
+                    float cx = std::clamp(entry.lastUiPos.x, clampMinX, clampMaxX);
+                    float cy = std::clamp(entry.lastUiPos.y, clampMinY, clampMaxY);
                     float r = entry.radiusPx * scaleMult;
                     params_.spotRects[activeSpotCount] = {cx, cy, r, r};
                     params_.spotStyles[activeSpotCount] = {r, 1.0f, entry.isSecondary ? 1.0f : 0.0f, 0.0f};
@@ -340,8 +345,8 @@ void SpotlightFocusUIComponent::Update() {
         }
 
         // 画面外への飛び出しをクランプしてリングが完全に見失われないように保護
-        float cx = std::clamp(singleCenterPx_.x, kScreenEdgeMarginPx, res.x - kScreenEdgeMarginPx);
-        float cy = std::clamp(singleCenterPx_.y, kScreenEdgeMarginPx, res.y - kScreenEdgeMarginPx);
+        float cx = std::clamp(singleCenterPx_.x, clampMinX, clampMaxX);
+        float cy = std::clamp(singleCenterPx_.y, clampMinY, clampMaxY);
         float hx = targetHalfSizePx_.x * scaleMult;
         float hy = targetHalfSizePx_.y * scaleMult;
         float cr = targetCornerRadiusPx_ * scaleMult;

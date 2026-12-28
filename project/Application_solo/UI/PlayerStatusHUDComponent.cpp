@@ -201,6 +201,7 @@ void PlayerStatusHUDComponent::Start() {
 
 void PlayerStatusHUDComponent::OnDestroy() {
     UnbindShiftRejectedListener();
+    UnbindHealthChangedListener();
 }
 
 void PlayerStatusHUDComponent::UnbindShiftRejectedListener() {
@@ -211,6 +212,17 @@ void PlayerStatusHUDComponent::UnbindShiftRejectedListener() {
             }
         }
         shiftRejectedListenerId_ = 0;
+    }
+}
+
+void PlayerStatusHUDComponent::UnbindHealthChangedListener() {
+    if (healthChangedListenerId_ != 0) {
+        if (auto player = playerObj_.lock()) {
+            if (auto healthComp = player->GetComponent<PlayerHealthComponent>()) {
+                healthComp->RemoveOnHealthChangedListener(healthChangedListenerId_);
+            }
+        }
+        healthChangedListenerId_ = 0;
     }
 }
 
@@ -399,6 +411,7 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
     }
 
     UnbindShiftRejectedListener();
+    UnbindHealthChangedListener();
     playerObj_ = player;
 
     cachedHealthComp_ = player->GetComponent<PlayerHealthComponent>();
@@ -418,23 +431,28 @@ void PlayerStatusHUDComponent::BindPlayerComponents() {
         SetupDebrisPips(cachedGravityComp_->GetMaxOrbitCount());
     }
 
-    if (cachedHealthComp_) {
+    if (cachedHealthComp_ && gameObject_) {
         int32_t maxHp = cachedHealthComp_->GetMaxHp();
         int32_t hp = cachedHealthComp_->GetHp();
         currentHpRatio_ = (maxHp > 0) ? static_cast<float>(hp) / maxHp : 1.0f;
         targetHpRatio_ = currentHpRatio_;
         ghostHpRatio_ = currentHpRatio_;
 
-        cachedHealthComp_->AddOnHealthChangedListener([this](int32_t currentHp, int32_t maxHp) {
-            targetHpRatio_ = (maxHp > 0) ? static_cast<float>(currentHp) / maxHp : 0.0f;
-            targetHpRatio_ = std::clamp(targetHpRatio_, 0.0f, 1.0f);
+        std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
+        healthChangedListenerId_ = cachedHealthComp_->AddOnHealthChangedListener(
+            [this, weakSelf](int32_t currentHp, int32_t maxHp) {
+                if (weakSelf.expired()) {
+                    return;
+                }
+                targetHpRatio_ = (maxHp > 0) ? static_cast<float>(currentHp) / maxHp : 0.0f;
+                targetHpRatio_ = std::clamp(targetHpRatio_, 0.0f, 1.0f);
 
-            // 被弾時はGhost Barの遅延タイマーおよび白熱フラッシュを発火
-            if (targetHpRatio_ < currentHpRatio_) {
-                ghostDelayTimer_ = kGhostDelayDuration;
-                hitFlashTimer_ = kHitFlashDuration;
-            }
-        });
+                // 被弾時はGhost Barの遅延タイマーおよび白熱フラッシュを発火
+                if (targetHpRatio_ < currentHpRatio_) {
+                    ghostDelayTimer_ = kGhostDelayDuration;
+                    hitFlashTimer_ = kHitFlashDuration;
+                }
+            });
     }
 }
 

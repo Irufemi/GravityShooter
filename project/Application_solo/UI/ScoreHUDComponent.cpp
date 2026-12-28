@@ -15,10 +15,11 @@
 
 namespace {
 // --- 1. 画面右上固定HUD ---
-constexpr float kHudRightPosX = 1240.0f;
-const Irufemi::Vector3 kScoreHeaderPos = {kHudRightPosX, 22.0f, 0.0f};
-const Irufemi::Vector3 kScoreTextPos = {kHudRightPosX, 44.0f, 0.0f};
-const Irufemi::Vector3 kKillsTextPos = {kHudRightPosX, 68.0f, 0.0f};
+constexpr float kHudRightMarginX = 40.0f;
+constexpr float kScoreHeaderPosY = 22.0f;
+constexpr float kScoreTextPosY = 44.0f;
+constexpr float kKillsTextPosY = 68.0f;
+constexpr float kFallbackHudRightPosX = 1240.0f;
 constexpr int32_t kHudTextSortingOrder = 10;
 constexpr float kScoreHeaderFontScale = 12.0f;
 constexpr float kScoreFontScale = 22.0f;
@@ -126,12 +127,15 @@ void ScoreHUDComponent::EnsureUIElements() {
         return;
     }
 
+    auto engine = GetEngine();
+    const float hudRightX = engine ? (engine->GetGameResolution().x - kHudRightMarginX) : kFallbackHudRightPosX;
+
     // --- 1. 画面右上固定：トータルスコア ＆ 撃破総数 ---
     scoreHeaderObj_ = std::make_shared<Irufemi::GameObject>("HUD_ScoreHeader");
     scoreHeaderObj_->SetIsSerializable(false);
     scene->AddGameObject(scoreHeaderObj_);
     if (auto t = scoreHeaderObj_->GetTransform()) {
-        t->SetPosition(kScoreHeaderPos);
+        t->SetPosition({hudRightX, kScoreHeaderPosY, 0.0f});
     }
     scoreHeaderText_ = scoreHeaderObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     scoreHeaderText_->SetFontId("NotoSansJP-Bold");
@@ -147,7 +151,7 @@ void ScoreHUDComponent::EnsureUIElements() {
     scoreObj_->SetIsSerializable(false);
     scene->AddGameObject(scoreObj_);
     if (auto t = scoreObj_->GetTransform()) {
-        t->SetPosition(kScoreTextPos);
+        t->SetPosition({hudRightX, kScoreTextPosY, 0.0f});
     }
     scoreText_ = scoreObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     scoreText_->SetFontId("NotoSansJP-Bold");
@@ -163,7 +167,7 @@ void ScoreHUDComponent::EnsureUIElements() {
     killsObj_->SetIsSerializable(false);
     scene->AddGameObject(killsObj_);
     if (auto t = killsObj_->GetTransform()) {
-        t->SetPosition(kKillsTextPos);
+        t->SetPosition({hudRightX, kKillsTextPosY, 0.0f});
     }
     killsText_ = killsObj_->AddComponent<Irufemi::TextRendererComponent>().get();
     killsText_->SetFontId("NotoSansJP-Bold");
@@ -277,6 +281,18 @@ void ScoreHUDComponent::Update() {
         return;
     } else {
         setAllActive(true);
+    }
+
+    // 画面解像度・リサイズに追従して右上HUDを右端基準で配置
+    const float hudRightX = engine->GetGameResolution().x - kHudRightMarginX;
+    if (scoreHeaderObj_ && scoreHeaderObj_->GetTransform()) {
+        scoreHeaderObj_->GetTransform()->SetPosition({hudRightX, kScoreHeaderPosY, 0.0f});
+    }
+    if (scoreObj_ && scoreObj_->GetTransform()) {
+        scoreObj_->GetTransform()->SetPosition({hudRightX, kScoreTextPosY, 0.0f});
+    }
+    if (killsObj_ && killsObj_->GetTransform()) {
+        killsObj_->GetTransform()->SetPosition({hudRightX, kKillsTextPosY, 0.0f});
     }
 
     float dt = engine->GetGameDeltaTime();
