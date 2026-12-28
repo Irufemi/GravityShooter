@@ -33,6 +33,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`03_02`** | **関数コメント (Function Comments)** | [03_02_function_comments.md](references/03_02_function_comments.md) | 外部ライブラリを除く全関数宣言・定義へのDoxygen形式コメント（@brief/@param/@return）、getter/setterや対称操作のグループ化 |
 | **`03_03`** | **処理コメント (Process Comments)** | [03_03_process_comments.md](references/03_03_process_comments.md) | 関数内の処理ブロックごとの意図・Whyコメント付与、自明な過剰コメント回避、コメントアウトされた旧コード残骸の完全排除 |
 | **`04_01`** | **プロジェクト整理 (Project Organization)** | [04_01_project_organization.md](references/04_01_project_organization.md) | VSフィルタ整理、Windowsフォルダ整理、ビルドプラットフォームx64のみ化、.gitignoreおよびGit追跡不要ファイルの完全除外 |
+| **`04_02`** | **就職作品全体のファイル構成 (Portfolio File Structure)** | [04_02_portfolio_file_structure.md](references/04_02_portfolio_file_structure.md) | 提出用ZIPのファイル構成確認（ZipTree.bat出力）、プロジェクト/実行フォルダの不要ファイル排除、externals隔離 |
 
 
 ---
