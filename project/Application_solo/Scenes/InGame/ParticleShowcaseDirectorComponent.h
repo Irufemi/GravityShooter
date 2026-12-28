@@ -140,27 +140,16 @@ public:
         return bossObj_.lock();
     }
 
-    GravityPlayerComponent* GetGravityComponent() const {
-        return gravityComp_;
-    }
-    PlayerHealthComponent* GetHealthComponent() const {
-        return healthComp_;
-    }
-    PlayerTargetingComponent* GetTargetingComponent() const {
-        return targetingComp_;
-    }
-    PlayerDamageVisualizerComponent* GetDamageVisualizerComponent() const {
-        return damageVisComp_;
-    }
-    DebrisManagerComponent* GetDebrisManager() const {
-        return debrisMgr_;
-    }
-    BossComponent* GetBossComponent() const {
-        return bossComp_;
-    }
+    GravityPlayerComponent* GetGravityComponent() const;
+    PlayerHealthComponent* GetHealthComponent() const;
+    PlayerTargetingComponent* GetTargetingComponent() const;
+    PlayerDamageVisualizerComponent* GetDamageVisualizerComponent() const;
+    DebrisManagerComponent* GetDebrisManager() const;
+    BossComponent* GetBossComponent() const;
 
 private:
     void CacheReferences();
+    void ValidateCachedReferences();
 
 private:
     std::unique_ptr<IParticleShowcaseState> currentState_;
@@ -170,6 +159,10 @@ private:
     // キャッシュされた各種参照
     std::weak_ptr<Irufemi::GameObject> playerObj_;
     std::weak_ptr<Irufemi::GameObject> bossObj_;
+    std::weak_ptr<Irufemi::GameObject> pathMgrObj_;
+    std::weak_ptr<Irufemi::GameObject> playerCartObj_;
+    std::weak_ptr<Irufemi::GameObject> debrisMgrObj_;
+    std::weak_ptr<Irufemi::GameObject> enemySpawnerObj_;
     Irufemi::SplineComponent* splineComp_ = nullptr;
     SplineFollowerComponent* playerFollowerComp_ = nullptr;
     GravityPlayerComponent* gravityComp_ = nullptr;

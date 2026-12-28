@@ -25,6 +25,11 @@ namespace {
 
 using Timing = ParticleShowcaseDirectorComponent::Timing;
 
+bool IsAliveOwner(const std::weak_ptr<Irufemi::GameObject>& weakObj) {
+    auto obj = weakObj.lock();
+    return obj && !obj->IsDestroyed();
+}
+
 class ShowcaseStateFinished final : public IParticleShowcaseState {
 public:
     void Enter(ParticleShowcaseDirectorComponent* /*director*/) override {}
@@ -350,6 +355,30 @@ void ParticleShowcaseDirectorComponent::ChangeState(std::unique_ptr<IParticleSho
     }
 }
 
+GravityPlayerComponent* ParticleShowcaseDirectorComponent::GetGravityComponent() const {
+    return IsAliveOwner(playerObj_) ? gravityComp_ : nullptr;
+}
+
+PlayerHealthComponent* ParticleShowcaseDirectorComponent::GetHealthComponent() const {
+    return IsAliveOwner(playerObj_) ? healthComp_ : nullptr;
+}
+
+PlayerTargetingComponent* ParticleShowcaseDirectorComponent::GetTargetingComponent() const {
+    return IsAliveOwner(playerObj_) ? targetingComp_ : nullptr;
+}
+
+PlayerDamageVisualizerComponent* ParticleShowcaseDirectorComponent::GetDamageVisualizerComponent() const {
+    return IsAliveOwner(playerObj_) ? damageVisComp_ : nullptr;
+}
+
+DebrisManagerComponent* ParticleShowcaseDirectorComponent::GetDebrisManager() const {
+    return IsAliveOwner(debrisMgrObj_) ? debrisMgr_ : nullptr;
+}
+
+BossComponent* ParticleShowcaseDirectorComponent::GetBossComponent() const {
+    return IsAliveOwner(bossObj_) ? bossComp_ : nullptr;
+}
+
 void ParticleShowcaseDirectorComponent::CacheReferences() {
     auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     if (!scene) {
@@ -365,18 +394,22 @@ void ParticleShowcaseDirectorComponent::CacheReferences() {
     }
 
     if (auto pathObj = scene->FindGameObject("PathManager")) {
+        pathMgrObj_ = pathObj;
         splineComp_ = pathObj->GetComponent<Irufemi::SplineComponent>();
     }
 
     if (auto cartObj = scene->FindGameObject("PlayerCart")) {
+        playerCartObj_ = cartObj;
         playerFollowerComp_ = cartObj->GetComponent<SplineFollowerComponent>();
     }
 
     if (auto debrisObj = scene->FindGameObject("DebrisManager")) {
+        debrisMgrObj_ = debrisObj;
         debrisMgr_ = debrisObj->GetComponent<DebrisManagerComponent>();
     }
 
     if (auto spawnerObj = scene->FindGameObject("EnemySpawner")) {
+        enemySpawnerObj_ = spawnerObj;
         enemySpawner_ = spawnerObj->GetComponent<EnemySpawnerComponent>();
     }
 
@@ -386,7 +419,33 @@ void ParticleShowcaseDirectorComponent::CacheReferences() {
     }
 }
 
+void ParticleShowcaseDirectorComponent::ValidateCachedReferences() {
+    if (!IsAliveOwner(playerObj_)) {
+        gravityComp_ = nullptr;
+        healthComp_ = nullptr;
+        targetingComp_ = nullptr;
+        damageVisComp_ = nullptr;
+    }
+    if (!IsAliveOwner(pathMgrObj_)) {
+        splineComp_ = nullptr;
+    }
+    if (!IsAliveOwner(playerCartObj_)) {
+        playerFollowerComp_ = nullptr;
+    }
+    if (!IsAliveOwner(debrisMgrObj_)) {
+        debrisMgr_ = nullptr;
+    }
+    if (!IsAliveOwner(enemySpawnerObj_)) {
+        enemySpawner_ = nullptr;
+    }
+    if (!IsAliveOwner(bossObj_)) {
+        bossComp_ = nullptr;
+    }
+}
+
 void ParticleShowcaseDirectorComponent::Update() {
+    ValidateCachedReferences();
+
     auto engine = GetEngine();
     if (!engine) {
         return;
@@ -394,7 +453,7 @@ void ParticleShowcaseDirectorComponent::Update() {
     float dt = engine->GetGameDeltaTime();
     timeline_ += dt;
 
-    if (!gravityComp_ || !healthComp_ || !targetingComp_) {
+    if (!gravityComp_ || !healthComp_ || !targetingComp_ || !debrisMgr_ || !enemySpawner_) {
         CacheReferences();
     }
 
@@ -410,7 +469,7 @@ void ParticleShowcaseDirectorComponent::Update() {
 void ParticleShowcaseDirectorComponent::SpawnDemonstrationEnemy(const std::string& prefabPath, float initialDistOffset,
                                                                 const Irufemi::Vector2& formationOffset,
                                                                 bool shootAtPlayer) {
-    if (!enemySpawner_) {
+    if (!IsAliveOwner(enemySpawnerObj_) || !enemySpawner_) {
         return;
     }
 
@@ -423,7 +482,7 @@ void ParticleShowcaseDirectorComponent::SpawnDemonstrationEnemy(const std::strin
         .WithSpeed(5.0f);
 
     // 自機との相対レール追従を設定し、指定オフセット位置に対峙・同期追従させる
-    if (splineComp_ && playerFollowerComp_) {
+    if (IsAliveOwner(pathMgrObj_) && splineComp_ && IsAliveOwner(playerCartObj_) && playerFollowerComp_) {
         builder.WithRailTrackingParams(splineComp_, playerFollowerComp_, initialDistOffset, initialDistOffset,
                                        formationOffset);
     }
@@ -435,12 +494,13 @@ void ParticleShowcaseDirectorComponent::SpawnDemonstrationEnemy(const std::strin
 }
 
 void ParticleShowcaseDirectorComponent::PullDebrisToCount(int32_t desiredCount) {
-    if (!gravityComp_) {
+    auto* gravity = GetGravityComponent();
+    if (!gravity) {
         return;
     }
-    int32_t current = gravityComp_->GetOrbitingDebrisCount();
+    int32_t current = gravity->GetOrbitingDebrisCount();
     for (int32_t i = current; i < desiredCount; ++i) {
-        gravityComp_->ExecutePullAction();
+        gravity->ExecutePullAction();
     }
 }
 

@@ -36,8 +36,9 @@ public:
 
 private:
     void EnsureUIElements();
+    void UpdateLayout();
 
-    std::shared_ptr<Irufemi::GameObject> containerObj_;
+    std::weak_ptr<Irufemi::GameObject> containerObj_;
     std::shared_ptr<Irufemi::GameObject> plateObj_;
     std::shared_ptr<Irufemi::GameObject> topBorderObj_;
     std::shared_ptr<Irufemi::GameObject> leftBarObj_;

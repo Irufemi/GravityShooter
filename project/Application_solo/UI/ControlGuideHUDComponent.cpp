@@ -1,4 +1,5 @@
 #include "UI/ControlGuideHUDComponent.h"
+#include "Core/System/IrufemiEngine.h"
 #include "Framework/Scene/BaseScene.h"
 #include "Framework/GameObject/GameObject.h"
 #include "Framework/Component/TransformComponent.h"
@@ -8,7 +9,9 @@
 
 namespace {
 // コンテナ配置座標・パネルサイズ
-const Irufemi::Vector3 kContainerPosition = {315.0f, 665.0f, 0.0f};
+constexpr float kContainerPosX = 315.0f;
+constexpr float kContainerBottomMarginY = 55.0f;
+constexpr float kFallbackContainerPosY = 665.0f;
 constexpr float kPanelWidth = 600.0f;
 constexpr float kPanelHeight = 76.0f;
 
@@ -58,9 +61,6 @@ ControlGuideHUDComponent* ControlGuideHUDComponent::GetOrCreate(Irufemi::BaseSce
     }
     auto hudObj = std::make_shared<Irufemi::GameObject>("HUD_ControlGuideContainer");
     scene->AddGameObject(hudObj);
-    if (auto t = hudObj->GetTransform()) {
-        t->SetPosition(kContainerPosition);
-    }
     auto comp = hudObj->AddComponent<ControlGuideHUDComponent>();
     hudObj->Initialize();
     return comp.get();
@@ -75,7 +75,8 @@ void ControlGuideHUDComponent::EnsureUIElements() {
         return;
     }
 
-    containerObj_ = gameObject_->shared_from_this();
+    auto container = gameObject_->shared_from_this();
+    containerObj_ = container;
 
     const float halfW = kPanelWidth * 0.5f;
     const float halfH = kPanelHeight * 0.5f;
@@ -83,7 +84,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 1. 半透明ダークネイビー・バックプレート (Z: 2.0f)
     plateObj_ = std::make_shared<Irufemi::GameObject>("Guide_Backplate");
     scene->AddGameObject(plateObj_);
-    containerObj_->AddChild(plateObj_);
+    container->AddChild(plateObj_);
     if (auto t = plateObj_->GetTransform()) {
         t->SetPosition({0.0f, 0.0f, kPlateDepthZ});
     }
@@ -96,7 +97,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 2. 上部ボーダーライン (厚さ 1.5px, Z: 1.5f)
     topBorderObj_ = std::make_shared<Irufemi::GameObject>("Guide_TopBorder");
     scene->AddGameObject(topBorderObj_);
-    containerObj_->AddChild(topBorderObj_);
+    container->AddChild(topBorderObj_);
     if (auto t = topBorderObj_->GetTransform()) {
         t->SetPosition({0.0f, -halfH, kAccentDepthZ});
     }
@@ -109,7 +110,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 3. 左端アクセントバー (厚さ 3.0px, Z: 1.5f)
     leftBarObj_ = std::make_shared<Irufemi::GameObject>("Guide_LeftBar");
     scene->AddGameObject(leftBarObj_);
-    containerObj_->AddChild(leftBarObj_);
+    container->AddChild(leftBarObj_);
     if (auto t = leftBarObj_->GetTransform()) {
         t->SetPosition({-halfW, 0.0f, kAccentDepthZ});
     }
@@ -122,7 +123,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 4. ヘッダーテキスト (日本語＋英語)
     headerTextObj_ = std::make_shared<Irufemi::GameObject>("Guide_HeaderText");
     scene->AddGameObject(headerTextObj_);
-    containerObj_->AddChild(headerTextObj_);
+    container->AddChild(headerTextObj_);
     if (auto t = headerTextObj_->GetTransform()) {
         t->SetPosition({-halfW + kTextLeftPadding, kHeaderTextPosY, 0.0f});
     }
@@ -139,7 +140,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 5. 操作行 1: ガレキ引き寄せ ＆ ロックオン ＆ 一斉射撃
     row1TextObj_ = std::make_shared<Irufemi::GameObject>("Guide_Row1Text");
     scene->AddGameObject(row1TextObj_);
-    containerObj_->AddChild(row1TextObj_);
+    container->AddChild(row1TextObj_);
     if (auto t = row1TextObj_->GetTransform()) {
         t->SetPosition({-halfW + kTextLeftPadding, kRow1TextPosY, 0.0f});
     }
@@ -156,7 +157,7 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     // 6. 操作行 2: ロック解除 ＆ 飛行移動 ＆ ポーズ
     row2TextObj_ = std::make_shared<Irufemi::GameObject>("Guide_Row2Text");
     scene->AddGameObject(row2TextObj_);
-    containerObj_->AddChild(row2TextObj_);
+    container->AddChild(row2TextObj_);
     if (auto t = row2TextObj_->GetTransform()) {
         t->SetPosition({-halfW + kTextLeftPadding, kRow2TextPosY, 0.0f});
     }
@@ -171,13 +172,28 @@ void ControlGuideHUDComponent::EnsureUIElements() {
     row2TextObj_->Initialize();
 
     isElementsCreated_ = true;
+    UpdateLayout();
 }
 
-void ControlGuideHUDComponent::Update() {}
+void ControlGuideHUDComponent::UpdateLayout() {
+    auto container = containerObj_.lock();
+    if (!container) {
+        return;
+    }
+    auto engine = GetEngine();
+    const float posY = engine ? (engine->GetGameResolution().y - kContainerBottomMarginY) : kFallbackContainerPosY;
+    if (auto t = container->GetTransform()) {
+        t->SetPosition({kContainerPosX, posY, 0.0f});
+    }
+}
+
+void ControlGuideHUDComponent::Update() {
+    UpdateLayout();
+}
 
 void ControlGuideHUDComponent::SetVisible(bool visible) {
     isVisible_ = visible;
-    if (containerObj_) {
-        containerObj_->SetActive(visible);
+    if (auto container = containerObj_.lock()) {
+        container->SetActive(visible);
     }
 }

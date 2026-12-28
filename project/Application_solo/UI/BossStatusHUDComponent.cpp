@@ -78,6 +78,10 @@ void BossStatusHUDComponent::Start() {
     BindBossComponent();
 }
 
+void BossStatusHUDComponent::OnDestroy() {
+    UnbindBossComponent();
+}
+
 void BossStatusHUDComponent::EnsureUIElements() {
     if (isElementsCreated_ || !gameObject_) {
         return;
@@ -202,7 +206,11 @@ void BossStatusHUDComponent::BindBossComponent() {
     targetHpRatio_ = ratio;
     ghostHpRatio_ = ratio;
 
-    damageListenerId_ = bossComp->AddOnDamageTakenListener([this](float /*damage*/) {
+    std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
+    damageListenerId_ = bossComp->AddOnDamageTakenListener([this, weakSelf](float /*damage*/) {
+        if (weakSelf.expired()) {
+            return;
+        }
         hitFlashTimer_ = kHitFlashDuration;
         ghostDelayTimer_ = kGhostDelayDuration_;
     });

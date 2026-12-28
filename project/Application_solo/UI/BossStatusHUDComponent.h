@@ -27,6 +27,7 @@ public:
     void Initialize() override;
     void Start() override;
     void Update() override;
+    void OnDestroy() override;
 
     std::string GetComponentName() const override {
         return "BossStatusHUDComponent";
