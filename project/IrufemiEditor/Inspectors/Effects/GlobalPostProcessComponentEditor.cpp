@@ -23,11 +23,15 @@ public:
         : comp_(comp), setting_(setting), index_(index) {}
 
     void Do() override {
-        comp_->InsertOverride(index_, setting_);
+        if (comp_) {
+            comp_->InsertOverride(index_, setting_);
+        }
     }
 
     void Undo() override {
-        comp_->RemoveOverride(index_);
+        if (comp_) {
+            comp_->RemoveOverride(index_);
+        }
     }
 
 private:
@@ -46,11 +50,15 @@ public:
         : comp_(comp), setting_(setting), index_(index) {}
 
     void Do() override {
-        comp_->RemoveOverride(index_);
+        if (comp_) {
+            comp_->RemoveOverride(index_);
+        }
     }
 
     void Undo() override {
-        comp_->InsertOverride(index_, setting_);
+        if (comp_) {
+            comp_->InsertOverride(index_, setting_);
+        }
     }
 
 private:
@@ -113,6 +121,9 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
 
     for (size_t i = 0; i < overrides.size(); ++i) {
         auto& setting = overrides[i];
+        if (!setting) {
+            continue;
+        }
 
         std::string headerName = setting->GetName();
         std::string icon = "";
@@ -163,9 +174,20 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
                     auto* out = static_cast<OutlineSettings*>(setting.get());
                     DrawFloatProperty("Intensity", out->intensity, 6.0f, 0.0f, 20.0f, actionManager);
 
-                    float r = static_cast<float>(out->maskMaxRadius);
-                    DrawFloatProperty("Mask Max Radius", r, 5.0f, 1.0f, 15.0f, actionManager);
-                    out->maskMaxRadius = static_cast<int32_t>(r);
+                    ImGui::TableNextRow();
+                    ComponentUIHelpers::DrawPropertyLabel("Mask Max Radius");
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::PushItemWidth(-1);
+                    ImGui::DragInt("##Mask Max Radius", &out->maskMaxRadius, 0.1f, 1, 15);
+                    ImGui::PopItemWidth();
+                    ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &out->maskMaxRadius,
+                                                          [out](int32_t v) { out->maskMaxRadius = v; });
+                    ComponentUIHelpers::DrawPropertyResetButton(
+                        "##ResetMask Max Radius", out->maskMaxRadius != 5, [&]() {
+                            int32_t oldVal = out->maskMaxRadius;
+                            ComponentUIHelpers::PushInstantUndo(actionManager, oldVal, 5,
+                                                                [out](int32_t v) { out->maskMaxRadius = v; });
+                        });
                 } else if (setting->GetMode() == PostProcessMode::BandeDessineeOutline) {
                     auto* bd = static_cast<BandeDessineeOutlineSettings*>(setting.get());
                     DrawFloatProperty("Intensity", bd->intensity, 5.0f, 0.0f, 20.0f, actionManager);
@@ -186,7 +208,11 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
         size_t idx = static_cast<size_t>(indexToRemove);
         if (idx < pp->GetOverrides().size()) {
             auto setting = pp->GetOverrides()[idx];
-            actionManager->PushAndExecute(std::make_unique<RemoveOverrideCommand>(pp, setting, idx));
+            if (actionManager) {
+                actionManager->PushAndExecute(std::make_unique<RemoveOverrideCommand>(pp, setting, idx));
+            } else {
+                pp->RemoveOverride(idx);
+            }
         }
     }
 
@@ -218,7 +244,7 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
             // 重複チェック
             bool exists = false;
             for (const auto& s : pp->GetOverrides()) {
-                if (s->GetMode() == mode) {
+                if (s && s->GetMode() == mode) {
                     exists = true;
                     break;
                 }
@@ -227,7 +253,11 @@ void GlobalPostProcessComponentEditor::Draw(Component* component, EditorActionMa
                 auto newSetting = PostProcessSettingsFactory::Create(mode);
                 if (newSetting) {
                     size_t insertIndex = pp->GetOverrides().size();
-                    actionManager->PushAndExecute(std::make_unique<AddOverrideCommand>(pp, newSetting, insertIndex));
+                    if (actionManager) {
+                        actionManager->PushAndExecute(std::make_unique<AddOverrideCommand>(pp, newSetting, insertIndex));
+                    } else {
+                        pp->InsertOverride(insertIndex, newSetting);
+                    }
                 }
             }
         }

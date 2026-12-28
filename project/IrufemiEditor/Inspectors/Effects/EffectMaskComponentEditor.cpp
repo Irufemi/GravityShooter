@@ -4,6 +4,7 @@
 #ifdef EditorMode
 #include <imgui/imgui.h>
 #include "Framework/Component/Effect/EffectMaskComponent.h"
+#include "Renderer/PostProcess/PostProcessDefinitions.h"
 #include "Commands/EditorActionManager.h"
 #include "Commands/EditorCommands.h"
 #include "UI/ComponentUIHelpers.h"
@@ -33,50 +34,32 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
 
             bool enable = maskComp->GetEnableEffectMask();
             if (ImGui::Checkbox("##EnableEffectMask", &enable)) {
-                actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<bool>>(
-                    maskComp->GetEnableEffectMask(), enable,
-                    [maskComp](const bool& val) { maskComp->SetEnableEffectMask(val); }));
+                if (actionManager) {
+                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<bool>>(
+                        maskComp->GetEnableEffectMask(), enable,
+                        [maskComp](const bool& val) { maskComp->SetEnableEffectMask(val); }));
+                } else {
+                    maskComp->SetEnableEffectMask(enable);
+                }
             }
 
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Custom Effect", "Type of individual effect to apply");
             ImGui::TableSetColumnIndex(1);
 
-            const char* effectTypes[] = {"None",
-                                         "Grayscale",
-                                         "Sepia",
-                                         "Vignette",
-                                         "Smoothing",
-                                         "GaussianFilter",
-                                         "DepthBasedOutline",
-                                         "RadialBlur",
-                                         "Dissolve",
-                                         "Noise",
-                                         "HSV",
-                                         "ToneMapping",
-                                         "Fade",
-                                         "Slide",
-                                         "Bloom",
-                                         "Glitch",
-                                         "DualKawaseBlur",
-                                         "LuminanceBasedOutline",
-                                         "Pixelation",
-                                         "Pointillism",
-                                         "Posterization",
-                                         "NightVision",
-                                         "Kaleidoscope",
-                                         "ChromaticAberration",
-                                         "DisplacementMap",
-                                         "DirectionalBlur",
-                                         "Halftone",
-                                         "DepthOfField",
-                                         "LightShafts"};
+#define IRUFEMI_GEN_EFFECT_NAME(ModeName, StructType, PassType, DefaultLayer, DisplayName) DisplayName,
+            static constexpr const char* effectTypes[] = {IRUFEMI_POSTPROCESS_EFFECT_LIST(IRUFEMI_GEN_EFFECT_NAME)};
+#undef IRUFEMI_GEN_EFFECT_NAME
 
             int32_t type = maskComp->GetCustomEffectType();
             if (ImGui::Combo("##CustomEffectType", &type, effectTypes, IM_ARRAYSIZE(effectTypes))) {
-                actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<int32_t>>(
-                    maskComp->GetCustomEffectType(), type,
-                    [maskComp](const int32_t& val) { maskComp->SetCustomEffectType(val); }));
+                if (actionManager) {
+                    actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<int32_t>>(
+                        maskComp->GetCustomEffectType(), type,
+                        [maskComp](const int32_t& val) { maskComp->SetCustomEffectType(val); }));
+                } else {
+                    maskComp->SetCustomEffectType(type);
+                }
             }
 
             ImGui::TableNextRow();
@@ -118,12 +101,12 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                     changed = true;
                 }
                 checkActive();
-            } else if (type == 15) { // Glitch
+            } else if (type == static_cast<int32_t>(PostProcessMode::Glitch)) {
                 if (ImGui::DragFloat("Intensity", &params.param1, 0.01f, 0.0f, 10.0f)) {
                     changed = true;
                 }
                 checkActive();
-            } else if (type == 13) { // Slide
+            } else if (type == static_cast<int32_t>(PostProcessMode::Slide)) {
                 if (ImGui::ColorEdit4("Color", &params.color1.x)) {
                     changed = true;
                 }
@@ -132,7 +115,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                     changed = true;
                 }
                 checkActive();
-            } else if (type == 12) { // Fade
+            } else if (type == static_cast<int32_t>(PostProcessMode::Fade)) {
                 if (ImGui::ColorEdit4("Color", &params.color1.x)) {
                     changed = true;
                 }
@@ -141,7 +124,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                     changed = true;
                 }
                 checkActive();
-            } else if (type == 3) { // Vignette
+            } else if (type == static_cast<int32_t>(PostProcessMode::Vignette)) {
                 if (ImGui::ColorEdit4("Color", &params.color1.x)) {
                     changed = true;
                 }
@@ -154,7 +137,8 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                     changed = true;
                 }
                 checkActive();
-            } else if (type == 6 || type == 17) { // Outlines
+            } else if (type == static_cast<int32_t>(PostProcessMode::DepthBasedOutline) ||
+                       type == static_cast<int32_t>(PostProcessMode::LuminanceBasedOutline)) {
                 if (ImGui::ColorEdit4("Color", &params.color1.x)) {
                     changed = true;
                 }
@@ -184,12 +168,14 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
 
             if (ImGui::IsItemDeactivatedAfterEdit() || (isDragging && !ImGui::IsAnyItemActive())) {
                 if (isDragging) {
-                    actionManager->PushAndExecute(
-                        std::make_unique<ChangeValueCommand<PostProcessManager::CustomEffectParams>>(
-                            startParams, maskComp->GetCustomParams(),
-                            [maskComp](const PostProcessManager::CustomEffectParams& val) {
-                                maskComp->EditCustomParams() = val;
-                            }));
+                    if (actionManager) {
+                        actionManager->PushAndExecute(
+                            std::make_unique<ChangeValueCommand<PostProcessManager::CustomEffectParams>>(
+                                startParams, maskComp->GetCustomParams(),
+                                [maskComp](const PostProcessManager::CustomEffectParams& val) {
+                                    maskComp->EditCustomParams() = val;
+                                }));
+                    }
                     isDragging = false;
                 }
             }

@@ -159,7 +159,13 @@ bool ComputeEditorSkinnedPreviewPositions(const SkinnedMeshRendererComponent* sk
 
 void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* compWrapper = static_cast<ParticleEmitterComponent*>(component);
+    if (!compWrapper) {
+        return;
+    }
     auto* comp = compWrapper->GetParticleObject();
+    if (!comp) {
+        return;
+    }
 
     ImGui::PushID(compWrapper);
     bool headerOpen = ImGui::CollapsingHeader("Particle Emitter", ImGuiTreeNodeFlags_DefaultOpen);
@@ -290,6 +296,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::DragFloat3("##AreaSize", &aSize.x, 0.1f, 0.0f, 100.0f)) {
+                    comp->SetAreaSize(aSize);
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &aSize,
@@ -308,6 +315,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushItemWidth(-1);
                 if (ImGui::DragFloat("##Radius", &rad, 0.1f, 0.0f, 100.0f)) {
+                    comp->SetRadius(rad);
                 }
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &rad, [comp](float v) { comp->SetRadius(v); });
@@ -323,6 +331,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##Spread", &spread, 0.01f, 0.0f, 1.0f)) {
+                comp->SetSpread(spread);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &spread, [comp](float v) { comp->SetSpread(v); });
@@ -337,6 +346,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##EmissionRate", &eRate, 1.0f, 0.0f, 10000.0f)) {
+                comp->SetEmissionRate(eRate);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &eRate, [comp](float v) { comp->SetEmissionRate(v); });
@@ -361,6 +371,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##Velocity", &vel, 0.1f, 0.0f, 100.0f)) {
+                comp->SetVelocity(vel);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &vel, [comp](float v) { comp->SetVelocity(v); });
@@ -376,6 +387,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##Gravity", &grav, 0.1f, -50.0f, 50.0f)) {
+                comp->SetGravity(grav);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &grav, [comp](float v) { comp->SetGravity(v); });
@@ -391,6 +403,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##Jitter", &jitter, 0.01f, 0.0f, 10.0f)) {
+                comp->SetJitter(jitter);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &jitter, [comp](float v) { comp->SetJitter(v); });
@@ -414,6 +427,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##LifeMin", &lifeMin, 0.05f, 0.01f, 10.0f)) {
+                comp->SetLifeTimeMin(lifeMin);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &lifeMin,
@@ -430,6 +444,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat("##LifeMax", &lifeMax, 0.05f, 0.01f, 10.0f)) {
+                comp->SetLifeTimeMax(lifeMax);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &lifeMax,
@@ -446,6 +461,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::ColorEdit4("##Color", &col.x)) {
+                comp->SetColor(col);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(
@@ -465,6 +481,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat3("##SScale", &sScale.x, 0.05f)) {
+                comp->SetStartScale(sScale);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &sScale,
@@ -485,6 +502,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
             if (ImGui::DragFloat3("##EScale", &eScale.x, 0.05f)) {
+                comp->SetEndScale(eScale);
             }
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &eScale,

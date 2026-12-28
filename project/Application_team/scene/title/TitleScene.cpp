@@ -18,9 +18,11 @@ void TitleScene::Initialize(Irufemi::IrufemiEngine* engine) {
 void TitleScene::Update() {
     Irufemi::BaseScene::Update();
 
-    // BackSpaceキーで遷移テスト
+    // F8キーで遷移テスト
     if (IsKeyPressed(VK_F8)) {
-        engine_->GetSceneManager()->TransitionTo("InGame", Irufemi::SceneTransition::Type::Slide, 1.0f);
+        if (engine_ && engine_->GetSceneManager()) {
+            engine_->GetSceneManager()->TransitionTo("InGame", Irufemi::SceneTransition::Type::Slide, 1.0f);
+        }
     }
 }
 
