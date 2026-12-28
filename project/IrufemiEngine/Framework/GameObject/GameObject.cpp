@@ -784,7 +784,9 @@ void GameObject::Deserialize(const nlohmann::json& j) {
                     }
                 }
 
-                loadedComps.push_back(newComp);
+                if (!isExisting) {
+                    loadedComps.push_back(newComp);
+                }
             }
         }
 
@@ -840,7 +842,9 @@ void GameObject::Deserialize(const nlohmann::json& j) {
                             newComp->Deserialize(localCj["data"]);
                         }
 
-                        loadedComps.push_back(newComp);
+                        if (!isExisting) {
+                            loadedComps.push_back(newComp);
+                        }
                     }
                 }
             }
