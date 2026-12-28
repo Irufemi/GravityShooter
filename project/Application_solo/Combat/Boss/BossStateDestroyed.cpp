@@ -661,6 +661,10 @@ private:
  */
 class DeathStepVoxelCataclysm : public IDeathSequenceStep {
 public:
+    /**
+     * @struct SubExplosionDef
+     * @brief ボス撃破シーケンス中の連鎖小爆発タイミング・位置・SE定義
+     */
     struct SubExplosionDef {
         float triggerTime = 0.0f;
         Irufemi::Vector3 offset{};

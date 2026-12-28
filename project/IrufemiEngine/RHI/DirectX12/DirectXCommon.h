@@ -641,6 +641,10 @@ private: // メンバ変数
     };
     std::vector<PendingResource> pendingResources_;
 
+    /**
+     * @struct PendingSRVUpdate
+     * @brief ワーカースレッド等から要求された遅延SRV作成・更新リクエスト構造体
+     */
     struct PendingSRVUpdate {
         Microsoft::WRL::ComPtr<ID3D12Resource> textureResource;
         D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};

@@ -158,14 +158,26 @@ private:
 
     bool inputEnabled_ = true; ///< プレイヤー操作入力の受付可否（ステージ開始演出時はfalse）
     PlayerFlightState currentState_ = PlayerFlightState::WarpEntry; ///< 初期状態はワープ進入
+    /**
+     * @struct StateListenerEntry
+     * @brief 飛行ステート変更通知のリスナー登録エントリ
+     */
     struct StateListenerEntry {
         ListenerId id = 0;
         StateChangeCallback callback;
     };
+    /**
+     * @struct ThrottleListenerEntry
+     * @brief スロットル変化通知のリスナー登録エントリ
+     */
     struct ThrottleListenerEntry {
         ListenerId id = 0;
         ThrottleChangeCallback callback;
     };
+    /**
+     * @struct ShiftRejectedListenerEntry
+     * @brief グラビティ・シフト拒否通知のリスナー登録エントリ
+     */
     struct ShiftRejectedListenerEntry {
         ListenerId id = 0;
         ShiftRejectedCallback callback;

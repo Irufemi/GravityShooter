@@ -21,6 +21,10 @@ class EnemyBeamComponent;
 class DroneManagerComponent;
 class BossBulletManagerComponent;
 
+/**
+ * @class BossComponent
+ * @brief ボスキャラクターのHP・シールド・ステート遷移および撃破演出を統括するコンポーネント
+ */
 class BossComponent : public Irufemi::Component, public IDamageable, public IShieldHolder {
 public:
     BossComponent();
@@ -303,10 +307,18 @@ private:
 
     std::weak_ptr<Irufemi::GameObject> bossContainer_;
     std::vector<std::weak_ptr<Irufemi::GameObject>> shields_;
+    /**
+     * @struct DamageTakenListenerEntry
+     * @brief ボス被弾時コールバックのリスナー登録エントリ
+     */
     struct DamageTakenListenerEntry {
         ListenerId id;
         std::function<void(float damage)> callback;
     };
+    /**
+     * @struct BossDiedListenerEntry
+     * @brief ボス撃破時コールバックのリスナー登録エントリ
+     */
     struct BossDiedListenerEntry {
         ListenerId id;
         std::function<void()> callback;

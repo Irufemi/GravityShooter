@@ -299,6 +299,10 @@ void CpuProfiler::DrainAllThreadBuffers() {
 }
 
 std::vector<ProfileScopeSummary> CpuProfiler::BuildSummary(const std::vector<ProfileEvent>& events) const {
+    /**
+     * @struct Accumulator
+     * @brief プロファイルスコープごとの統計集計（回数・合計・最小・最大）用アキュムレータ
+     */
     struct Accumulator {
         std::string category;
         uint32_t count = 0;

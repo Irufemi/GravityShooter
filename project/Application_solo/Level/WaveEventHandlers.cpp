@@ -42,6 +42,10 @@ constexpr float kDefaultPreviewColliderRadius = 2.0f;
 const Irufemi::Vector4 kPreviewSphereColor = {0.0f, 1.0f, 0.5f, 0.85f};
 #endif
 
+/**
+ * @struct FormationOffset
+ * @brief 敵編隊スポーン時の横・奥行き方向の相対オフセット座標
+ */
 struct FormationOffset {
     float side = 0.0f;
     float back = 0.0f;

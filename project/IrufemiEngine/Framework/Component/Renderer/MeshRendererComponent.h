@@ -12,6 +12,10 @@ namespace Irufemi {
 class StaticModelObject;
 class TransformComponent;
 
+/**
+ * @class MeshRendererComponent
+ * @brief 静的3Dモデル（StaticModelObject）の描画とマテリアル管理を担うコンポーネント
+ */
 class MeshRendererComponent : public Component {
 public:
     MeshRendererComponent();

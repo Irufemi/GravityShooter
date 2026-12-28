@@ -366,6 +366,10 @@ void PostProcessManager::CreatePSOs() {
 
     auto vsBlob = shaderManager->GetOrCompile(L"Fullscreen.VS.hlsl", options);
 
+    /**
+     * @struct ShaderPath
+     * @brief ポストプロセスモードと対応するHLSLシェーダーファイルパスの組
+     */
     struct ShaderPath {
         Mode mode;
         std::wstring path;

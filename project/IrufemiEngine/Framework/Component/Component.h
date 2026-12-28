@@ -40,6 +40,10 @@ using ComponentPropertyData =
     std::variant<std::monostate, float*, int32_t*, bool*, std::string*, uint64_t*, Irufemi::Vector2*, Irufemi::Vector3*,
                  Irufemi::Vector4*, std::vector<Irufemi::Vector3>*>;
 
+/**
+ * @struct ComponentProperty
+ * @brief コンポーネントのインスペクタ表示・シリアライズ用リフレクションプロパティ情報
+ */
 struct ComponentProperty {
     std::string name;
     ComponentPropertyType type;

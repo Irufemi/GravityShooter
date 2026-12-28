@@ -3,6 +3,10 @@
 #include "Core/IComponentEditor.h"
 #include <memory>
 
+/**
+ * @class VoxelParticleComponentEditor
+ * @brief VoxelParticleComponent のインスペクタUI描画を担当するカスタムエディタ
+ */
 class VoxelParticleComponentEditor : public IComponentEditor {
 public:
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;

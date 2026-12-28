@@ -2,6 +2,10 @@
 #include <mutex>
 
 namespace Irufemi {
+/**
+ * @class AssimpMutex
+ * @brief 非スレッドセーフな Assimp 呼び出しを排他制御するための共有ミューテックス管理クラス
+ */
 class AssimpMutex {
 public:
     /**

@@ -16,6 +16,10 @@ namespace Irufemi {
 class ModelBatchRendererComponent;
 }
 
+/**
+ * @class DroneManagerComponent
+ * @brief ボス随伴ドローンの生成・周回制御・オブジェクトプール管理を担うコンポーネント
+ */
 class DroneManagerComponent : public Irufemi::Component {
 public:
     DroneManagerComponent();
@@ -50,11 +54,19 @@ private:
     int32_t maxDrones_ = 50;
     std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>> dronePool_;
 
+    /**
+     * @struct DroneAnimData
+     * @brief ドローンの周回角度と射撃クールダウンを保持するアニメーション状態構造体
+     */
     struct DroneAnimData {
         float orbitAngle = 0.0f;
         float fireTimer = 0.0f;
     };
 
+    /**
+     * @struct ActiveDrone
+     * @brief アクティブなドローンのプールハンドルとGameObject参照の組
+     */
     struct ActiveDrone {
         Irufemi::ObjectPool<Irufemi::GameObject>::Handle handle;
         std::shared_ptr<Irufemi::GameObject> gameObject;

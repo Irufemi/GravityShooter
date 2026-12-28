@@ -7,6 +7,10 @@
 namespace Irufemi {
 
 namespace Detail {
+/**
+ * @struct IsSharedMutex
+ * @brief 指定されたミューテックス型が lock_shared() をサポートするか判定する型特性
+ */
 template <typename M, typename = void> struct IsSharedMutex : std::false_type {};
 
 template <typename M>

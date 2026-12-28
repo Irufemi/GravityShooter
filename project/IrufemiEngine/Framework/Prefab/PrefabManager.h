@@ -53,6 +53,10 @@ public:
     void ClearCache();
 
 private:
+    /**
+     * @struct PrefabCacheData
+     * @brief プレハブJSONとテンプレートGameObjectのキャッシュマップを保持する構造体
+     */
     struct PrefabCacheData {
         std::unordered_map<std::string, std::shared_ptr<nlohmann::json>> jsonCache;
         std::unordered_map<std::string, std::shared_ptr<GameObject>> templateCache;

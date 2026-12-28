@@ -6,6 +6,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class DXRootSignatureManager
+ * @brief DirectX 12 グラフィックス・コンピュート用ルートシグネチャの生成と一元管理を担うクラス
+ */
 class DXRootSignatureManager {
 public:
     DXRootSignatureManager() = default;

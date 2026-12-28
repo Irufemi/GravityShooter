@@ -188,6 +188,10 @@ private:
     }
 
 private:
+    /**
+     * @struct PendingFree
+     * @brief GPU実行完了後にフリーリストへ返却する動的定数バッファスロット情報
+     */
     struct PendingFree {
         uint64_t fence = 0;
         uint32_t index = 0;

@@ -193,16 +193,28 @@ private:
     float maxInvincibilityTime_ = 1.0f;
     float evasionInvincibilityTimer_ = 0.0f; ///< 能動回避（グラビティ・シフト等）による無敵時間
 
+    /**
+     * @struct DamageTakenListenerEntry
+     * @brief プレイヤー被弾時コールバックのリスナー登録エントリ
+     */
     struct DamageTakenListenerEntry {
         ListenerId id;
         std::function<void(int32_t damage)> callback;
     };
 
+    /**
+     * @struct HealthChangedListenerEntry
+     * @brief プレイヤーHP変動時コールバックのリスナー登録エントリ
+     */
     struct HealthChangedListenerEntry {
         ListenerId id;
         std::function<void(int32_t currentHp, int32_t maxHp)> callback;
     };
 
+    /**
+     * @struct PlayerDiedListenerEntry
+     * @brief プレイヤー死亡時コールバックのリスナー登録エントリ
+     */
     struct PlayerDiedListenerEntry {
         ListenerId id;
         std::function<void()> callback;

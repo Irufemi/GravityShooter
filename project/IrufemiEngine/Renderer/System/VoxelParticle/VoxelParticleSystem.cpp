@@ -89,6 +89,10 @@ void VoxelParticleSystem::Initialize(const std::string& modelName, const Irufemi
     // 2. ボクセル化タスクは ModelManager::threadPool_ (4スレッド) ではなくエンジン汎用 ThreadPool へ分離投入し、
     //    モデルロードワーカーの枯渇による Thread Pool Starvation Deadlock を構造的に根絶する
     auto voxelTask = [asyncData, modelName, resolution, modelManager, modelHandle]() {
+        /**
+         * @struct ModelHandleGuard
+         * @brief 非同期ボクセル化タスク完了時にモデルリソースハンドルを確実に解放するRAIIガード
+         */
         struct ModelHandleGuard {
             ModelManager* mgr;
             ResourceHandle handle;

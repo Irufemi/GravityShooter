@@ -140,6 +140,10 @@ private:
         freeList_.push_back({chunkIdx, itemIdx});
     }
 
+    /**
+     * @struct Chunk
+     * @brief コンポーネントを連続メモリ領域に格納する固定サイズブロック（Placement New用）
+     */
     struct Chunk {
         // std::vectorだと再配置でポインタが無効化されるため、
         // Placement new 用の固定サイズ・未初期化バイト配列（アライメント指定）を使用
@@ -147,6 +151,10 @@ private:
         bool active[ChunkSize] = {false};
     };
 
+    /**
+     * @struct Slot
+     * @brief チャンク内のコンポーネント格納位置（チャンク番号と要素番号）
+     */
     struct Slot {
         size_t chunkIdx;
         size_t itemIdx;
@@ -165,6 +173,10 @@ private:
 template <typename T> struct IsPooledComponent : std::false_type {};
 
 class TransformComponent;
+/**
+ * @struct IsPooledComponent<TransformComponent>
+ * @brief TransformComponent をコンポーネントプール対象として有効化する型特性特殊化
+ */
 template <> struct IsPooledComponent<TransformComponent> : std::true_type {};
 
 } // namespace Irufemi

@@ -21,6 +21,10 @@ class PlayerHealthComponent;
 class DestructibleEnvironmentComponent;
 class DebrisComponent;
 
+/**
+ * @class BossBulletManagerComponent
+ * @brief ボス弾幕の仮想エンティティ管理・一括更新・衝突判定を担うコンポーネント
+ */
 class BossBulletManagerComponent : public Irufemi::Component {
 public:
     BossBulletManagerComponent();
@@ -66,6 +70,10 @@ public:
     void ClearAllBullets();
 
 private:
+    /**
+     * @struct BossBulletData
+     * @brief 個々のボス弾の速度と生存タイマーを保持するデータ構造体
+     */
     struct BossBulletData {
         Irufemi::Vector3 velocity = {0.0f, 0.0f, 0.0f};
         float lifeTimer = 0.0f;
@@ -89,6 +97,10 @@ private:
     std::vector<Irufemi::ColliderComponent*> prefetchedColliders_;
     std::weak_ptr<Irufemi::GameObject> effectManagerObj_;
 
+    /**
+     * @struct CachedTargetProxy
+     * @brief 衝突判定用にキャッシュされたプレイヤー対象コンポーネント参照群
+     */
     struct CachedTargetProxy {
         Irufemi::ColliderComponent* collider = nullptr;
         Irufemi::GameObject* gameObject = nullptr;

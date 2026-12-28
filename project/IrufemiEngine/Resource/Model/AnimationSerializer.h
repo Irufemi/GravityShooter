@@ -5,11 +5,19 @@
 
 namespace Irufemi {
 
+/**
+ * @class AnimationSerializer
+ * @brief アニメーションデータを独自バイナリキャッシュ形式（.ianm）へ保存・復元するシリアライザ
+ */
 class AnimationSerializer {
 public:
     static constexpr uint32_t kMagicNumber = 0x4D4E4149; // "IANM"
     static constexpr uint32_t kVersion = 1;
 
+    /**
+     * @struct Header
+     * @brief バイナリアニメーションキャッシュファイル先頭のマジック番号・バージョンヘッダ
+     */
     struct Header {
         uint32_t magic;
         uint32_t version;

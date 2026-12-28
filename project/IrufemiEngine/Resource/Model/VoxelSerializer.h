@@ -17,6 +17,10 @@ public:
     static constexpr uint32_t kMagicNumber = 0x4C585649; // "IVXL"
     static constexpr uint32_t kVersion = 1;
 
+    /**
+     * @struct Header
+     * @brief ボクセルキャッシュファイル先頭のマジック番号・バージョンヘッダ
+     */
     struct Header {
         uint32_t magic = 0;
         uint32_t version = 0;

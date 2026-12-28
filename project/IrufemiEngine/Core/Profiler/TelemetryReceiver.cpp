@@ -16,6 +16,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct TelemetryReceiver::NetworkData
+ * @brief テレメトリ受信用のWinsockソケットおよびリッスンアドレスを隠蔽するPimpl構造体
+ */
 struct TelemetryReceiver::NetworkData {
     SOCKET listenSocket_ = INVALID_SOCKET;
     sockaddr_in listenAddr_{};

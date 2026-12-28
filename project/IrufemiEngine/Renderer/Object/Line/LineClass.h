@@ -147,6 +147,10 @@ public:
     }
 
 private:
+    /**
+     * @struct LineInstance
+     * @brief 3Dライン1本分の始点・終点・カラー情報
+     */
     struct LineInstance {
         Irufemi::Vector3 start;
         Irufemi::Vector3 end;

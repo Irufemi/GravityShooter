@@ -46,6 +46,10 @@ public:
 private:
     void ThreadLoop();
 
+    /**
+     * @struct PendingCommand
+     * @brief 外部クライアントから受信しメインスレッド処理待ちとなっているコマンド情報
+     */
     struct PendingCommand {
         std::string command;
         uint64_t clientId = 0;
@@ -59,6 +63,10 @@ private:
     std::queue<PendingCommand> pendingCommands_;
 
     std::mutex responseQueueMutex_;
+    /**
+     * @struct ResponseMessage
+     * @brief クライアントへ返送するレスポンスメッセージキューエントリ
+     */
     struct ResponseMessage {
         uint64_t clientId = 0;
         std::string message;

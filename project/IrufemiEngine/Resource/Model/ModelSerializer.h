@@ -5,11 +5,19 @@
 
 namespace Irufemi {
 
+/**
+ * @class ModelSerializer
+ * @brief 3Dモデルデータを独自バイナリキャッシュ形式（.imdl）へ保存・復元するシリアライザ
+ */
 class ModelSerializer {
 public:
     static constexpr uint32_t kMagicNumber = 0x4C444D49; // "IMDL"
     static constexpr uint32_t kVersion = 2;
 
+    /**
+     * @struct Header
+     * @brief バイナリモデルキャッシュファイル先頭のマジック番号・バージョンヘッダ
+     */
     struct Header {
         uint32_t magic;
         uint32_t version;

@@ -424,6 +424,10 @@ void DebrisComponent::UpdateAuraVisuals() {
     }
 
     enum class AuraScaleSource { Fixed, Pull, Orbit, Thrown };
+    /**
+     * @struct DebrisAuraVisualPreset
+     * @brief ガレキの状態別オーラ・アウトライン演出の視覚プリセット定義
+     */
     struct DebrisAuraVisualPreset {
         bool enableOutline;
         int32_t outlineEffectType;

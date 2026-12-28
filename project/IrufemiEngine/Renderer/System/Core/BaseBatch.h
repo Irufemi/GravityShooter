@@ -23,6 +23,10 @@ class Camera;
 class TextureManager;
 class DrawManager;
 
+/**
+ * @class BaseBatch
+ * @brief インスタンシング描画・GPUフラストゥムカリングを行うバッチレンダラーの共通基底クラス
+ */
 class BaseBatch : public IRenderable {
 public:
     BaseBatch();
@@ -443,6 +447,10 @@ public:
     }
 
 protected:
+    /**
+     * @struct InstanceData
+     * @brief インスタンスごとのWVP行列・ワールド行列・マテリアル情報のGPUデータ構造体
+     */
     struct InstanceData {
         Irufemi::Matrix4x4 WVP;
         Irufemi::Matrix4x4 World;
@@ -452,6 +460,10 @@ protected:
     };
     static_assert(sizeof(InstanceData) % 16 == 0, "InstanceData must be 16-byte aligned.");
 
+    /**
+     * @struct TransformData
+     * @brief GPUカリング用コンピュートシェーダーへ渡す位置・回転・スケール構造体
+     */
     struct TransformData {
         Irufemi::Vector4 position; // w is padding
         Irufemi::Vector4 rotation; // w is padding
@@ -461,6 +473,10 @@ protected:
     };
     static_assert(sizeof(TransformData) % 16 == 0, "TransformData must be 16-byte aligned.");
 
+    /**
+     * @struct CullingData
+     * @brief GPUフラストゥムカリング用の視錐台6平面および最大インスタンス数構造体
+     */
     struct CullingData {
         Irufemi::Vector4 planes[6];
         uint32_t maxInstanceCount;

@@ -119,6 +119,10 @@ constexpr float kHdrAlphaMuted = 0.65f;
 constexpr Vector4 kColorStatLabelRgb{0.65f, 0.72f, 0.85f, 0.0f};
 constexpr Vector4 kColorStatValueRgb{0.35f, 0.92f, 1.0f, 0.0f};
 
+/**
+ * @struct RankTier
+ * @brief リザルト画面のスコア評価ランク閾値・表示ラベル・テーマカラー定義
+ */
 struct RankTier {
     int32_t minScore;
     const wchar_t* label;

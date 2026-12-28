@@ -8,6 +8,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class TransformComponent
+ * @brief GameObject の位置・回転・スケールおよび親子階層ワールド行列を管理するコンポーネント
+ */
 class TransformComponent : public Component {
 public:
     /**

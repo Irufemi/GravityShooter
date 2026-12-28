@@ -69,6 +69,10 @@ public:
     static constexpr int32_t kMaxKawaseIterations = 8;            // 最大ダウンサンプル回数
     static constexpr uint32_t kMaxPostProcessBufferEntries = 256; ///< 動的定数バッファの最大リング要素数
 
+    /**
+     * @struct PostProcessWorkspace
+     * @brief ポストプロセスのピンポン描画・ブルーム抽出用の一時レンダーテクスチャ参照群
+     */
     struct PostProcessWorkspace {
         Irufemi::RenderTexture* workTextures[2] = {nullptr, nullptr};
         Irufemi::RenderTexture* bloomExtract = nullptr;

@@ -16,6 +16,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct ObjMaterial
+ * @brief 3Dモデルのマテリアル色・テクスチャパス・PBRパラメータを保持する構造体
+ */
 struct ObjMaterial {
     // Kd
     Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -55,6 +59,10 @@ struct ObjMaterial {
     float customEffectParam = 0.0f;
 };
 
+/**
+ * @struct ObjMesh
+ * @brief 3Dモデルを構成するサブメッシュの頂点・インデックスおよびマテリアルインデックス情報
+ */
 struct ObjMesh {
 
     std::vector<VertexData> vertices;

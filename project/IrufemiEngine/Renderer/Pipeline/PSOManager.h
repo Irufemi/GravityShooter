@@ -232,6 +232,10 @@ private:
             return name == o.name && blend == o.blend && depth == o.depth && cull == o.cull;
         }
     };
+    /**
+     * @struct GraphicsPSORecordHash
+     * @brief GraphicsPSORecord を unordered_map のキーとして使用するためのハッシュファンクタ
+     */
     struct GraphicsPSORecordHash {
         size_t operator()(const GraphicsPSORecord& r) const {
             return static_cast<size_t>(Hash(r.name, r.blend, r.depth, r.cull));

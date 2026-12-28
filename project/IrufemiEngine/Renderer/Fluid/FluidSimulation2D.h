@@ -45,6 +45,10 @@ public: // 内部定数・構造体
     static constexpr float kMinDeltaTime = 0.0001f;              ///< 数値発散・ゼロ除算防止用の最小タイムステップ閾値
     static constexpr float kDefaultFluidTimestep = 1.0f / 60.0f; ///< 初期値および極小dt時の安定化フォールバックステップ
 
+    /**
+     * @struct SimulationParams
+     * @brief 2D流体シミュレーションコンピュートシェーダー用定数バッファ構造体（HLSL b0 対応）
+     */
     struct alignas(256) SimulationParams {
         Irufemi::Vector2 resolution{256.0f, 256.0f};
         Irufemi::Vector2 invResolution{1.0f / 256.0f, 1.0f / 256.0f};

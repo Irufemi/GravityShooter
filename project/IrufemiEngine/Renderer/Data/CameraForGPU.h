@@ -5,6 +5,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct CameraForGPU
+ * @brief シェーダーへ転送するカメラのビュー・プロジェクション行列およびワールド座標構造体
+ */
 struct CameraForGPU {
     Matrix4x4 view = {};
     Matrix4x4 projection = {};

@@ -70,6 +70,10 @@ DrawManager::~DrawManager() {
 }
 
 DrawManager::LocalRenderQueues& DrawManager::AcquireLocalQueues() {
+    /**
+     * @struct ThreadLocalWrapper
+     * @brief スレッドローカル描画キューの自動登録・破棄を管理するラッパー構造体
+     */
     struct ThreadLocalWrapper {
         LocalRenderQueues queues;
         DrawManager* registeredManager = nullptr;

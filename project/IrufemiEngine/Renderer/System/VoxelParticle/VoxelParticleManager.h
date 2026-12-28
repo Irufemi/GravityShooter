@@ -14,6 +14,10 @@ namespace Irufemi {
 class IrufemiEngine;
 struct OBB;
 
+/**
+ * @class VoxelParticleManager
+ * @brief モデル形状・解像度別のボクセルパーティクルシステムおよびプールを統括管理するクラス
+ */
 class VoxelParticleManager {
 public:
     VoxelParticleManager() = default;
@@ -138,6 +142,10 @@ private:
     VoxelParticleManager(VoxelParticleManager&&) = delete;
     VoxelParticleManager& operator=(VoxelParticleManager&&) = delete;
 
+    /**
+     * @struct SystemKey
+     * @brief ボクセルパーティクルシステムを識別するための複合キー（モデル名・ボクセル解像度）
+     */
     struct SystemKey {
         std::string modelName;
         Irufemi::Vector3Int resolution;
@@ -148,12 +156,20 @@ private:
         }
     };
 
+    /**
+     * @struct OneShotEmitter
+     * @brief 一定時間経過後に自動終了するワンショット発生器のハンドルと残時間情報
+     */
     struct OneShotEmitter {
         EmitterHandle handle;
         float emitTimer;
         float lifeTimer;
     };
 
+    /**
+     * @struct SystemKeyHasher
+     * @brief SystemKey を unordered_map のキーとして使用するためのハッシュファンクタ
+     */
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.modelName);
@@ -167,6 +183,10 @@ private:
         }
     };
 
+    /**
+     * @struct SystemContext
+     * @brief 管理IDとVoxelParticleSystemインスタンスを紐付けるコンテキスト構造体
+     */
     struct SystemContext {
         uint32_t systemId = 0;
         std::unique_ptr<VoxelParticleSystem> system;

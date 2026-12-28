@@ -9,6 +9,10 @@ namespace Irufemi {
 
 class DirectXCommon;
 
+/**
+ * @class BaseResource
+ * @brief 描画リソース（頂点・インデックス・定数バッファ等）の共通基底クラス
+ */
 class BaseResource : public MultiBufferSyncState {
 public:
     BaseResource() = default;

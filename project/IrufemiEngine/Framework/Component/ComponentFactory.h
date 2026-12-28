@@ -7,10 +7,18 @@
 
 namespace Irufemi {
 
+/**
+ * @class ComponentFactory
+ * @brief 型名文字列から各種 Component インスタンスを動的生成するファクトリクラス
+ */
 class ComponentFactory {
 public:
     using CreatorFunc = std::function<std::shared_ptr<Component>()>;
 
+    /**
+     * @struct ComponentRegistration
+     * @brief コンポーネントのカテゴリ名と生成コールバックを保持する登録エントリ
+     */
     struct ComponentRegistration {
         const char* category;
         CreatorFunc creator;

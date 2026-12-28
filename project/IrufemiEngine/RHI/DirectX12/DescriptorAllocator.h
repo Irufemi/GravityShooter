@@ -9,6 +9,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class DescriptorAllocator
+ * @brief DirectX 12 デスクリプタヒープのスロット確保・フェンス連動遅延解放を管理するアロケータ
+ */
 class DescriptorAllocator {
 public:
     static constexpr uint32_t kInvalid = 0xFFFFFFFFu; // std::numeric_limits<uint32_t>::max() の代用
@@ -69,6 +73,10 @@ public:
     }
 
 private:
+    /**
+     * @struct Pending
+     * @brief GPUフェンス完了待機中の解放予定デスクリプタインデックス情報
+     */
     struct Pending {
         uint64_t fence;
         uint32_t index;

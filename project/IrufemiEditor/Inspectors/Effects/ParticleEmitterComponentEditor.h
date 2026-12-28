@@ -12,6 +12,10 @@ struct ObjModel;
 struct SkeletonData;
 } // namespace Irufemi
 
+/**
+ * @class ParticleEmitterComponentEditor
+ * @brief ParticleEmitterComponent のインスペクタUI・3Dギズモ・ボーンピッカー描画を担当するカスタムエディタ
+ */
 class ParticleEmitterComponentEditor : public IComponentEditor {
 public:
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;

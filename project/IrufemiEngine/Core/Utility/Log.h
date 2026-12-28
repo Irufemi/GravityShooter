@@ -10,8 +10,16 @@
 
 namespace Irufemi {
 
+/**
+ * @class Log
+ * @brief エンジン全体のログ出力・ファイル書き出し・デバッグコンソール履歴管理を担うクラス
+ */
 class Log {
 public:
+    /**
+     * @struct LogEntry
+     * @brief 1件のログメッセージとエラーフラグを保持するエントリ構造体
+     */
     struct LogEntry {
         std::string message;
         bool isError;

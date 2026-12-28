@@ -9,6 +9,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class ErrorUtility
+ * @brief DirectX HRESULT チェック・アサート・警告出力を統括するエラーハンドリングユーティリティ
+ */
 class ErrorUtility {
 public:
     /**

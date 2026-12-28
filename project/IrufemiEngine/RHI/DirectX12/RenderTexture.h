@@ -13,6 +13,10 @@ namespace Irufemi {
 class DrawManager;
 class DirectXCommon;
 
+/**
+ * @class RenderTexture
+ * @brief オフスクリーン描画およびポストプロセス用のレンダーターゲットテクスチャを管理するクラス
+ */
 class RenderTexture {
 public:
     RenderTexture() = default;

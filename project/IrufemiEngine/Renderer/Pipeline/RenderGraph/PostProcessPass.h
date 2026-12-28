@@ -6,6 +6,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class PostProcessPass
+ * @brief ポストプロセスエフェクト群（重力歪み・ブルーム等）を適用するレンダーグラフパス
+ */
 class PostProcessPass : public IRenderPass {
 public:
     PostProcessPass() = default;

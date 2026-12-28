@@ -40,6 +40,10 @@ namespace Irufemi {
 struct FontManager::Impl {
     msdfgen::FreetypeHandle* ftLibrary = nullptr;
 
+    /**
+     * @struct FontCacheData
+     * @brief フォントハンドルとグリフ情報キャッシュを保持する内部データ構造体
+     */
     struct FontCacheData {
         std::unordered_map<std::string, msdfgen::FontHandle*> fonts;
         // キャッシュされた文字情報: FontID -> (文字コード -> GlyphInfo)

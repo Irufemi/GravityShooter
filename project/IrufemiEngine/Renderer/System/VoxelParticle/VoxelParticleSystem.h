@@ -81,6 +81,10 @@ struct VoxelEmitter {
 };
 static_assert(sizeof(VoxelEmitter) % 16 == 0, "VoxelEmitter size must be 16-byte aligned for GPU StructuredBuffer.");
 
+/**
+ * @class VoxelParticleSystem
+ * @brief 3Dモデルをボクセル分解してコンピュートシェーダーで飛散・物理シミュレーション描画するシステムクラス
+ */
 class VoxelParticleSystem : public Irufemi::IComputeTask, public IRenderable {
 public:
     enum class LoadingStatus { Pending, Loading, ReadyToCreateResources, Loaded, Failed };
@@ -252,6 +256,10 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> emitPSO_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> drawPSO_;
 
+    /**
+     * @struct VoxelPerFrame
+     * @brief ボクセル更新コンピュートシェーダー用の毎フレーム時間・重力パラメータ定数バッファ
+     */
     struct VoxelPerFrame {
         float time = 0.0f;
         float deltaTime = 0.0f;
@@ -261,6 +269,10 @@ private:
     Irufemi::ConstantBuffer<VoxelPerFrame> perFrameBuffer_;
     VoxelPerFrame perFrameData_{};
 
+    /**
+     * @struct VoxelSystemCb
+     * @brief ボクセル総数等のシステム固定パラメータ用定数バッファ構造体
+     */
     struct VoxelSystemCb {
         uint32_t voxelCount = 0;
         uint32_t pad[3] = {};
@@ -273,6 +285,10 @@ private:
     uint32_t voxelCount_ = 0;
     bool needsInitialize_ = true;
 
+    /**
+     * @struct AsyncLoadData
+     * @brief 非同期ボクセル化完了後にメインスレッドへ受け渡すロード結果データ
+     */
     struct AsyncLoadData {
         std::string modelName;
         std::shared_ptr<Irufemi::VoxelizedModel> voxelModel;

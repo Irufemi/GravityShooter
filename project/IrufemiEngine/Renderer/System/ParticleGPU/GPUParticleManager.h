@@ -11,6 +11,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class GPUParticleManager
+ * @brief テクスチャ・ブレンドモード別にGPUパーティクルシステムを一元管理するマネージャークラス
+ */
 class GPUParticleManager {
 public:
     GPUParticleManager() = default;
@@ -161,6 +165,10 @@ private:
     GPUParticleManager(GPUParticleManager&&) = delete;
     GPUParticleManager& operator=(GPUParticleManager&&) = delete;
 
+    /**
+     * @struct SystemContext
+     * @brief 管理IDとGPUParticleSystemインスタンスを紐付けるコンテキスト構造体
+     */
     struct SystemContext {
         uint32_t systemId = 0;
         std::unique_ptr<GPUParticleSystem> system;
@@ -169,6 +177,10 @@ private:
         uint32_t nextIndex = 0;
     };
 
+    /**
+     * @struct SystemKey
+     * @brief GPUパーティクルシステムを識別・共有するための複合キー（テクスチャパス・ブレンドモード）
+     */
     struct SystemKey {
         std::string texturePath;
         BlendMode blendMode;
@@ -183,6 +195,10 @@ private:
         }
     };
 
+    /**
+     * @struct SystemKeyHasher
+     * @brief SystemKey を unordered_map のキーとして使用するためのハッシュファンクタ
+     */
     struct SystemKeyHasher {
         std::size_t operator()(const SystemKey& k) const {
             std::size_t seed = std::hash<std::string>()(k.texturePath);
@@ -195,6 +211,10 @@ private:
         }
     };
 
+    /**
+     * @struct ManagerState
+     * @brief スレッドセーフに共有管理されるGPUパーティクルシステム群の内部状態構造体
+     */
     struct ManagerState {
         /**
          * @brief テクスチャ・描画設定ごとのシステムコンテキスト（Rehash 時のアドレス不変性を保証するため unique_ptr

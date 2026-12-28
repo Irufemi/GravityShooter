@@ -1178,6 +1178,10 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
             int32_t hoveredJointIdx = -1;
             float bestDistSq = 13.0f * 13.0f; // クリック判定半径 13px
 
+            /**
+             * @struct ProjectedJoint
+             * @brief ビューポート上へ投影されたスケルトンジョイントのスクリーン座標と深度情報
+             */
             struct ProjectedJoint {
                 int32_t index;
                 ImVec2 screenPos;

@@ -29,6 +29,10 @@ struct GpuMesh;
  */
 namespace RenderPackets {
 
+/**
+ * @struct Standard3DPacket
+ * @brief 標準3Dメッシュ描画用のドローコールパケット構造体
+ */
 struct Standard3DPacket {
     const class Object3DResource* resource;
     const D3D12_VERTEX_BUFFER_VIEW* vertexBufferViewOverride;
@@ -43,6 +47,10 @@ struct Standard3DPacket {
     float distanceToCamera = 0.0f; // 半透明描画のZソート用
 };
 
+/**
+ * @struct SpritePacket
+ * @brief 2Dスプライト描画用のドローコールパケット構造体
+ */
 struct SpritePacket {
     const class Object2DResource* resource;
     BlendMode blendMode;
@@ -54,6 +62,10 @@ struct SpritePacket {
     int32_t sortingOrder = 0;
 };
 
+/**
+ * @struct LinePacket
+ * @brief 3Dラインバッチ描画用のドローコールパケット構造体
+ */
 struct LinePacket {
     const class LineResource* resource;
     D3D12_GPU_DESCRIPTOR_HANDLE instancingSrvHandleGPU;
@@ -65,6 +77,10 @@ struct LinePacket {
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
 };
 
+/**
+ * @struct GPUParticlePacket
+ * @brief GPUパーティクル描画用のドローコールパケット構造体
+ */
 struct GPUParticlePacket {
     D3D12_VERTEX_BUFFER_VIEW vbv;
     D3D12_INDEX_BUFFER_VIEW ibv;
@@ -83,6 +99,10 @@ struct GPUParticlePacket {
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
 };
 
+/**
+ * @struct VoxelParticlePacket
+ * @brief ボクセルパーティクル描画用のドローコールパケット構造体
+ */
 struct VoxelParticlePacket {
     uint32_t instanceCount;
     D3D12_VERTEX_BUFFER_VIEW vbv;
@@ -95,6 +115,10 @@ struct VoxelParticlePacket {
     ID3D12PipelineState* drawPSO;
 };
 
+/**
+ * @struct SkyboxPacket
+ * @brief キューブマップスカイボックス描画用のドローコールパケット構造体
+ */
 struct SkyboxPacket {
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
     D3D12_INDEX_BUFFER_VIEW indexBufferView;
@@ -103,10 +127,18 @@ struct SkyboxPacket {
     UINT indexCount;
 };
 
+/**
+ * @struct SkydomePacket
+ * @brief スカイドーム描画用のドローコールパケット構造体
+ */
 struct SkydomePacket {
     D3D12_GPU_VIRTUAL_ADDRESS materialAddress = 0;
 };
 
+/**
+ * @struct PrimitiveBatchPacket
+ * @brief 3Dプリミティブインスタンシングバッチ描画用のパケット構造体
+ */
 struct PrimitiveBatchPacket {
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
     D3D12_INDEX_BUFFER_VIEW indexBufferView;
@@ -122,6 +154,10 @@ struct PrimitiveBatchPacket {
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
 };
 
+/**
+ * @struct ModelBatchPacket
+ * @brief 3Dモデルインスタンシングバッチ描画用のパケット構造体
+ */
 struct ModelBatchPacket {
     const GpuMesh* gpuMesh;
     D3D12_GPU_VIRTUAL_ADDRESS materialAddress;
@@ -146,6 +182,10 @@ struct ModelBatchPacket {
     UINT maxInstanceCount = 0;
 };
 
+/**
+ * @struct Primitive2DBatchPacket
+ * @brief 2Dプリミティブバッチ描画用のパケット構造体
+ */
 struct Primitive2DBatchPacket {
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
     D3D12_INDEX_BUFFER_VIEW indexBufferView;
@@ -160,6 +200,10 @@ struct Primitive2DBatchPacket {
     D3D12_GPU_VIRTUAL_ADDRESS customCBVAddress = 0;
 };
 
+/**
+ * @struct SpriteBatchPacket
+ * @brief 2Dスプライトバッチ描画用のパケット構造体
+ */
 struct SpriteBatchPacket {
     const class Object2DResource* resource;
     D3D12_GPU_DESCRIPTOR_HANDLE instancingSrvHandleGPU;
@@ -173,6 +217,10 @@ struct SpriteBatchPacket {
     int32_t sortingOrder = 0;
 };
 
+/**
+ * @struct DebugPrimitivePacket
+ * @brief デバッグ用ワイヤーフレームプリミティブ描画用のパケット構造体
+ */
 struct DebugPrimitivePacket {
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
     D3D12_INDEX_BUFFER_VIEW indexBufferView;

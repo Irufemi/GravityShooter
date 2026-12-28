@@ -133,6 +133,10 @@ public:
     std::shared_ptr<Irufemi::GameObject> GetDebrisManagerObject();
 
 private:
+    /**
+     * @struct PrefabPoolData
+     * @brief 敵プレハブ種別ごとのモデルパスと基本スケール定義
+     */
     struct PrefabPoolData {
         std::string prefabPath;
         std::string modelPath;
@@ -156,6 +160,10 @@ private:
     std::unordered_map<std::string, std::unique_ptr<PrefabPoolData>> prefabPools_;
     std::weak_ptr<Irufemi::GameObject> playerCartObj_;
     std::weak_ptr<Irufemi::GameObject> debrisManagerObj_;
+    /**
+     * @struct ActiveEnemyInfo
+     * @brief スポーン済み敵の主要コンポーネント参照をキャッシュする構造体
+     */
     struct ActiveEnemyInfo {
         Irufemi::GameObject* enemyObj = nullptr;
         Irufemi::TransformComponent* transform = nullptr;

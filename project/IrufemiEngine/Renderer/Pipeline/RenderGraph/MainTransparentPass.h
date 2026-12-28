@@ -5,6 +5,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class MainTransparentPass
+ * @brief 半透明オブジェクト・パーティクル・エフェクトを描画するレンダーグラフパス
+ */
 class MainTransparentPass : public IRenderPass {
 public:
     /**

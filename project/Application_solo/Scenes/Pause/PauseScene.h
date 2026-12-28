@@ -84,6 +84,10 @@ private:
 
     bool isSuspended_ = false;
 
+    /**
+     * @struct ItemData
+     * @brief ポーズメニュー各項目の表示テキスト・種別・Y座標情報
+     */
     struct ItemData {
         std::wstring text;
         MenuItem itemType;

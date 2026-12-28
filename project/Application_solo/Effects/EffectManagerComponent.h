@@ -85,6 +85,10 @@ private:
     int32_t maxEnemyExplosions_ = 40;
     std::unordered_map<std::string, std::unique_ptr<Irufemi::ObjectPool<Irufemi::GameObject>>> effectPools_;
 
+    /**
+     * @struct ActiveEffect
+     * @brief 再生中のプール済みエフェクトのハンドルと識別キーの組
+     */
     struct ActiveEffect {
         Irufemi::ObjectPool<Irufemi::GameObject>::Handle handle;
         std::string effectKey;

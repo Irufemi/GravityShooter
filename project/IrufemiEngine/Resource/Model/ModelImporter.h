@@ -4,6 +4,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class ModelImporter
+ * @brief Assimp を用いて外部3Dモデルファイル（glTF/OBJ/FBX等）をエンジン内部形式へ読み込むインポータ
+ */
 class ModelImporter {
 public:
     /**

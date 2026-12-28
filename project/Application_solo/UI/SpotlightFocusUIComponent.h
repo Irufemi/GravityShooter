@@ -157,6 +157,10 @@ public:
 private:
     enum class TrackingMode { None, ScreenSpace, WorldPosition, WorldObject, MultipleWorldObjects };
 
+    /**
+     * @struct MultiSpotEntry
+     * @brief マルチスポットライト演出における個別フォーカス対象と半径設定
+     */
     struct MultiSpotEntry {
         std::weak_ptr<Irufemi::GameObject> obj;
         float radiusPx = 64.0f;

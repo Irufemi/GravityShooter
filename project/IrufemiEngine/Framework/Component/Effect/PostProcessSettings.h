@@ -6,6 +6,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct IPostProcessSettings
+ * @brief ポストプロセスエフェクト設定のシリアライズ・適用を抽象化する基底インターフェース
+ */
 struct IPostProcessSettings {
     virtual ~IPostProcessSettings() = default;
 

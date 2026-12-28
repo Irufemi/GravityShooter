@@ -152,11 +152,19 @@ public:
     void Draw();
 
 private:
+    /**
+     * @struct GPUInstanceData
+     * @brief デバッグプリミティブのGPU転送用インスタンスデータ（ワールド行列・カラー）
+     */
     struct GPUInstanceData {
         Irufemi::Matrix4x4 world;
         Irufemi::Vector4 color;
     };
 
+    /**
+     * @struct CPUInstanceData
+     * @brief デバッグプリミティブのCPU側一時蓄積用インスタンスデータ
+     */
     struct CPUInstanceData {
         Irufemi::Matrix4x4 world;
         Irufemi::Vector4 color;

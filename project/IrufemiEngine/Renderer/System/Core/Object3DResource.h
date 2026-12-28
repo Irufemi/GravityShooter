@@ -16,6 +16,10 @@ namespace Irufemi {
 class Camera;
 class TextureManager;
 
+/**
+ * @class Object3DResource
+ * @brief 3Dオブジェクト（モデル・3Dプリミティブ等）のGPUバッファ・マテリアルリソースを管理するクラス
+ */
 class Object3DResource : public BaseResource {
 public:
     virtual ~Object3DResource();

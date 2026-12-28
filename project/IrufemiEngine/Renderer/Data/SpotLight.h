@@ -6,6 +6,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct SpotLight
+ * @brief スポットライトのGPU転送用パラメータ構造体
+ */
 struct SpotLight {
     //!< ライトの色
     Vector4 color;

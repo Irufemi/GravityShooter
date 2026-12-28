@@ -5,6 +5,10 @@
 
 class WaveManagerComponent;
 
+/**
+ * @struct WaveEventData
+ * @brief レール進行距離トリガーで発火するウェーブイベントの定義データ
+ */
 struct WaveEventData {
     float triggerDistance = 0.0f;
     std::string eventType;
@@ -16,6 +20,10 @@ struct WaveEventData {
     }
 };
 
+/**
+ * @class IWaveEventHandler
+ * @brief ウェーブイベント種別ごとの実行処理を担うハンドラインターフェース
+ */
 class IWaveEventHandler {
 public:
     virtual ~IWaveEventHandler() = default;

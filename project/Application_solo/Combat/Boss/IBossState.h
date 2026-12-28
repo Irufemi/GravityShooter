@@ -2,6 +2,10 @@
 
 class BossComponent;
 
+/**
+ * @class IBossState
+ * @brief ボス行動ステートマシン（State Pattern）の抽象基底インターフェース
+ */
 class IBossState {
 public:
     virtual ~IBossState() = default;

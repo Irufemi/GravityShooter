@@ -38,6 +38,10 @@ public:
     }
 
 private:
+    /**
+     * @struct SpawnedEnvInfo
+     * @brief 配置済み環境オブジェクトの参照・プレハブパス・初期位置情報
+     */
     struct SpawnedEnvInfo {
         std::weak_ptr<Irufemi::GameObject> obj;
         std::string prefabPath;
@@ -46,6 +50,10 @@ private:
         Irufemi::Vector3 originalScale;
     };
 
+    /**
+     * @struct BatchCollisionSetting
+     * @brief 環境オブジェクト種別ごとの一括当たり判定・破壊設定データ
+     */
     struct BatchCollisionSetting {
         std::string prefabPath; // Now effectively 'prefabName' (e.g. Env_Pillar)
         Irufemi::Vector3 collisionSize;

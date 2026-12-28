@@ -81,6 +81,10 @@ void ScreenCaptureManager::Update() {
         // ワーカースレッドでの WIC 保存用 COM 初期化
         HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         const bool shouldUninitCom = SUCCEEDED(comHr);
+        /**
+         * @struct ComGuard
+         * @brief キャプチャ保存ワーカースレッドでの COM 初期化・終了を安全に管理するRAIIガード
+         */
         struct ComGuard {
             bool active = false;
             ~ComGuard() {

@@ -124,6 +124,10 @@ private: // メンバ変数(resource)
         {0.0f, 0.0f, 0.0f},       // rotate
         {0.0f, 0.0f, 0.0f}        // translate
     };
+    /**
+     * @struct SkyboxTransformationMatrix
+     * @brief スカイボックス描画用のWVP行列およびワールド行列定数バッファ構造体
+     */
     struct SkyboxTransformationMatrix {
         Irufemi::Matrix4x4 WVP;
         Irufemi::Matrix4x4 World;

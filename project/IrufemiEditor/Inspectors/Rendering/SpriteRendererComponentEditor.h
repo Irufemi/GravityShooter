@@ -3,6 +3,10 @@
 #ifdef EditorMode
 #include "Core/IComponentEditor.h"
 
+/**
+ * @class SpriteRendererComponentEditor
+ * @brief SpriteRendererComponent のインスペクタUI描画を担当するカスタムエディタ
+ */
 class SpriteRendererComponentEditor : public IComponentEditor {
 public:
     void Draw(Irufemi::Component* component, EditorActionManager* actionManager) override;

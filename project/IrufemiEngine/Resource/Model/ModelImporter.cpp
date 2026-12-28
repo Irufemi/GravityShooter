@@ -126,6 +126,10 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     // 同一ディレクトリ内のフォールバック用ファイル一覧をループ外で1回のみキャッシュ
     const std::filesystem::path modelDir = std::filesystem::path(filePath).parent_path();
+    /**
+     * @struct DirFileEntry
+     * @brief テクスチャ探索用にディレクトリ内ファイルの小文字名と正規化パスを保持する構造体
+     */
     struct DirFileEntry {
         std::string lowerName;
         std::string normalizedPath;

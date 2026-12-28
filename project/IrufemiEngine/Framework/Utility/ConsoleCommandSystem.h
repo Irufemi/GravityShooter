@@ -66,6 +66,10 @@ public:
     static void ClearAllCommands();
 
 private:
+    /**
+     * @struct CommandEntry
+     * @brief コンソールコマンドの説明文と実行コールバック関数の登録エントリ
+     */
     struct CommandEntry {
         std::string description;
         CommandCallback callback;

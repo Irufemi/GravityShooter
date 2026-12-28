@@ -217,6 +217,10 @@ private:
     std::unordered_map<Key, Factory> factories_; ///< シーン識別名と生成関数のマップ
     std::vector<Key> order_;                     ///< 登録されたシーン名のリスト（順序保持用）
 
+    /**
+     * @struct SceneStackItem
+     * @brief シーンスタック上に積まれるシーン識別キーとインスタンスの組
+     */
     struct SceneStackItem {
         Key name;
         std::unique_ptr<IScene> scene;

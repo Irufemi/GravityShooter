@@ -3,6 +3,10 @@
 #include <random>
 
 namespace Irufemi {
+/**
+ * @class Random
+ * @brief スレッドローカルなメルセンヌ・ツイスターを用いた擬似乱数生成ユーティリティクラス
+ */
 class Random {
 private:
     // 各スレッド固有のメルセンヌ・ツイスターエンジン (64bit版)

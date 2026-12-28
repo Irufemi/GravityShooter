@@ -16,6 +16,10 @@ namespace Irufemi {
 class Camera;
 class TextureManager;
 
+/**
+ * @class Object2DResource
+ * @brief 2Dオブジェクト（スプライト・2Dプリミティブ等）のGPUバッファリソースを管理するクラス
+ */
 class Object2DResource : public BaseResource {
 public:
     virtual ~Object2DResource();

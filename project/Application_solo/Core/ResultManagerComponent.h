@@ -13,6 +13,10 @@ namespace Irufemi {
 class TextRendererComponent;
 }
 
+/**
+ * @class ResultManagerComponent
+ * @brief リザルト画面のスコア集計表示・ランク演出・装飾UIアニメーションを統括するコンポーネント
+ */
 class ResultManagerComponent : public Irufemi::Component {
 public:
     ResultManagerComponent() = default;
@@ -85,12 +89,20 @@ private:
 
     // パネル階層コンテナおよび装飾オブジェクト
     std::weak_ptr<Irufemi::GameObject> panelContainerObj_;
+    /**
+     * @struct DecorSpriteUI
+     * @brief フェード連動する装飾スプライトUIとその基準不透明度
+     */
     struct DecorSpriteUI {
         std::weak_ptr<Irufemi::SpriteRendererComponent> sprite;
         float baseAlpha = 1.0f;
     };
     std::vector<DecorSpriteUI> panelDecorSprites_;
 
+    /**
+     * @struct DecorTextUI
+     * @brief フェード連動する装飾テキストUIとその基準不透明度
+     */
     struct DecorTextUI {
         std::weak_ptr<Irufemi::TextRendererComponent> text;
         float baseAlpha = 1.0f;

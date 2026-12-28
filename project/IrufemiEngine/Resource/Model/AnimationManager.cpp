@@ -132,6 +132,10 @@ std::shared_ptr<Animation> AnimationManager::LoadAnimationFile(const std::string
 void AnimationManager::OnDirectoryChanged() {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
+    /**
+     * @struct ReloadTarget
+     * @brief ホットリロード対象のアニメーションキャッシュキーと元ファイルパスの組
+     */
     struct ReloadTarget {
         std::string cacheKey;
         std::string sourceFilePath;

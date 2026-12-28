@@ -7,6 +7,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct DirectionalLight
+ * @brief 平行光源（ディレクショナルライト）のGPU転送用パラメータ構造体
+ */
 struct DirectionalLight {
     //!< ライトの色
     Vector4 color;

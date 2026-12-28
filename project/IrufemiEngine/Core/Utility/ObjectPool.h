@@ -223,6 +223,10 @@ private:
         return true;
     }
 
+    /**
+     * @struct Slot
+     * @brief プール内のオブジェクト実体・世代番号・使用状態を管理するスロット構造体
+     */
     struct Slot {
         std::shared_ptr<T>
             data; ///< オブジェクトの実体（既存のFactoryと互換性を持たせるためshared_ptrを採用。アロケーションは起動時のみ）

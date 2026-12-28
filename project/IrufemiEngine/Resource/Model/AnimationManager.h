@@ -243,6 +243,10 @@ private:
     std::string rootDir_;
     mutable std::mutex mutex_;
 
+    /**
+     * @struct CachedAnimation
+     * @brief ロード済みアニメーションデータと最終読み込みタイムスタンプのキャッシュエントリ
+     */
     struct CachedAnimation {
         std::shared_ptr<Animation> animation;
         uint64_t lastLoadTime = 0;

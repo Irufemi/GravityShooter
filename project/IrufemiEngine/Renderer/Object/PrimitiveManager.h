@@ -13,11 +13,19 @@
 
 namespace Irufemi {
 
+/**
+ * @struct PrimitiveData
+ * @brief CPU側で生成されたプリミティブの頂点配列およびインデックス配列
+ */
 struct PrimitiveData {
     std::vector<Irufemi::VertexData> vertices;
     std::vector<uint32_t> indices;
 };
 
+/**
+ * @struct PrimitiveResource
+ * @brief GPU上に確保されたプリミティブ用の頂点バッファ・インデックスバッファリソース群
+ */
 struct PrimitiveResource {
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
     Microsoft::WRL::ComPtr<ID3D12Resource> indexResource;

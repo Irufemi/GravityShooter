@@ -21,6 +21,10 @@
  */
 class NebulaSeaFloorComponent : public Irufemi::Component {
 public: // 定数バッファ構造体 (HLSL: register b6 / RootSlot::Special)
+    /**
+     * @struct NebulaSeaParams
+     * @brief 星雲雲海シェーダー用定数バッファ構造体（HLSL register b6 対応）
+     */
     struct alignas(256) NebulaSeaParams {
         float time = 0.0f;         //!< 経過時間
         float railSpeed = 35.0f;   //!< レール前進速度
@@ -46,6 +50,10 @@ public: // 定数バッファ構造体 (HLSL: register b6 / RootSlot::Special)
                   "NebulaSeaParams must be 256-byte aligned for D3D12 Constant Buffer.");
 
 public: // 頂点構造体
+    /**
+     * @struct Vertex
+     * @brief 星雲雲海メッシュの頂点データ（位置・法線・UV）
+     */
     struct Vertex {
         Irufemi::Vector3 position;
         Irufemi::Vector3 normal;

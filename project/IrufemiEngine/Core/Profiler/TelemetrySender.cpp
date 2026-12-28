@@ -11,6 +11,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct TelemetrySender::NetworkData
+ * @brief テレメトリ送信用のUDPソケットおよび宛先アドレスを隠蔽するPimpl構造体
+ */
 struct TelemetrySender::NetworkData {
     SOCKET udpSocket_ = INVALID_SOCKET;
     sockaddr_in targetAddr_{};

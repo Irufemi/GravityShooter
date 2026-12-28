@@ -7,6 +7,10 @@
 
 namespace Irufemi {
 
+/**
+ * @struct AreaLight
+ * @brief 矩形エリアライトのGPU転送用パラメータ構造体
+ */
 struct AreaLight {
     //!< ライトの色
     Vector4 color;

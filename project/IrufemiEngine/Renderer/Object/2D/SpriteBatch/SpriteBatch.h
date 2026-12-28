@@ -185,6 +185,10 @@ public:
     }
 
 private:
+    /**
+     * @struct SpriteInstance
+     * @brief CPU側で管理する個別スプライトのトランスフォームとカラー情報
+     */
     struct SpriteInstance {
         Irufemi::Transform transform;
         Irufemi::Vector4 color;
@@ -192,6 +196,10 @@ private:
         Irufemi::Vector2 size;
     };
 
+    /**
+     * @struct InstanceData
+     * @brief GPUインスタンシング転送用のWVP行列とカラーデータ構造体
+     */
     struct InstanceData {
         Irufemi::Matrix4x4 WVP;
         Irufemi::Vector4 color;

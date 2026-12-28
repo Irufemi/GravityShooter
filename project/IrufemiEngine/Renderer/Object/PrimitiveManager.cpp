@@ -652,6 +652,10 @@ PrimitiveData PrimitiveManager::CreateIcoSphere(float radius, uint32_t subdivisi
         float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         v = {v.x / len * radius, v.y / len * radius, v.z / len * radius};
     }
+    /**
+     * @struct IcoTriangle
+     * @brief 正二十面体（Icosphere）分割生成用の三角形頂点インデックス組
+     */
     struct IcoTriangle {
         uint32_t v1, v2, v3;
     };

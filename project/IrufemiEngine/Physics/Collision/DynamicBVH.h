@@ -98,6 +98,10 @@ public:
     }
 
 private:
+    /**
+     * @struct LeafEntry
+     * @brief BVH再構築時にリーフノードIDと中心座標を一時保持するエントリ構造体
+     */
     struct LeafEntry {
         int32_t nodeId = -1;
         Vector3 center{};

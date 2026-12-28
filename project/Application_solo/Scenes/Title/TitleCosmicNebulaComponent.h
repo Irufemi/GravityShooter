@@ -16,6 +16,10 @@
  */
 class TitleCosmicNebulaComponent : public Irufemi::Component {
 public: // 定数バッファ構造体 (HLSL: register b6 / RootSlot::Special)
+    /**
+     * @struct CosmicNebulaParams
+     * @brief タイトル背景星雲シェーダー用定数バッファ構造体（HLSL register b6 対応）
+     */
     struct alignas(256) CosmicNebulaParams {
         float pulseIntensity = 0.0f;                        //!< 出撃・決定パルス [0.0 - 1.0]
         float time = 0.0f;                                  //!< 経過時間

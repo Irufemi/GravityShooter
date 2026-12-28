@@ -15,6 +15,10 @@ enum class AudioCategory {
     UI
 };
 
+/**
+ * @class VoiceInstance
+ * @brief XAudio2 ソースボイスのライフサイクルと再生状態（音量・ピッチ・フェード等）を管理するクラス
+ */
 class VoiceInstance {
 public:
     // コピーの明示的禁止 (ハードウェアボイスハンドルの多重解放防止)

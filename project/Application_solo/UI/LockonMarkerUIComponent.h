@@ -12,6 +12,10 @@ namespace Irufemi {
 class GameObject;
 }
 
+/**
+ * @struct LockonMarkerState
+ * @brief 個々のロックオンマーカーの追従対象とスケールアニメーション状態
+ */
 struct LockonMarkerState {
     std::weak_ptr<Irufemi::GameObject> target;
     float currentScale = 2.0f; ///< 初期は大きく（シュッと縮小させるため）

@@ -6,6 +6,10 @@
 #include "Level/WaveManagerComponent.h"
 #include <vector>
 
+/**
+ * @class WaveManagerComponentEditor
+ * @brief WaveManagerComponent 専用のタイムライン・ウェーブイベント編集UIを提供するカスタムエディタ
+ */
 class WaveManagerComponentEditor : public IComponentEditor {
 public:
     WaveManagerComponentEditor() = default;

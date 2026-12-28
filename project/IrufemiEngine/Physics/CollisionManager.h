@@ -29,6 +29,10 @@ struct CollisionResult;
 
 namespace Irufemi {
 
+/**
+ * @struct RaycastHit
+ * @brief レイキャスト衝突判定のヒット結果（衝突オブジェクト・コライダー・交点・距離）
+ */
 struct RaycastHit {
     bool isHit = false;
     Irufemi::GameObject* hitObject = nullptr;
@@ -159,6 +163,10 @@ private:
         Irufemi::ColliderComponent* collider;
         int32_t bvhNodeId;
     };
+    /**
+     * @struct PendingCommands
+     * @brief スレッドセーフな遅延追加・遅延削除コライダーコマンドのキュー構造体
+     */
     struct PendingCommands {
         std::vector<Irufemi::ColliderComponent*> adds;
         std::vector<PendingRemove> removes;

@@ -399,6 +399,10 @@ private:
     std::unique_ptr<Mouse> mouse_{};
     HWND hwnd_ = nullptr;
 
+    /**
+     * @struct ActiveContextEntry
+     * @brief 有効化されている入力マッピングコンテキストと優先度の組
+     */
     struct ActiveContextEntry {
         std::shared_ptr<InputMappingContext> context;
         int32_t priority = 0;

@@ -99,6 +99,10 @@ public:
         return isActive_;
     }
 
+    /**
+     * @struct HitEffectConfig
+     * @brief ヒットエフェクトの色・寿命・発生数等のパラメータ設定構造体
+     */
     struct HitEffectConfig {
         Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
         float lifeMin = 1.0f;
@@ -111,6 +115,10 @@ public:
         int32_t emitCount = 8;
     };
 
+    /**
+     * @struct ImpactConfig
+     * @brief 衝撃波エフェクト（平面・リング）の形状・テクスチャ設定構造体
+     */
     struct ImpactConfig {
         Irufemi::PrimitiveType planeShape = Irufemi::PrimitiveType::Plane;
         std::string planeTexture = "resources/circle2.png";
@@ -143,6 +151,10 @@ public:
         Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
     };
 
+    /**
+     * @struct AuraConfig
+     * @brief オーラエフェクトのスケール・カラー等のパラメータ設定構造体
+     */
     struct AuraConfig {
         Irufemi::Vector3 scale = {1.0f, 1.0f, 1.0f};
         Irufemi::Vector4 color = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -157,6 +169,10 @@ public:
         return auraConfig_;
     }
 
+    /**
+     * @struct SwingConfig
+     * @brief 斬撃・スイングエフェクトの形状・テクスチャ設定構造体
+     */
     struct SwingConfig {
         Irufemi::PrimitiveType shape = Irufemi::PrimitiveType::Ring; //!< 使用するプリミティブ形状（デフォルト: Ring）
         std::string texture = "resources/gradationLine.png";         //!< 使用するテクスチャパス

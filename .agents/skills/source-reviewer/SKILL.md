@@ -29,6 +29,7 @@ description: 学校の授業資料・レビュー基準（単元別カリキュ�
 | **`02_07`** | **エンジンnamespace (Engine Namespace)** | [02_07_engine_namespace.md](references/02_07_engine_namespace.md) | ヘッダーでのusing namespace完全禁止（名前空間汚染防止）、エンジン層のnamespace Irufemi囲み、無名名前空間の活用 |
 | **`02_08`** | **命名規則 (Naming Conventions)** | [02_08_naming_convention.md](references/02_08_naming_convention.md) | プロジェクト全体の命名規則統一（ファイル/クラス/関数/メンバ変数`lowerCamel_`/定数`kCamel`/static変数/生`int`排除） |
 | **`02_09`** | **警告ゼロ (Zero Warnings)** | [02_09_zero_warnings.md](references/02_09_zero_warnings.md) | 警告レベル3以上、警告をエラーとして扱う(`/WX`)有効化、リビルド時のコンパイラ・リンカ警告 0 warning |
+| **`03_01`** | **クラスコメント (Class Comments)** | [03_01_class_comments.md](references/03_01_class_comments.md) | 全自作クラス・構造体定義（.hおよび.cpp内・ネスト構造体含む）への統一形式（Doxygen）コメント付与 |
 
 
 ---

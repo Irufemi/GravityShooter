@@ -9,6 +9,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class DescriptorPool
+ * @brief Bindless SRV/UAV/CBV 用の統合デスクリプタヒープをプール管理するクラス
+ */
 class DescriptorPool {
 public:
     static constexpr uint32_t kMaxSRVCount = 16384;
@@ -106,6 +110,10 @@ public:
     }
 
 private:
+    /**
+     * @struct Pending
+     * @brief GPUフェンス完了後に再利用へ返却する解放待ちデスクリプタ情報
+     */
     struct Pending {
         uint64_t fence;
         uint32_t index;

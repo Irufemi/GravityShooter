@@ -4,6 +4,10 @@
 
 namespace Irufemi {
 
+/**
+ * @class AnimationImporter
+ * @brief Assimp を用いて外部モデルファイル（glTF/FBX等）からアニメーションデータを読み込むインポータ
+ */
 class AnimationImporter {
 public:
     /**

@@ -5,6 +5,10 @@
 namespace Irufemi {
 
 namespace {
+/**
+ * @class MediaBufferLockGuard
+ * @brief IMFMediaBuffer の Lock / Unlock をスコープベースで安全に管理するRAIIガード
+ */
 class MediaBufferLockGuard {
 public:
     explicit MediaBufferLockGuard(IMFMediaBuffer* buffer) : buffer_(buffer) {}

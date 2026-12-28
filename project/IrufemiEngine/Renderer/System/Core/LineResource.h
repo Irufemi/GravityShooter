@@ -14,6 +14,10 @@ namespace Irufemi {
 
 class Camera;
 
+/**
+ * @class LineResource
+ * @brief 3Dライン描画用の頂点・インスタンスバッファリソースを管理するクラス
+ */
 class LineResource : public BaseResource {
 public:
     LineResource() = default;

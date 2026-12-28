@@ -30,6 +30,10 @@ bool IsAliveOwner(const std::weak_ptr<Irufemi::GameObject>& weakObj) {
     return obj && !obj->IsDestroyed();
 }
 
+/**
+ * @class ShowcaseStateFinished
+ * @brief パーティクル実演デモの全シーケンス完了後の終了待機ステート
+ */
 class ShowcaseStateFinished final : public IParticleShowcaseState {
 public:
     void Enter(ParticleShowcaseDirectorComponent* /*director*/) override {}

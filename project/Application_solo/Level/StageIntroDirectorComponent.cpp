@@ -439,6 +439,10 @@ void StageIntroDirectorComponent::DestroyMembraneObject() {
     membraneObj_.reset();
 }
 
+/**
+ * @struct StageIntroDirectorComponent::PhaseConfig
+ * @brief ステージ導入演出の各フェーズにおける継続時間とスラスター演出設定
+ */
 struct StageIntroDirectorComponent::PhaseConfig {
     float StageIntroDirectorComponent::* durationMember;
     float initialThrusterScale;

@@ -98,6 +98,10 @@ public:
     }
 
 private:
+    /**
+     * @struct FrameScopeEntry
+     * @brief 1フレーム内で計測中のGPUタイムスタンプスコープ情報
+     */
     struct FrameScopeEntry {
         std::string name;
         bool closed = false;

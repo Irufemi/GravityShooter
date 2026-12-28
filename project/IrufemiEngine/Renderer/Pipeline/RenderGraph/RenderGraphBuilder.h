@@ -11,6 +11,10 @@ namespace Irufemi {
 using TransientResourceHandle = uint32_t;
 constexpr TransientResourceHandle kInvalidHandle = 0xFFFFFFFF;
 
+/**
+ * @struct TransientResourceDesc
+ * @brief RenderGraph が一時リソース（エイリアシング対象）を確保するための記述情報
+ */
 struct TransientResourceDesc {
     D3D12_RESOURCE_DESC desc;
     D3D12_CLEAR_VALUE clearValue;
@@ -24,12 +28,20 @@ struct TransientResourceDesc {
  */
 class RenderGraphBuilder {
 public:
+    /**
+     * @struct ResourceUsage
+     * @brief 外部永続リソースに対するパス内での要求リソース状態
+     */
     struct ResourceUsage {
         ID3D12Resource* resource;
         D3D12_RESOURCE_STATES state;
         size_t passIndex; // この要求を出したパスのインデックス
     };
 
+    /**
+     * @struct TransientResourceUsage
+     * @brief 一時リソースハンドルに対するパス内での要求リソース状態
+     */
     struct TransientResourceUsage {
         TransientResourceHandle handle;
         D3D12_RESOURCE_STATES state;

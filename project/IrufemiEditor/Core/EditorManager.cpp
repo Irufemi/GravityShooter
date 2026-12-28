@@ -828,6 +828,10 @@ void EditorManager::OnDrawUI() {
         return;
     }
 
+    /**
+     * @struct ScopedDrawingUIGuard
+     * @brief EditorManager::DrawUI の実行中フラグをスコープ終了時に自動リセットするRAIIガード
+     */
     struct ScopedDrawingUIGuard {
         bool& flag;
         explicit ScopedDrawingUIGuard(bool& f) : flag(f) {

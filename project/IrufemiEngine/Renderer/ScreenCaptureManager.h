@@ -23,6 +23,10 @@ enum class ScreenCaptureType {
     WithUI     // ImGui等を含む最終的な画面
 };
 
+/**
+ * @struct ScreenCaptureRequest
+ * @brief スクリーンキャプチャ保存先パス・種別・メタデータ出力指定のリクエスト構造体
+ */
 struct ScreenCaptureRequest {
     std::wstring filePath;
     ScreenCaptureType type = ScreenCaptureType::SceneOnly;
@@ -32,6 +36,10 @@ struct ScreenCaptureRequest {
     std::function<void()> onComplete;
 };
 
+/**
+ * @class ScreenCaptureManager
+ * @brief フレームバッファのGPUリードバックと非同期画像保存（PNG等）を管理するクラス
+ */
 class ScreenCaptureManager {
 public:
     ScreenCaptureManager();
@@ -104,6 +112,10 @@ private:
                           DXGI_FORMAT overrideFormat = DXGI_FORMAT_UNKNOWN);
 
 private:
+    /**
+     * @struct PendingReadbackTask
+     * @brief GPUコピー完了待ちのリードバックバッファおよび出力リクエスト情報
+     */
     struct PendingReadbackTask {
         ID3D12Resource* sourceResource = nullptr;
         D3D12_RESOURCE_STATES currentState = D3D12_RESOURCE_STATE_COMMON;

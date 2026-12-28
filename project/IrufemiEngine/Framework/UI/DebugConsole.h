@@ -60,6 +60,10 @@ public:
     void ClearQuickCommands();
 
 private:
+    /**
+     * @struct QuickCommandEntry
+     * @brief デバッグコンソール上のワンクリック実行ボタン用ラベルとコマンド文字列の組
+     */
     struct QuickCommandEntry {
         std::string label;
         std::string command;
