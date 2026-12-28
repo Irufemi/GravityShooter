@@ -841,9 +841,11 @@ void AttractDemoManager::StopTitleDemo() {
     }
 
     // 仮想マウスの上書きを解除して手動マウスへ復帰
-    if (auto input = engine_->GetInputManager()) {
-        if (auto mouse = input->GetMouse()) {
-            mouse->SetVirtualPosition({0.0f, 0.0f}, false);
+    if (engine_) {
+        if (auto input = engine_->GetInputManager()) {
+            if (auto mouse = input->GetMouse()) {
+                mouse->SetVirtualPosition({0.0f, 0.0f}, false);
+            }
         }
     }
 }
@@ -946,9 +948,9 @@ void AttractDemoManager::UpdateDemoHud(float deltaTime) {
     // UI論理解像度を動的取得
     const Irufemi::Vector2 uiRes = engine_->GetUIResolution();
 
-    // シーン遷移や未初期化時に現在のシーンへHUDを生成・バインド
+    // シーン遷移や未初期化・破棄時に現在のシーンへHUDを生成・バインド
     auto hudObj = demoHudObj_.lock();
-    if (!hudObj || hudObj->GetScene() != baseScene) {
+    if (!hudObj || hudObj->IsDestroyed() || hudObj->GetScene() != baseScene) {
         demoHudText_ = nullptr;
         if (auto existing = baseScene->FindGameObject("DemoAttractHUD")) {
             hudObj = existing;

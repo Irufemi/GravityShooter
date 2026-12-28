@@ -195,6 +195,9 @@ void BaseBatch::MarkInstanceDirty() {
 void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
     auto* dx = GetDirectXCommonInstance();
     auto* srvPool = GetSrvAllocatorInstance();
+    if (!dx || !srvPool) {
+        return;
+    }
     // ゼロ・ランタイム・アロケーション: 512件下限 + 2倍幾何学的成長
     const UINT stride = useGPUCulling_ ? sizeof(TransformData) : sizeof(InstanceData);
     uint32_t frameIndex = dx->GetFrameIndex();
@@ -241,6 +244,9 @@ void BaseBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
 void BaseBatch::CreateGPUCullingBuffers(uint32_t instanceCount) {
     auto* dx = GetDirectXCommonInstance();
     auto* srvPool = GetSrvAllocatorInstance();
+    if (!dx || !srvPool) {
+        return;
+    }
     const UINT stride = sizeof(InstanceData);
     uint32_t frameIndex = dx->GetFrameIndex();
 
@@ -359,6 +365,9 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
     }
 
     auto* dx = GetDirectXCommonInstance();
+    if (!dx) {
+        return;
+    }
     const UINT totalCount = static_cast<UINT>(instances_.size() + instanceWorlds_.size());
 
     const Irufemi::Frustum* frustum = nullptr;
@@ -377,6 +386,10 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
     CreateOrResizeInstanceBuffer(totalCount);
     uint32_t frameIndex = dx->GetFrameIndex();
     lastUpdateFrameIndex_ = frameIndex;
+    if (!instanceBuffer_[frameIndex]) {
+        visibleInstanceCount_ = 0;
+        return;
+    }
 
     if (useGPUCulling_) {
         std::vector<TransformData> temp;

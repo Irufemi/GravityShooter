@@ -17,6 +17,9 @@ void ModelBatch::Initialize(const std::string& objFilename) {
     // 未完了の場合は Draw() 側でロード完了を検知したタイミングで遅延初期化する。
     auto* mm = GetModelManagerInstance();
     IRUFEMI_ASSERT(mm && "ModelBatch::Initialize: ModelManager is not set.");
+    if (!mm) {
+        return;
+    }
     modelHandle_ = mm->LoadModel(objFilename);
     isResourcesInitialized_ = false;
 
@@ -61,8 +64,10 @@ void ModelBatch::CreateMaterialResources(const ObjMesh& mesh) {
     auto* dx = GetDirectXCommonInstance();
     if (dx) {
         if (auto engine = dx->GetEngine()) {
-            if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
-                materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+            if (auto* matMgr = engine->GetMaterialBufferManager()) {
+                if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
+                    materialCbIndex_ = matMgr->Allocate();
+                }
             }
         }
     }
@@ -82,8 +87,11 @@ void ModelBatch::CreateMaterialResources(const ObjMesh& mesh) {
 
     if (dx) {
         if (auto engine = dx->GetEngine()) {
-            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+            if (auto* matMgr = engine->GetMaterialBufferManager();
+                matMgr && materialCbIndex_ != static_cast<uint32_t>(-1)) {
+                for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                    matMgr->Update(materialCbIndex_, cpuMaterialData_, i);
+                }
             }
         }
     }

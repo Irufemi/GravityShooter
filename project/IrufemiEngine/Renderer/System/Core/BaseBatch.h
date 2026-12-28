@@ -244,8 +244,8 @@ public:
      * @return 取得された CustomPSO
      */
     ID3D12PipelineState* GetCustomPSO() const {
-        if (!customPSOName_.empty() && dx_) {
-            if (auto* pm = dx_->GetPSOManager()) {
+        if (auto* dx = GetDirectXCommonInstance(); !customPSOName_.empty() && dx) {
+            if (auto* pm = dx->GetPSOManager()) {
                 return pm->GetPSO(customPSOName_, blendMode_, depthWrite_, cullMode_);
             }
         }

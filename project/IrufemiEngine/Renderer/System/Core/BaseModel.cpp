@@ -39,7 +39,7 @@ D3D12_GPU_VIRTUAL_ADDRESS BaseModel::GetTransformationGpuAddress() const {
     if (transformCbIndex_ == static_cast<uint32_t>(-1) || !engine || !engine->GetTransformBufferManager()) {
         return 0;
     }
-    auto* dxCommon = BaseResource::GetDirectXCommon();
+    auto* dxCommon = engine->GetDirectXCommon();
     if (!dxCommon) {
         return 0;
     }

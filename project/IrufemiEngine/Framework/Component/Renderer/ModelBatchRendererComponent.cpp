@@ -133,25 +133,31 @@ bool ModelBatchRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDis
 }
 
 nlohmann::json ModelBatchRendererComponent::Serialize() {
-    nlohmann::json j;
+    nlohmann::json j = Component::Serialize();
     j["modelName"] = modelName_;
     j["autoClearEveryFrame"] = autoClearEveryFrame_;
+    j["useGPUCulling"] = useGPUCulling_;
     j["color"] = {color_.x, color_.y, color_.z, color_.w};
     return j;
 }
 
 void ModelBatchRendererComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("modelName")) {
-        std::string modelName = j["modelName"];
+    Component::Deserialize(j);
+    if (j.contains("modelName") && j["modelName"].is_string()) {
+        std::string modelName = j["modelName"].get<std::string>();
         LoadModel(modelName);
     }
-    if (j.contains("autoClearEveryFrame")) {
-        autoClearEveryFrame_ = j["autoClearEveryFrame"];
+    if (j.contains("autoClearEveryFrame") && j["autoClearEveryFrame"].is_boolean()) {
+        autoClearEveryFrame_ = j["autoClearEveryFrame"].get<bool>();
+    }
+    if (j.contains("useGPUCulling") && j["useGPUCulling"].is_boolean()) {
+        SetUseGPUCulling(j["useGPUCulling"].get<bool>());
     }
     if (j.contains("color")) {
-        auto& c = j["color"];
-        if (c.is_array() && c.size() >= 4) {
-            SetColor({c[0], c[1], c[2], c[3]});
+        const auto& c = j["color"];
+        if (c.is_array() && c.size() >= 4 && c[0].is_number() && c[1].is_number() && c[2].is_number() &&
+            c[3].is_number()) {
+            SetColor({c[0].get<float>(), c[1].get<float>(), c[2].get<float>(), c[3].get<float>()});
         }
     }
 }

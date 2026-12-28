@@ -101,7 +101,7 @@ constexpr float kMinActiveFadeIntensity = 0.01f;
 } // namespace
 
 StageIntroDirectorComponent::~StageIntroDirectorComponent() {
-    CleanupIntroResources();
+    // 外部コンポーネント・エンジン参照を伴う後始末は OnDestroy() で実行する
 }
 
 void StageIntroDirectorComponent::OnDestroy() {

@@ -45,6 +45,9 @@ void SkinnedMeshRendererComponent::OnSpawned() {
 void SkinnedMeshRendererComponent::LoadModel(const std::string& filename) {
     modelFilename_ = filename;
     currentLoadedFilename_ = filename;
+    if (!animatedMesh_) {
+        return;
+    }
     if (auto* engine = GetEngine()) {
         animatedMesh_->SetEngineInstance(engine);
     }
