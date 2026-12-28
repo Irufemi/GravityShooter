@@ -148,10 +148,12 @@ void Primitive2DRendererComponent::SetTopMost(bool isTopMost) {
 }
 
 nlohmann::json Primitive2DRendererComponent::Serialize() {
-    nlohmann::json j;
+    nlohmann::json j = Component::Serialize();
     j["currentTypeIndex"] = currentTypeIndex_;
     j["texturePath"] = texturePath_;
     j["isTopMost"] = isTopMost_;
+    j["layer"] = static_cast<int32_t>(layer_);
+    j["sortingOrder"] = sortingOrder_;
     j["size"] = nlohmann::json::array({size_.x, size_.y});
     j["pivot"] = nlohmann::json::array({pivot_.x, pivot_.y});
     j["color"] = nlohmann::json::array({color_.x, color_.y, color_.z, color_.w});
@@ -161,14 +163,22 @@ nlohmann::json Primitive2DRendererComponent::Serialize() {
 }
 
 void Primitive2DRendererComponent::Deserialize(const nlohmann::json& j) {
+    Component::Deserialize(j);
     if (j.contains("currentTypeIndex")) {
         currentTypeIndex_ = j["currentTypeIndex"];
     }
     if (j.contains("texturePath")) {
         texturePath_ = j["texturePath"];
     }
-    if (j.contains("isTopMost")) {
-        isTopMost_ = j["isTopMost"];
+    if (j.contains("layer") && j["layer"].is_number_integer()) {
+        layer_ = static_cast<Irufemi::UILayer>(j["layer"].get<int32_t>());
+        isTopMost_ = (layer_ >= Irufemi::UILayer::SystemOverlay);
+    } else if (j.contains("isTopMost") && j["isTopMost"].is_boolean()) {
+        isTopMost_ = j["isTopMost"].get<bool>();
+        layer_ = isTopMost_ ? Irufemi::UILayer::SystemOverlay : Irufemi::UILayer::GameHUD;
+    }
+    if (j.contains("sortingOrder") && j["sortingOrder"].is_number_integer()) {
+        sortingOrder_ = j["sortingOrder"].get<int32_t>();
     }
 
     if (j.contains("size") && j["size"].is_array() && j["size"].size() == 2) {
@@ -203,9 +213,6 @@ void Primitive2DRendererComponent::Deserialize(const nlohmann::json& j) {
         primitive_->SetColor(color_);
         primitive_->SetThickness(thickness_);
         primitive_->SetSubdivision(subdivision_);
-        if (isTopMost_) {
-            layer_ = Irufemi::UILayer::SystemOverlay;
-        }
         primitive_->SetLayer(layer_);
         primitive_->SetSortingOrder(sortingOrder_);
     }

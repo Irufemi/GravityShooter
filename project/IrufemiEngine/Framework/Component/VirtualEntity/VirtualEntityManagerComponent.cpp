@@ -81,8 +81,10 @@ void VirtualEntityManagerComponent::Setup(int32_t poolSize, int32_t maxVirtualIn
     // Sparse Set の初期化:
     // - dense_ : 生存中の仮想データのみを隙間なく詰める密配列（毎フレームの描画バッチ転送用）
     // - sparse_: 仮想ID -> dense_ 添字の変換表（未存在時は -1）
+    activeHandles_.clear();
+    dense_.clear();
     dense_.reserve(maxVirtualInstances_);
-    sparse_.resize(maxVirtualInstances_, -1);
+    sparse_.assign(maxVirtualInstances_, -1);
 
     // 削除済みIDを O(1) で再利用するための空きIDキューを初期化
     std::queue<int32_t> empty;
@@ -135,6 +137,9 @@ void VirtualEntityManagerComponent::RemoveVirtualInstance(int32_t id) {
         if (obj) {
             obj->SetIsActive(false);
             activeHandles_.erase(obj.get());
+            if (gameObject_) {
+                gameObject_->RemoveChild(obj);
+            }
         }
         if (pool_) {
             pool_->Release(vi.promotedHandle);
@@ -188,7 +193,9 @@ std::shared_ptr<GameObject> VirtualEntityManagerComponent::Promote(int32_t id) {
                 vi.promotedHandle = handle;
                 activeHandles_[obj.get()] = handle;
                 // 5. シーンツリーへ接続（Update 時の昇格済み描画走査およびコンポーネント更新の対象になる）
-                gameObject_->AddChild(obj);
+                if (gameObject_) {
+                    gameObject_->AddChild(obj);
+                }
                 return obj;
             }
         }
@@ -221,7 +228,9 @@ void VirtualEntityManagerComponent::Demote(int32_t id) {
             // 2. GameObject を非アクティブ化してシーンツリーから切り離す（破棄せずプールで再利用する）
             obj->SetIsActive(false);
             activeHandles_.erase(obj.get());
-            gameObject_->RemoveChild(obj);
+            if (gameObject_) {
+                gameObject_->RemoveChild(obj);
+            }
         }
 
         // 3. プールへ返却（世代をインクリメントして古い Handle を無効化）し、非実体化状態へ戻す
@@ -243,7 +252,9 @@ void VirtualEntityManagerComponent::ReleaseGameObject(const std::shared_ptr<Game
             if (it != activeHandles_.end()) {
                 pool_->Release(it->second);
                 activeHandles_.erase(it);
-                gameObject_->RemoveChild(obj);
+                if (gameObject_) {
+                    gameObject_->RemoveChild(obj);
+                }
             }
         }
     }

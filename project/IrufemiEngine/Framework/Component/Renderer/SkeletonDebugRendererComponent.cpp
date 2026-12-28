@@ -96,7 +96,8 @@ void SkeletonDebugRendererComponent::Update() {
     const SkeletonData* skeletonData = rawObj->GetSkeletonData();
     const SkeletonPose* currentPose = rawObj->GetInternalSkeletonPose(); // スキンメッシュの最新ポーズ
 
-    if (!skeletonData || !currentPose || currentPose->jointPoses.empty()) {
+    if (!skeletonData || !currentPose || !currentPose->data || currentPose->jointPoses.empty() ||
+        currentPose->data->joints.size() < currentPose->jointPoses.size()) {
         return;
     }
 
@@ -123,23 +124,25 @@ void SkeletonDebugRendererComponent::Update() {
         Irufemi::Vector3 parentPosition = jointPosition;
         int32_t depth = 0;
 
+        bool hasValidParent = false;
         if (currentPose->data->joints[i].parent) {
             const int32_t parentIndex = *currentPose->data->joints[i].parent;
-            const Irufemi::Matrix4x4& parentMat = currentPose->jointPoses[parentIndex].skeletonSpaceMatrix;
-            Irufemi::Matrix4x4 parentWorldMat = parentMat * worldMatrix;
-            parentPosition = {parentWorldMat.m[3][0], parentWorldMat.m[3][1], parentWorldMat.m[3][2]};
+            if (parentIndex >= 0 && static_cast<size_t>(parentIndex) < currentPose->jointPoses.size()) {
+                hasValidParent = true;
+                const Irufemi::Matrix4x4& parentMat = currentPose->jointPoses[parentIndex].skeletonSpaceMatrix;
+                Irufemi::Matrix4x4 parentWorldMat = parentMat * worldMatrix;
+                parentPosition = {parentWorldMat.m[3][0], parentWorldMat.m[3][1], parentWorldMat.m[3][2]};
 
-            Irufemi::Vector3 dir = {jointPosition.x - parentPosition.x, jointPosition.y - parentPosition.y,
-                                    jointPosition.z - parentPosition.z};
-            currentBoneLength = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+                Irufemi::Vector3 dir = {jointPosition.x - parentPosition.x, jointPosition.y - parentPosition.y,
+                                        jointPosition.z - parentPosition.z};
+                currentBoneLength = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
 
-            depth = (parentIndex >= 0 && static_cast<size_t>(parentIndex) < jointDepths.size())
-                        ? jointDepths[parentIndex]
-                        : 0;
+                depth = (static_cast<size_t>(parentIndex) < jointDepths.size()) ? jointDepths[parentIndex] : 0;
+            }
         }
 
         // ボーン接続の描画（八面体）
-        if (showBones_ && currentPose->data->joints[i].parent && currentBoneLength > 0.0f) {
+        if (showBones_ && hasValidParent && currentBoneLength > 0.0f) {
             Irufemi::Vector3 dir = {jointPosition.x - parentPosition.x, jointPosition.y - parentPosition.y,
                                     jointPosition.z - parentPosition.z};
             Irufemi::Vector3 yAxis = {dir.x / currentBoneLength, dir.y / currentBoneLength, dir.z / currentBoneLength};
@@ -232,7 +235,7 @@ void SkeletonDebugRendererComponent::Draw() {
 }
 
 nlohmann::json SkeletonDebugRendererComponent::Serialize() {
-    nlohmann::json j = nlohmann::json::object();
+    nlohmann::json j = Component::Serialize();
     j["Show Bones"] = showBones_;
     j["Show Axes"] = showAxes_;
     j["Axis Scale"] = axisScale_;
@@ -240,6 +243,7 @@ nlohmann::json SkeletonDebugRendererComponent::Serialize() {
 }
 
 void SkeletonDebugRendererComponent::Deserialize(const nlohmann::json& j) {
+    Component::Deserialize(j);
     if (j.contains("Show Bones")) {
         showBones_ = j["Show Bones"].get<bool>();
     }

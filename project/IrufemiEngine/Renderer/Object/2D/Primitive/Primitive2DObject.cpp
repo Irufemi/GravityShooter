@@ -175,13 +175,17 @@ void Primitive2DObject::SetSubdivision(uint32_t subdiv) {
 }
 
 void Primitive2DObject::SetSize(const Irufemi::Vector2& size) {
-    size_ = size;
-    isMeshDirty_ = true;
+    if (size_.x != size.x || size_.y != size.y) {
+        size_ = size;
+        isMeshDirty_ = true;
+    }
 }
 
 void Primitive2DObject::SetPivot(const Irufemi::Vector2& pivot) {
-    pivot_ = pivot;
-    isMeshDirty_ = true;
+    if (pivot_.x != pivot.x || pivot_.y != pivot.y) {
+        pivot_ = pivot;
+        isMeshDirty_ = true;
+    }
 }
 
 void Primitive2DObject::SetPosition(const Irufemi::Vector3& position) {

@@ -85,18 +85,19 @@ void BoneAttachmentComponent::Update() {
 }
 
 void BoneAttachmentComponent::OnRegisterProperties() {
-    RegisterProperty("Target Name", &targetName_);
-    RegisterProperty("Target Bone Name", &targetBoneName_);
+    RegisterProperty("Target Name", &targetName_).OnChanged([this]() { InvalidateCache(); });
+    RegisterProperty("Target Bone Name", &targetBoneName_).OnChanged([this]() { InvalidateCache(); });
 }
 
 nlohmann::json BoneAttachmentComponent::Serialize() {
-    nlohmann::json j = nlohmann::json::object();
+    nlohmann::json j = Component::Serialize();
     j["Target Name"] = targetName_;
     j["Target Bone Name"] = targetBoneName_;
     return j;
 }
 
 void BoneAttachmentComponent::Deserialize(const nlohmann::json& j) {
+    Component::Deserialize(j);
     if (j.contains("Target Name")) {
         targetName_ = j["Target Name"];
     }
