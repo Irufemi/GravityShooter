@@ -38,6 +38,9 @@ void DroneManagerComponent::Initialize() {
 }
 
 void DroneManagerComponent::Start() {
+    if (!gameObject_) {
+        return;
+    }
     effectMask_ = FindComponentShared<Irufemi::EffectMaskComponent>(gameObject_);
     if (auto scene = gameObject_->GetScene()) {
         player_ = scene->FindGameObject("Player");
@@ -251,8 +254,11 @@ void DroneManagerComponent::WarmupPool() {
     // 遅延生成プールでもプレハブおよび依存アセットをロード画面中に先行ロード
     Irufemi::SceneSerializer::PreloadPrefab(dronePrefabPath_, gameObject_->GetScene());
 
-    auto factory = [this]() {
-        auto obj = GetGameObject()->Instantiate(dronePrefabPath_);
+    auto factory = [this]() -> std::shared_ptr<Irufemi::GameObject> {
+        if (!gameObject_) {
+            return nullptr;
+        }
+        auto obj = gameObject_->Instantiate(dronePrefabPath_);
         if (obj) {
             obj->SetIsActive(false);
             obj->SetIsSerializable(false); // セーブデータ（InGame.json）への混入を防止
@@ -269,13 +275,14 @@ void DroneManagerComponent::WarmupPool() {
         }
         return obj;
     };
-    dronePool_ = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(maxDrones_, factory);
+    const int32_t safeMaxDrones = (std::max)(0, maxDrones_);
+    dronePool_ = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(safeMaxDrones, factory);
 
     // ロード画面のフレーム予算内（StepPriming）で初期展開分を1体ずつ時分割プリウォームし、
     // ボス出現時の戦闘中 Instantiate をゼロ化
     if (auto* scene = gameObject_->GetScene()) {
         constexpr size_t kInitialDronePrewarmCount = 10;
-        const size_t targetCount = (std::min)(static_cast<size_t>(maxDrones_), kInitialDronePrewarmCount);
+        const size_t targetCount = (std::min)(static_cast<size_t>(safeMaxDrones), kInitialDronePrewarmCount);
         auto remaining = std::make_shared<size_t>(targetCount);
         std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
         scene->EnqueuePrimingTask([weakSelf, remaining]() -> bool {

@@ -5,6 +5,7 @@
 #include "Core/Math/Vector3.h"
 #include "Core/Math/Quaternion.h"
 #include "Scenes/Title/State/ITitleLaunchState.h"
+#include <algorithm>
 #include <memory>
 #include <span>
 #include <string>
