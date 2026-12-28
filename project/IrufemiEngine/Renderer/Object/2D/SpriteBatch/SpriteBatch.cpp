@@ -240,7 +240,7 @@ void SpriteBatch::Draw() {
 }
 
 void SpriteBatch::Draw(bool isTopMost) {
-    if (visibleInstanceCount_ == 0) {
+    if (visibleInstanceCount_ == 0 || !drawManager_ || !baseResource_) {
         return;
     }
 
@@ -273,6 +273,9 @@ ID3D12PipelineState* SpriteBatch::GetCustomPSO() const {
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE SpriteBatch::GetInstancingSrvHandleGPU() const {
+    if (!dx_) {
+        return {};
+    }
     return instancingSrvGPU_.data()[dx_->GetCurrentBackBufferIndex()];
 }
 

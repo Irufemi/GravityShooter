@@ -20,10 +20,14 @@ Object2DResource::~Object2DResource() {
 
         if (auto engine = dxCommon->GetEngine()) {
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
-                engine->GetMaterialBufferManager()->Free(materialCbIndex_);
+                if (auto* materialMgr = engine->GetMaterialBufferManager()) {
+                    materialMgr->Free(materialCbIndex_);
+                }
             }
             if (transformCbIndex_ != static_cast<uint32_t>(-1)) {
-                engine->GetTransformBufferManager()->Free(transformCbIndex_);
+                if (auto* transformMgr = engine->GetTransformBufferManager()) {
+                    transformMgr->Free(transformCbIndex_);
+                }
             }
         }
     }
@@ -93,15 +97,19 @@ void Object2DResource::CreateResource() {
 
     if (auto engine = dxCommon->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
-            materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
+            if (auto* materialMgr = engine->GetMaterialBufferManager()) {
+                materialCbIndex_ = materialMgr->Allocate();
 
-            for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
-                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, i);
+                for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
+                    materialMgr->Update(materialCbIndex_, cpuMaterialData_, i);
+                }
             }
         }
 
         if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
-            transformCbIndex_ = engine->GetTransformBufferManager()->Allocate();
+            if (auto* transformMgr = engine->GetTransformBufferManager()) {
+                transformCbIndex_ = transformMgr->Allocate();
+            }
         }
     }
 
@@ -177,7 +185,9 @@ void Object2DResource::SyncBeforeDraw() {
     if (CheckAndClearDirty(frameIndex)) {
         if (auto engine = dxCommon->GetEngine()) {
             if (transformCbIndex_ != static_cast<uint32_t>(-1)) {
-                engine->GetTransformBufferManager()->Update(transformCbIndex_, transformationMatrix_, frameIndex);
+                if (auto* transformMgr = engine->GetTransformBufferManager()) {
+                    transformMgr->Update(transformCbIndex_, transformationMatrix_, frameIndex);
+                }
             }
 
             // テクスチャのインデックスを解決して反映
@@ -192,7 +202,9 @@ void Object2DResource::SyncBeforeDraw() {
             }
 
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
-                engine->GetMaterialBufferManager()->Update(materialCbIndex_, cpuMaterialData_, frameIndex);
+                if (auto* materialMgr = engine->GetMaterialBufferManager()) {
+                    materialMgr->Update(materialCbIndex_, cpuMaterialData_, frameIndex);
+                }
             }
         }
 

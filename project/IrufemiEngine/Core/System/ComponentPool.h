@@ -41,8 +41,14 @@ public:
             freeList_.pop_back();
 
             auto& chunk = chunks_[slot.chunkIdx];
+            T* ptr = nullptr;
+            try {
+                ptr = new (&chunk->data[slot.itemIdx]) T(std::forward<Args>(args)...);
+            } catch (...) {
+                freeList_.push_back(slot);
+                throw;
+            }
             chunk->active[slot.itemIdx] = true;
-            T* ptr = new (&chunk->data[slot.itemIdx]) T(std::forward<Args>(args)...);
 
             std::weak_ptr<std::atomic<bool>> weakAlive = aliveToken_;
             return std::shared_ptr<T>(ptr, [weakAlive, slot](T* p) {
@@ -62,8 +68,14 @@ public:
             freeList_.push_back({newChunkIdx, i});
         }
 
+        T* ptr = nullptr;
+        try {
+            ptr = new (&chunks_[newChunkIdx]->data[0]) T(std::forward<Args>(args)...);
+        } catch (...) {
+            freeList_.push_back({newChunkIdx, 0});
+            throw;
+        }
         chunks_[newChunkIdx]->active[0] = true;
-        T* ptr = new (&chunks_[newChunkIdx]->data[0]) T(std::forward<Args>(args)...);
 
         std::weak_ptr<std::atomic<bool>> weakAlive = aliveToken_;
         return std::shared_ptr<T>(ptr, [weakAlive, newChunkIdx](T* p) {

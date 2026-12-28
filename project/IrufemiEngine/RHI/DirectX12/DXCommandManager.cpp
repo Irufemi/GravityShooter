@@ -167,8 +167,10 @@ void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCo
     {
         if (profiling) {
             IRUFEMI_PROFILE_CATEGORY("GPU_Sync", std::string("Upload::Record:") + label);
-            uploadCommandAllocator_->Reset();
-            uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+            HRESULT hr = uploadCommandAllocator_->Reset();
+            ASSERT_IF_FAILED(hr);
+            hr = uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+            ASSERT_IF_FAILED(hr);
 
             if (gpuProfiler_) {
                 gpuScoped = gpuProfiler_->BeginUploadScope(uploadCommandList_.Get());
@@ -177,12 +179,16 @@ void DXCommandManager::ExecuteUploadCommands(std::function<void(ID3D12GraphicsCo
             if (gpuScoped && gpuProfiler_) {
                 gpuProfiler_->EndUploadScope(uploadCommandList_.Get());
             }
-            uploadCommandList_->Close();
+            hr = uploadCommandList_->Close();
+            ASSERT_IF_FAILED(hr);
         } else {
-            uploadCommandAllocator_->Reset();
-            uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+            HRESULT hr = uploadCommandAllocator_->Reset();
+            ASSERT_IF_FAILED(hr);
+            hr = uploadCommandList_->Reset(uploadCommandAllocator_.Get(), nullptr);
+            ASSERT_IF_FAILED(hr);
             commands(uploadCommandList_.Get());
-            uploadCommandList_->Close();
+            hr = uploadCommandList_->Close();
+            ASSERT_IF_FAILED(hr);
         }
     }
 

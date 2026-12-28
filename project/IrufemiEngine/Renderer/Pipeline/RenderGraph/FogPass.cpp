@@ -44,7 +44,7 @@ void FogPass::Execute(const Irufemi::RenderContext& rc) {
 
     // 1. レンダーターゲット（MainRenderTexture 1枚のみ、DSVなし。深度ステート遷移は RenderGraph が自動管理）
     auto mainTex = engine->GetMainRenderTexture();
-    if (!mainTex) {
+    if (!cmdList || !dxCommon || !mainTex) {
         return;
     }
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = mainTex->GetRtvHandle();
