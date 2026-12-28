@@ -1,11 +1,11 @@
 # Gravity Shooter / Irufemi Engine
 
 [![GitHub Pages Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-2ea44f?logo=github&style=flat)](https://irufemi.github.io/GravityShooter/)
-[![DebugBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/DebugBuild.yml/badge.svg)](https://github.com/Irufemi/GravityShooter/actions/workflows/DebugBuild.yml)
-[![ReleaseBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/ReleaseBuild.yml/badge.svg)](https://github.com/Irufemi/GravityShooter/actions/workflows/ReleaseBuild.yml)
-[![DevelopmentBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/DevelopmentBuild.yml/badge.svg)](https://github.com/Irufemi/GravityShooter/actions/workflows/DevelopmentBuild.yml)
-[![EditorBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/EditorBuild.yml/badge.svg)](https://github.com/Irufemi/GravityShooter/actions/workflows/EditorBuild.yml)
-[![CheckUnwantedFiles](https://github.com/Irufemi/GravityShooter/actions/workflows/CheckUnwantedFiles.yml/badge.svg)](https://github.com/Irufemi/GravityShooter/actions/workflows/CheckUnwantedFiles.yml)
+[![DebugBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/DebugBuild.yml/badge.svg?branch=master)](https://github.com/Irufemi/GravityShooter/actions/workflows/DebugBuild.yml)
+[![ReleaseBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/ReleaseBuild.yml/badge.svg?branch=master)](https://github.com/Irufemi/GravityShooter/actions/workflows/ReleaseBuild.yml)
+[![DevelopmentBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/DevelopmentBuild.yml/badge.svg?branch=master)](https://github.com/Irufemi/GravityShooter/actions/workflows/DevelopmentBuild.yml)
+[![EditorBuild](https://github.com/Irufemi/GravityShooter/actions/workflows/EditorBuild.yml/badge.svg?branch=master)](https://github.com/Irufemi/GravityShooter/actions/workflows/EditorBuild.yml)
+[![CheckUnwantedFiles](https://github.com/Irufemi/GravityShooter/actions/workflows/CheckUnwantedFiles.yml/badge.svg?branch=master)](https://github.com/Irufemi/GravityShooter/actions/workflows/CheckUnwantedFiles.yml)
 
 > 📖 **[【公式公開中】オンラインAPIドキュメント＆開発マニュアル (GitHub Pages)](https://irufemi.github.io/GravityShooter/)**
 
