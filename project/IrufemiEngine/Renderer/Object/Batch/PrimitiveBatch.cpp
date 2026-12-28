@@ -21,6 +21,7 @@ void PrimitiveBatch::InitializeRing(const RingParams& params, const std::string&
     type_ = Irufemi::PrimitiveType::Ring;
     isCustomPrimitive_ = true;
 
+    // 既存のカスタムリング用バッファがあれば GPU 完了後に遅延解放する
     if (dx_) {
         if (customPrimitiveResource_.vertexResource) {
             dx_->ReleaseAfterFence(std::move(customPrimitiveResource_.vertexResource));
@@ -30,6 +31,7 @@ void PrimitiveBatch::InitializeRing(const RingParams& params, const std::string&
         }
     }
 
+    // パラメータからリング形状を生成し、専用の GPU リソースを構築する
     PrimitiveData ringData = PrimitiveManager::CreateRing(params);
     if (primitiveManager_) {
         primitiveManager_->CreateGPUResource(ringData, customPrimitiveResource_);
@@ -53,6 +55,7 @@ void PrimitiveBatch::EnsureMaterialResources() {
     if (!dx_) {
         return;
     }
+    // 共有マテリアル定数バッファのスロットを確保し、標準 PBR 初期値を全フレームへ反映する
     if (auto engine = dx_->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
             materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
@@ -80,6 +83,7 @@ void PrimitiveBatch::EnsureSharedTexture(const std::string& textureName) {
     if (!textureManager_) {
         return;
     }
+    // 既存テクスチャを解放した上で指定テクスチャを読み込む
     if (textureHandle_.IsValid()) {
         textureManager_->ReleaseTexture(textureHandle_);
     }
@@ -101,6 +105,7 @@ void PrimitiveBatch::Draw() {
 
     SyncBeforeDraw();
 
+    // カスタム形状または標準プリミティブの GPU リソースを参照する
     const PrimitiveResource* res = nullptr;
     if (isCustomPrimitive_) {
         res = &customPrimitiveResource_;
@@ -112,8 +117,8 @@ void PrimitiveBatch::Draw() {
         return;
     }
 
+    // プリミティブバッチ描画パケットを組み立てて DrawManager へ送信する
     RenderPackets::PrimitiveBatchPacket p{};
-    // We need to make sure DrawManager understands PrimitiveBatchPacket
     p.vertexBufferView = res->vertexBufferView;
     p.indexBufferView = res->indexBufferView;
     p.indexCount = res->indexCount;

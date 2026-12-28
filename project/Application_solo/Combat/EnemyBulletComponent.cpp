@@ -17,6 +17,7 @@ void EnemyBulletComponent::Initialize() {
 }
 
 void EnemyBulletComponent::Launch(const Irufemi::Vector3& direction, float speed, int32_t damage) {
+    // 発射方向と弾速から移動ベクトルを算出し、寿命タイマーをリセット
     velocity_ = {direction.x * speed, direction.y * speed, direction.z * speed};
     damage_ = damage;
     lifeTimer_ = 0.0f;
@@ -29,6 +30,7 @@ void EnemyBulletComponent::ResetForPool() {
 }
 
 void EnemyBulletComponent::Deactivate() {
+    // マネージャー管理下ならプールへ返却し、単独生成時のみオブジェクトを破棄
     if (manager_) {
         manager_->ReturnBullet(this);
     } else if (gameObject_) {
@@ -51,12 +53,14 @@ void EnemyBulletComponent::Update() {
         return;
     }
 
+    // 寿命タイマーを加算し、最大生存時間を超えたら自動回収
     lifeTimer_ += dt;
     if (lifeTimer_ >= maxLifeTime_) {
         Deactivate();
         return;
     }
 
+    // 速度ベクトルに沿ってワールド座標を更新
     if (auto transform = GetTransform()) {
         Irufemi::Vector3 pos = transform->GetWorldPosition();
         pos.x += velocity_.x * dt;
@@ -71,6 +75,7 @@ void EnemyBulletComponent::OnCollisionEnter(Irufemi::GameObject* other) {
         return;
     }
 
+    // 着弾エフェクト再生用ヘルパー（シングルトン優先、未取得時はシーン検索でフォールバック）
     auto playBulletImpact = [this]() {
         if (auto transform = GetTransform()) {
             if (auto effectMgr = EffectManagerComponent::GetInstance()) {

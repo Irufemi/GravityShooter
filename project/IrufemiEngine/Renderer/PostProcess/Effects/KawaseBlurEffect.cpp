@@ -70,6 +70,7 @@ void KawaseBlurEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon,
 }
 
 void KawaseBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) {
+    // 各ミップレベル（1/2 ずつ縮小）の一時レンダーターゲットを RenderGraph に宣言する
     D3D12_RESOURCE_DESC kwDesc = baseDesc;
     kwDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
@@ -82,6 +83,7 @@ void KawaseBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12
 }
 
 void KawaseBlurEffect::ResolveResources(RenderGraph* renderGraph) {
+    // 宣言した一時リソースハンドルから実際の RenderTexture ポインタを解決する
     if (renderGraph) {
         for (int32_t i = 0; i < PostProcessManager::kMaxKawaseIterations; ++i) {
             textures_[i] =
@@ -108,7 +110,7 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
         cbvGpuAddress = constantBuffer_.GetGPUVirtualAddress(frameIndex);
     }
 
-    // 1. Downsample Pass Loop
+    // 1. ダウンサンプルパス（解像度を段階的に 1/2 へ縮小しつつぼかす）
     for (int32_t i = 0; i < iterations; ++i) {
         RenderTexture* kwTex = textures_[i];
         if (!kwTex) {
@@ -182,7 +184,7 @@ void KawaseBlurEffect::Render(const PostProcessRenderContext& context) {
         prevSource = kwTex;
     }
 
-    // 3. Restore Full Viewport and Scissor
+    // 3. 出力先に合わせてフル解像度のビューポート・シザー矩形を復元する
     D3D12_VIEWPORT fullViewport{};
     D3D12_RECT fullScissorRect{};
 
@@ -200,6 +202,7 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
         return;
     }
 
+    // 入力解像度を基準に各段階の縮小テクスチャを RenderGraph 上に確保する
     const auto* inputDesc = renderGraph->GetTransientDesc(inputHandle);
     if (!inputDesc) {
         return;
@@ -215,7 +218,7 @@ void KawaseBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessManag
 
     int32_t iterations = (std::min)(PostProcessManager::kMaxKawaseIterations, (std::max)(1, params_.iterationCount));
 
-    // 1. Downsample Passes
+    // 1. ダウンサンプルパス群を RenderGraph に登録する
     TransientResourceHandle prevHandle = inputHandle;
     for (int32_t i = 0; i < iterations; ++i) {
         TransientResourceHandle currentTargetHandle = handles_[i];

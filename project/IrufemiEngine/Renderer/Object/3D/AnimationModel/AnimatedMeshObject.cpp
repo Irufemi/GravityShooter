@@ -34,6 +34,7 @@ void AnimatedMeshObject::Initialize(const std::string& filename) {
 
     meshResources_.clear(); // モデル切り替え時に古いリソースを確実に破棄する
 
+    // 非同期ロードがすでに完了していれば即座に GPU リソースを初期化する
     if (auto m = engine_->GetObjModelManager()->Resolve(modelHandle_)) {
         auto status = m->status.load();
         if (status == ManagedModel::LoadingStatus::Loaded && m->cpuModel) {
@@ -53,10 +54,12 @@ void AnimatedMeshObject::InitializeResources() {
         return;
     }
 
+    // 全サブメッシュで共有する Transform 定数バッファのスロットを確保する
     if (transformCbIndex_ == static_cast<uint32_t>(-1)) {
         transformCbIndex_ = engine_->GetTransformBufferManager()->Allocate();
     }
 
+    // サブメッシュごとの描画リソース（VBV/IBV・マテリアル・テクスチャ）を構築する
     meshResources_.clear();
     for (size_t i = 0; i < m->gpuMeshes.size(); ++i) {
         auto res = std::make_unique<Object3DResource>();
@@ -79,6 +82,7 @@ void AnimatedMeshObject::InitializeResources() {
     // 非同期ロード完了前に指定されていたカスタム PSO / CBV 設定を適用
     ApplyCustomRenderStateToMeshes();
 
+    // スケルトン構造・初期ポーズおよび GPU スキニング用クラスターを生成する
     if (m && m->cpuModel) {
         skeletonData_ = AnimationManager::CreateSkeletonData(m->cpuModel->rootNode);
         internalPose_ = AnimationManager::CreateSkeletonPose(&skeletonData_);
@@ -121,6 +125,7 @@ void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
 
     worldMatrix_ = Irufemi::Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
 
+    // ワールド行列および法線変換用の逆転置行列を算出する（スキニング時はノード変換をボーン側へ委譲）
     if (!m->cpuModel->skinClusterData.empty()) {
         transformationMatrix_.world = worldMatrix_;
         Irufemi::Matrix4x4 worldForNormal = transformationMatrix_.world;
@@ -144,6 +149,7 @@ void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
     lastViewMatrix_ = activeCam->GetViewMatrix();
     lastProjectionMatrix_ = activeCam->GetPerspectiveFovMatrix();
 
+    // スキニング対象モデルの場合は ComputePass で頂点変形を行うためタスク登録する
     if (!m->cpuModel->skinClusterData.empty() && engine_ && engine_->GetDrawManager()) {
         engine_->GetDrawManager()->RegisterComputeTask(this);
     }
@@ -152,6 +158,7 @@ void AnimatedMeshObject::Update(const SkeletonPose* externalPose) {
 void AnimatedMeshObject::SyncBeforeDraw() {
     uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
 
+    // 共有 Transform 定数バッファ・各メッシュのマテリアル・スキニング行列パレットをフレームバッファへ同期する
     if (transformCbIndex_ != static_cast<uint32_t>(-1)) {
         engine_->GetTransformBufferManager()->Update(transformCbIndex_, transformationMatrix_, frameIndex);
     }
@@ -171,6 +178,7 @@ void AnimatedMeshObject::Setup(RenderGraphBuilder& builder) {
     if (!m || !m->cpuModel || m->cpuModel->skinClusterData.empty() || !engine_) {
         return;
     }
+    // Compute Shader によるスキニング出力先バッファを UAV 状態へ遷移宣言する
     uint32_t frameIndex = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
     if (skinCluster_.skinnedVertexResource[frameIndex]) {
         builder.RequireState(skinCluster_.skinnedVertexResource[frameIndex].Get(),
@@ -188,6 +196,7 @@ void AnimatedMeshObject::DispatchCompute() {
         return;
     }
 
+    // 視錐台外であればスキニング計算および後続の描画をスキップする（アニメーション変形余裕として半径 1.5 倍）
     isCulled_ = false;
     if (isCullingEnabled_) {
         float maxScale = (std::max)({transform_.scale.x, transform_.scale.y, transform_.scale.z});
@@ -200,6 +209,7 @@ void AnimatedMeshObject::DispatchCompute() {
         }
     }
 
+    // GPU スキニングを実行し、最新のスキニング済みフレーム番号を記録する
     engine_->GetDrawManager()->DispatchSkinning(skinCluster_, m.get(),
                                                 skinCluster_.mappedSkinningInformation->numVertices);
     lastSkinnedFrameIndex_ = engine_->GetDrawManager()->GetDxCommon()->GetFrameIndex();
@@ -218,6 +228,7 @@ void AnimatedMeshObject::Draw() {
         return;
     }
 
+    // スキニングなしモデルの場合はここで視錐台カリングを判定する
     if (isCullingEnabled_ && m->cpuModel->skinClusterData.empty()) {
         float maxScale = (std::max)({transform_.scale.x, transform_.scale.y, transform_.scale.z});
         Irufemi::Sphere boundingSphere;
@@ -228,6 +239,7 @@ void AnimatedMeshObject::Draw() {
         }
     }
 
+    // カメラ変更またはダーティフラグが立っていれば行列を更新してから描画同期する
     bool cameraChanged =
         (std::memcmp(&lastViewMatrix_, &activeCam->GetViewMatrix(), sizeof(Irufemi::Matrix4x4)) != 0 ||
          std::memcmp(&lastProjectionMatrix_, &activeCam->GetPerspectiveFovMatrix(), sizeof(Irufemi::Matrix4x4)) != 0);
@@ -243,6 +255,7 @@ void AnimatedMeshObject::Draw() {
 
     SyncBeforeDraw();
 
+    // サブメッシュごとにスキニング済み頂点バッファのオフセット VBV を切り出して描画登録する
     uint32_t vertexOffset = 0;
     drawVbvs_.resize(meshResources_.size());
     for (size_t i = 0; i < meshResources_.size(); ++i) {
@@ -327,6 +340,7 @@ std::shared_ptr<MeshSamplingRegion> AnimatedMeshObject::GetOrCreateSamplingRegio
         InitializeResources();
     }
 
+    // フィルタハッシュをキーにキャッシュを参照し、未生成ならサンプリング領域を構築する
     const uint64_t key = filter.ComputeHash();
     auto it = samplingRegionCache_.find(key);
     if (it != samplingRegionCache_.end()) {
@@ -353,6 +367,7 @@ bool AnimatedMeshObject::GetEmitterVertexBufferInfo(ID3D12Resource*& outResource
         return false;
     }
 
+    // スキニング対象モデルであれば今フレームの変形済み頂点 UAV バッファを返す
     if (!m->cpuModel->skinClusterData.empty() && skinCluster_.mappedSkinningInformation &&
         skinCluster_.mappedSkinningInformation->numVertices > 0) {
         uint32_t frameIndex = (engine_->GetDrawManager() && engine_->GetDrawManager()->GetDxCommon())

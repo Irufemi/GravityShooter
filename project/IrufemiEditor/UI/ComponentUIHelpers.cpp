@@ -33,6 +33,7 @@ std::shared_ptr<Component> GetSharedComponent(GameObject* go, Component* comp) {
     if (!go || !comp) {
         return nullptr;
     }
+    // Undoコマンドへ安全に渡すため、生ポインタから所有権を持つshared_ptrを逆引き
     for (auto& c : go->GetComponents()) {
         if (c.get() == comp) {
             return c;
@@ -68,6 +69,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
         ImGui::TableSetColumnIndex(2);
         ImGui::Separator();
 
+        // 現在のビットフラグから該当レイヤーインデックスを特定し、選択コンボを描画
         int32_t currentLayerIndex = 0;
         for (int32_t i = 0; i < layerNames.size(); ++i) {
             if (layer == (1u << i)) {
@@ -99,6 +101,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
             PushInstantUndo(actionManager, oldL, 1u, &layer);
         });
 
+        // 衝突対象マスクのツリー展開UI（All/None一括ボタンとレイヤー別チェックボックス）
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::AlignTextToFramePadding();
@@ -143,6 +146,7 @@ void DrawCollisionLayerGUI(Component* comp, EditorActionManager* actionManager, 
         EndPropertyTable();
     }
 
+    // レイヤー名の編集・追加・削除を行うモーダルダイアログ（最大32レイヤー）
     if (ImGui::BeginPopupModal("Edit Layers", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::Text("Manage Collision Layers");
         ImGui::Separator();
@@ -207,6 +211,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
     }
 
     if (headerOpen) {
+        // 専用エディタ未実装コンポーネント向けに、登録プロパティから3列テーブルUIを自動生成
         ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV;
         if (ImGui::BeginTable("PropertiesTable", 3, flags)) {
             ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
@@ -216,6 +221,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
             for (const auto& prop : props) {
                 ImGui::PushID(prop.name.c_str());
 
+                // 現在値とデフォルト値を比較し、変更がある場合のみUndo対応のリセットボタンを描画
                 auto drawResetButton = [&]() {
                     if (!prop.defaultValue.is_null()) {
                         bool isModified = false;
@@ -377,6 +383,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
 
                 ImGui::TableNextRow();
 
+                // プロパティ種別（見出し・区切り線・Vector3配列・一般型）に応じて行UIを描画
                 if (prop.type == ComponentPropertyType::Header) {
                     ImGui::TableSetColumnIndex(0);
                     ImGui::Separator();
@@ -484,6 +491,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
             ImGui::EndTable();
         }
 
+        // SplineComponent専用の曲線モード切替・ベジェハンドル選択・ウェイポイント追加UI
         if (componentName == "SplineComponent") {
             ImGui::Spacing();
             auto* spline = static_cast<SplineComponent*>(component);
@@ -563,6 +571,7 @@ void DrawFallbackPropertiesGUI(Component* component, EditorActionManager* action
     ImGui::PopID();
 }
 bool BeginPropertyTable(const char* tableId) {
+    // 名前・値・リセットボタンの3列構成でインスペクタ共通のプロパティテーブルを開始
     ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV;
     if (ImGui::BeginTable(tableId, 3, flags)) {
         ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.4f);
@@ -762,6 +771,7 @@ bool DrawPrefabHeaderBanner(const std::string& prefabPath, std::shared_ptr<GameO
             ImGui::SameLine();
         }
 
+        // Applyボタン: シーン上のオーバーライドを元Prefabファイルへ上書き保存してキャッシュをクリア
         if (canApply) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.52f, 0.32f, 0.9f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.66f, 0.40f, 1.0f));
@@ -798,6 +808,7 @@ bool DrawComponentContextMenu(Component* comp, EditorActionManager* actionManage
         return false;
     }
 
+    // コンテキストメニュー内で直接削除するとイテレーションが壊れるため、フラグ経由で遅延実行
     bool pendingRemove = false;
     if (ImGui::BeginPopupContextItem()) {
         if (ImGui::MenuItem("Remove Component")) {
@@ -819,6 +830,7 @@ std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const ch
     std::optional<std::string> result;
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorDragDrop::kPayloadAssetPath)) {
+            // 拡張子を小文字正規化して許可リストと照合
             std::string droppedPathStr = static_cast<const char*>(payload->Data);
             std::filesystem::path droppedPath(reinterpret_cast<const char8_t*>(droppedPathStr.c_str()));
             std::string ext = droppedPath.extension().string();
@@ -833,6 +845,7 @@ std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const ch
                 }
             }
 
+            // 許可された拡張子であればパス区切りを'/'へ統一し、指定プレフィックスを除去して返す
             if (extMatched) {
                 std::replace(droppedPathStr.begin(), droppedPathStr.end(), '\\', '/');
                 std::string lowerPath = droppedPathStr;

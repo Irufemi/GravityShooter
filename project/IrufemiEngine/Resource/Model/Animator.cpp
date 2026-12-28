@@ -30,6 +30,7 @@ void Animator::Play(const std::string& filename, bool loop, float fadeDuration) 
         return;
     }
 
+    // 再生中の別アニメーションから遷移しフェード時間が指定されていればクロスフェードを開始する
     if (currentAnimation_ && fadeDuration > 0.0f && currentAnimationName_ != filename) {
         previousAnimation_ = currentAnimation_;
         previousAnimationName_ = currentAnimationName_;
@@ -68,6 +69,7 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
         return;
     }
 
+    // --- 1. ベースレイヤーの時刻進行とルートモーション抽出 ---
     float deltaTime = rawDeltaTime * playbackSpeed_;
     float prevTime = animationTime_;
     animationTime_ += deltaTime;
@@ -102,6 +104,7 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
         deltaRootRotation_ = {0.0f, 0.0f, 0.0f, 1.0f};
     }
 
+    // クロスフェード中は旧アニメーションと新アニメーションを補間適用し、完了時にブレンドを終了する
     if (isBlending_ && previousAnimation_) {
         fadeTimer_ += rawDeltaTime;                          // フェードは等速(playbackSpeedに依存しない)
         float prevDeltaTime = rawDeltaTime * playbackSpeed_; // ブレンド元の旧アニメーションも同一の再生速度で進行
@@ -221,6 +224,7 @@ void Animator::UpdateWithDeltaTime(SkeletonPose& targetPose, float rawDeltaTime)
         }
     }
 
+    // 計算済みローカル姿勢から全ジョイントのスケルトン空間行列を更新する
     AnimationManager::SkeletonUpdate(targetPose);
 }
 
@@ -249,6 +253,7 @@ void Animator::ExtractRootMotion(const Animation* anim, const SkeletonData* skel
 
     const NodeAnimation& rootAnim = rootIt->second;
 
+    // 前フレーム時刻と現フレーム時刻のルート移動・回転差分を算出する
     if (!rootAnim.translate.keyframes.empty()) {
         Irufemi::Vector3 prevPos = AnimationManager::CalculateValue(rootAnim.translate, prevTime);
         Irufemi::Vector3 currPos = AnimationManager::CalculateValue(rootAnim.translate, currTime);
@@ -303,6 +308,7 @@ void Animator::PlayLayer(LayerIndex layerIndex, const std::string& filename, boo
         layers_.resize(layerIndex + 1);
     }
 
+    // 指定レイヤーに再生中アニメーションがあればクロスフェード情報を退避して切り替える
     auto& layer = layers_[layerIndex];
     if (layer.animation && fadeDuration > 0.0f && layer.animationName != filename) {
         layer.previousAnimation = layer.animation;
@@ -333,6 +339,7 @@ void Animator::StopLayer(LayerIndex layerIndex, float fadeDuration) {
         return;
     }
 
+    // フェード時間が指定されている場合は旧アニメーションを退避してフェードアウトさせる
     if (layerIndex < layers_.size()) {
         auto& layer = layers_[layerIndex];
         if (fadeDuration <= 0.0f) {

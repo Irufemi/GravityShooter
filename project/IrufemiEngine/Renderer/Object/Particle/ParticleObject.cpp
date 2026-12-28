@@ -90,6 +90,7 @@ void ParticleObject::RefreshMeshSamplingState() {
 }
 
 void ParticleObject::ReregisterEmitterIfActive() {
+    // テクスチャやブレンド設定などバケット分けに関わる属性変更時は、エミッターを再登録して反映する
     if (emitterHandle_.IsValid() && gpuParticleManager_) {
         gpuParticleManager_->UnregisterEmitter(emitterHandle_);
         emitterHandle_ = gpuParticleManager_->RegisterEmitter(texturePath_, blendMode_, isUnscaledTime_,
@@ -159,6 +160,7 @@ void ParticleObject::EnsureStaticModelLoaded() {
     if (emitterModelPath_.empty() || !modelManager_) {
         return;
     }
+    // 静的メッシュエミッター用のモデルをロードし、完了後にスケルトン・統合頂点バッファ・サンプリング領域を準備する
     if (!emitterModelHandle_.IsValid()) {
         emitterModelHandle_ = modelManager_->LoadModel(emitterModelPath_);
     }
@@ -179,6 +181,7 @@ void ParticleObject::EnsureStaticModelLoaded() {
             CreateCombinedBindPoseVertexBuffer(dxCommon_, *cachedModel->cpuModel, staticCombinedVertexCount_);
     }
 
+    // フィルタ条件が変更された場合のみサンプリングインデックスバッファを再構築する
     const uint64_t currentHash = meshSamplingFilter_.ComputeHash();
     if (!staticSamplingRegion_ || staticRegionHash_ != currentHash) {
         const SkeletonData* skel = hasStaticModelSkeleton_ ? &staticModelSkeletonData_ : nullptr;
@@ -201,6 +204,7 @@ void ParticleObject::UpdateSystem() {
                                                               enableLighting_, depthWrite_);
     }
 
+    // CPU 側のエミッター設定を GPU コンピュートシェーダー用の定数構造体へ詰め替える
     GPUParticleEmitter data;
     data.emit = isPlaying_ ? 1 : 0;
 
@@ -294,6 +298,7 @@ void ParticleObject::UpdateSystem() {
     data.enableDeathEmit = enableDeathEmit_ ? 1 : 0;
     data.enableRandomRotation = enableRandomRotation_ ? 1 : 0;
 
+    // メッシュエミッター（emitType == 6）の場合は参照する頂点バッファと部位サンプリング領域を解決する
     if (emitType_ == 6) {
         MeshEmitterSource meshSource{};
         Matrix4x4 resolvedWorld = hasEmitterWorldMatrix_ ? emitterWorldMatrix_ : Math::MakeTranslateMatrix(position_);
@@ -371,6 +376,7 @@ void ParticleObject::UpdateSystem() {
         lastResolvedIsSkinned_ = false;
     }
 
+    // 保留中のバースト数を消費して GPU マネージャーへ最新パラメータを送信する
     if (burstCountPending_ > 0) {
         data.burstCount = burstCountPending_;
         burstCountPending_ = 0;
@@ -381,6 +387,7 @@ void ParticleObject::UpdateSystem() {
 }
 
 void ParticleObject::Serialize(nlohmann::json& j) const {
+    // 必須属性を出力し、任意パラメータはデフォルト値から変更された項目のみシリアライズする
     j["texturePath"] = texturePath_;
     j["blendMode"] = static_cast<int32_t>(blendMode_);
     j["depthWrite"] = static_cast<int32_t>(depthWrite_);
@@ -514,6 +521,7 @@ void ParticleObject::Serialize(nlohmann::json& j) const {
 }
 
 void ParticleObject::Deserialize(const nlohmann::json& j) {
+    // JSON に存在するキーのみ各プロパティへ復元し、最後にダーティフラグを立てて GPU へ再同期させる
     if (j.contains("texturePath")) {
         SetTexturePath(j["texturePath"]);
     }
@@ -692,6 +700,7 @@ bool ParticleObject::LoadFromJson(const std::string& filepath) {
 }
 
 void ParticleObject::CopyFrom(const ParticleObject& other) {
+    // エミッター設定を複製し、静的モデルキャッシュと既存の GPU エミッターハンドルはリセットして再登録を促す
     position_ = other.position_;
     rotation_ = other.rotation_;
 
@@ -761,6 +770,7 @@ void ParticleObject::RegisterProperties(Component* comp) {
         return;
     }
 
+    // エミッタ基本・物理・外観・特殊機能の各プロパティをエディタ・シリアライザへ登録
     comp->RegisterHeader("Emitter Basics");
     comp->RegisterProperty("Emit On Awake", &emitOnAwake_);
     comp->RegisterProperty("Burst Count On Awake", &burstCountOnAwake_);
@@ -817,6 +827,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
     if (ImGui::CollapsingHeader(name, ImGuiTreeNodeFlags_DefaultOpen)) {
         bool changed = false;
 
+        // 基本設定（テクスチャ・ブレンド・深度・アトラス・再生制御）セクション
         if (ImGui::TreeNodeEx("General", ImGuiTreeNodeFlags_DefaultOpen)) {
             auto* textureManager = GetTextureManager();
             if (textureManager && !textureManager->GetTextureNamesForDebug().empty()) {
@@ -893,6 +904,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
             ImGui::TreePop();
         }
 
+        // 発生形状・ビルボード・方向設定セクション
         if (ImGui::TreeNodeEx("Shape", ImGuiTreeNodeFlags_DefaultOpen)) {
             const char* typeNames[] = {"Sphere", "Beam", "Ring", "Cylinder", "Box", "Hemisphere", "Mesh"};
             if (ImGui::Combo("Emit Type", &emitType_, typeNames, IM_ARRAYSIZE(typeNames))) {
@@ -926,6 +938,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
             ImGui::TreePop();
         }
 
+        // 物理挙動（重力・減衰・アトラクタ・トレイル）セクション
         if (ImGui::TreeNodeEx("Physics & Kinetics", ImGuiTreeNodeFlags_DefaultOpen)) {
             changed |= ImGui::DragFloat("Velocity", &velocity_, 0.1f, 0.0f, 100.0f);
             changed |= ImGui::DragFloat("Gravity", &gravity_, 0.1f, -50.0f, 50.0f);
@@ -951,6 +964,7 @@ void ParticleObject::DrawDebugUI(const char* name) {
             ImGui::TreePop();
         }
 
+        // 寿命・カラー・スケール補間セクション
         if (ImGui::TreeNodeEx("Lifetime & Visuals", ImGuiTreeNodeFlags_DefaultOpen)) {
             changed |= ImGui::DragFloat("Life Min", &lifeTimeMin_, 0.05f, 0.01f, 10.0f);
             changed |= ImGui::DragFloat("Life Max", &lifeTimeMax_, 0.05f, 0.01f, 10.0f);

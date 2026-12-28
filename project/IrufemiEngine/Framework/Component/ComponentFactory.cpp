@@ -41,6 +41,7 @@
 namespace Irufemi {
 
 std::unordered_map<std::string, ComponentFactory::ComponentRegistration>& ComponentFactory::GetMap() {
+    // 静的初期化順序の問題を避けるため関数内 static で登録マップを保持
     static std::unordered_map<std::string, ComponentRegistration> factoryMap;
     return factoryMap;
 }
@@ -50,6 +51,7 @@ void ComponentFactory::Register(const std::string& typeName, const char* categor
 }
 
 std::shared_ptr<Component> ComponentFactory::Create(const std::string& typeName) {
+    // 型名に対応する生成関数を検索してコンポーネントを生成
     auto& map = GetMap();
     auto it = map.find(typeName);
     if (it != map.end()) {
@@ -64,6 +66,7 @@ const std::unordered_map<std::string, ComponentFactory::ComponentRegistration>& 
 }
 
 void ComponentFactory::RegisterAllCoreComponents() {
+    // コアコンポーネント（プール対応型は ComponentPool 経由で生成）
     Register("TransformComponent", "Core", []() {
         if constexpr (IsPooledComponent<TransformComponent>::value) {
             return std::static_pointer_cast<Component>(ComponentPool<TransformComponent>::GetInstance().Create());
@@ -71,6 +74,7 @@ void ComponentFactory::RegisterAllCoreComponents() {
             return std::static_pointer_cast<Component>(std::make_shared<TransformComponent>());
         }
     });
+    // レンダラー・デバッグ表示系コンポーネント
     Register("MeshRendererComponent", "Renderer", []() { return std::make_shared<MeshRendererComponent>(); });
     Register("SkyDomeComponent", "Renderer", []() { return std::make_shared<SkyDomeComponent>(); });
     Register("PrimitiveRendererComponent", "Renderer", []() { return std::make_shared<PrimitiveRendererComponent>(); });
@@ -84,20 +88,24 @@ void ComponentFactory::RegisterAllCoreComponents() {
              []() { return std::make_shared<SkinnedMeshRendererComponent>(); });
     Register("SkeletonDebugRendererComponent", "Debug",
              []() { return std::make_shared<SkeletonDebugRendererComponent>(); });
+    // ロジック・アニメーション系コンポーネント
     Register("AnimatorComponent", "Logic", []() { return std::make_shared<AnimatorComponent>(); });
     Register("BoneAttachmentComponent", "Logic", []() { return std::make_shared<BoneAttachmentComponent>(); });
     Register("SpawnPointComponent", "Logic", []() { return std::make_shared<SpawnPointComponent>(); });
+    // エフェクト・ポストプロセス系コンポーネント
     Register("VoxelParticleComponent", "Effect", []() { return std::make_shared<VoxelParticleComponent>(); });
     Register("EffectMaskComponent", "Effect", []() { return std::make_shared<EffectMaskComponent>(); });
     Register("ScreenEffectComponent", "Effect", []() { return std::make_shared<ScreenEffectComponent>(); });
     Register("GlobalPostProcessComponent", "Effect", []() { return std::make_shared<GlobalPostProcessComponent>(); });
     Register("FogComponent", "Effect", []() { return std::make_shared<FogComponent>(); });
+    // コライダー・オーディオ・パーティクル系コンポーネント
     Register("AABBColliderComponent", "Collider", []() { return std::make_shared<AABBColliderComponent>(); });
     Register("SphereColliderComponent", "Collider", []() { return std::make_shared<SphereColliderComponent>(); });
     Register("OBBColliderComponent", "Collider", []() { return std::make_shared<OBBColliderComponent>(); });
     Register("AudioSourceComponent", "Audio", []() { return std::make_shared<AudioSourceComponent>(); });
     Register("ParticleEmitterComponent", "Effect", []() { return std::make_shared<ParticleEmitterComponent>(); });
     Register("ParticleFieldComponent", "Effect", []() { return std::make_shared<ParticleFieldComponent>(); });
+    // UI・カメラ・ユーティリティ系コンポーネント
     Register("ButtonComponent", "UI", []() { return std::make_shared<ButtonComponent>(); });
     Register("SliderComponent", "UI", []() { return std::make_shared<SliderComponent>(); });
     Register("CanvasComponent", "UI", []() { return std::make_shared<CanvasComponent>(); });

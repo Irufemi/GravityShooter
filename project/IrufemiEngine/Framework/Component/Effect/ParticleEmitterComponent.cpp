@@ -7,6 +7,7 @@
 namespace Irufemi {
 
 namespace {
+// 自身から親階層へ遡って最初に見つかった SkinnedMeshRendererComponent を返す
 SkinnedMeshRendererComponent* FindSkinnedMeshInSelfOrAncestors(GameObject* obj) {
     GameObject* cur = obj;
     while (cur) {
@@ -47,6 +48,7 @@ void ParticleEmitterComponent::SyncEmitterTransformAndMesh(bool clearWhenUnbound
     if (!particleObj_) {
         return;
     }
+    // Transform のワールド位置と行列をパーティクルエミッターへ同期
     if (auto* transform = GetTransform()) {
         particleObj_->SetPosition(transform->GetWorldPosition());
         particleObj_->SetWorldMatrix(transform->GetWorldMatrix());
@@ -84,6 +86,7 @@ void ParticleEmitterComponent::Update() {
 void ParticleEmitterComponent::Draw() {}
 
 void ParticleEmitterComponent::OnDisable() {
+    // 参照切れを防ぐためスキニング参照を解除してから放出を停止
     if (particleObj_) {
         particleObj_->SetBoundSkinnedMesh(nullptr);
     }
@@ -113,6 +116,7 @@ void ParticleEmitterComponent::Restart(bool withChildren) {
         particleObj_->Restart();
     }
 
+    // 子階層への伝播が指定されている場合、配下のエミッターも一括リスタート
     if (withChildren && gameObject_) {
         auto emitters = gameObject_->GetComponentsInChildren<ParticleEmitterComponent>();
         for (auto childEmitter : emitters) {
@@ -140,6 +144,7 @@ void ParticleEmitterComponent::EmitBurst(int32_t count) {
 
 nlohmann::json ParticleEmitterComponent::Serialize() {
     nlohmann::json j = Component::Serialize();
+    // 内部の ParticleObject 設定をネストした JSON オブジェクトとして保存
     if (particleObj_) {
         nlohmann::json particleJson;
         particleObj_->Serialize(particleJson);

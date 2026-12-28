@@ -26,6 +26,7 @@ void PrimitiveRendererComponent::EnsurePrimitiveCreated() {
         return;
     }
 
+    // 不正な形状インデックスを Cube にフォールバックし、描画本体を生成
     constexpr int32_t kMaxPrimitiveType = static_cast<int32_t>(Irufemi::PrimitiveType::Octahedron);
     if (currentTypeIndex_ < 0 || currentTypeIndex_ > kMaxPrimitiveType) {
         currentTypeIndex_ = static_cast<int32_t>(Irufemi::PrimitiveType::Cube);
@@ -72,6 +73,7 @@ void PrimitiveRendererComponent::SyncRenderState() {
         return;
     }
 
+    // Transform バージョンが変化したフレームのみ SRT を再転送
     const uint64_t currentVersion = transform->GetTransformVersion();
     if (currentVersion != lastTransformVersion_) {
         primitive_->SetPosition(transform->GetWorldPosition());
@@ -218,6 +220,7 @@ void PrimitiveRendererComponent::ApplyCustomRenderState() {
     if (!primitive_) {
         return;
     }
+    // カスタム PSO とカスタム CBV アドレスを描画本体へ同期
     if (!customPSOName_.empty()) {
         primitive_->SetCustomPSO(customPSOName_, customBlend_, customDepth_, customCull_);
     } else {
@@ -231,6 +234,7 @@ void PrimitiveRendererComponent::RebuildMesh() {
         return;
     }
 
+    // パラメトリック形状は現在パラメータでメッシュを再生成し、基本形状は共有リソースへ戻す
     Irufemi::PrimitiveType type = static_cast<Irufemi::PrimitiveType>(currentTypeIndex_);
     PrimitiveData data;
 
@@ -349,6 +353,7 @@ nlohmann::json PrimitiveRendererComponent::Serialize() {
 }
 
 void PrimitiveRendererComponent::Deserialize(const nlohmann::json& j) {
+    // 形状インデックスと基本パラメータを復元（範囲外は Cube にフォールバック）
     if (j.contains("currentTypeIndex") && j["currentTypeIndex"].is_number_integer()) {
         currentTypeIndex_ = j["currentTypeIndex"].get<int32_t>();
     }

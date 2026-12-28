@@ -145,7 +145,7 @@ void DXSwapChainManager::ReleaseSwapChainResources() {
     for (auto& res : swapChainResources_) {
         res.Reset();
     }
-    // depthStencilResource_.Reset(); // 内部解像度（1280x720）に固定するため解放しない
+    // 深度バッファは内部解像度（1280x720）固定で使い回すため、スワップチェーン解放時は破棄しない
 }
 
 void DXSwapChainManager::ResizeSwapChain(ID3D12Device* device, int32_t width, int32_t height) {

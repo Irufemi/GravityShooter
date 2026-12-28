@@ -84,6 +84,7 @@ void LightShaftsEffect::Initialize(ID3D12Device* device, DirectXCommon* dxCommon
 }
 
 void LightShaftsEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) {
+    // フィルレート負荷を抑えるため、抽出用・放射状ブラー用の中間ターゲットを 1/2 解像度で宣言する
     D3D12_RESOURCE_DESC lsDesc = baseDesc;
     lsDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     lsDesc.Width = (std::max<UINT64>)(1, lsDesc.Width / 2);
@@ -95,6 +96,7 @@ void LightShaftsEffect::DeclareResources(RenderGraphBuilder& builder, const D3D1
 }
 
 void LightShaftsEffect::ResolveResources(RenderGraph* renderGraph) {
+    // RenderGraph から中間テクスチャの実体ポインタを取得する
     if (renderGraph) {
         lsExtract_ =
             (lsExtractHandle_ != kInvalidHandle) ? renderGraph->GetTransientRenderTexture(lsExtractHandle_) : nullptr;
@@ -116,6 +118,7 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
         return;
     }
 
+    // 現在フレームの定数バッファへライトシャフト設定を同期する
     D3D12_GPU_VIRTUAL_ADDRESS cbvAddress = 0;
     if (dxCommon_ && constantBuffer_.IsInitialized()) {
         const uint32_t frameIndex = dxCommon_->GetFrameIndex();
@@ -137,7 +140,7 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
         commandList->RSSetScissorRects(1, &scissor);
     };
 
-    // 1. Light Shafts Extract Pass (Half Resolution)
+    // 1. 光源抽出パス（1/2 解像度・深度バッファを参照して遮蔽物を除外する）
     SetTextureViewport(lsExtract);
     DirectXUtils::TransitionBarrier(commandList, lsExtract->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -161,7 +164,7 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, lsExtract->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 2. Radial Blur Pass (Half Resolution)
+    // 2. 放射状ブラーパス（1/2 解像度・光源位置から放射状に光条を伸ばす）
     SetTextureViewport(lsBlur);
     DirectXUtils::TransitionBarrier(commandList, lsBlur->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -182,7 +185,7 @@ void LightShaftsEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, lsBlur->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 3. Combine Pass (Full / Output Resolution)
+    // 3. 合成パス（出力解像度・元シーン画像へ光条テクスチャを加算合成する）
     D3D12_VIEWPORT outViewport{};
     D3D12_RECT outScissor{};
     auto* dxCommon = manager->GetDxCommon();
@@ -214,6 +217,7 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
         return;
     }
 
+    // 入力解像度の 1/2 サイズで抽出・ブラー用一時テクスチャを確保し、3段階のパスを登録する
     const auto* inputDesc = renderGraph->GetTransientDesc(inputHandle);
     if (!inputDesc) {
         return;
@@ -225,7 +229,7 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
     lsExtractHandle_ = renderGraph->GetOrCreateTransientResource("LS_Extract", desc);
     lsBlurHandle_ = renderGraph->GetOrCreateTransientResource("LS_Blur", desc);
 
-    // 1. Light Shafts Extract Pass
+    // 1. 光源抽出パスを RenderGraph へ登録する
     renderGraph->AddPass(
         "LS_Extract",
         [this, inputHandle](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
@@ -279,7 +283,7 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             cmdList->DrawInstanced(3, 1, 0, 0);
         });
 
-    // 2. Radial Blur Pass
+    // 2. 放射状ブラーパスを RenderGraph へ登録する
     renderGraph->AddPass(
         "LS_RadialBlur",
         [this](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
@@ -329,7 +333,7 @@ void LightShaftsEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMana
             cmdList->DrawInstanced(3, 1, 0, 0);
         });
 
-    // 3. Combine Pass
+    // 3. 最終合成パスを RenderGraph へ登録する
     renderGraph->AddPass(
         "LS_Combine",
         [this, inputHandle, outputHandle](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {

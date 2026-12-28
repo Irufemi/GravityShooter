@@ -11,6 +11,7 @@
 namespace Irufemi {
 
 void FogComponent::OnRegisterProperties() {
+    // 各フォグ設定プロパティを登録し、編集時にエンジン側へ再同期されるようダーティフラグを設定
     RegisterProperty("Enabled", &enabled_).OnChanged([this]() { isDirty_ = true; });
     RegisterProperty("Color", &fogColor_).OnChanged([this]() { isDirty_ = true; });
     RegisterProperty("Start Distance", &fogStart_).SetMinMax(0.0f, 5000.0f).OnChanged([this]() { isDirty_ = true; });
@@ -20,6 +21,7 @@ void FogComponent::OnRegisterProperties() {
 }
 
 void FogComponent::Start() {
+    // 同一シーン内に複数の有効な FogComponent が存在する場合は設定競合の警告を出力
     if (gameObject_) {
         if (auto* scene = gameObject_->GetScene()) {
             for (const auto& obj : scene->GetGameObjectsSnapshot()) {
@@ -47,6 +49,7 @@ void FogComponent::Update() {
 }
 
 void FogComponent::OnDisable() {
+    // コンポーネント無効化時にグローバルフォグをオフへ戻す
     auto engine = GetEngine();
     if (!engine) {
         return;
@@ -75,6 +78,7 @@ void FogComponent::SyncToEngine() {
         return;
     }
 
+    // コンポーネントの保持値を DrawManager のグローバルフォグパラメータへ反映
     FogParams params{};
     params.fogColor = fogColor_;
     params.fogStart = fogStart_;
@@ -112,6 +116,7 @@ nlohmann::json FogComponent::Serialize() {
 
 void FogComponent::Deserialize(const nlohmann::json& j) {
     Component::Deserialize(j);
+    // JSON からフォグ設定を復元し、次フレームの Update でエンジン側へ反映させる
     if (j.contains("enabled") && j["enabled"].is_boolean()) {
         enabled_ = j["enabled"].get<bool>();
     }

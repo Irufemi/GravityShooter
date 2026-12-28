@@ -8,6 +8,7 @@
 
 void BossDamageVisualizerComponent::OnRegisterProperties() {
     Irufemi::Component::OnRegisterProperties();
+    // シェイク強度・時間・周波数と撃破演出カラーをインスペクタへ公開
     RegisterProperty("Damage Shake Intensity", &damageShakeIntensity_);
     RegisterProperty("Damage Shake Duration", &damageShakeDuration_);
     RegisterProperty("Damage Shake Frequency", &damageShakeFrequency_);
@@ -28,6 +29,7 @@ void BossDamageVisualizerComponent::OnDestroy() {
 }
 
 void BossDamageVisualizerComponent::UnregisterListeners() {
+    // 破棄時のダングリング呼び出しを防ぐため、登録済みイベントリスナーを解除
     if (auto boss = bossComp_.lock()) {
         if (damageListenerId_ != 0) {
             boss->RemoveOnDamageTakenListener(damageListenerId_);
@@ -52,6 +54,7 @@ void BossDamageVisualizerComponent::Start() {
 
     UnregisterListeners();
 
+    // 同一GameObjectに付与されたBossComponentを探索
     std::shared_ptr<BossComponent> bossShared;
     for (const auto& comp : gameObject_->GetComponents()) {
         if (auto found = std::dynamic_pointer_cast<BossComponent>(comp)) {
@@ -85,6 +88,7 @@ void BossDamageVisualizerComponent::Start() {
 }
 
 std::shared_ptr<Irufemi::GameObject> BossDamageVisualizerComponent::GetMainCamera() const {
+    // キャッシュ済みであればそのまま返し、未取得・失効時のみシーンから検索して再キャッシュ
     if (auto cam = mainCameraObj_.lock()) {
         return cam;
     }
@@ -126,6 +130,7 @@ void BossDamageVisualizerComponent::TriggerDamageShake(float damage) {
 }
 
 void BossDamageVisualizerComponent::TriggerDeathShake() {
+    // ボス撃破専用の強いカメラシェイクを再生
     if (auto shake = GetCameraShake()) {
         shake->PlayShakeSeconds(deathShakeIntensity_, deathShakeDuration_, deathShakeFrequency_);
     }

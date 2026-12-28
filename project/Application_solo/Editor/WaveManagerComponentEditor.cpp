@@ -98,6 +98,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     ImGui::Text("Graphical WaveManager Editor");
     ImGui::Separator();
 
+    // レベルデータJSONのパス入力と読み込み・保存ボタンを描画
     std::string path = waveManager->GetLevelDataPath();
     char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
@@ -135,6 +136,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     drawList->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), kTimelineBgColor);
     drawList->AddRect(p, ImVec2(p.x + size.x, p.y + size.y), kTimelineBorderColor);
 
+    // 全イベントの最大距離に合わせてタイムラインの横幅スケールを算出
     float maxDist = kDefaultMaxDistance;
     for (const auto& ev : events) {
         if (ev.triggerDistance > maxDist) {
@@ -160,6 +162,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
     bool isTimelineActive = ImGui::IsItemActive();
     ImVec2 mousePos = ImGui::GetIO().MousePos;
 
+    // 左クリック時: ノードにヒットすれば選択＆ドラッグ開始、空白ならプレビュー距離を移動
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && isTimelineHovered && hasValidTimelineWidth) {
         oldState_ = events; // Capture state before dragging
         isDraggingModified_ = false;
@@ -185,6 +188,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         }
     }
 
+    // ドラッグ中: 選択ノードのトリガー距離を移動、またはタイムライン上でプレビュー距離をスクラブ
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left) && hasValidTimelineWidth) {
         if (draggingNodeIndex_ != -1 && draggingNodeIndex_ < events.size()) {
             if (ImGui::GetIO().MouseDelta.x != 0.0f) {
@@ -200,6 +204,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         }
     }
 
+    // マウスリリース時: ノード移動が発生していればUndo履歴へ確定
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
         if (draggingNodeIndex_ != -1 && isDraggingModified_) {
             pushUndo(oldState_);
@@ -286,6 +291,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
 
         ImGui::Text("Parameters (JSON):");
 
+        // 文字列・整数・浮動小数の各JSONパラメータをUndo対応で編集・追加・削除するヘルパー
         auto editStringParam = [&](const char* key) {
             bool hasKey = ev.parameters.contains(key);
             std::string val = (hasKey && ev.parameters[key].is_string()) ? ev.parameters[key].get<std::string>() : "";
@@ -368,6 +374,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         editFloatParam("TargetDistance", kTargetDistanceDefault, kTargetDistanceDragSpeed, kTargetDistanceMin,
                        kTargetDistanceMax);
 
+        // レールからの3軸オフセット（OffsetFromRail）の編集・追加・削除
         bool hasOffset = ev.parameters.contains("OffsetFromRail") && ev.parameters["OffsetFromRail"].is_object();
         if (hasOffset) {
             float offset[3] = {0, 0, 0};
@@ -402,6 +409,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
             }
         }
 
+        // 任意のパラメータを直接編集するための生JSONテキスト欄（パース失敗時は無視）
         ImGui::Spacing();
         ImGui::Text("Raw JSON:");
         std::string rawJson = ev.parameters.dump(kJsonIndentSpaces);

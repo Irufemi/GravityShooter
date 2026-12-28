@@ -22,6 +22,7 @@ void TextRendererComponent::Initialize() {
 }
 
 void TextRendererComponent::OnAwake() {
+    // Text 描画本体を生成し、フォント・描画・カメラの各マネージャを注入
     if (!textObj_) {
         textObj_ = std::make_unique<Text>();
         if (auto engine = GetEngine()) {
@@ -169,6 +170,7 @@ void TextRendererComponent::SetVerticalAlignment(Irufemi::TextVerticalAlignment 
 }
 
 void TextRendererComponent::OnRegisterProperties() {
+    // ワイド文字列や列挙型をインスペクタ編集用の UTF-8 / int32_t フィールドへ同期してから登録
     textU8_ = ConvertString(text_);
     alignmentInt_ = static_cast<int32_t>(alignment_);
     verticalAlignmentInt_ = static_cast<int32_t>(verticalAlignment_);
@@ -195,10 +197,12 @@ void TextRendererComponent::Deserialize(const nlohmann::json& j) {
     verticalAlignment_ = static_cast<TextVerticalAlignment>(verticalAlignmentInt_);
     lastTransformVersion_ = 0;
 
+    // 旧データで layer が未保存の場合は isTopMost フラグから UILayer を補完
     if (!j.contains("layer")) {
         layer_ = isTopMost_ ? Irufemi::UILayer::SystemOverlay : Irufemi::UILayer::GameHUD;
     }
 
+    // 既に描画本体が生成済みなら復元した設定を一括反映
     if (textObj_) {
         textObj_->SetText(text_);
         textObj_->SetFontId(fontId_);

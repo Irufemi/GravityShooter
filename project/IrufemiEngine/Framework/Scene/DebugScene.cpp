@@ -449,6 +449,7 @@ void DebugScene::DrawDebugTabItem() {
 
 void DebugScene::DrawStandaloneDebugWindows() {
 #ifdef USE_IMGUI
+    // スケルトンボーン・軸デバッグ表示の一括トグルウィンドウ
     if (ImGui::Begin("DebugScene Global Settings")) {
         static bool sShowAllBones = false;
         static bool sShowAllAxes = false;
@@ -486,6 +487,7 @@ void DebugScene::DrawStandaloneDebugWindows() {
         primitiveObj_->Debug("Primitive Object (New)");
     }
 
+    // ボクセルパーティクルのパラメータ調整・爆発再生テストウィンドウ
     if (isActiveVoxelParticle_ && voxelEmitterHandle_.IsValid()) {
         if (ImGui::Begin("Voxel Particle Test")) {
             ImGui::Separator();
@@ -519,6 +521,7 @@ void DebugScene::DrawStandaloneDebugWindows() {
         primitive2DObj_->Debug("Primitive2D Test");
     }
 
+    // アニメーションクロスフェードおよび放電シェーダー検証用ウィンドウ
     if (isActiveBlendTest_ && blendTest_) {
         if (ImGui::Begin("Blend Test Control")) {
             if (ImGui::Button("Crossfade to Walk (1.0s)")) {

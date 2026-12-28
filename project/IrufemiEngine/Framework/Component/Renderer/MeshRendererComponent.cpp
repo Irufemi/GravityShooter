@@ -16,6 +16,7 @@ MeshRendererComponent::~MeshRendererComponent() {}
 void MeshRendererComponent::LoadModel(const std::string& filename) {
     modelName_ = filename;
     currentLoadedFilename_ = filename;
+    // 描画本体を初期化し、現在のライティング・シャドウ・スカイドーム設定を反映
     if (!obj_) {
         obj_ = std::make_unique<StaticModelObject>();
     }
@@ -35,6 +36,7 @@ Irufemi::IRenderable* MeshRendererComponent::GetRenderable() {
 }
 
 void MeshRendererComponent::OnRegisterProperties() {
+    // インスペクタ変更時にモデル再ロードや描画設定の再適用を行うコールバックを紐付け
     RegisterProperty("Model File", &modelName_)
         .SetTooltip("The path to the GLTF or OBJ file to load")
         .OnChanged([this]() {
@@ -142,6 +144,7 @@ void MeshRendererComponent::Update() {
 }
 
 void MeshRendererComponent::SyncRenderState() {
+    // Transform のワールド姿勢を StaticModelObject へ転写し、定数バッファ等を更新
     if (GetTransform() && obj_) {
         obj_->SetTranslate(GetTransform()->GetWorldPosition());
         obj_->SetRotate(GetTransform()->GetWorldRotation());
@@ -163,7 +166,8 @@ void MeshRendererComponent::Draw() {
 }
 
 Irufemi::Sphere MeshRendererComponent::GetWorldSphere() const {
-    Irufemi::Sphere result = {Irufemi::Vector3{0, 0, 0}, 1.0f}; // default
+    // CPU モデルのバウンディング球半径に最大ワールドスケールを掛けてカリング用球を算出
+    Irufemi::Sphere result = {Irufemi::Vector3{0, 0, 0}, 1.0f};
     if (GetTransform()) {
         result.center = GetTransform()->GetWorldPosition();
         float baseRadius = 1.0f;
@@ -188,7 +192,7 @@ bool MeshRendererComponent::Raycast(const Irufemi::Ray& ray, float& outDistance)
         return false;
     }
 
-    // ローカルAABBから中心とサイズを取得
+    // ローカルAABBから中心とサイズを取得し、ワールド行列で OBB を構築してレイ交差判定
     Irufemi::Vector3 localCenter = (cpuModel->boundingBox.min + cpuModel->boundingBox.max) * 0.5f;
     Irufemi::Vector3 localHalfSize = (cpuModel->boundingBox.max - cpuModel->boundingBox.min) * 0.5f;
 
@@ -228,6 +232,7 @@ void MeshRendererComponent::Deserialize(const nlohmann::json& j) {
         LoadModel(modelName_);
     }
 
+    // 表示・シャドウ・ライティング・スカイドームの各フラグを復元（未指定時はデフォルト適用）
     if (j.contains("isVisible")) {
         isVisible_ = j["isVisible"].get<bool>();
     } else {

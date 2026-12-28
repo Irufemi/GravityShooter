@@ -35,6 +35,7 @@ void EffectMaskComponent::OnSpawned() {
 }
 
 void EffectMaskComponent::OnDisable() {
+    // 非アクティブ化時に確保済みのカスタムエフェクトスロットを解放し、再有効化時に再登録させる
     if (cachedPostProcessManager_ && ownerId_ != 0) {
         cachedPostProcessManager_->UnregisterCustomEffectParams(ownerId_);
         ownerId_ = 0;
@@ -56,6 +57,7 @@ void EffectMaskComponent::OnDestroy() {
 void EffectMaskComponent::SetCustomParams(const PostProcessManager::CustomEffectParams& params) {
     customParams_ = params;
     isParamsDirty_ = true;
+    // 有効かつカスタムエフェクト指定時は、ポストプロセスマネージャへ即時登録してスロット番号を正規化値へ変換
     if (enableEffectMask_ && customEffectType_ > 0) {
         if (!cachedPostProcessManager_) {
             if (auto* engine = GetEngine()) {
@@ -88,6 +90,7 @@ void EffectMaskComponent::SetEnableEffectMask(bool enable) {
     } else {
         isParamsDirty_ = true;
     }
+    // 同一 GameObject 上の各レンダラーコンポーネントへエフェクトマスク有効状態を反映
     if (gameObject_) {
         if (auto meshRenderer = gameObject_->GetComponent<MeshRendererComponent>()) {
             meshRenderer->SetEnableEffectMask(enable);
@@ -129,6 +132,7 @@ void EffectMaskComponent::SyncEffectParams() {
 void EffectMaskComponent::Update() {
     SyncEffectParams();
 
+    // 有効フラグ・種別・スロットパラメータのいずれかが変化した場合のみ各レンダラーへ同期
     const bool isDirty =
         (lastEnable_ != enableEffectMask_ || lastType_ != customEffectType_ || lastParam_ != cachedEffectParam_);
     if (isDirty && gameObject_) {
@@ -154,6 +158,7 @@ void EffectMaskComponent::Update() {
 }
 
 void EffectMaskComponent::OnRegisterProperties() {
+    // エフェクトマスクの有効フラグ・種別およびカスタムパラメータ群をプロパティ登録
     RegisterProperty("Enable Effect Mask", &enableEffectMask_);
     RegisterProperty("Custom Effect Type", &customEffectType_);
     RegisterProperty("Color 1", &customParams_.color1);
@@ -186,11 +191,12 @@ void EffectMaskComponent::Deserialize(const nlohmann::json& j) {
     if (j.contains("customEffectType") && j["customEffectType"].is_number_integer()) {
         customEffectType_ = j["customEffectType"].get<int32_t>();
     }
-    // Backward compatibility
+    // 旧フォーマット（単一 float の customEffectParam）との後方互換読み込み
     if (j.contains("customEffectParam") && j["customEffectParam"].is_number()) {
         customParams_.param1 = j["customEffectParam"].get<float>();
     }
 
+    // 現行フォーマットの customParams オブジェクトからカラー・パラメータ群を復元
     if (j.contains("customParams") && j["customParams"].is_object()) {
         const auto& p = j["customParams"];
         if (p.contains("color1") && p["color1"].is_array() && p["color1"].size() >= 4) {

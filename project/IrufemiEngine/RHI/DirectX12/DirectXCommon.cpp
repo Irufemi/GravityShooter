@@ -242,9 +242,7 @@ void DirectXCommon::EnableDebugLayer() {
     if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(debugController_.GetAddressOf())))) {
         // デバッグレイヤーを有効化する
         debugController_->EnableDebugLayer();
-        // さらにGPU側でもチェックを行うようにする
-        // (Bindless環境でDescriptorTable全体を検査してしまい誤検知クラッシュするため無効化)
-        // debugController_->SetEnableGPUBasedValidation(TRUE);
+        // GPUベース検証はBindless環境でDescriptorTable全体を検査し誤検知クラッシュするため有効化しない
     }
 #endif
 }

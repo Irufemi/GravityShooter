@@ -12,6 +12,7 @@ void SceneObjectRegistry::Register(const std::shared_ptr<GameObject>& obj) {
     }
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
 
+    // 指定オブジェクトとその子孫すべてを名前インデックス・ID インデックスへ再帰登録
     auto registerInternal = [this](auto& self, const std::shared_ptr<GameObject>& target) -> void {
         if (!target) {
             return;
@@ -34,6 +35,7 @@ void SceneObjectRegistry::Unregister(const std::shared_ptr<GameObject>& obj) {
     }
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
 
+    // 指定オブジェクトとその子孫を名前・ID インデックスから再帰的に除去（期限切れ weak_ptr も併せて掃除）
     auto unregisterInternal = [this](auto& self, const std::shared_ptr<GameObject>& target) -> void {
         if (!target) {
             return;
@@ -68,6 +70,7 @@ void SceneObjectRegistry::Clear() {
 
 std::shared_ptr<GameObject> SceneObjectRegistry::FindByName(const std::string& name) {
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
+    // 名前一致リストから生存中の最初のオブジェクトを返し、破棄済み・失効エントリは遅延削除
     auto it = nameIndex_.find(name);
     if (it != nameIndex_.end()) {
         auto& list = it->second;
@@ -89,6 +92,7 @@ std::shared_ptr<GameObject> SceneObjectRegistry::FindByName(const std::string& n
 std::vector<std::shared_ptr<GameObject>> SceneObjectRegistry::FindAllByName(const std::string& name) {
     std::vector<std::shared_ptr<GameObject>> result;
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
+    // 名前一致リスト内の全生存オブジェクトを収集しつつ、失効エントリを除去
     auto it = nameIndex_.find(name);
     if (it != nameIndex_.end()) {
         auto& list = it->second;
@@ -110,6 +114,7 @@ std::vector<std::shared_ptr<GameObject>> SceneObjectRegistry::FindAllByName(cons
 
 std::shared_ptr<GameObject> SceneObjectRegistry::FindById(uint64_t instanceId) {
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
+    // InstanceID から O(1) で検索し、破棄済みや期限切れならエントリを削除
     auto it = idIndex_.find(instanceId);
     if (it != idIndex_.end()) {
         if (auto obj = it->second.lock()) {
@@ -143,6 +148,7 @@ void SceneObjectRegistry::OnNameChanged(const std::shared_ptr<GameObject>& obj, 
         return;
     }
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
+    // 旧名のインデックスから対象を外し、空になったエントリを削除
     auto itOld = nameIndex_.find(oldName);
     if (itOld != nameIndex_.end()) {
         auto& list = itOld->second;
@@ -156,6 +162,7 @@ void SceneObjectRegistry::OnNameChanged(const std::shared_ptr<GameObject>& obj, 
             nameIndex_.erase(itOld);
         }
     }
+    // 新名が空でなければ新しいキーへ再登録
     if (!newName.empty()) {
         nameIndex_[newName].push_back(obj);
     }
@@ -165,6 +172,7 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
                                                     const std::vector<std::shared_ptr<GameObject>>& pendingAdds) {
     std::lock_guard<std::recursive_mutex> lock(registryMutex_);
 
+    // 既存レジストリおよび追加待ちキューの両方で名前の重複有無を判定
     auto NameExists = [&](const std::string& name) {
         auto it = nameIndex_.find(name);
         if (it != nameIndex_.end()) {
@@ -191,6 +199,7 @@ std::string SceneObjectRegistry::GenerateUniqueName(const std::string& baseName,
     std::string prefix = baseName;
     int32_t nextIndex = 1;
 
+    // 末尾が " (数値)" 形式であればプレフィックスと連番開始位置を抽出
     static const std::regex re(R"(^(.*) \((\d+)\)$)");
     std::smatch match;
     if (std::regex_match(baseName, match, re)) {

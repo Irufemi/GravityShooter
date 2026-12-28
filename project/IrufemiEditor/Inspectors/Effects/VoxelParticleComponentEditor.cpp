@@ -20,6 +20,7 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
 
     if (ImGui::CollapsingHeader("VoxelParticle Component", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ComponentUIHelpers::BeginPropertyTable("VoxelParticleTable")) {
+            // --- ボクセル生成設定: オーバーライドモデル・分割解像度・事前確保数 ---
             char buf[256];
             strncpy_s(buf, sizeof(buf), voxelComponent->GetOverrideModelName().c_str(), _TRUNCATE);
             static std::string startStr;
@@ -59,6 +60,7 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
                 voxelComponent->SetResolution({res[0], res[1], res[2]});
             }
             ImGui::PopItemWidth();
+            // 編集確定時にドラッグ前の解像度との差分からUndoコマンドを登録
             static Irufemi::Vector3Int startRes;
             if (ImGui::IsItemActivated()) {
                 startRes = resolution;
@@ -102,6 +104,7 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
                     actionManager, oldP, 1, [voxelComponent](int32_t v) { voxelComponent->SetPreAllocateCount(v); });
             });
 
+            // --- エミッター物理・演出パラメータ: 種別・寿命・重力・拡散・収束 ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -200,6 +203,7 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             ComponentUIHelpers::EndPropertyTable();
         }
 
+        // エディタ上でボクセル破壊演出を即座に確認するテストボタン
         if (ImGui::Button("Test Explode")) {
             voxelComponent->Explode();
         }

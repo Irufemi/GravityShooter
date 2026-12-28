@@ -105,7 +105,7 @@ std::vector<uint32_t> BuildMeshSamplingIndices(const ObjModel& model, const Skel
         return {};
     }
 
-    // 1. ボーンフィルタ評価用の頂点別ウェイト合算配列
+    // 1. ボーンフィルタ評価用の頂点別ウェイト合算配列（必要に応じて子孫ボーンを BFS で展開）
     const bool evaluateBones = !filter.boneNames.empty();
     std::vector<float> vertexBoneWeights;
     if (evaluateBones) {
@@ -137,6 +137,7 @@ std::vector<uint32_t> BuildMeshSamplingIndices(const ObjModel& model, const Skel
                 }
             }
 
+            // 許可されたボーン集合に属する頂点ウェイトを合算する
             for (const auto& [jointName, jointWeightData] : model.skinClusterData) {
                 auto it = skeleton->jointMap.find(jointName);
                 if (it == skeleton->jointMap.end()) {
@@ -235,6 +236,7 @@ std::shared_ptr<MeshSamplingRegion> CreateMeshSamplingRegion(DirectXCommon* dxCo
         return region;
     }
 
+    // 抽出された頂点インデックス配列を GPU バッファへアップロードする
     if (dxCommon && !indices.empty()) {
         const size_t byteSize = sizeof(uint32_t) * indices.size();
         region->indexBuffer = dxCommon->CreateBufferResource(byteSize);
@@ -254,6 +256,7 @@ std::shared_ptr<MeshSamplingRegion> CreateMeshSamplingRegion(DirectXCommon* dxCo
 
 Microsoft::WRL::ComPtr<ID3D12Resource>
 CreateCombinedBindPoseVertexBuffer(DirectXCommon* dxCommon, const ObjModel& model, uint32_t& outTotalVertices) {
+    // 全サブメッシュの頂点数を合算し、単一の連続頂点バッファへ連結コピーする
     outTotalVertices = 0;
     for (const auto& mesh : model.meshes) {
         outTotalVertices += static_cast<uint32_t>(mesh.vertices.size());

@@ -15,6 +15,7 @@ AABBColliderComponent::AABBColliderComponent() {}
 void AABBColliderComponent::DrawDebug() {}
 
 void AABBColliderComponent::OnRegisterProperties() {
+    // 基底のコライダー設定に加え、ローカルオフセットと半サイズをプロパティ登録
     ColliderComponent::OnRegisterProperties();
     RegisterProperty("Local Offset X", &localOffset_.x);
     RegisterProperty("Local Offset Y", &localOffset_.y);
@@ -58,6 +59,7 @@ Irufemi::AABB AABBColliderComponent::GetWorldAABB() const {
         aabb.min = {minF.x, minF.y, minF.z};
         aabb.max = {maxF.x, maxF.y, maxF.z};
     } else {
+        // Transform が無い場合はローカル設定をそのままワールド AABB として扱う
         const float absX = std::abs(localSize_.x);
         const float absY = std::abs(localSize_.y);
         const float absZ = std::abs(localSize_.z);
@@ -76,6 +78,7 @@ nlohmann::json AABBColliderComponent::Serialize() {
 
 void AABBColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
+    // 旧フォーマット（center / size）との互換性を保ちつつオフセットとサイズを復元
     const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
     if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 && j[offsetKey][0].is_number() &&
         j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
@@ -106,6 +109,7 @@ bool AABBColliderComponent::TestCollision(const ColliderComponent* other,
         outResult.isHit = false;
         return false;
     }
+    // ダブルディスパッチで相手コライダーの具体的な形状判定へ振り分け
     return other->TestCollisionWithAABB(this, outResult);
 }
 

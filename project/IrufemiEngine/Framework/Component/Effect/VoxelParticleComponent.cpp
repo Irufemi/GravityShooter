@@ -28,6 +28,7 @@ void VoxelParticleComponent::Start() {
         cachedModelName_ = GetTargetModelName();
     }
 
+    // 対象モデルのボクセルパーティクルプールを事前確保し、爆発時のスパイクを防止
     if (!cachedModelName_.empty()) {
         IrufemiEngine* engine = nullptr;
         if (auto* go = GetGameObject()) {
@@ -53,6 +54,7 @@ void VoxelParticleComponent::Draw() {
 }
 
 std::string VoxelParticleComponent::GetTargetModelName() {
+    // 明示オーバーライドがあれば優先し、無ければ同一 GameObject のレンダラーからモデル名を取得
     if (!overrideModelName_.empty()) {
         return overrideModelName_;
     }
@@ -85,6 +87,7 @@ void VoxelParticleComponent::Explode(const Irufemi::Vector3& velocity, const Iru
         }
     }
 
+    // 現在のワールド座標を起点に VoxelParticleManager へ爆発演出の発行を依頼
     if (engine) {
         if (auto manager = engine->GetVoxelParticleManager()) {
             Irufemi::Vector3 worldPos = {0, 0, 0};
@@ -99,6 +102,7 @@ void VoxelParticleComponent::Explode(const Irufemi::Vector3& velocity, const Iru
 }
 
 nlohmann::json VoxelParticleComponent::Serialize() {
+    // モデル指定・解像度・事前確保数およびエミッター挙動パラメータを JSON 化
     nlohmann::json j;
     j["overrideModelName"] = overrideModelName_;
     j["resolution"] = {resolution_.x, resolution_.y, resolution_.z};
@@ -121,6 +125,7 @@ nlohmann::json VoxelParticleComponent::Serialize() {
 }
 
 void VoxelParticleComponent::Deserialize(const nlohmann::json& j) {
+    // 基本設定（モデル名・ボクセル解像度・プール確保数）を復元
     if (j.contains("overrideModelName")) {
         overrideModelName_ = j["overrideModelName"];
     }
@@ -133,6 +138,7 @@ void VoxelParticleComponent::Deserialize(const nlohmann::json& j) {
         preAllocateCount_ = j["preAllocateCount"];
     }
 
+    // パーティクルの物理・カラー・ディゾルブ関連パラメータを復元
     if (j.contains("particleType")) {
         emitterParams_.particleType = j["particleType"];
     }

@@ -52,6 +52,7 @@ std::pair<float, float> GamePad::RadialNormalize(short x, short y, int32_t dz) {
     if (mag <= clampedDz) {
         return {0.f, 0.f};
     }
+    // ベクトル長がデッドゾーンを超えた分だけ 0..1 へ線形再マッピングし、方向単位ベクトルへ掛ける
     float scaled = (std::min(mag, 32767.0f) - clampedDz) / (32767.0f - clampedDz);
     float nx = (fx / mag) * scaled;
     float ny = (fy / mag) * scaled;
@@ -68,6 +69,7 @@ Stick8 GamePad::Stick8From(short x, short y, int32_t dz, bool invertY, float thr
     if (mag < threshold) {
         return Stick8::Neutral;
     }
+    // 偏角（-π..π）を π/8 ずらして π/4 刻みで量子化し、8方向テーブルへ変換
     float ang = std::atan2(ny, nx); // -π..π
     const float pi = Irufemi::Math::PI;
     int32_t oct = static_cast<int32_t>(std::floor((ang + pi / 8.0f) / (pi / 4.0f))) & 7;
@@ -76,6 +78,7 @@ Stick8 GamePad::Stick8From(short x, short y, int32_t dz, bool invertY, float thr
     return table[oct];
 }
 
+// デジタルボタンの押下・解放・エッジ判定
 bool GamePad::IsButtonDown(WORD b) const {
     return (state_.Gamepad.wButtons & b) != 0;
 }
@@ -89,6 +92,7 @@ bool GamePad::IsButtonReleased(WORD b) const {
     return (prev_.Gamepad.wButtons & b) && !(state_.Gamepad.wButtons & b);
 }
 
+// アナログスティック・トリガーの正規化値取得
 float GamePad::GetLeftStickX() const {
     float v = std::clamp(state_.Gamepad.sThumbLX / 32767.0f, -1.0f, 1.0f);
     return (std::fabs(v) < deadZoneLeft_) ? 0.0f : v;
@@ -112,6 +116,7 @@ float GamePad::GetRightTrigger() const {
     return state_.Gamepad.bRightTrigger / 255.0f;
 }
 
+// 左スティックの8方向判定およびエッジ検出
 Stick8 GamePad::Left8(float threshold) const {
     // 既存 deadZoneLeft_ は 0..1 の想定なので 0..32767 に変換
     int32_t dz = static_cast<int32_t>(deadZoneLeft_ * 32767.0f);
@@ -202,6 +207,7 @@ bool GamePad::DPad8Released(Stick8 d) const {
     return DPad8FromButtons(prev_.Gamepad.wButtons) == d && DPad8FromButtons(state_.Gamepad.wButtons) != d;
 }
 
+// D-Pad 4方向・斜め4方向の押下およびエッジショートカット
 bool GamePad::DPadUp() const {
     return IsButtonDown(XINPUT_GAMEPAD_DPAD_UP);
 }
@@ -287,6 +293,7 @@ static inline bool _released(uint8_t now, uint8_t pre, uint8_t th) {
     return (now <= th) && (pre > th);
 }
 
+// アナログトリガーのデッドゾーン付き正規化取得（0..1）
 float GamePad::LeftTriggerAnalog(float dz) const {
     if (dz >= 255.0f) {
         return 0.0f;

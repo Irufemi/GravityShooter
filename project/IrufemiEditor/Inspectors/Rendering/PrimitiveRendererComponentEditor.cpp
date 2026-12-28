@@ -22,6 +22,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
     if (!comp) {
         return;
     }
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画
     bool headerOpen = ImGui::TreeNodeEx("PrimitiveRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -33,6 +34,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("PrimitiveRendererTable")) {
+            // 3Dプリミティブの形状タイプ選択（変更時は即座にメッシュを再構築）
             const char* typeNames[] = {"Triangle", "Plane",  "Cube", "Cylinder", "Sphere",    "Tetra", "Circle",
                                        "Ring",     "Skybox", "Cone", "Torus",    "IcoSphere", "Grid"};
 
@@ -56,6 +58,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 });
             });
 
+            // 選択中の形状タイプに応じたジオメトリパラメータ（半径・高さ・分割数等）を出し分け
             Irufemi::PrimitiveType type = static_cast<Irufemi::PrimitiveType>(comp->GetCurrentTypeIndex());
             switch (type) {
             case Irufemi::PrimitiveType::Sphere:
@@ -425,6 +428,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                 break;
             }
 
+            // --- Material: テクスチャ・ベースカラー・ライティング・PBR・アルファ/サンプラー設定 ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -491,6 +495,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     }
                 }
 
+                // プロジェクトブラウザからのテクスチャドラッグ＆ドロップを受け入れ
                 if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath(
                         {".png", ".jpg", ".jpeg", ".dds", ".tga"}, {"resources/texture/", "resources/"})) {
                     std::string oldTex = mat.texturePath;
@@ -558,6 +563,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                                                         [comp](bool v) { comp->SetEnableLighting(v); });
                 });
 
+                // PBRライティング選択時のみMetallic・Roughnessスライダーを表示
                 if (mat.lightingMode == 3) { // PBR
                     ImGui::TableNextRow();
                     ComponentUIHelpers::DrawPropertyLabel("Metallic");

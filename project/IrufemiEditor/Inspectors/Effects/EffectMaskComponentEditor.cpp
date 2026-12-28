@@ -17,6 +17,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
         return;
     }
 
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画（削除時は即終了）
     bool headerOpen = ImGui::TreeNodeEx("EffectMask", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(component, actionManager)) {
@@ -28,6 +29,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("EffectMaskTable")) {
+            // ポストプロセス除外マスクの有効/無効チェックボックス
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Enable Mask", "Protects the object from post-process effects.");
             ImGui::TableSetColumnIndex(1);
@@ -43,6 +45,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                 }
             }
 
+            // 個別適用するカスタムエフェクト種別の選択（定義マクロから表示名配列を展開）
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Custom Effect", "Type of individual effect to apply");
             ImGui::TableSetColumnIndex(1);
@@ -62,6 +65,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                 }
             }
 
+            // 選択中のエフェクト種別に応じた詳細パラメータUIを出し分け、ドラッグ開始時の値をUndo用に記録
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Effect Params", "Detailed parameters");
             ImGui::TableSetColumnIndex(1);
@@ -166,6 +170,7 @@ void EffectMaskComponentEditor::Draw(Component* component, EditorActionManager* 
                 maskComp->EditCustomParams() = params;
             }
 
+            // 編集確定時にドラッグ開始前との差分をUndo履歴へ登録
             if (ImGui::IsItemDeactivatedAfterEdit() || (isDragging && !ImGui::IsAnyItemActive())) {
                 if (isDragging) {
                     if (actionManager) {

@@ -19,6 +19,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
     if (!comp) {
         return;
     }
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画
     bool headerOpen = ImGui::TreeNodeEx("TextRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -29,6 +30,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
     }
 
     if (headerOpen) {
+        // Undo/Redo実行時に破棄済みオブジェクトへアクセスしないようweak_ptr経由で安全に操作するヘルパー
         std::weak_ptr<GameObject> weakOwner =
             comp->GetGameObject() ? comp->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
         auto withComp = [weakOwner](auto&& fn) {
@@ -72,7 +74,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                     }));
             });
 
-            // Font ID
+            // FontManagerからロード済みフォント一覧を取得して選択（未取得時は手入力にフォールバック）
             std::string fontId = comp->GetFontId();
             FontManager* fm = nullptr;
             if (auto* textObj = comp->GetTextObject()) {

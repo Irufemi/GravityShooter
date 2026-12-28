@@ -42,6 +42,7 @@ void ApplyWithUndo(EditorActionManager* actionManager, const T& oldVal, const T&
     }
 }
 
+// ドラッグ操作の開始・終了をウィジェットID単位で追跡し、変更確定時のみUndoコマンドを積む
 void TrackFilterDragUndo(EditorActionManager* actionManager, ParticleObject* comp,
                          const MeshSamplingFilter& filterBeforeItem) {
     static std::unordered_map<ImGuiID, MeshSamplingFilter> sDragStartFilters;
@@ -110,11 +111,13 @@ bool ComputeEditorSkinnedPreviewPositions(const SkinnedMeshRendererComponent* sk
         return false;
     }
 
+    // 逆バインドポーズ行列と現在ポーズからスキニング用行列パレットを構築
     std::vector<Matrix4x4> palette(jointCount);
     for (size_t j = 0; j < jointCount; ++j) {
         palette[j] = skinCluster.inverseBindPoseMatrices[j] * currentPose->jointPoses[j].skeletonSpaceMatrix;
     }
 
+    // グローバル頂点インデックスから対象メッシュ・ローカルインデックスを引くための累積オフセット表を作成
     std::vector<uint32_t> meshOffsets;
     meshOffsets.reserve(cpuModel->meshes.size() + 1);
     uint32_t acc = 0;
@@ -124,6 +127,7 @@ bool ComputeEditorSkinnedPreviewPositions(const SkinnedMeshRendererComponent* sk
     }
     meshOffsets.push_back(acc);
 
+    // 各サンプル頂点に最大4ボーンのウェイト合成を適用して現在ポーズ上のローカル座標を算出
     outLocalPositions.reserve(vertexIndices.size());
     for (uint32_t globalIdx : vertexIndices) {
         if (globalIdx >= acc || globalIdx >= skinCluster.mappedInfluence.size()) {
@@ -177,6 +181,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("ParticleGeneral")) {
+            // --- General: テクスチャ・ブレンドモード・起動時自動放出 ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -262,6 +267,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                                                     [comp](bool v) { comp->SetEmitOnAwake(v); });
             });
 
+            // --- Shape & Emission: 放出形状・サイズ/半径・拡散・発生レート ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -356,6 +362,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                                                     [comp](float v) { comp->SetEmissionRate(v); });
             });
 
+            // --- Physics: 初速・重力・ランダム揺らぎ（ジッター） ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -412,6 +419,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
                 ComponentUIHelpers::PushInstantUndo(actionManager, oldV, 0.0f, [comp](float v) { comp->SetJitter(v); });
             });
 
+            // --- Visuals: 寿命範囲・初期カラー・開始/終了スケール ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -988,6 +996,7 @@ void ParticleEmitterComponentEditor::Draw(Component* component, EditorActionMana
             }
         }
 
+        // エディタ上で挙動を即座に確認するためのテスト再生・停止ボタン群
         if (ImGui::Button("Test Burst (50)")) {
             comp->EmitBurst(50);
         }
@@ -1030,6 +1039,7 @@ void ParticleEmitterComponentEditor::OnDrawGizmos(Component* component, IrufemiE
         return;
     }
 
+    // モデルまたはフィルタ内容が変化したときのみ、サンプリング対象頂点キャッシュを再生成（上限数へ等間隔間引き）
     const MeshSamplingFilter& filter = comp->GetMeshSamplingFilter();
     const uint64_t filterHash = filter.ComputeHash();
     if (cachedGuideModel_ != cpuModel.get() || cachedGuideFilterHash_ != filterHash) {
@@ -1057,6 +1067,7 @@ void ParticleEmitterComponentEditor::OnDrawGizmos(Component* component, IrufemiE
         return;
     }
 
+    // キャッシュしたサンプル頂点を現在ポーズでCPUスキニングし、ワールド空間にデバッグ球として描画
     std::vector<Vector3> posedLocalPoints;
     if (!ComputeEditorSkinnedPreviewPositions(skinnedComp, cachedGuideVertexIndices_, posedLocalPoints)) {
         return;
@@ -1111,6 +1122,7 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
         const bool isOver = ImGuizmo::IsOver();
         ImGuizmo::SetID(0);
 
+        // ギズモのドラッグ開始・操作中・終了を監視し、範囲確定時にUndoコマンドを発行
         if (isUsing && !wasDraggingBoundsGizmo_) {
             boundsDragStartFilter_ = filter;
         }
@@ -1190,6 +1202,7 @@ bool ParticleEmitterComponentEditor::OnSceneViewGUI(Component* component, Irufem
             std::vector<ProjectedJoint> projected;
             projected.reserve(skel->joints.size());
 
+            // 全ボーンのワールド座標をビューポートスクリーン空間へ投影し、マウス最寄りのホバー対象を特定
             for (size_t i = 0; i < skel->joints.size(); ++i) {
                 const Matrix4x4 boneWorld = Math::Multiply(pose->jointPoses[i].skeletonSpaceMatrix, meshWorld);
                 Vector3 worldPos = {boneWorld.m[3][0], boneWorld.m[3][1], boneWorld.m[3][2]};

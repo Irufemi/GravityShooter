@@ -15,6 +15,7 @@ void TransformComponentEditor::Draw(Component* component, EditorActionManager* a
     auto* comp = static_cast<TransformComponent*>(component);
     bool headerOpen = ImGui::TreeNodeEx("Transform", ImGuiTreeNodeFlags_DefaultOpen);
 
+    // 右クリックメニュー: Position/Rotation/Scaleの一括リセット（Transform自体は削除不可）
     if (ImGui::BeginPopupContextItem()) {
         if (ImGui::MenuItem("Reset")) {
             Irufemi::Vector3 oldPos = comp->GetPosition();
@@ -63,7 +64,7 @@ void TransformComponentEditor::Draw(Component* component, EditorActionManager* a
                         [comp](const Irufemi::Vector3& v) { comp->SetPosition(v); }));
                 });
 
-            // Rotation
+            // Rotation（内部保持のラジアンとUI表示の度数法を相互変換）
             Irufemi::Vector3 rot = comp->GetRotation();
             Irufemi::Vector3 rotDegrees = {Irufemi::Math::ToDegree(rot.x), Irufemi::Math::ToDegree(rot.y),
                                            Irufemi::Math::ToDegree(rot.z)};

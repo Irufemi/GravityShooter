@@ -35,6 +35,7 @@ void ScreenEffectComponent::EnsureDriver() {
 }
 
 void ScreenEffectComponent::SetMode(PostProcessMode mode) {
+    // モード切り替え時は再生中のエフェクトを停止してから対応ドライバを生成
     if (mode_ != mode || !driver_) {
         if (isPlaying_) {
             Stop();
@@ -59,6 +60,7 @@ void ScreenEffectComponent::Play() {
 
     auto* ppm = engine->GetPostProcessManager();
 
+    // 停止時に元へ戻せるよう現在のベースパラメータを退避し、未有効ならモードを追加
     if (driver_) {
         driver_->CacheBaseParams(ppm);
     }
@@ -79,6 +81,7 @@ void ScreenEffectComponent::Stop() {
     isPlaying_ = false;
     currentWeight_ = 0.0f;
 
+    // 再生開始前に退避したベースパラメータを復元し、一時追加したモードを解除
     auto engine = GetEngine();
     if (engine && engine->GetPostProcessManager()) {
         auto* ppm = engine->GetPostProcessManager();
@@ -106,6 +109,7 @@ void ScreenEffectComponent::Update() {
         return;
     }
 
+    // 経過時間に応じてウェイトを減衰させ、0以下で終了
     float dt = engine->GetGameDeltaTime();
     currentWeight_ -= dt / duration_;
 
@@ -128,6 +132,7 @@ nlohmann::json ScreenEffectComponent::Serialize() {
     j["mode"] = static_cast<int32_t>(mode_);
     j["duration"] = duration_;
 
+    // アクティブなドライバ固有のパラメータをトップレベルへマージ
     if (driver_) {
         nlohmann::json driverJson = driver_->Serialize();
         j.update(driverJson);
@@ -138,6 +143,7 @@ nlohmann::json ScreenEffectComponent::Serialize() {
 
 void ScreenEffectComponent::Deserialize(const nlohmann::json& j) {
     Component::Deserialize(j);
+    // モードと再生時間を復元し、対応するドライバを生成して固有パラメータを読み込む
     if (j.contains("mode") && j["mode"].is_number_integer()) {
         SetMode(static_cast<PostProcessMode>(j["mode"].get<int32_t>()));
     }

@@ -104,6 +104,7 @@ ScoreHUDComponent* ScoreHUDComponent::GetOrCreate(Irufemi::BaseScene* scene) {
         return nullptr;
     }
 
+    // 既存のScoreHUDがあれば再利用し、未生成なら非シリアライズなランタイムHUDとして生成
     if (auto obj = scene->FindGameObject("ScoreHUD")) {
         if (auto comp = obj->GetComponent<ScoreHUDComponent>()) {
             return comp;
@@ -318,6 +319,7 @@ void ScoreHUDComponent::Update() {
         scoreText_->SetText(wScoreStr);
     }
 
+    // 撃破総数をゼロ埋め2桁でフォーマットして更新
     if (killsText_) {
         int32_t kills = scoreMgr->GetTotalKills();
         std::ostringstream kss;
@@ -353,6 +355,7 @@ void ScoreHUDComponent::Update() {
         int32_t count = popup.killCount;
         int32_t pts = popup.scoreGained;
 
+        // ポップアップ種別（ガード・被弾・弾切れ・満タン・マルチキル）に応じて文言と色を切り替え
         switch (popup.type) {
         case CombatPopupType::Guard:
             if (popText_) {
@@ -483,6 +486,7 @@ void ScoreHUDComponent::Update() {
             centerSubBannerText_->SetColor({kWhiteColor.x, kWhiteColor.y, kWhiteColor.z, alpha});
         }
     } else {
+        // 表示時間終了時は中央バナーを空文字にして非表示化
         if (centerBannerText_) {
             centerBannerText_->SetText(L"");
         }

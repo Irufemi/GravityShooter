@@ -18,6 +18,7 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
         return;
     }
 
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画
     bool headerOpen = ImGui::TreeNodeEx("SkinnedMeshRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -31,6 +32,7 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
         if (auto rawObj = comp->GetRawObject()) {
             size_t meshCount = rawObj->GetMeshCount();
 
+            // サブメッシュスロットごとにマテリアルオーバーライドの有効/無効と各パラメータを編集
             if (ImGui::CollapsingHeader("Materials (Slots)", ImGuiTreeNodeFlags_DefaultOpen)) {
                 for (size_t i = 0; i < meshCount; ++i) {
                     ImGui::PushID(static_cast<int32_t>(i));
@@ -40,6 +42,7 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
                         bool hasOverride = comp->HasMaterialOverride(i);
                         bool wasOverride = hasOverride;
 
+                        // オーバーライド切替時、Undo/Redoで元のマテリアル値を復元できるよう事前キャプチャ
                         if (ImGui::Checkbox("Override Material", &hasOverride)) {
                             ObjMaterial initialMat;
                             if (hasOverride) {
@@ -66,6 +69,7 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
                             ComponentUIHelpers::PushInstantUndo(actionManager, wasOverride, hasOverride, setter);
                         }
 
+                        // オーバーライド有効時のみカラー・PBRパラメータ・ライティング設定を表示
                         if (comp->HasMaterialOverride(i)) {
                             ObjMaterial* overMat = comp->GetMaterialOverrideMutable(i);
                             if (overMat) {

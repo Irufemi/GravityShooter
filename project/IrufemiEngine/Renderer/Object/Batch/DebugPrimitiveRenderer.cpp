@@ -17,6 +17,7 @@ AutoCVarRef<bool> gDrawPathCvar("d.DrawPath");
 } // namespace
 
 DebugPrimitiveRenderer::~DebugPrimitiveRenderer() {
+    // 各フレーム分のインスタンシング用 SRV を GPU 完了後に遅延解放する
     if (srvAllocator_ && dx_) {
         for (uint32_t& idx : sphereSrvIndex_) {
             if (idx != UINT32_MAX) {
@@ -31,6 +32,7 @@ DebugPrimitiveRenderer::~DebugPrimitiveRenderer() {
             }
         }
     }
+    // 永続マップ中のインスタンスバッファをアンマップして遅延解放する
     if (dx_) {
         for (size_t i = 0; i < sphereInstanceBuffer_.size(); ++i) {
             if (sphereInstanceBuffer_[i]) {
@@ -82,6 +84,7 @@ void DebugPrimitiveRenderer::Initialize(DirectXCommon* dx, Irufemi::DrawManager*
 
 void DebugPrimitiveRenderer::SetCategoryMask(uint32_t mask) {
     categoryMask_ = mask;
+    // Path カテゴリの表示切替を CVar 側にも双方向同期する
     const bool pathEnabled = (categoryMask_ & static_cast<uint32_t>(DebugCategory::Path)) != 0;
     if (pathEnabled != lastDrawPathCvar_) {
         lastDrawPathCvar_ = pathEnabled;
@@ -95,6 +98,7 @@ void DebugPrimitiveRenderer::SetCategoryEnabled(DebugCategory category, bool ena
     } else {
         categoryMask_ &= ~static_cast<uint32_t>(category);
     }
+    // Path カテゴリが変更された場合は CVar の値も追従させる
     if ((static_cast<uint32_t>(category) & static_cast<uint32_t>(DebugCategory::Path)) != 0) {
         const bool pathEnabled = (categoryMask_ & static_cast<uint32_t>(DebugCategory::Path)) != 0;
         if (pathEnabled != lastDrawPathCvar_) {
@@ -105,6 +109,7 @@ void DebugPrimitiveRenderer::SetCategoryEnabled(DebugCategory category, bool ena
 }
 
 void DebugPrimitiveRenderer::SyncCVars() {
+    // コンソール等から変更された CVar の値をカテゴリマスクへ反映する
     const bool currentDrawPath = gDrawPathCvar.Get();
     if (currentDrawPath != lastDrawPathCvar_) {
         lastDrawPathCvar_ = currentDrawPath;
@@ -120,6 +125,7 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
     std::vector<VertexData> vertices;
     std::vector<uint32_t> indices;
 
+    // XY / YZ / ZX の3平面に沿ったワイヤーフレーム円環を生成する
     const int32_t segments = 32;
     for (int32_t ring = 0; ring < 3; ++ring) {
         for (int32_t i = 0; i < segments; ++i) {
@@ -149,7 +155,7 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
 
     sphereIndexCount_ = static_cast<uint32_t>(indices.size());
 
-    // Create Vertex Buffer
+    // 頂点バッファを作成して転送する
     size_t vbSize = vertices.size() * sizeof(VertexData);
     sphereVertexResource_ = dx_->CreateBufferResource(vbSize);
     VertexData* mappedVB = nullptr;
@@ -164,7 +170,7 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
     sphereVBV_.SizeInBytes = static_cast<UINT>(vbSize);
     sphereVBV_.StrideInBytes = sizeof(VertexData);
 
-    // Create Index Buffer
+    // インデックスバッファを作成して転送する
     size_t ibSize = indices.size() * sizeof(uint32_t);
     sphereIndexResource_ = dx_->CreateBufferResource(ibSize);
     uint32_t* mappedIB = nullptr;
@@ -182,10 +188,11 @@ void DebugPrimitiveRenderer::CreateSphereResource() {
 
 void DebugPrimitiveRenderer::CreateCubeResource() {
     std::vector<VertexData> vertices;
+    // 単位立方体の底面・上面・柱の計12辺をラインリスト用インデックスで定義する
     std::vector<uint32_t> indices = {
-        0, 1, 1, 2, 2, 3, 3, 0, // Bottom
-        4, 5, 5, 6, 6, 7, 7, 4, // Top
-        0, 4, 1, 5, 2, 6, 3, 7  // Pillars
+        0, 1, 1, 2, 2, 3, 3, 0, // 底面
+        4, 5, 5, 6, 6, 7, 7, 4, // 上面
+        0, 4, 1, 5, 2, 6, 3, 7  // 柱
     };
 
     Irufemi::Vector3 positions[8] = {
@@ -202,7 +209,7 @@ void DebugPrimitiveRenderer::CreateCubeResource() {
 
     cubeIndexCount_ = static_cast<uint32_t>(indices.size());
 
-    // Create Vertex Buffer
+    // 頂点バッファを作成して転送する
     size_t vbSize = vertices.size() * sizeof(VertexData);
     cubeVertexResource_ = dx_->CreateBufferResource(vbSize);
     VertexData* mappedVB = nullptr;
@@ -217,7 +224,7 @@ void DebugPrimitiveRenderer::CreateCubeResource() {
     cubeVBV_.SizeInBytes = static_cast<UINT>(vbSize);
     cubeVBV_.StrideInBytes = sizeof(VertexData);
 
-    // Create Index Buffer
+    // インデックスバッファを作成して転送する
     size_t ibSize = indices.size() * sizeof(uint32_t);
     cubeIndexResource_ = dx_->CreateBufferResource(ibSize);
     uint32_t* mappedIB = nullptr;
@@ -363,7 +370,7 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
 
     lastUpdateFrameIndex_ = frameIndex;
 
-    // Irufemi::Sphere Buffer
+    // 球インスタンスバッファの確保・拡張と、表示カテゴリでフィルタしたデータの転送を行う
     if (totalSpheres > 0) {
         if (totalSpheres > sphereInstanceCapacity_[frameIndex]) {
             if (sphereInstanceBuffer_[frameIndex]) {
@@ -426,7 +433,7 @@ void DebugPrimitiveRenderer::BuildInstanceBuffer() {
         }
     }
 
-    // Cube Buffer
+    // 立方体インスタンスバッファの確保・拡張と、表示カテゴリでフィルタしたデータの転送を行う
     if (totalCubes > 0) {
         if (totalCubes > cubeInstanceCapacity_[frameIndex]) {
             if (cubeInstanceBuffer_[frameIndex]) {
@@ -497,6 +504,7 @@ void DebugPrimitiveRenderer::Draw() {
 
     uint32_t frameIndex = dx_->GetFrameIndex();
 
+    // 有効な球・立方体それぞれのデバッグ描画パケットを DrawManager へ送信する
     if (visibleSphereCount_[frameIndex] > 0) {
         RenderPackets::DebugPrimitivePacket packet{};
         packet.vertexBufferView = sphereVBV_;

@@ -11,6 +11,7 @@ namespace Irufemi {
 Object3DResource::~Object3DResource() {
     Unmap();
 
+    // 頂点・インデックスバッファをフェンス待機で遅延解放し、定数バッファスロットとテクスチャを返却する
     if (auto dxCommon = BaseResource::GetDirectXCommon()) {
         if (vertexResource_) {
             dxCommon->ReleaseAfterFence(std::move(vertexResource_));
@@ -47,6 +48,7 @@ void Object3DResource::CreateResource() {
         return;
     }
 
+    // 頂点データが存在すれば既存リソースを遅延解放して頂点バッファ・VBV を再構築する
     if (!vertexDataList_.empty()) {
         if (vertexResource_) {
             if (vertexData_) {
@@ -61,6 +63,7 @@ void Object3DResource::CreateResource() {
         vertexBufferView_.StrideInBytes = sizeof(VertexData);
     }
 
+    // インデックスデータが存在すれば既存リソースを遅延解放してインデックスバッファ・IBV を再構築する
     if (!indexDataList_.empty()) {
         if (indexResource_) {
             if (indexData_) {
@@ -76,6 +79,7 @@ void Object3DResource::CreateResource() {
         indexCount_ = static_cast<uint32_t>(indexDataList_.size());
     }
 
+    // マテリアルおよび Transform 定数バッファスロットを確保し、PBR デフォルト値を初期化する
     if (auto engine = dxCommon->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
             materialCbIndex_ = engine->GetMaterialBufferManager()->Allocate();
@@ -162,6 +166,7 @@ D3D12_GPU_VIRTUAL_ADDRESS Object3DResource::GetTransformVAddress() const {
     if (!dxCommon || !dxCommon->GetEngine() || !dxCommon->GetEngine()->GetTransformBufferManager()) {
         return 0;
     }
+    // 外部共有の Transform スロットが設定されている場合はそちらを優先して返す
     if (externalTransformCbIndex_) {
         return dxCommon->GetEngine()->GetTransformBufferManager()->GetGPUVirtualAddress(*externalTransformCbIndex_,
                                                                                         dxCommon->GetFrameIndex());

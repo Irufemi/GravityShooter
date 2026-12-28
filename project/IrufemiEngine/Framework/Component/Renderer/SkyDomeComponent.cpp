@@ -9,6 +9,7 @@
 namespace Irufemi {
 
 SkyDomeComponent::~SkyDomeComponent() {
+    // ロード済みテクスチャの参照解放とマテリアル定数バッファのアンマップを行う
     if (textureHandle_.IsValid()) {
         if (auto* engine = GetEngine()) {
             if (auto* texManager = engine->GetTextureManager()) {
@@ -28,6 +29,7 @@ void SkyDomeComponent::Initialize() {
 }
 
 void SkyDomeComponent::OnAwake() {
+    // 256バイトアライメントでマテリアル定数バッファを確保し、常時マップ状態にする
     if (!materialResource_) {
         auto* engine = GetEngine();
         if (engine && engine->GetDirectXCommon()) {
@@ -54,6 +56,7 @@ void SkyDomeComponent::ReloadTexture() {
         return;
     }
 
+    // 旧テクスチャを解放して新規ロードし、SRV インデックス更新とバッファ再転送を予約
     auto texManager = engine->GetTextureManager();
     if (textureHandle_.IsValid()) {
         texManager->ReleaseTexture(textureHandle_);
@@ -68,6 +71,7 @@ void SkyDomeComponent::UpdateMaterialBuffer() {
         return;
     }
 
+    // 無照明・Wrap サンプラーのスカイドーム用マテリアル定数を書き込み
     mappedMaterialData_->color = color_ * intensity_;
     mappedMaterialData_->enableLighting = 0;
     mappedMaterialData_->hasTexture = 1;
@@ -91,6 +95,7 @@ void SkyDomeComponent::UpdateMaterialBuffer() {
 }
 
 void SkyDomeComponent::SyncRenderState() {
+    // テクスチャの非同期ロード完了等で SRV インデックスが変化していないか監視し、変更があれば定数バッファを更新
     if (auto* engine = GetEngine()) {
         if (auto* texManager = engine->GetTextureManager(); texManager && textureHandle_.IsValid()) {
             const uint32_t resolvedIndex = texManager->GetSrvIndex(textureHandle_);
@@ -148,6 +153,7 @@ nlohmann::json SkyDomeComponent::Serialize() {
 }
 
 void SkyDomeComponent::Deserialize(const nlohmann::json& j) {
+    // JSON からテクスチャ・色・強度・UV 設定を復元し、テクスチャと定数バッファを再構築
     if (j.contains("texturePath") && j["texturePath"].is_string()) {
         texturePath_ = j["texturePath"].get<std::string>();
     }

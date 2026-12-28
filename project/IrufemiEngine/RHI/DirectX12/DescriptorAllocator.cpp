@@ -6,6 +6,7 @@ namespace Irufemi {
 
 DescriptorAllocator::DescriptorAllocator(ID3D12DescriptorHeap* heap, uint32_t descriptorSize, uint32_t baseIndex)
     : descriptorSize_(descriptorSize), baseIndex_(baseIndex) {
+    // ヒープ総数を取得し、先頭 baseIndex_ 個を予約済み（使用中）として初期化
     heap_ = heap;
     auto desc = heap_->GetDesc();
     capacity_ = desc.NumDescriptors;
@@ -18,6 +19,7 @@ DescriptorAllocator::DescriptorAllocator(ID3D12DescriptorHeap* heap, uint32_t de
 
 uint32_t DescriptorAllocator::Allocate() {
     std::lock_guard<std::mutex> lk(mutex_);
+    // 再利用可能なフリーリストを優先し、空であれば末尾の未使用領域から切り出す
     if (!freeList_.empty()) {
         uint32_t idx = freeList_.back();
         freeList_.pop_back();
@@ -38,6 +40,7 @@ void DescriptorAllocator::Free(uint32_t index) {
         return;
     }
     std::lock_guard<std::mutex> lk(mutex_);
+    // 範囲外および二重解放を検証したうえで即時フリーリストへ返却
     IRUFEMI_ASSERT_MSG(index >= baseIndex_ && index < capacity_, "Descriptor index out of range in Free!");
     IRUFEMI_ASSERT_MSG(inUse_[index], "Descriptor double free detected in Free!");
     inUse_[index] = false;
@@ -49,6 +52,7 @@ void DescriptorAllocator::FreeAfterFence(uint32_t index, uint64_t safeFence) {
         return;
     }
     std::lock_guard<std::mutex> lk(mutex_);
+    // GPU 使用中のスロットを即再利用しないよう、指定フェンス到達まで遅延解放キューへ積む
     IRUFEMI_ASSERT_MSG(index >= baseIndex_ && index < capacity_, "Descriptor index out of range in FreeAfterFence!");
     IRUFEMI_ASSERT_MSG(inUse_[index], "Descriptor double free detected in FreeAfterFence!");
     inUse_[index] = false;
@@ -57,6 +61,7 @@ void DescriptorAllocator::FreeAfterFence(uint32_t index, uint64_t safeFence) {
 
 void DescriptorAllocator::GarbageCollect(uint64_t completedFence) {
     std::lock_guard<std::mutex> lk(mutex_);
+    // 完了済みフェンス値以下の遅延解放スロットをまとめてフリーリストへ回収
     while (!pending_.empty() && pending_.top().fence <= completedFence) {
         freeList_.push_back(pending_.top().index);
         pending_.pop();
@@ -65,6 +70,7 @@ void DescriptorAllocator::GarbageCollect(uint64_t completedFence) {
 
 void DescriptorAllocator::RebuildFreeListExcept(const std::vector<uint32_t>& used) {
     std::lock_guard<std::mutex> lk(mutex_);
+    // 予約領域と指定済み使用インデックス以外をすべてフリーリストとして再構築
     freeList_.clear();
     inUse_.assign(capacity_, false);
     for (uint32_t i = 0; i < baseIndex_; ++i) {
@@ -98,6 +104,7 @@ void DescriptorAllocator::RebuildFreeListExcept(const std::vector<uint32_t>& use
 
 void DescriptorAllocator::ReservePrefix(uint32_t count) {
     std::lock_guard<std::mutex> lk(mutex_);
+    // 先頭 count 個のスロットを固定予約領域としてマークし、新規割り当て開始位置を引き上げる
     baseIndex_ = (std::min)(capacity_, count);
     for (uint32_t i = 0; i < baseIndex_; ++i) {
         inUse_[i] = true;
@@ -108,6 +115,7 @@ void DescriptorAllocator::ReservePrefix(uint32_t count) {
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE DescriptorAllocator::GetCPUHandle(uint32_t index) const {
+    // ヒープ先頭から index * descriptorSize_ だけオフセットした CPU ハンドルを返す
     IRUFEMI_ASSERT_MSG(index != kInvalid && index < capacity_, "Invalid descriptor index passed to GetCPUHandle!");
     D3D12_CPU_DESCRIPTOR_HANDLE h = heap_->GetCPUDescriptorHandleForHeapStart();
     h.ptr += static_cast<SIZE_T>(descriptorSize_) * index;

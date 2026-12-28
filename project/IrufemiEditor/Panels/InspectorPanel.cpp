@@ -33,6 +33,7 @@ void InspectorPanel::Draw() {
 
     ImGui::Begin(GetName(), &isOpen_);
 
+    // 複数オブジェクトが選択されている場合は専用のマルチオブジェクト編集UIへ分岐
     auto selectedObjects = editorManager_->GetSelectedObjects();
     if (selectedObjects.size() > 1) {
         DrawMultiObjectInspector(selectedObjects);
@@ -41,6 +42,7 @@ void InspectorPanel::Draw() {
     }
 
     if (auto selected = editorManager_->GetSelectedObject()) {
+        // ロック中のオブジェクトは誤編集を防ぐため配下のUI操作をすべて無効化
         bool isLocked = selected->GetIsLocked();
         if (isLocked) {
             ImGui::BeginDisabled();
@@ -58,6 +60,7 @@ void InspectorPanel::Draw() {
             }
         }
 
+        // オブジェクト名の編集欄（フォーカス解除時に変更前との差分でUndoコマンドを登録）
         char nameBuffer[256];
         strncpy_s(nameBuffer, selected->GetName().c_str(), sizeof(nameBuffer) - 1);
 
@@ -106,6 +109,7 @@ void InspectorPanel::Draw() {
                 ImGui::OpenPopup("AddComponentPopup");
             }
 
+            // コンポーネント追加・削除ポップアップ（既存チェックとレンダラー単一制約を適用）
             if (ImGui::BeginPopup("AddComponentPopup")) {
                 bool hasAnyRenderer = false;
                 std::unordered_set<std::string> existingComponents;
@@ -441,6 +445,7 @@ void InspectorPanel::DrawMultiObjectInspector(const std::vector<std::shared_ptr<
                 continue;
             }
 
+            // プロパティ型（Bool / Float / Int）ごとにMixed判定とCompositeCommandによる一括Undoを実装
             if (baseProp.type == ComponentPropertyType::Bool) {
                 bool* firstPtr = targetProps[0]->GetData<bool>();
                 if (!firstPtr) {

@@ -160,8 +160,7 @@ void SceneManager::PushScene(std::string_view name) {
         return;
     }
 
-    // 重ねるだけのシーン遷移では既存リソースを破棄しないため、GPUの完了待機は不要（FPS低下・スパイクの原因となるため削除）
-    // engine_->GetDirectXCommon()->WaitForGPU();
+    // 重ねるだけのシーン遷移では既存リソースを破棄しないため、FPSスパイク防止としてGPUの完了待機は行わない
 
     if (!sceneStack_.empty()) {
         // 現在の最前面シーンをサスペンド状態にする（バックグラウンドへ）

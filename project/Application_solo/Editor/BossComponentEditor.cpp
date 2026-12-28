@@ -50,6 +50,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
     ImGui::Text("Boss Settings");
     ImGui::Separator();
 
+    // ステータスJSONファイルパスの編集欄とリロードボタンを描画
     std::string path = comp->GetStatusDataPath();
     char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
@@ -59,6 +60,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
         comp->SetStatusDataPath(buffer);
     }
 
+    // パスが変更された場合はキャッシュを無効化して再読み込みさせる
     if (path != cachedPath_) {
         cachedPath_ = path;
         isJsonLoaded_ = false;
@@ -70,6 +72,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
     }
     ImGui::Spacing();
 
+    // JSONファイルをキャッシュへ読み込み、各種ボスパラメータの編集UIを描画
     if (!cachedPath_.empty()) {
         if (!isJsonLoaded_) {
             isJsonLoaded_ = Irufemi::JsonUtility::LoadFromFile(cachedPath_, cachedJson_);
@@ -81,6 +84,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 needSave = true;
             }
 
+            // HP・シールド・ビーム攻撃などのゲームプレイ数値を編集
             if (ImGui::TreeNodeEx("Gameplay Data (Saved in JSON)", ImGuiTreeNodeFlags_DefaultOpen)) {
 
                 float maxHp = cachedJson_.value("maxHp", kDefaultMaxHp);
@@ -129,6 +133,7 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 ImGui::TreePop();
             }
 
+            // 編集確定時または保存ボタン押下時にJSONへ書き出し、コンポーネントへ即時反映
             if (needSave) {
                 if (Irufemi::JsonUtility::SaveToFile(cachedPath_, cachedJson_, kJsonIndentSpaces)) {
                     comp->LoadStatusFromJson();

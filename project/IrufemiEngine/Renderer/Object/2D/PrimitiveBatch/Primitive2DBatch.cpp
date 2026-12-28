@@ -10,6 +10,7 @@ namespace Irufemi {
 Primitive2DBatch::Primitive2DBatch() {}
 
 Primitive2DBatch::~Primitive2DBatch() {
+    // GPU 使用中のバッファを安全に破棄するため、フェンス完了後に遅延解放する
     if (auto dxCommon = BaseResource::GetDirectXCommon()) {
         if (vertexResource_) {
             dxCommon->ReleaseAfterFence(std::move(vertexResource_));
@@ -24,6 +25,7 @@ void Primitive2DBatch::Initialize(Irufemi::Primitive2DType type, const std::stri
     type_ = type;
     isMeshDirty_ = true;
 
+    // 指定テクスチャを読み込み、形状に応じた初期メッシュを構築する
     if (textureManager_) {
         textureHandle_ = textureManager_->LoadTexture(textureName);
     }
@@ -51,6 +53,7 @@ void Primitive2DBatch::RebuildMesh() {
     vertexDataList_.clear();
     indexDataList_.clear();
 
+    // プリミティブ種別に応じた CPU 側の頂点・インデックス配列を生成する
     switch (type_) {
     case Irufemi::Primitive2DType::Rect:
         BuildRect();
@@ -69,6 +72,7 @@ void Primitive2DBatch::RebuildMesh() {
         break;
     }
 
+    // 生成した形状に合わせて GPU バッファを再確保する
     CreateResource();
     isMeshDirty_ = false;
 }
@@ -78,6 +82,7 @@ void Primitive2DBatch::CreateResource() {
         return;
     }
 
+    // 頂点バッファを旧リソースの遅延解放を挟んで再確保し、VBV を構築する
     if (!vertexDataList_.empty()) {
         if (vertexResource_) {
             dx_->ReleaseAfterFence(std::move(vertexResource_));
@@ -88,6 +93,7 @@ void Primitive2DBatch::CreateResource() {
         vertexBufferView_.StrideInBytes = sizeof(VertexData);
     }
 
+    // インデックスバッファを旧リソースの遅延解放を挟んで再確保し、IBV を構築する
     if (!indexDataList_.empty()) {
         if (indexResource_) {
             dx_->ReleaseAfterFence(std::move(indexResource_));
@@ -132,6 +138,7 @@ void Primitive2DBatch::Draw() {
 
     SyncBeforeDraw();
 
+    // 2D プリミティブのインスタンシング描画パケットを組み立てて DrawManager へ送信する
     RenderPackets::Primitive2DBatchPacket p{};
     p.vertexBufferView = vertexBufferView_;
     p.indexBufferView = indexBufferView_;
@@ -182,7 +189,8 @@ void Primitive2DBatch::BuildCircle(uint32_t subdiv) {
     }
     float radius = 0.5f;
 
-    vertexDataList_.push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f, -1.0f}}); // Center
+    // 中心頂点と円周上の分割頂点を生成する
+    vertexDataList_.push_back({{0.0f, 0.0f, 0.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f, -1.0f}}); // 中心
 
     for (uint32_t i = 0; i <= subdiv; ++i) {
         float angle = (static_cast<float>(i) / subdiv) * Irufemi::Math::TwoPI;
@@ -196,6 +204,7 @@ void Primitive2DBatch::BuildCircle(uint32_t subdiv) {
         vertexDataList_.push_back({{vx, vy, 0.0f, 1.0f}, {u, v}, {0.0f, 0.0f, -1.0f}});
     }
 
+    // 中心頂点を起点に扇状（トライアングルファン）のインデックスを構築する
     for (uint32_t i = 0; i < subdiv; ++i) {
         indexDataList_.push_back(0);
         indexDataList_.push_back(i + 1);
@@ -208,10 +217,11 @@ void Primitive2DBatch::BuildRing(uint32_t subdiv) {
         subdiv = 3;
     }
     float outerRadius = 0.5f;
-    // Ring の thickness は 0.0 ~ 1.0 の割合（0.5 = 半分が穴）として扱うか、
-    // ここで固定値にするか。スケーリング時に太さもスケーリングされる仕様にする。
+    // Ring の thickness は 0.0 ~ 1.0 の割合（0.5 = 半分が穴）として扱い、
+    // スケーリング時に太さも追従する仕様とする
     float innerRadius = (std::max)(0.0f, outerRadius - thickness_ * 0.5f);
 
+    // 内周・外周のペア頂点を円周方向に並べる
     for (uint32_t i = 0; i <= subdiv; ++i) {
         float angle = (static_cast<float>(i) / subdiv) * Irufemi::Math::TwoPI;
         float cosA = std::cos(angle);
@@ -231,6 +241,7 @@ void Primitive2DBatch::BuildRing(uint32_t subdiv) {
         vertexDataList_.push_back({{outX, outY, 0.0f, 1.0f}, {uOut, vOut}, {0.0f, 0.0f, -1.0f}});
     }
 
+    // 各セグメントの四角形を 2 枚の三角形へ分割してインデックス化する
     for (uint32_t i = 0; i < subdiv; ++i) {
         uint32_t p0 = i * 2;
         uint32_t p1 = i * 2 + 1;

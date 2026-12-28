@@ -34,6 +34,7 @@ void PostProcessManager::Initialize(IrufemiEngine* engine, Irufemi::DirectXCommo
 }
 
 void PostProcessManager::Reset(Layer layer) {
+    // 対象レイヤーのアクティブモードと個別エフェクト状態を初期化する
     if (layer == Layer::All) {
         ClearActiveModes(Layer::PreUI);
         ClearActiveModes(Layer::PostUI);
@@ -46,6 +47,7 @@ void PostProcessManager::Reset(Layer layer) {
         runner_->ResetAllEffects(layer);
     }
 
+    // PreUI を含むリセット時は重力歪みタイマー・カスタムスロット・カスタムパスもクリアする
     if (layer == Layer::All || layer == Layer::PreUI) {
         gravityDistortionActive_ = false;
         gravityDistortionTimer_ = 0.0f;
@@ -66,6 +68,7 @@ void PostProcessManager::Reset(Layer layer) {
 void PostProcessManager::Update(float totalTime) {
     CommitPendingModes();
 
+    // 時間依存エフェクト（ノイズ・ナイトビジョン・グリッチ・ディスプレイスメント）へ経過時間を反映する
     auto* combined = GetEffect<Irufemi::CombinedPostEffect>();
     if (combined) {
         if (HasActiveMode(Mode::Noise)) {
@@ -81,6 +84,7 @@ void PostProcessManager::Update(float totalTime) {
         dm.time = totalTime * dm.timeScale;
     }
 
+    // 重力歪みエフェクトの進行度を更新し、完了時に自動でモードを解除する
     if (gravityDistortionActive_ && engine_) {
         const float dt = engine_->GetGameDeltaTime();
         gravityDistortionTimer_ += dt;
@@ -106,9 +110,11 @@ void PostProcessManager::Update(float totalTime) {
 }
 
 void PostProcessManager::BeginFrame() {
+    // 毎フレーム先頭でリングバッファの書き込みオフセットをリセットする
     bindlessBufferOffset_ = 0;
     combinedBufferOffset_ = 0;
 
+    // 永続カスタムエフェクトパラメータ配列を GPU 定数バッファへ一括転送する
     {
         std::lock_guard<std::mutex> lock(customParamsMutex_);
         if (mappedCustomEffectParams_) {
@@ -316,6 +322,7 @@ void PostProcessManager::TriggerGravityDistortion(const Irufemi::Vector2& center
 }
 
 void PostProcessManager::CreateConstantBuffers() {
+    // 統合ポストプロセス・Bindless インデックス・カスタムエフェクト用の定数バッファを確保・永続マップする
     combinedCB_ = CreateBuffer(sizeof(CombinedParams) * kMaxPostProcessBufferEntries);
     bindlessCB_ = CreateBuffer(sizeof(BindlessParams) * kMaxPostProcessBufferEntries);
     customEffectParamsCB_ = CreateBuffer(sizeof(CustomEffectParams) * kMaxCustomEffectParams);
@@ -327,6 +334,7 @@ void PostProcessManager::CreateConstantBuffers() {
     hr = customEffectParamsCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedCustomEffectParams_));
     ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map customEffectParamsCB_");
 
+    // 分離可能ブラー（水平・垂直 2 スロット）用の定数バッファを確保・永続マップする
     smoothingCB_ = CreateBuffer(kSeparableBlurCBStride * kSeparableBlurCBSlots);
     hr = smoothingCB_->Map(0, nullptr, reinterpret_cast<void**>(&mappedSmoothing_));
     ASSERT_IF_FAILED_MSG(hr, "PostProcessManager: Failed to map smoothingCB_");
@@ -337,6 +345,7 @@ void PostProcessManager::CreateConstantBuffers() {
 }
 
 Microsoft::WRL::ComPtr<ID3D12Resource> PostProcessManager::CreateBuffer(size_t size) {
+    // 定数バッファ要件（256 バイトアライメント）を満たすサイズでアップロードバッファを作成する
     D3D12_HEAP_PROPERTIES heapProps{};
     heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
 
@@ -568,6 +577,7 @@ void PostProcessManager::ExecuteCustomPass(ID3D12GraphicsCommandList* commandLis
         return;
     }
 
+    // 出力 RTV とフルスクリーン用ビューポート・パイプラインを設定する
     commandList->OMSetRenderTargets(1, &rtvHandle, false, nullptr);
 
     D3D12_VIEWPORT vp{};
@@ -583,6 +593,7 @@ void PostProcessManager::ExecuteCustomPass(ID3D12GraphicsCommandList* commandLis
     commandList->SetGraphicsRootSignature(rootSig_);
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+    // シーン入力および G-Buffer / 深度 / マスクの Bindless SRV インデックスを定数バッファへ設定して描画する
     mappedBindless_[bindlessBufferOffset_].mainTextureIndex = srcTexture ? srcTexture->GetSrvIndex() : 0;
     mappedBindless_[bindlessBufferOffset_].extraTextureIndex = depthSrvIndex_;
     mappedBindless_[bindlessBufferOffset_].maskTextureIndex =
@@ -636,6 +647,7 @@ void PostProcessManager::DrawSinglePass(ID3D12GraphicsCommandList* commandList, 
         return;
     }
 
+    // 出力 RTV をクリアし、中間/最終パスに応じた PSO をバインドする
     commandList->OMSetRenderTargets(1, &rtvHandle, false, nullptr);
     float clearColor[] = {0.0f, 0.0f, 0.0f, 1.0f};
     commandList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
@@ -652,6 +664,7 @@ void PostProcessManager::DrawSinglePass(ID3D12GraphicsCommandList* commandList, 
     commandList->SetGraphicsRootSignature(rootSig_);
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+    // 入力テクスチャと各種補助バッファの Bindless インデックスを積み、フルスクリーン三角形を描画する
     mappedBindless_[bindlessBufferOffset_].mainTextureIndex = srcTexture ? srcTexture->GetSrvIndex() : 0;
     mappedBindless_[bindlessBufferOffset_].extraTextureIndex = 0;
 

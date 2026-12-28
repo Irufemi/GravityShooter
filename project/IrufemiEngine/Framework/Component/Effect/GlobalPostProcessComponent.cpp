@@ -32,6 +32,7 @@ void GlobalPostProcessComponent::Update() {
         return;
     }
 
+    // 登録済みの全ポストプロセスオーバーライド設定をマネージャへ順番に適用
     for (auto& setting : overrides_) {
         if (setting) {
             setting->ApplyToManager(pp);
@@ -40,6 +41,7 @@ void GlobalPostProcessComponent::Update() {
 }
 
 void GlobalPostProcessComponent::OnDisable() {
+    // 無効化時に環境ポストプロセス（PreUI レイヤー）をリセットし、遷移フェードは維持
     auto engine = GetEngine();
     if (engine) {
         if (auto pp = engine->GetPostProcessManager()) {
@@ -66,6 +68,7 @@ nlohmann::json GlobalPostProcessComponent::Serialize() {
     nlohmann::json j = Component::Serialize();
     nlohmann::json jOverrides = nlohmann::json::array();
 
+    // 各ポストプロセス設定をポリモーフィックにシリアライズして配列へ格納
     for (const auto& setting : overrides_) {
         if (!setting) {
             continue;
@@ -84,6 +87,7 @@ void GlobalPostProcessComponent::Deserialize(const nlohmann::json& j) {
 
     overrides_.clear();
 
+    // overrides 配列から型名ベースで設定インスタンスをファクトリ生成して復元
     if (j.contains("overrides") && j["overrides"].is_array()) {
         for (const auto& jOverride : j["overrides"]) {
             if (jOverride.is_object() && jOverride.contains("type") && jOverride["type"].is_string()) {

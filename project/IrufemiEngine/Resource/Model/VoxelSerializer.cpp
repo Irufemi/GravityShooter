@@ -13,6 +13,7 @@ static_assert(std::is_trivially_copyable_v<Voxel>, "Voxel must be trivially copy
 bool VoxelSerializer::Serialize(const std::string& filepath, const VoxelizedModel& model,
                                 uint64_t sourceLastWriteTime) {
     try {
+        // 出力先ディレクトリを必要に応じて作成する
         std::filesystem::path targetPath(filepath);
         if (targetPath.has_parent_path()) {
             std::error_code ec;
@@ -27,6 +28,7 @@ bool VoxelSerializer::Serialize(const std::string& filepath, const VoxelizedMode
             return false;
         }
 
+        // ヘッダ情報とボクセル配列を一括でバイナリ書き出しする
         Header header{};
         header.magic = kMagicNumber;
         header.version = kVersion;
@@ -51,6 +53,7 @@ bool VoxelSerializer::Serialize(const std::string& filepath, const VoxelizedMode
             return false;
         }
 
+        // 書き込み成功後に一時ファイルを本来のキャッシュパスへアトミックに置換する
         const std::wstring tmpW = ConvertString(tmpPathStr);
         const std::wstring dstW = ConvertString(filepath);
         if (!::MoveFileExW(tmpW.c_str(), dstW.c_str(), MOVEFILE_REPLACE_EXISTING)) {
@@ -72,6 +75,7 @@ bool VoxelSerializer::Deserialize(const std::string& filepath, const Vector3Int&
             return false;
         }
 
+        // ヘッダを読み込み、マジック番号・バージョン・解像度・元ファイル更新日時の一致を検証する
         Header header{};
         ifs.read(reinterpret_cast<char*>(&header), sizeof(Header));
         if (!ifs.good()) {
@@ -94,6 +98,7 @@ bool VoxelSerializer::Deserialize(const std::string& filepath, const Vector3Int&
             return false;
         }
 
+        // 検証済みヘッダからモデルメタデータとボクセル配列を復元する
         outModel.resolution = header.resolution;
         outModel.aabbMin = header.aabbMin;
         outModel.aabbMax = header.aabbMax;

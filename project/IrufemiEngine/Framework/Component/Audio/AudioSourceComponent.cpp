@@ -13,6 +13,7 @@ AudioSourceComponent::~AudioSourceComponent() {
 }
 
 void AudioSourceComponent::OnRegisterProperties() {
+    // インスペクタおよびシリアライズ対象のプロパティを登録
     RegisterProperty("Audio Type (0:BGM, 1:SE)", &audioType_);
     RegisterProperty("Audio Path", &audioPath_);
     RegisterProperty("Play On Awake", &playOnAwake_);
@@ -33,6 +34,7 @@ void AudioSourceComponent::OnSpawned() {
 }
 
 void AudioSourceComponent::Start() {
+    // 未ロードまたはパス変更済みの場合はプレイヤーを初期化し、PlayOnAwake が有効なら自動再生
     if (!player_ || loadedAudioPath_ != audioPath_) {
         InitializeAudio();
     }
@@ -64,12 +66,14 @@ void AudioSourceComponent::InitializeAudio() {
 
     auto audioManager = engine->GetAudioManager();
     if (audioManager) {
+        // AudioPlayer が未生成なら作成し、既存なら種別（BGM/SE）のみ更新
         if (!player_) {
             player_ = std::make_unique<Irufemi::AudioPlayer>(audioManager, static_cast<Irufemi::AudioType>(audioType_));
         } else {
             player_->SetAudioType(static_cast<Irufemi::AudioType>(audioType_));
         }
 
+        // 相対パスを正規化し、resources/ プレフィックスを補完して音声を初期化
         std::string normalizedPath = std::filesystem::path(audioPath_).lexically_normal().generic_string();
         if (normalizedPath.rfind("./", 0) == 0) {
             normalizedPath.erase(0, 2);
@@ -136,6 +140,7 @@ void AudioSourceComponent::SetAudioPath(const std::string& path) {
 }
 
 void AudioSourceComponent::SetVolume(float volume) {
+    // 値が変化した場合のみ AudioPlayer 側へ音量を反映
     volume_ = volume;
     if (player_ && lastVolume_ != volume_) {
         player_->SetVolume(volume);

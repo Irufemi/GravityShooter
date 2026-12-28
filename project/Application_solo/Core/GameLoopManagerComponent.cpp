@@ -67,12 +67,14 @@ void GameLoopManagerComponent::OnDestroy() {
 }
 
 void GameLoopManagerComponent::CleanupResources() {
+    // シールドヒントによるポーズ中に破棄された場合に備え、タイムスケールを復元
     if (isShieldHintPaused_) {
         if (auto engine = GetEngine()) {
             engine->SetTimeScale(1.0f);
         }
         isShieldHintPaused_ = false;
     }
+    // プレイヤー・ボス側へ登録した死亡イベントリスナーとコールバックを解除
     if (auto player = playerObj_.lock()) {
         if (auto health = player->GetComponent<PlayerHealthComponent>()) {
             if (playerDiedListenerId_ != 0) {
@@ -101,6 +103,7 @@ void GameLoopManagerComponent::CleanupResources() {
 }
 
 void GameLoopManagerComponent::Initialize() {
+    // ゲーム進行状態・イベントID・各種警告/ヒントフラグを初期状態へリセット
     state_ = State::Playing;
     playerObj_.reset();
     bossObj_.reset();
@@ -153,6 +156,7 @@ bool GameLoopManagerComponent::BindTargets() {
 
     auto scene = gameObject_->GetScene();
 
+    // プレイヤー参照を取得し、死亡イベントおよび演出完了コールバックを購読
     if (playerObj_.expired() && !targetPlayerName_.empty()) {
         if (auto playerObj = scene->FindGameObject(targetPlayerName_)) {
             playerObj_ = playerObj;
@@ -168,6 +172,7 @@ bool GameLoopManagerComponent::BindTargets() {
         }
     }
 
+    // ボス参照を取得し、撃破イベントおよび撃破演出完了コールバックを購読
     if (bossObj_.expired() && !targetBossName_.empty()) {
         if (auto bossObj = scene->FindGameObject(targetBossName_)) {
             if (auto boss = bossObj->GetComponent<BossComponent>()) {
@@ -178,6 +183,7 @@ bool GameLoopManagerComponent::BindTargets() {
         }
     }
 
+    // ボス逃げ切り距離監視のためプレイヤーカート参照を取得
     if (playerCartObj_.expired()) {
         if (auto cartObj = scene->FindGameObject("PlayerCart")) {
             playerCartObj_ = cartObj;
@@ -200,6 +206,7 @@ void GameLoopManagerComponent::OnRegisterProperties() {
 void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
     const std::shared_ptr<Irufemi::GameObject>& enemyObj,
     const std::vector<std::shared_ptr<Irufemi::GameObject>>& shieldObjs) {
+    // 既出・非プレイ中・デモ再生中・チュートリアルシーンでは発火させない
     if (hasTriggeredShieldHint_ || shieldObjs.empty() || state_ != State::Playing ||
         AttractDemoManager::IsAttractModeActive()) {
         return;
@@ -216,6 +223,7 @@ void GameLoopManagerComponent::TryTriggerFirstShieldEncounter(
         }
     }
 
+    // ポーズ状態へ移行し、ゲームの進行時間を停止
     hasTriggeredShieldHint_ = true;
     isShieldHintPaused_ = true;
     hasShownShieldHintPrompt_ = false;
@@ -257,6 +265,7 @@ void GameLoopManagerComponent::Update() {
                     }
                 }
                 if (isTopScene) {
+                    // 誤操作による即時スキップを防ぐため、最小表示時間の経過後に再開入力を受け付ける
                     shieldHintPauseTimer_ += engine->GetRealDeltaTime();
                     if (shieldHintPauseTimer_ >= kShieldHintMinDisplaySec_) {
                         if (!hasShownShieldHintPrompt_) {
@@ -278,6 +287,7 @@ void GameLoopManagerComponent::Update() {
                                                    input->IsMouseButtonPressed(Irufemi::Mouse::Button::Left) ||
                                                    input->IsButtonPressed(XINPUT_GAMEPAD_A);
                             if (pullPressed || continuePressed) {
+                                // ポーズを解除してスポットライト・HUDを閉じ、Pull入力時はそのまま強奪アクションを実行
                                 isShieldHintPaused_ = false;
                                 engine->SetTimeScale(1.0f);
                                 if (auto spotlight = SpotlightFocusUIComponent::GetOrCreate(scene)) {
@@ -304,6 +314,7 @@ void GameLoopManagerComponent::Update() {
             }
         }
 
+        // 遅延生成されたターゲット（プレイヤー・ボス・カート）を一定間隔で再バインド
         if (playerObj_.expired() || bossObj_.expired() || playerCartObj_.expired()) {
             if (auto engine = GetEngine()) {
                 float dt = engine->GetRealDeltaTime();
@@ -353,6 +364,7 @@ void GameLoopManagerComponent::Update() {
             }
         }
     } else if (isWaitingEscapeResult_) {
+        // ボス逃げ切りバナー演出の終了を待ってからリザルト画面へ遷移
         if (auto engine = GetEngine()) {
             escapeResultTimer_ += engine->GetRealDeltaTime();
             if (escapeResultTimer_ >= kEscapeResultDelaySec_) {
@@ -383,6 +395,7 @@ void GameLoopManagerComponent::UpdateBossEscapeCheck() {
 
     const float currentDist = follower->GetCurrentDistance();
 
+    // カートの走行距離に応じて2段階の警告バナーを表示し、境界到達で逃げ切り敗北とする
     if (!hasWarned30Sec_ && currentDist >= warning30SecDist_) {
         hasWarned30Sec_ = true;
         if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {
@@ -408,6 +421,7 @@ void GameLoopManagerComponent::OnBossEscaped() {
     if (state_ != State::Playing) {
         return;
     }
+    // 逃げ切り敗北として終了状態へ移行し、リザルト遷移前の演出待機を開始
     state_ = State::Finished;
     isClear_ = false;
     isWaitingEscapeResult_ = true;
@@ -470,6 +484,7 @@ void GameLoopManagerComponent::OnPlayerDied() {
 }
 
 void GameLoopManagerComponent::OnDeathSequenceFinished() {
+    // リザルト画面表示前にプレイヤーの被弾エフェクトをリセットし、結果シーンをプッシュ
     if (auto player = playerObj_.lock()) {
         if (auto visualizer = player->GetComponent<PlayerDamageVisualizerComponent>()) {
             visualizer->ResetVisuals(); // リザルト表示前に被弾演出を完全にクリア

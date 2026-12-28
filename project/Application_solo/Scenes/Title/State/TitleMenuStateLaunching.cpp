@@ -5,8 +5,7 @@ void TitleMenuStateLaunching::Enter(TitleMenuControllerComponent* menu) {
     if (!menu) {
         return;
     }
-    // 白飛びフラッシュを停止し、暗黒宇宙とスラスター噴流・流体のコントラストを死守
-    // menu->TriggerScreenFlash();
+    // 白飛びフラッシュは行わず、暗黒宇宙とスラスター噴流・流体のコントラストを維持したまま出撃演出へ移行
     menu->StartDismissAnimation();
     menu->TriggerLaunchSequence();
 }

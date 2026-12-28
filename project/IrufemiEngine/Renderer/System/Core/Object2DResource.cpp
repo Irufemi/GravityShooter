@@ -10,6 +10,7 @@ namespace Irufemi {
 
 Object2DResource::~Object2DResource() {
     Unmap();
+    // 頂点・インデックスバッファは GPU 完了後に遅延解放し、定数バッファスロットとテクスチャを返却する
     if (auto dxCommon = GetDxCommon()) {
         if (vertexResource_) {
             dxCommon->ReleaseAfterFence(std::move(vertexResource_));
@@ -50,6 +51,7 @@ void Object2DResource::CreateResource() {
         return;
     }
 
+    // 頂点数が現在容量を超える場合のみ、余裕を持たせて頂点バッファを再確保する（マップ状態も維持）
     if (!vertexDataList_.empty()) {
         if (vertexCapacity_ < vertexDataList_.size()) {
             const bool wasMapped = (vertexData_ != nullptr);
@@ -72,6 +74,7 @@ void Object2DResource::CreateResource() {
         }
     }
 
+    // インデックス数が現在容量を超える場合のみ、余裕を持たせてインデックスバッファを再確保する
     if (!indexDataList_.empty()) {
         if (indexCapacity_ < indexDataList_.size()) {
             const bool wasMapped = (indexData_ != nullptr);
@@ -95,6 +98,7 @@ void Object2DResource::CreateResource() {
         indexCount_ = static_cast<uint32_t>(indexDataList_.size());
     }
 
+    // マテリアル・Transform 用の定数バッファスロットを確保し、カスタム PSO を解決する
     if (auto engine = dxCommon->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
             if (auto* materialMgr = engine->GetMaterialBufferManager()) {
@@ -181,6 +185,7 @@ void Object2DResource::SyncBeforeDraw() {
     if (!dxCommon) {
         return;
     }
+    // 現在フレームのダーティフラグが立っていれば定数バッファ・テクスチャインデックス・頂点データを同期する
     uint32_t frameIndex = dxCommon->GetFrameIndex();
     if (CheckAndClearDirty(frameIndex)) {
         if (auto engine = dxCommon->GetEngine()) {

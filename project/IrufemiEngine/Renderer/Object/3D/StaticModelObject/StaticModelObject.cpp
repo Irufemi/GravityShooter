@@ -64,9 +64,6 @@ void StaticModelObject::InitializeResources() {
     for (size_t i = 0; i < m->gpuMeshes.size(); ++i) {
         auto res = std::make_unique<Object3DResource>();
 
-        // 外部の変換行列リソースを借用（削除：各リソースに固有のTransformを持たせるため）
-        // res->SetExternalTransformCbIndex(&transformCbIndex_);
-
         // メッシュ固有の View を設定
         const auto& gpuMesh = m->gpuMeshes[i];
         res->SetVertexBufferView(gpuMesh->vertexBufferView);

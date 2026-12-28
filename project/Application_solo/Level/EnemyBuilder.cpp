@@ -65,6 +65,7 @@ Irufemi::GameObject* EnemyBuilder::Build(const Irufemi::Vector3& position, const
         return nullptr;
     }
 
+    // プレハブ指定があればプレハブ経由で、未指定ならデフォルト構成で敵オブジェクトを生成
     Irufemi::GameObject* enemyObj = nullptr;
     if (!prefabPath_.empty()) {
         enemyObj = spawner_->SpawnEnemyByPrefab(prefabPath_, position, rotation, scaleMultiplier);
@@ -76,6 +77,7 @@ Irufemi::GameObject* EnemyBuilder::Build(const Irufemi::Vector3& position, const
         return nullptr;
     }
 
+    // 生成した敵のコンポーネントへ戦闘パラメータ・行動タイプ・レール追従・シールド設定を一括適用
     if (auto enemyComp = enemyObj->GetComponent<RailShooterEnemyComponent>()) {
         enemyComp->SetCombatDuration(combatDuration_);
         enemyComp->SetTargetDistance(targetDistance_);
@@ -87,11 +89,13 @@ Irufemi::GameObject* EnemyBuilder::Build(const Irufemi::Vector3& position, const
             enemyComp->SetBehaviorType(behaviorType_.value());
         }
 
+        // レール追従パラメータが設定されている場合のみ追従モードを有効化
         if (hasTrackingParams_ && spline_ && playerFollower_) {
             enemyComp->SetRailTrackingParams(spline_, playerFollower_, initialDistOffset_, trackingTargetDistance_,
                                              formationOffset_);
         }
 
+        // シールド枚数指定があれば初期シールドを展開
         if (shieldCount_ > 0) {
             enemyComp->DeployShields(shieldCount_, shieldRadius_);
         }

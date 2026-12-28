@@ -16,6 +16,7 @@ using namespace Irufemi;
 
 void MeshRendererComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* comp = static_cast<MeshRendererComponent*>(component);
+    // コンポーネントヘッダーと右クリックメニューを描画（削除された場合は即終了）
     bool headerOpen = ImGui::TreeNodeEx("MeshRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -36,10 +37,12 @@ void MeshRendererComponentEditor::Draw(Component* component, EditorActionManager
                 engine = comp->GetGameObject()->GetScene()->GetEngine();
             }
 
+            // ModelManagerから利用可能なモデル一覧を取得し、リフレッシュボタン付きコンボボックスを描画
             if (engine && engine->GetObjModelManager()) {
                 ModelManager* modelManager = engine->GetObjModelManager();
                 std::vector<std::string> availableModels = modelManager->GetAvailableModels();
 
+                // 現在設定中のモデルが一覧に未登録でも表示が欠けないよう末尾へ補完
                 if (std::find(availableModels.begin(), availableModels.end(), comp->GetModelName()) ==
                     availableModels.end()) {
                     availableModels.push_back(comp->GetModelName());
@@ -78,6 +81,7 @@ void MeshRendererComponentEditor::Draw(Component* component, EditorActionManager
                 ImGui::Text("%s", comp->GetModelName().c_str());
             }
 
+            // プロジェクトブラウザからのモデルアセットのドラッグ＆ドロップを受け入れ
             if (auto newModelName = ComponentUIHelpers::AcceptDroppedAssetPath({".obj", ".gltf", ".fbx", ".glb"},
                                                                                {"resources/model/"})) {
                 std::string oldModel = comp->GetModelName();

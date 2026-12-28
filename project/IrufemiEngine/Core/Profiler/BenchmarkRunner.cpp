@@ -35,6 +35,7 @@ void BenchmarkRunner::AddCase(std::unique_ptr<IBenchmarkCase> benchCase) {
 }
 
 void BenchmarkRunner::Start(IrufemiEngine* engine, BaseScene* scene, const BenchmarkConfig& config) {
+    // 既存の実行状態と計測バッファを初期化
     Stop();
 
     engine_ = engine;
@@ -60,6 +61,7 @@ void BenchmarkRunner::Start(IrufemiEngine* engine, BaseScene* scene, const Bench
         }
     }
 
+    // 計測モード（無制限 / 60FPS固定）に合わせて VSync と FPS キャップを切り替え
     settingsOverridden_ = true;
     if (config_.uncapped) {
         engine_->SetVSync(false);
@@ -77,6 +79,7 @@ void BenchmarkRunner::Start(IrufemiEngine* engine, BaseScene* scene, const Bench
         }
     }
 
+    // 環境情報を収集し、最初のベンチマークケースを開始
     envInfo_ = CollectEnvironmentInfo();
 
     Log::OutPutLog(std::cout, "[BenchmarkRunner] Suite started (" + std::to_string(cases_.size()) +
@@ -100,6 +103,7 @@ void BenchmarkRunner::Update(float deltaTime) {
     }
 
     if (state_ == State::Warmup) {
+        // 助走フレーム数を消化したら本計測フェーズへ移行
         ++warmupCounter_;
         if (warmupCounter_ >= config_.warmupFrames) {
             state_ = State::Measuring;
@@ -115,6 +119,7 @@ void BenchmarkRunner::Update(float deltaTime) {
     }
 
     if (state_ == State::Measuring) {
+        // 現フレームの全体・CPU・GPU所要時間と RenderGraph 統計を採取
         BenchmarkFrameSample sample{};
         sample.frameTimeMs = static_cast<double>(engine_->GetRealDeltaTime()) * 1000.0;
         sample.cpuTimeMs = static_cast<double>(engine_->GetPureCpuTimeMs());
@@ -131,6 +136,7 @@ void BenchmarkRunner::Update(float deltaTime) {
             }
         }
 
+        // 目標フレーム数または最大計測時間への到達を確認し、ケースを完了
         const auto now = std::chrono::steady_clock::now();
         const double elapsedSec = std::chrono::duration<double>(now - caseMeasureStartTime_).count();
 
@@ -153,6 +159,7 @@ void BenchmarkRunner::Draw() {
 }
 
 void BenchmarkRunner::Stop() {
+    // 実行中の場合はプロファイラ終了とGPU同期を行い、現在のケースを安全に破棄
     if (state_ == State::Warmup || state_ == State::Measuring) {
         if (config_.captureTracePerCase && CpuProfiler::GetInstance().IsSessionActive()) {
             CpuProfiler::GetInstance().EndSession();
@@ -196,6 +203,7 @@ void BenchmarkRunner::BeginCurrentCase() {
         return;
     }
 
+    // 前ケースのGPU処理と遅延破棄リソースを確実にフラッシュしてからセットアップ
     SyncGpuAndCleanup();
 
     auto& activeCase = cases_[currentCaseIndex_];
@@ -219,6 +227,7 @@ void BenchmarkRunner::FinishCurrentCase() {
     const auto now = std::chrono::steady_clock::now();
     const double elapsedSec = std::chrono::duration<double>(now - caseMeasureStartTime_).count();
 
+    // 採取したフレームサンプルを指標別に展開して統計値を算出
     std::vector<double> frameTimes;
     std::vector<double> cpuTimes;
     std::vector<double> gpuTimes;
@@ -271,12 +280,14 @@ void BenchmarkRunner::FinishCurrentCase() {
 }
 
 void BenchmarkRunner::FinalizeAllCases() {
+    // 退避していたディスプレイ設定を復元し、出力先ディレクトリを準備
     RestoreDisplaySettings();
 
     const std::string outDir = config_.outputDir.empty() ? FileSystem::GetLogPath() : config_.outputDir;
     std::error_code ec;
     std::filesystem::create_directories(outDir, ec);
 
+    // CSV と Markdown の2形式でベンチマークレポートを書き出し
     const std::filesystem::path dirPath(outDir);
     lastCsvPath_ = (dirPath / (config_.reportFilePrefix + "_result.csv")).string();
     lastMarkdownPath_ = (dirPath / (config_.reportFilePrefix + "_report.md")).string();
@@ -338,6 +349,7 @@ BenchmarkEnvironmentInfo BenchmarkRunner::CollectEnvironmentInfo() const {
 }
 
 std::string BenchmarkRunner::DetectCpuBrandString() {
+    // 拡張 CPUID 機能がブランド文字列（0x80000002〜0x80000004）に対応しているか確認
     int32_t cpuInfo[4] = {-1};
     __cpuid(cpuInfo, static_cast<int32_t>(0x80000000));
     const unsigned int maxExtId = static_cast<unsigned int>(cpuInfo[0]);
@@ -345,6 +357,7 @@ std::string BenchmarkRunner::DetectCpuBrandString() {
         return "Unknown CPU";
     }
 
+    // 3回の拡張 CPUID 呼び出しで48バイトのブランド文字列を取得し、前後空白を除去
     std::array<char, 49> brand{};
     __cpuid(reinterpret_cast<int32_t*>(brand.data()), static_cast<int32_t>(0x80000002));
     __cpuid(reinterpret_cast<int32_t*>(brand.data() + 16), static_cast<int32_t>(0x80000003));
@@ -387,6 +400,7 @@ BenchmarkMetricStats BenchmarkRunner::ComputeStats(std::vector<double> values) {
         return stats;
     }
 
+    // 平均値を算出した後、昇順ソートして最小・最大・中央値・各パーセンタイルを計算
     const double sum = std::accumulate(values.begin(), values.end(), 0.0);
     stats.avg = sum / static_cast<double>(values.size());
 
@@ -403,6 +417,7 @@ double BenchmarkRunner::PercentileSorted(const std::vector<double>& sorted, doub
     if (sorted.empty()) {
         return 0.0;
     }
+    // ソート済み配列上の連続インデックスを求め、隣接要素を線形補間
     const double idx = std::clamp(ratio, 0.0, 1.0) * static_cast<double>(sorted.size() - 1);
     const size_t lo = static_cast<size_t>(std::floor(idx));
     const size_t hi = static_cast<size_t>(std::ceil(idx));
@@ -417,6 +432,7 @@ bool BenchmarkRunner::WriteCsvReport(const std::string& filepath) const {
         return false;
     }
 
+    // CSV ヘッダ行を出力し、各ケースの計測統計と RenderGraph 統計を行単位で書き出し
     ofs << "CaseName,Category,ObjectCount,MeasuredFrames,ElapsedSec,"
         << "AvgFPS,OnePercentLowFPS,"
         << "FrameAvgMs,FrameMedianMs,FrameP95Ms,FrameP99Ms,FrameMaxMs,"
@@ -453,6 +469,7 @@ bool BenchmarkRunner::WriteMarkdownReport(const std::string& filepath) const {
         return false;
     }
 
+    // 計測環境セクションを出力
     ofs << "# Irufemi Engine Benchmark Report\n\n";
     ofs << "## 計測環境 (Environment)\n";
     ofs << "- **計測日時:** " << envInfo_.timestamp << "\n";
@@ -466,6 +483,7 @@ bool BenchmarkRunner::WriteMarkdownReport(const std::string& filepath) const {
     ofs << "- **条件:** Warmup " << config_.warmupFrames << " frames / Measure " << config_.measureFrames
         << " frames (max " << config_.maxMeasureSeconds << "s)\n\n";
 
+    // CPU / GPU / FPS パフォーマンス比較テーブルを出力
     ofs << "## パフォーマンス比較結果 (CPU / GPU / FPS)\n\n";
     ofs << "| Case | Category | Objects | Frames | Avg FPS | 1% Low FPS | Frame Avg (ms) | Frame P99 (ms) | CPU Avg "
            "(ms) | CPU P99 (ms) | GPU Avg (ms) | GPU P99 (ms) |\n";
@@ -479,6 +497,7 @@ bool BenchmarkRunner::WriteMarkdownReport(const std::string& filepath) const {
             << " | " << r.gpuTimeMs.p99 << " |\n";
     }
 
+    // RenderGraph パス数・バリア数・VRAM エイリアシング削減率のテーブルを出力
     ofs << "\n## RenderGraph パス ＆ メモリエイリアシング統計\n\n";
     ofs << "| Case | Passes | Transition Barriers | Aliasing Barriers | Transient Res | Unaliased VRAM (MB) | Aliased "
            "Peak (MB) | Saved (%) |\n";

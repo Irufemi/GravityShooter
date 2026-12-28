@@ -328,6 +328,7 @@ void Sprite::Debug([[maybe_unused]] const char* spriteName) {
     ImGui::Begin(name.c_str());
 
     if (ui_ && resource_) {
+        // 2Dトランスフォーム・マテリアル・テクスチャ・反転設定のデバッグUI
         ui_->DebugTransform2D(resource_->EditTransform());
         ui_->DebugMaterialBy2D(resource_->GetMaterialData());
         ui_->DebugTexture(resource_.get(), selectedTextureIndex_);
@@ -337,6 +338,7 @@ void Sprite::Debug([[maybe_unused]] const char* spriteName) {
         ImGui::Checkbox("Flip Y", &isFlipY_);
         ImGui::Separator();
 
+        // アンカー・表示サイズおよび算出矩形座標の表示・編集
         float a[2] = {anchor_.x, anchor_.y};
         if (ImGui::SliderFloat2("Anchor (0..1)", a, 0.0f, 1.0f)) {
             SetAnchor(a[0], a[1]);
@@ -364,6 +366,7 @@ void Sprite::Debug([[maybe_unused]] const char* spriteName) {
         const float bottom = top + size_.y;
         ImGui::Text("Rect L=%.1f T=%.1f R=%.1f B=%.1f", left, top, right, bottom);
 
+        // テクスチャ切り出し矩形（ピクセル指定）の有効化と編集
         if (ImGui::CollapsingHeader("Texture Rect (px)")) {
             bool enabled = useTexRect_;
             if (ImGui::Checkbox("Enable", &enabled)) {

@@ -47,6 +47,7 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
     ImGui::Text("Gravity Player Settings");
     ImGui::Separator();
 
+    // ステータスJSONパスの編集欄を描画
     std::string path = comp->GetStatusDataPath();
     char buffer[kPathBufferSize];
     strncpy_s(buffer, sizeof(buffer), path.c_str(), _TRUNCATE);
@@ -56,6 +57,7 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
         comp->SetStatusDataPath(buffer);
     }
 
+    // パス変更時はキャッシュを破棄して次回フレームで再読み込みさせる
     if (path != cachedPath_) {
         cachedPath_ = path;
         isJsonLoaded_ = false;
@@ -79,6 +81,7 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
                 needSave = true;
             }
 
+            // HP・オービット数・引き寄せ範囲・投擲間隔・公転半径を編集
             if (ImGui::TreeNodeEx("Gameplay Data (Saved in JSON)", ImGuiTreeNodeFlags_DefaultOpen)) {
 
                 int32_t maxHp = cachedJson_.value("maxHp", kDefaultMaxHp);

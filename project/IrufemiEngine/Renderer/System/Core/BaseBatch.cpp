@@ -30,6 +30,7 @@ BaseBatch::~BaseBatch() {
     auto* srvPool = GetSrvAllocatorInstance();
     auto* textureManager = GetTextureManagerInstance();
 
+    // 各フレーム分のインスタンシング / GPU カリング用ディスクリプタを GPU 完了後に遅延解放する
     if (srvPool && dx) {
         auto freeIndex = [&](uint32_t& idx) {
             if (idx != UINT32_MAX) {
@@ -50,6 +51,7 @@ BaseBatch::~BaseBatch() {
             freeIndex(idx);
         }
     }
+    // 確保済みの共有マテリアル定数バッファとテクスチャハンドルを解放する
     if (dx) {
         if (auto engine = dx->GetEngine()) {
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
@@ -188,6 +190,7 @@ void BaseBatch::ReserveWorldInstances(size_t capacity) {
 }
 
 void BaseBatch::MarkInstanceDirty() {
+    // 全フレームインフライト分のインスタンスバッファが更新されるよう残フレーム数をセットする
     instanceDirty_ = true;
     dirtyFramesLeft_ = kMaxFramesInFlight;
 }
@@ -391,6 +394,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
         return;
     }
 
+    // GPU カリング有効時は Compute Shader 用の生 Transform 配列と視錐台平面を転送する
     if (useGPUCulling_) {
         std::vector<TransformData> temp;
         temp.reserve(totalCount);
@@ -436,7 +440,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
 
         CreateGPUCullingBuffers(totalCount);
 
-        // Update CullingData Buffer
+        // GPU カリング用定数バッファに現在の視錐台6平面と境界球半径を書き込む
         if (cullingDataBuffer_[frameIndex]) {
             uint8_t* cullDst = nullptr;
             hr = cullingDataBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&cullDst));
@@ -462,6 +466,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
             }
         }
     } else {
+        // CPU パス: 視錐台カリングを行い、可視インスタンスのみのワールド行列・法線逆転置行列を構築する
         std::vector<InstanceData> temp;
         temp.reserve(totalCount);
         for (size_t i = 0; i < instances_.size(); ++i) {
@@ -534,6 +539,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
             return;
         }
 
+        // 可視インスタンス配列を現在フレームの GPU インスタンスバッファへ一括転送する
         uint8_t* dst = nullptr;
         HRESULT hr = instanceBuffer_[frameIndex]->Map(0, nullptr, reinterpret_cast<void**>(&dst));
         ASSERT_IF_FAILED(hr);
@@ -543,6 +549,7 @@ void BaseBatch::BuildInstanceBuffer(bool force) {
         instanceBuffer_[frameIndex]->Unmap(0, nullptr);
     }
 
+    // 複数フレーム分のバッファ更新が完了したらダーティ状態を解除する
     if (dirtyFramesLeft_ > 0) {
         --dirtyFramesLeft_;
     }

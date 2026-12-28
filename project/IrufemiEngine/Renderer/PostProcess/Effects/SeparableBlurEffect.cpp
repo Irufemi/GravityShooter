@@ -11,6 +11,7 @@ namespace Irufemi {
 SeparableBlurEffect::SeparableBlurEffect(PostProcessManager::Mode mode) : mode_(mode) {}
 
 void SeparableBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3D12_RESOURCE_DESC& baseDesc) {
+    // 水平ブラー結果を格納する中間レンダーターゲットを RenderGraph に宣言する
     D3D12_RESOURCE_DESC workDesc = baseDesc;
     workDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     blurIntermediateHandle_ = builder.CreateTransientResource("SeparableBlurIntermediate", workDesc);
@@ -18,6 +19,7 @@ void SeparableBlurEffect::DeclareResources(RenderGraphBuilder& builder, const D3
 }
 
 void SeparableBlurEffect::ResolveResources(RenderGraph* renderGraph) {
+    // 宣言した中間リソースハンドルから実際の RenderTexture を解決する
     if (renderGraph) {
         blurIntermediateTex_ = (blurIntermediateHandle_ != kInvalidHandle)
                                    ? renderGraph->GetTransientRenderTexture(blurIntermediateHandle_)
@@ -37,6 +39,7 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
         return;
     }
 
+    // 中間テクスチャをレンダーターゲット状態へ遷移させ、フィルタ種別に応じた PSO を選択する
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                     D3D12_RESOURCE_STATE_RENDER_TARGET);
 
@@ -46,7 +49,7 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
                                     ? manager->GetSmoothingBlurPSO(writeToScreen)
                                     : manager->GetGaussianBlurPSO(writeToScreen);
 
-    // 1. Horizontal Blur Pass (Slot 0)
+    // 1. 水平方向ブラーパス（定数バッファのスロット 0 を使用して中間テクスチャへ出力）
     D3D12_GPU_VIRTUAL_ADDRESS cbvH = (mode_ == PostProcessManager::Mode::Smoothing)
                                          ? manager->UploadSmoothingDirection({1.0f, 0.0f}, 0)
                                          : manager->UploadGaussianDirection({1.0f, 0.0f}, 0);
@@ -55,7 +58,7 @@ void SeparableBlurEffect::Render(const PostProcessRenderContext& context) {
     DirectXUtils::TransitionBarrier(commandList, blurH->GetResource(), D3D12_RESOURCE_STATE_RENDER_TARGET,
                                     D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
-    // 2. Vertical Blur Pass (Slot 1)
+    // 2. 垂直方向ブラーパス（スロット 1 を使用して最終出力先へ描画）
     D3D12_GPU_VIRTUAL_ADDRESS cbvV = (mode_ == PostProcessManager::Mode::Smoothing)
                                          ? manager->UploadSmoothingDirection({0.0f, 1.0f}, 1)
                                          : manager->UploadGaussianDirection({0.0f, 1.0f}, 1);
@@ -72,6 +75,7 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
 
     std::string passPrefix = (mode_ == PostProcessManager::Mode::Smoothing) ? "Smoothing" : "Gaussian";
 
+    // 水平・垂直の 2 パスに分離するため、中間テクスチャを RenderGraph 上に確保する
     D3D12_RESOURCE_DESC desc{};
     if (auto* d = renderGraph->GetTransientDesc(inputHandle)) {
         desc = *d;
@@ -79,7 +83,7 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     blurIntermediateHandle_ = renderGraph->GetOrCreateTransientResource(passPrefix + "_Intermediate", desc);
 
-    // 1. Horizontal Blur Pass
+    // 1. 水平ブラーパスを RenderGraph へ登録する
     renderGraph->AddPass(
         passPrefix + "_BlurH",
         [this, inputHandle](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {
@@ -105,7 +109,7 @@ void SeparableBlurEffect::PopulatePasses(RenderGraph* renderGraph, PostProcessMa
             manager->DrawSinglePass(cmdList, mode_, inputTex, blurIntermediateTex->GetRtvHandle(), false, psoH, cbvH);
         });
 
-    // 2. Vertical Blur Pass
+    // 2. 垂直ブラーパスを RenderGraph へ登録する
     renderGraph->AddPass(
         passPrefix + "_BlurV",
         [this, outputHandle](RenderGraphBuilder& builder, const Irufemi::RenderContext& rc) {

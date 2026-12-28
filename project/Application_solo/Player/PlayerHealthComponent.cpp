@@ -22,6 +22,7 @@ void PlayerHealthComponent::LoadStatusFromJson() {
         return;
     }
 
+    // JSONから最大HPを読み込み、現在HPも全快状態で初期化
     if (j.contains("maxHp")) {
         maxHp_ = j["maxHp"].get<int32_t>();
         hp_ = maxHp_;
@@ -39,6 +40,7 @@ void PlayerHealthComponent::OnRegisterProperties() {
 }
 
 void PlayerHealthComponent::Initialize() {
+    // ステータスJSONを再読み込みし、死亡・無敵状態および登録リスナーを初期化
     LoadStatusFromJson();
 
     isDead_ = false;
@@ -52,6 +54,7 @@ void PlayerHealthComponent::Initialize() {
 }
 
 void PlayerHealthComponent::Start() {
+    // デバッグ表示用のコライダー色設定と、被弾点滅の復帰先となる通常アウトライン色をキャッシュ
     if (gameObject_) {
         if (auto col = GetCollider()) {
             col->SetDebugCategory(Irufemi::DebugCategory::Combat);
@@ -72,6 +75,7 @@ void PlayerHealthComponent::Update() {
     }
 
 #if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
+    // デバッグ用: F9キーで無敵モードを切り替え、コライダー色で無敵状態を可視化
     if (engine->GetInputManager() && engine->GetInputManager()->IsKeyPressed(VK_F9)) {
         isGodMode_ = !isGodMode_;
         Irufemi::Log::OutPutLog(std::cout, std::string("[PlayerHealth] God Mode ") + (isGodMode_ ? "ON\n" : "OFF\n"));
@@ -86,6 +90,7 @@ void PlayerHealthComponent::Update() {
     }
 #endif
 
+    // 死亡演出中はスロー・停止の影響を受けない実時間で完了タイマーを進行
     if (isDead_) {
         if (!hasTriggeredDeathSequenceFinished_) {
             deathTimer_ += engine->GetRealDeltaTime();
@@ -147,6 +152,7 @@ void PlayerHealthComponent::GrantEvasionInvincibility(float duration) {
 }
 
 void PlayerHealthComponent::TakeDamage(int32_t damage) {
+    // 死亡済み・デバッグ無敵・被弾/回避無敵中はダメージを無効化
     if (isDead_) {
         return;
     }
@@ -161,6 +167,7 @@ void PlayerHealthComponent::TakeDamage(int32_t damage) {
         return;
     }
 
+    // HPを減算し、コールバック内でのリスナー解除に備えてコピー経由で変更を通知
     hp_ -= damage;
     Irufemi::Log::OutPutLog(std::cout, "[PlayerHealth] Took Damage! HP: " + std::to_string(hp_) + "\n");
 
@@ -171,6 +178,7 @@ void PlayerHealthComponent::TakeDamage(int32_t damage) {
         }
     }
 
+    // HPが0以下になった場合は死亡状態へ移行して死亡イベントを発火
     if (hp_ <= 0) {
         hp_ = 0;
         isDead_ = true;
@@ -183,6 +191,7 @@ void PlayerHealthComponent::TakeDamage(int32_t damage) {
         return;
     }
 
+    // 生存時は被弾無敵を開始し、スコア減点と被弾リスナーへ通知
     invincibilityTimer_ = maxInvincibilityTime_;
 
     if (auto scoreMgr = ScoreManagerComponent::GetInstance()) {

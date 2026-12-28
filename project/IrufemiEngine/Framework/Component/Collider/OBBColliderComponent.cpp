@@ -14,6 +14,7 @@ OBBColliderComponent::OBBColliderComponent() {}
 void OBBColliderComponent::DrawDebug() {}
 
 void OBBColliderComponent::OnRegisterProperties() {
+    // 基底のコライダー設定に加え、ローカルオフセットと半サイズをプロパティ登録
     ColliderComponent::OnRegisterProperties();
     RegisterProperty("Local Offset X", &localOffset_.x);
     RegisterProperty("Local Offset Y", &localOffset_.y);
@@ -51,6 +52,7 @@ Irufemi::OBB OBBColliderComponent::GetWorldOBB() const {
         obb.size = {std::abs(localSize_.x * worldScale.x), std::abs(localSize_.y * worldScale.y),
                     std::abs(localSize_.z * worldScale.z)};
     } else {
+        // Transform が無い場合は単位基底のローカル設定をそのまま OBB として返す
         obb.center = localOffset_;
         obb.orientations[0] = {1.0f, 0.0f, 0.0f};
         obb.orientations[1] = {0.0f, 1.0f, 0.0f};
@@ -73,6 +75,7 @@ nlohmann::json OBBColliderComponent::Serialize() {
 
 void OBBColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
+    // 旧フォーマット（center / size）との互換性を保ちつつオフセットとサイズを復元
     const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
     if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 && j[offsetKey][0].is_number() &&
         j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
@@ -104,6 +107,7 @@ bool OBBColliderComponent::TestCollision(const ColliderComponent* other,
         outResult.isHit = false;
         return false;
     }
+    // ダブルディスパッチで相手コライダーの具体的な形状判定へ振り分け
     return other->TestCollisionWithOBB(this, outResult);
 }
 
@@ -113,6 +117,7 @@ bool OBBColliderComponent::TestCollisionWithAABB(const AABBColliderComponent* aa
         outResult.isHit = false;
         return false;
     }
+    // OBB vs AABB の判定結果から、aabb 側を押し出す向きになるよう法線を反転
     outResult = Irufemi::Collision::GetCollisionResult(GetWorldOBB(), aabb->GetWorldAABB());
     outResult.normal = Irufemi::Math::Multiply(-1.0f, outResult.normal);
     return outResult.isHit;
@@ -124,6 +129,7 @@ bool OBBColliderComponent::TestCollisionWithSphere(const SphereColliderComponent
         outResult.isHit = false;
         return false;
     }
+    // OBB vs Sphere の判定結果から、sphere 側を押し出す向きになるよう法線を反転
     outResult = Irufemi::Collision::GetCollisionResult(GetWorldOBB(), sphere->GetWorldSphere());
     outResult.normal = Irufemi::Math::Multiply(-1.0f, outResult.normal);
     return outResult.isHit;

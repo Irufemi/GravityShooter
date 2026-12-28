@@ -350,6 +350,7 @@ void VoxelParticleSystem::CreateCubeMesh(float sizeX, float sizeY, float sizeZ) 
     std::vector<VertexData> vertices;
     std::vector<uint32_t> indices;
 
+    // 1ボクセル単位となる6面・24頂点の立方体メッシュデータを構築
     const float hx = sizeX * 0.5f;
     const float hy = sizeY * 0.5f;
     const float hz = sizeZ * 0.5f;
@@ -385,6 +386,7 @@ void VoxelParticleSystem::CreateCubeMesh(float sizeX, float sizeY, float sizeZ) 
     };
     cubeIndexCount_ = static_cast<uint32_t>(indices.size());
 
+    // 頂点バッファおよびインデックスバッファをGPUへ転送してビューを構築
     cubeVertexBuffer_ = dxCommon->CreateBufferResource(sizeof(VertexData) * vertices.size());
     VertexData* vertexData = nullptr;
     HRESULT hrVb = cubeVertexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
@@ -415,6 +417,7 @@ void VoxelParticleSystem::CreateResources() {
     auto* srvPool = dxCommon->GetSrvPool();
     auto* device = engine_->GetDevice();
 
+    // 静的ボクセル形状データをアップロードしてSRVを作成
     voxelBuffer_ = dxCommon->CreateBufferResource(sizeof(Irufemi::Voxel) * voxelCount_);
     Irufemi::Voxel* voxelData = nullptr;
     HRESULT hrVoxel = voxelBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&voxelData));
@@ -438,6 +441,7 @@ void VoxelParticleSystem::CreateResources() {
     voxelSrvDesc.Buffer.StructureByteStride = sizeof(Irufemi::Voxel);
     device->CreateShaderResourceView(voxelBuffer_.Get(), &voxelSrvDesc, voxelSrvHandleCPU_);
 
+    // 全インスタンス分の動的パーティクル状態バッファを確保しUAV/SRVを作成
     uint32_t totalVoxels = voxelCount_ * maxInstances_;
     particleBuffer_ = dxCommon->CreateUAVBufferResource(sizeof(VoxelParticle) * totalVoxels);
 
@@ -468,6 +472,7 @@ void VoxelParticleSystem::CreateResources() {
     particleSrvDesc.Buffer.StructureByteStride = sizeof(VoxelParticle);
     device->CreateShaderResourceView(particleBuffer_.Get(), &particleSrvDesc, particleSrvHandleCPU_);
 
+    // Frames-in-Flight 分のエミッタパラメータバッファとSRV、定数バッファを初期化
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         emittersBuffer_[i] = dxCommon->CreateBufferResource(sizeof(VoxelEmitter) * maxInstances_);
         HRESULT hrEmitter = emittersBuffer_[i]->Map(0, nullptr, reinterpret_cast<void**>(&emittersMappedData_[i]));

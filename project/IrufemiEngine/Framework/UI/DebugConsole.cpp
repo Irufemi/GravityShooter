@@ -16,6 +16,7 @@ DebugConsole::DebugConsole() {
 }
 
 void DebugConsole::AddLog(const std::string& message) {
+    // ログ履歴へ追記し、上限超過時は古い行から破棄して自動スクロールを予約
     logHistory_.push_back(message);
     if (logHistory_.size() > kMaxLogCount) {
         logHistory_.pop_front();
@@ -28,6 +29,7 @@ void DebugConsole::ClearLog() {
 }
 
 void DebugConsole::RegisterQuickCommand(const std::string& label, const std::string& command) {
+    // 同一ラベルが登録済みならコマンドを上書き、未登録なら末尾へ追加
     for (auto& entry : quickCommands_) {
         if (entry.label == label) {
             entry.command = command;
@@ -46,6 +48,7 @@ void DebugConsole::Execute(const std::string& commandLine) {
         return;
     }
 
+    // 実行コマンドをログと履歴へ記録し、組み込みコマンド（clear / help）を優先処理
     AddLog("> " + commandLine);
 
     commandHistory_.push_back(commandLine);
@@ -66,6 +69,7 @@ void DebugConsole::Execute(const std::string& commandLine) {
         return;
     }
 
+    // 組み込み以外は ConsoleCommandSystem へ委譲し、失敗時はエラー出力
     bool success = ConsoleCommandSystem::ExecuteCommand(commandLine);
     if (!success) {
         AddLog("[Error] Failed to execute: '" + commandLine + "'");
@@ -74,6 +78,7 @@ void DebugConsole::Execute(const std::string& commandLine) {
 
 void DebugConsole::Draw([[maybe_unused]] bool isF1Triggered) {
 #ifdef USE_IMGUI
+    // F1 キーで開閉をトグルし、開いた直後は入力欄へフォーカスを戻す
     if (isF1Triggered) {
         isOpen_ = !isOpen_;
         if (isOpen_) {
@@ -142,7 +147,7 @@ void DebugConsole::Draw([[maybe_unused]] bool isF1Triggered) {
 
     ImGui::Separator();
 
-    // コマンド入力欄
+    // 上下キーによるコマンド履歴の巡回コールバック
     ImGuiInputTextFlags inputFlags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory;
     auto historyCallback = [](ImGuiInputTextCallbackData* data) -> int32_t {
         auto* console = static_cast<DebugConsole*>(data->UserData);
@@ -172,6 +177,7 @@ void DebugConsole::Draw([[maybe_unused]] bool isF1Triggered) {
         return 0;
     };
 
+    // テキスト入力欄と Enter 確定・Execute ボタンによるコマンド発行
     ImGui::PushItemWidth(-100);
     if (ImGui::InputText("##ConsoleInput", inputBuffer_, IM_ARRAYSIZE(inputBuffer_), inputFlags, historyCallback,
                          this)) {

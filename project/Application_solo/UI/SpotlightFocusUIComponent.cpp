@@ -23,6 +23,7 @@ SpotlightFocusUIComponent* SpotlightFocusUIComponent::GetOrCreate(Irufemi::BaseS
     if (!scene) {
         return nullptr;
     }
+    // 既存のスポットライトオーバーレイがあれば再利用し、未生成なら新規作成
     if (auto existing = scene->FindGameObject("UI_SpotlightFocusOverlay")) {
         if (auto comp = existing->GetComponent<SpotlightFocusUIComponent>()) {
             return comp;
@@ -59,11 +60,13 @@ void SpotlightFocusUIComponent::EnsureResources() {
         return;
     }
 
+    // スポットライトシェーダー用の定数バッファを初期化
     if (!constantBuffer_.IsInitialized()) {
         constantBuffer_.Initialize(dx);
         constantBuffer_.UpdateAll(params_);
     }
 
+    // フルスクリーン覆い用のスプライトオブジェクトを生成し、カスタムPSOとCBVを設定
     const Irufemi::Vector2 res = engine->GetGameResolution();
     params_.resolution = res;
 
@@ -92,6 +95,7 @@ void SpotlightFocusUIComponent::EnsureResources() {
 }
 
 void SpotlightFocusUIComponent::FocusCircleScreen(const Irufemi::Vector2& centerPx, float radiusPx, float fadeInSec) {
+    // 画面座標の円形スポットへフォーカスし、フェードインと収縮スナップを開始
     EnsureResources();
     trackingMode_ = TrackingMode::ScreenSpace;
     trackedWorldObj_.reset();
@@ -120,6 +124,7 @@ void SpotlightFocusUIComponent::FocusRoundedRectScreen(const Irufemi::Vector2& c
 }
 
 void SpotlightFocusUIComponent::FocusWorldPosition(const Irufemi::Vector3& worldPos, float radiusPx, float fadeInSec) {
+    // ワールド座標追跡モードへ切り替え、初回フレームから位置がずれないよう即時投影
     EnsureResources();
     trackingMode_ = TrackingMode::WorldPosition;
     trackedWorldPos_ = worldPos;
@@ -224,12 +229,14 @@ bool SpotlightFocusUIComponent::ProjectWorldToUI(const Irufemi::Vector3& worldPo
         return false;
     }
 
+    // ワールド座標をクリップ空間へ変換し、カメラ背面・遠方クリップ外を除外
     Irufemi::Matrix4x4 viewProj = camera->GetViewProjectionMatrix3D();
     Irufemi::Vector3 clipPos = Irufemi::Math::Transform(worldPos, viewProj);
     if (clipPos.z <= 0.0f || clipPos.z >= 1.0f) {
         return false;
     }
 
+    // NDC座標をビューポートピクセル座標経由でUI空間座標へ変換
     float screenX = (clipPos.x + 1.0f) * 0.5f * camera->GetViewportWidth();
     float screenY = (1.0f - clipPos.y) * 0.5f * camera->GetViewportHeight();
     outUiPos = camera->ScreenToUIPosition({screenX, screenY});
@@ -295,6 +302,7 @@ void SpotlightFocusUIComponent::Update() {
     const float clampMaxY = (std::max)(clampMinY, res.y - kScreenEdgeMarginPx);
 
     if (trackingMode_ == TrackingMode::MultipleWorldObjects) {
+        // 複数ターゲット追跡: 生存中の各オブジェクトを投影してスポット配列へ詰め、全滅時は自動解除
         int32_t activeSpotCount = 0;
         for (auto& entry : multiSpots_) {
             if (activeSpotCount >= kMaxSpots) {
@@ -322,6 +330,7 @@ void SpotlightFocusUIComponent::Update() {
             isFocusActive_ = false;
         }
     } else {
+        // 単一ターゲット追跡: ワールドオブジェクトまたは固定ワールド座標をUI座標へ投影
         if (trackingMode_ == TrackingMode::WorldObject) {
             if (auto target = trackedWorldObj_.lock()) {
                 if (target->GetIsActive() && !target->IsDestroyed()) {

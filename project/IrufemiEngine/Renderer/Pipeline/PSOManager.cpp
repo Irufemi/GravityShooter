@@ -759,6 +759,7 @@ void PSOManager::PreWarmCommonPSOs(ThreadPool* threadPool) {
 }
 
 void PSOManager::PreWarmRegisteredShaders(ThreadPool* threadPool) {
+    // ロック保持時間を最小化するため、登録済みシェーダー情報をローカルへスナップショットコピー
     std::unordered_map<std::string, PipelineStateDesc> registered;
     {
         std::shared_lock<std::shared_mutex> readLock(psoMutex_);
@@ -774,6 +775,7 @@ void PSOManager::PreWarmRegisteredShaders(ThreadPool* threadPool) {
         taskGroup = std::make_shared<TaskGroup>();
     }
 
+    // シェーダーごとに想定されるBlend/Depth/Cull組み合わせのPSOを並列事前生成
     size_t count = 0;
     for (const auto& [name, desc] : registered) {
         if (desc.isDepthOnly) {
@@ -817,6 +819,7 @@ void PSOManager::PreWarmRegisteredShaders(ThreadPool* threadPool) {
         }
     }
 
+    // 並列プリウォームタスクの完了を待機して集計ログを出力
     if (taskGroup) {
         taskGroup->Wait();
     }

@@ -22,6 +22,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
     if (!comp) {
         return;
     }
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画
     bool headerOpen = ImGui::TreeNodeEx("Primitive2DRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -33,6 +34,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("Primitive2DTable")) {
+            // 2Dプリミティブの形状タイプ選択コンボボックス
             const char* typeNames[] = {"Rect", "Triangle", "Circle", "Ring", "Line"};
 
             int32_t typeIndex = static_cast<int32_t>(comp->GetShape());
@@ -95,6 +97,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                                                         [comp](const Irufemi::Vector2& v) { comp->SetPivot(v); }));
             });
 
+            // 円・リング形状のみ有効な分割数パラメータを表示
             switch (type) {
             case Irufemi::Primitive2DType::Circle:
             case Irufemi::Primitive2DType::Ring: {
@@ -119,6 +122,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 break;
             }
 
+            // リング・線分形状のみ有効な線の太さパラメータを表示
             switch (type) {
             case Irufemi::Primitive2DType::Ring:
             case Irufemi::Primitive2DType::Line: {
@@ -143,6 +147,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 break;
             }
 
+            // --- Appearance: 最前面描画・カラー・テクスチャ設定 ---
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::Separator();
@@ -226,6 +231,7 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 }
                 ImGui::PopItemWidth();
 
+                // プロジェクトブラウザからのテクスチャファイルドラッグ＆ドロップを受け入れ
                 if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath(
                         {".png", ".jpg", ".jpeg", ".dds", ".tga"}, {"resources/texture/", "resources/"})) {
                     std::string oldTex = comp->GetTexture();

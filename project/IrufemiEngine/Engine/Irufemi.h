@@ -65,10 +65,6 @@
 #include "Resource/Texture/TextureManager.h"
 #include "Resource/Model/ModelManager.h"
 
-// --- Framework (シーン) ---
-// #include "Framework/Scene/SceneManager.h"
-// #include "Framework/Scene/IScene.h"
-
 // --- Debug (デバッグ) ---
 #include "Framework/UI/DebugUI.h"
 

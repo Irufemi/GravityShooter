@@ -15,6 +15,7 @@ SpriteBatch::SpriteBatch() {
 }
 
 SpriteBatch::~SpriteBatch() {
+    // 各フレーム分のインスタンシング SRV とバッファを GPU 完了後に安全に解放する
     for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
         if (srvPool_ && instancingSrvIndex_[i] != DescriptorPool::kInvalid) {
             if (dx_) {
@@ -49,6 +50,7 @@ void SpriteBatch::Initialize(const std::string& textureName) {
     baseResource_->EditIndexDataList().push_back(3);
     baseResource_->EditIndexDataList().push_back(2);
 
+    // GPU リソースを生成し、単位矩形の頂点・インデックスを初期転送する
     baseResource_->CreateResource();
     baseResource_->Map();
 
@@ -61,6 +63,7 @@ void SpriteBatch::Initialize(const std::string& textureName) {
                   baseResource_->GetIndexData());
     }
 
+    // 2D スプライト用の初期マテリアル（Unlit・テクスチャ有効）を設定する
     if (baseResource_->GetMaterialData()) {
         baseResource_->GetMaterialData()->color = {1.0f, 1.0f, 1.0f, 1.0f};
         baseResource_->GetMaterialData()->enableLighting = false;
@@ -69,6 +72,7 @@ void SpriteBatch::Initialize(const std::string& textureName) {
         baseResource_->GetMaterialData()->uvTransform = Irufemi::Math::MakeIdentity4x4();
     }
 
+    // テクスチャを読み込み、基準サイズと Bindless 用 SRV インデックスを反映する
     if (textureManager_) {
         baseResource_->SetTextureManager(textureManager_);
         if (baseResource_->GetTextureHandle().IsValid()) {
@@ -137,12 +141,14 @@ void SpriteBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
     }
     uint32_t frameIndex = dx_->GetCurrentBackBufferIndex();
     if (instanceCapacity_[frameIndex] < instanceCount) {
+        // 再確保の頻度を抑えるため、現在容量の2倍（最小64）で拡張する
         uint32_t doubled = instanceCapacity_[frameIndex] * 2;
         uint32_t newCapacity = instanceCount > doubled ? instanceCount : doubled;
         if (newCapacity < 64) {
             newCapacity = 64;
         }
 
+        // 旧バッファは GPU 参照中の可能性があるためフェンス待機で遅延解放する
         if (instanceBuffer_[frameIndex]) {
             instanceBuffer_[frameIndex]->Unmap(0, nullptr);
             dx_->ReleaseAfterFence(instanceBuffer_[frameIndex]);
@@ -161,6 +167,7 @@ void SpriteBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
             }
             instanceCapacity_[frameIndex] = newCapacity;
 
+            // 拡張した構造化バッファを指すように SRV を再構築する
             if (instancingSrvIndex_[frameIndex] != DescriptorPool::kInvalid) {
                 D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
                 srvDesc.Format = DXGI_FORMAT_UNKNOWN;
@@ -246,6 +253,7 @@ void SpriteBatch::Draw(bool isTopMost) {
 
     SyncBeforeDraw();
 
+    // スプライトバッチ描画パケットを構築し、最前面フラグに応じて描画キューへ登録する
     RenderPackets::SpriteBatchPacket packet{};
     packet.resource = baseResource_.get();
     packet.instancingSrvHandleGPU = GetInstancingSrvHandleGPU();

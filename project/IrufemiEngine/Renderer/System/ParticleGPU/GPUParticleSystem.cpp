@@ -45,6 +45,7 @@ GPUParticleSystem::GPUParticleSystem() {
 GPUParticleSystem::~GPUParticleSystem() {
     if (dxCommon_) {
         uint64_t fv = dxCommon_->GetCurrentFrameFenceValue();
+        // 描画中GPU参照との競合を防ぐため、全SRV/UAVデスクリプタを現在フェンス値で遅延解放
         if (auto* srvPool = dxCommon_->GetSrvPool()) {
             for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
                 if (emittersSrvIndex_[i] != DescriptorPool::kInvalid) {
@@ -73,6 +74,7 @@ GPUParticleSystem::~GPUParticleSystem() {
                 srvPool->FreeAfterFence(sortSrvIndex_, fv);
             }
         }
+        // GPUバッファリソース本体もフェンス完了後に安全解放し、参照テクスチャを返却
         for (uint32_t i = 0; i < kMaxFramesInFlight; ++i) {
             dxCommon_->ReleaseAfterFence(emittersResource_[i]);
             dxCommon_->ReleaseAfterFence(fieldsResource_[i]);

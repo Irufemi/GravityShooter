@@ -491,6 +491,7 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
     Irufemi::Vector3 forward = {0.0f, 0.0f, 1.0f};
     Irufemi::Vector3 right = {1.0f, 0.0f, 0.0f};
 
+    // プレイヤーのワールド位置と前方・右方向ベクトルを取得しスポーン基準にする
     auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     if (scene) {
         auto playerObj = scene->FindGameObject("Player");
@@ -512,6 +513,7 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
         return;
     }
 
+    // バリエーション重み付けに従って前方空間へ仮想ガレキインスタンスを配置
     for (int32_t i = 0; i < count; ++i) {
         const bool isBulk = (count > kBulkSpawnThreshold);
         float distFwd = isBulk ? Irufemi::Random::GeneratorFloat(kBulkSpawnForwardMin, kBulkSpawnForwardMax)
@@ -547,6 +549,7 @@ void DebrisManagerComponent::SpawnDebrisInFrontOfPlayer(int32_t count) {
         }
     }
 
+    // 上限超過した古い仮想ガレキを各バリエーションから整理する
     for (auto& var : variations_) {
         TrimExcessVirtualInstances(var);
     }

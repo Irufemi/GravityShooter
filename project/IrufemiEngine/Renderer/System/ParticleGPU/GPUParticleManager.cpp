@@ -6,6 +6,7 @@
 namespace Irufemi {
 
 void GPUParticleManager::Initialize() {
+    // 既存のパーティクルシステム群・フィールドスロット管理テーブルをすべて初期化する
     auto state = state_.Write();
     state->idLookup.clear();
     state->systems.clear();
@@ -68,6 +69,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
                                                                       bool enableLighting,
                                                                       PSOManager::DepthWrite depthWrite) {
     auto state = state_.Write();
+    // テクスチャ・ブレンド・ライティング等の描画状態キーごとに GPUParticleSystem をバケット共有する
     SystemKey key{texturePath, blendMode, isUnscaledTime, enableLighting, depthWrite};
     auto& ctxPtr = state->systems[key];
     if (!ctxPtr) {
@@ -76,7 +78,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
     auto& ctx = *ctxPtr;
 
     if (!ctx.system) {
-        // Create new system
+        // 該当バケットが未生成であれば新しい GPUParticleSystem を初期化して ID ルックアップに登録する
         ctx.systemId = state->nextSystemId++;
         ctx.system = std::make_unique<GPUParticleSystem>();
         ctx.system->Initialize(texturePath);
@@ -88,6 +90,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
         state->idLookup[ctx.systemId] = ctxPtr.get();
     }
 
+    // 解放済みスロットがあれば再利用し、なければ新規スロットを払い出す
     uint32_t assignedIndex = 0;
     if (!ctx.freeIndices.empty()) {
         assignedIndex = ctx.freeIndices.back();
@@ -103,7 +106,7 @@ GPUParticleManager::EmitterHandle GPUParticleManager::RegisterEmitter(const std:
         ctx.slotGenerations.resize(assignedIndex + 1, 1);
     }
 
-    // Initialize the slot
+    // 割り当てたスロットを初期化し、世代番号付きハンドルを返す
     ctx.system->AllocateOrResetEmitterSlot(assignedIndex);
 
     EmitterHandle handle;
@@ -173,6 +176,7 @@ void GPUParticleManager::SetMeshEmitterSource(EmitterHandle handle, const MeshEm
 
 GPUParticleManager::FieldHandle GPUParticleManager::RegisterField() {
     auto state = state_.Write();
+    // グローバル力場スロットを空きリストから再利用、または新規確保して無効状態（strength = 0）で初期化する
     uint32_t assignedIndex = 0;
     if (!state->freeFieldIndices.empty()) {
         assignedIndex = state->freeFieldIndices.back();
@@ -191,7 +195,6 @@ GPUParticleManager::FieldHandle GPUParticleManager::RegisterField() {
         state->fieldSlotGenerations.resize(assignedIndex + 1, 1);
     }
 
-    // Initialize slot with disabled field (strength = 0)
     state->globalFields[assignedIndex] = ParticleField();
 
     FieldHandle handle;

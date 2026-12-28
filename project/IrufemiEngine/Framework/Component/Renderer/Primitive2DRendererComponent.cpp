@@ -16,6 +16,7 @@ void Primitive2DRendererComponent::Initialize() {
 }
 
 void Primitive2DRendererComponent::OnAwake() {
+    // 2D プリミティブ描画本体を生成し、各種エンジンマネージャ参照を注入して初期化
     if (!primitive_) {
         primitive_ = std::make_unique<Primitive2DObject>();
         if (auto* engine = GetEngine()) {
@@ -148,6 +149,7 @@ void Primitive2DRendererComponent::SetTopMost(bool isTopMost) {
 }
 
 nlohmann::json Primitive2DRendererComponent::Serialize() {
+    // 形状・テクスチャ・UI レイヤー・レイアウト・外観パラメータを JSON 化
     nlohmann::json j = Component::Serialize();
     j["currentTypeIndex"] = currentTypeIndex_;
     j["texturePath"] = texturePath_;
@@ -164,6 +166,7 @@ nlohmann::json Primitive2DRendererComponent::Serialize() {
 
 void Primitive2DRendererComponent::Deserialize(const nlohmann::json& j) {
     Component::Deserialize(j);
+    // 形状・テクスチャおよびレイヤー設定（旧 isTopMost 形式とも互換）を復元
     if (j.contains("currentTypeIndex")) {
         currentTypeIndex_ = j["currentTypeIndex"];
     }
@@ -181,6 +184,7 @@ void Primitive2DRendererComponent::Deserialize(const nlohmann::json& j) {
         sortingOrder_ = j["sortingOrder"].get<int32_t>();
     }
 
+    // サイズ・ピボット・色・線幅・分割数を復元
     if (j.contains("size") && j["size"].is_array() && j["size"].size() == 2) {
         size_.x = j["size"][0];
         size_.y = j["size"][1];

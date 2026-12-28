@@ -8,7 +8,8 @@
 namespace Irufemi {
 
 ParticleFieldComponent::ParticleFieldComponent() {
-    fieldData_.type = 1; // Default to Point Attractor
+    // デフォルトはポイントアトラクター型のフィールドパラメータで初期化
+    fieldData_.type = 1;
     fieldType_ = static_cast<int32_t>(fieldData_.type);
     fieldData_.strength = 10.0f;
     fieldData_.range = 50.0f;
@@ -26,6 +27,7 @@ void ParticleFieldComponent::Initialize() {
 }
 
 void ParticleFieldComponent::Start() {
+    // 未登録の場合のみ GPUParticleManager へフィールドを登録してハンドルを取得
     if (!fieldHandle_.IsValid()) {
         if (auto engine = GetEngine()) {
             gpuParticleManager_ = engine->GetGPUParticleManager();
@@ -37,6 +39,7 @@ void ParticleFieldComponent::Start() {
 }
 
 void ParticleFieldComponent::OnDestroy() {
+    // 確保済みの GPU パーティクルフィールドハンドルを解放
     if (fieldHandle_.IsValid() && gpuParticleManager_) {
         gpuParticleManager_->UnregisterField(fieldHandle_);
         fieldHandle_ = {};
@@ -51,6 +54,7 @@ void ParticleFieldComponent::SyncRenderState() {
 }
 
 void ParticleFieldComponent::Update() {
+    // ワールド座標とマネージャ参照を最新化
     if (GetTransform()) {
         fieldData_.position = GetTransform()->GetWorldPosition();
     }
@@ -75,6 +79,7 @@ void ParticleFieldComponent::Update() {
 }
 
 void ParticleFieldComponent::OnRegisterProperties() {
+    // フィールド種別・強度・影響範囲などのインスペクタ編集項目を登録
     static const std::vector<std::string> fieldTypeNames = {"Directional", "Point Attractor", "Vortex"};
     RegisterEnum("Field Type", &fieldType_, fieldTypeNames);
     RegisterProperty("Strength", &fieldData_.strength).SetMinMax(-1000.0f, 1000.0f);
@@ -96,6 +101,7 @@ nlohmann::json ParticleFieldComponent::Serialize() {
 }
 
 void ParticleFieldComponent::Deserialize(const nlohmann::json& j) {
+    // JSON からフィールド種別・減衰・方向ベクトル等の各パラメータを復元
     if (j.contains("type") && j["type"].is_number_integer()) {
         fieldData_.type = j["type"].get<uint32_t>();
         fieldType_ = static_cast<int32_t>(fieldData_.type);

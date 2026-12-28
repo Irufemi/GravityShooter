@@ -59,6 +59,7 @@ nlohmann::json GlitchEffectDriver::Serialize() const {
 }
 
 void GlitchEffectDriver::Deserialize(const nlohmann::json& j) {
+    // グリッチ演出の目標パラメータ群をJSONから復元（旧キー名 glitchColor との互換も維持）
     if (j.contains("targetGlitchParams")) {
         const auto& gj = j["targetGlitchParams"];
         if (gj.contains("intensity")) {

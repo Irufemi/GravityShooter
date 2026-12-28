@@ -42,6 +42,7 @@ void PlatformSplash::Show(const BootSplashConfig& config) {
         return;
     }
 
+    // 初期表示テキストを共有状態へ設定し、メインスレッドをブロックしない専用UIスレッドを起動
     config_ = config;
     closeRequested_.store(false, std::memory_order_release);
     {
@@ -62,6 +63,7 @@ void PlatformSplash::SetStatusText(const std::wstring& statusText, float progres
         return;
     }
 
+    // 表示テキストと進捗率を排他更新し、スプラッシュウィンドウへ非同期で再描画を通知
     {
         std::lock_guard<std::mutex> lock(statusMutex_);
         statusText_ = statusText;
@@ -75,6 +77,7 @@ void PlatformSplash::SetStatusText(const std::wstring& statusText, float progres
 }
 
 void PlatformSplash::Hide() {
+    // 終了フラグを立てて WM_CLOSE を送信し、UIスレッドの完全終了を待機
     closeRequested_.store(true, std::memory_order_release);
 
     HWND hwnd = hwnd_.load(std::memory_order_acquire);
@@ -95,6 +98,7 @@ void PlatformSplash::LoadBackgroundBitmap() {
         return;
     }
 
+    // WIC で背景画像をデコードし、GDI で描画可能な 32bpp BGRA 形式へ変換
     std::string resolvedPath = FileSystem::GetResourcePath(config_.imagePath);
     std::wstring widePath = ConvertString(resolvedPath);
 
@@ -142,6 +146,7 @@ void PlatformSplash::LoadBackgroundBitmap() {
         return;
     }
 
+    // トップダウン DIB セクションを確保し、WIC からピクセルデータをコピーして HBITMAP 化
     BITMAPINFO bmi{};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth = static_cast<LONG>(imgW);
@@ -170,6 +175,7 @@ void PlatformSplash::LoadBackgroundBitmap() {
 }
 
 void PlatformSplash::ThreadMain() {
+    // 専用スレッド上で COM（STA）を初期化し、WIC 画像ロードとウィンドウクラス登録を行う
     const HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool comOwned = SUCCEEDED(comHr);
 
@@ -191,6 +197,7 @@ void PlatformSplash::ThreadMain() {
     const int32_t posX = workArea.left + ((workArea.right - workArea.left) - winW) / 2;
     const int32_t posY = workArea.top + ((workArea.bottom - workArea.top) - winH) / 2;
 
+    // タスクバーに表示されない最前面ポップアップウィンドウを作成してメッセージループを実行
     HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kSplashClassName, config_.title.c_str(), WS_POPUP,
                                 posX, posY, winW, winH, nullptr, nullptr, hInstance, this);
 
@@ -211,6 +218,7 @@ void PlatformSplash::ThreadMain() {
         }
     }
 
+    // ウィンドウ破棄後に GDI リソース・ウィンドウクラス・COM を後始末
     hwnd_.store(nullptr, std::memory_order_release);
 
     if (backgroundBitmap_) {
@@ -365,6 +373,7 @@ void PlatformSplash::Paint(HWND hwnd) {
 }
 
 LRESULT CALLBACK PlatformSplash::SplashWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    // ウィンドウ生成時に this ポインタを GWLP_USERDATA へ関連付け
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
         auto* pThis = reinterpret_cast<PlatformSplash*>(cs->lpCreateParams);

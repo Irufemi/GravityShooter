@@ -21,6 +21,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
     if (!comp) {
         return;
     }
+    // コンポーネントヘッダーと右クリックコンテキストメニューを描画
     bool headerOpen = ImGui::TreeNodeEx("SpriteRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
@@ -32,6 +33,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("SpriteRendererTable")) {
+            // テクスチャ選択（TextureManager取得時は一覧コンボ、未取得時はパス直接入力にフォールバック）
             TextureManager* tm = Sprite::GetTextureManager();
             if (tm) {
                 ImGui::TableNextRow();
@@ -88,6 +90,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 }
             }
 
+            // プロジェクトブラウザからのテクスチャファイルドラッグ＆ドロップとリセットボタン
             if (auto newTexName = ComponentUIHelpers::AcceptDroppedAssetPath({".png", ".jpg", ".jpeg", ".dds", ".tga"},
                                                                              {"resources/texture/", "resources/"})) {
                 std::string oldTex = comp->GetTexturePath();
@@ -102,6 +105,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                         std::function<void(const std::string&)>([comp](const std::string& v) { comp->SetTexture(v); }));
                 });
 
+            // 表示順（最前面）および左右・上下反転フラグ
             bool isTopMost = comp->IsTopMost();
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("TopMost");
@@ -144,6 +148,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                                                     [comp](bool v) { comp->SetFlipY(v); });
             });
 
+            // アンカー・基本サイズ・乗算カラーの編集
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Anchor");
             ImGui::TableSetColumnIndex(1);

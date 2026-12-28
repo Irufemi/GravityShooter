@@ -359,6 +359,7 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
     auto engine = GetEngine();
     const Irufemi::Vector2 res = engine ? engine->GetGameResolution() : kFallbackResolution;
 
+    // 各テキストのローカル描画幅を計測し、必要なパネル横幅を算出
     auto measureWidth = [](const Irufemi::TextRendererComponent* text) -> float {
         if (!text) {
             return 0.0f;
@@ -382,6 +383,7 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
     const float halfH = kPanelHeight_ * 0.5f;
     const float maxInnerW = (std::max)(kMinInnerWidth, currentPanelWidth_ - (kPanelPadLeft + kPanelPadRight));
 
+    // パネル背景・ボーダー・進捗バーの座標とサイズを動的幅へ追従させる
     if (plateSprite_) {
         plateSprite_->SetBaseSize({currentPanelWidth_, kPanelHeight_});
     }
@@ -402,6 +404,7 @@ void TutorialHUDComponent::UpdateDynamicLayout() {
         skipFillSprite_->SetBaseSize({currentPanelWidth_ * skipProgress_, kSkipFillHeight});
     }
 
+    // テキストがパネル内幅を超える場合は等比縮小して左寄せ配置する
     auto fitAndPlaceLeft = [&](const std::shared_ptr<Irufemi::GameObject>& obj, float textW, float yPos, float availW) {
         if (!obj) {
             return;

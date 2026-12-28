@@ -48,6 +48,7 @@ void SkinnedMeshRendererComponent::LoadModel(const std::string& filename) {
     if (!animatedMesh_) {
         return;
     }
+    // エンジン参照をバインドしてスキニングモデルを初期化し、マテリアル上書きの再適用を予約
     if (auto* engine = GetEngine()) {
         animatedMesh_->SetEngineInstance(engine);
     }
@@ -66,6 +67,7 @@ void SkinnedMeshRendererComponent::SyncRenderState() {
     if (!animatedMesh_) {
         return;
     }
+    // Transform のワールド姿勢にコンポーネント固有のローカルオフセットを合成して反映
     if (auto transform = GetTransform()) {
         Irufemi::Quaternion parentRot = transform->GetWorldRotationQuat();
         Irufemi::Quaternion offsetRot = Irufemi::Math::ToQuaternionFromEuler(localOffsetRotation_);
@@ -90,6 +92,7 @@ void SkinnedMeshRendererComponent::Draw() {
     if (!isVisible_ || !gameObject_ || !gameObject_->GetIsActive()) {
         return;
     }
+    // 遅延反映フラグが立っている場合は描画直前にマテリアル上書きを適用
     if (animatedMesh_) {
         if (materialOverridesDirty_) {
             animatedMesh_->SetMaterialOverrides(materialOverrides_);
@@ -144,6 +147,7 @@ nlohmann::json SkinnedMeshRendererComponent::Serialize() {
     j["localOffsetRotation"] = Irufemi::JsonUtility::ToJson(localOffsetRotation_);
     j["localOffsetScale"] = Irufemi::JsonUtility::ToJson(localOffsetScale_);
 
+    // メッシュ単位のマテリアル上書きが設定されている場合のみ出力
     if (!materialOverrides_.empty()) {
         nlohmann::json matOverridesJson = nlohmann::json::object();
         for (const auto& [meshIdx, mat] : materialOverrides_) {
@@ -172,6 +176,7 @@ nlohmann::json SkinnedMeshRendererComponent::Serialize() {
 }
 
 void SkinnedMeshRendererComponent::OnRegisterProperties() {
+    // モデルパス・カリング設定および表示用ローカルオフセットをインスペクタへ登録
     RegisterProperty("Model File", &modelFilename_)
         .SetTooltip("The path to the GLTF or OBJ file to load")
         .OnChanged([this]() {
@@ -212,6 +217,7 @@ void SkinnedMeshRendererComponent::Deserialize(const nlohmann::json& j) {
         localOffsetScale_ = Irufemi::JsonUtility::ToVector3(j["localOffsetScale"]);
     }
 
+    // メッシュインデックスをキーとしたマテリアル上書きマップを復元
     if (j.contains("materialOverrides") && j["materialOverrides"].is_object()) {
         materialOverrides_.clear();
         for (auto it = j["materialOverrides"].begin(); it != j["materialOverrides"].end(); ++it) {
@@ -337,6 +343,7 @@ std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatr
         return std::nullopt;
     }
 
+    // 外部ポーズ上書きがあれば優先し、ジョイント名からスケルトン空間行列を検索
     const SkeletonPose* pose = poseOverride_ ? poseOverride_ : animatedMesh_->GetInternalSkeletonPose();
     if (!pose || !pose->data) {
         return std::nullopt;
@@ -357,6 +364,7 @@ std::optional<Irufemi::Matrix4x4> SkinnedMeshRendererComponent::GetBoneWorldMatr
         return std::nullopt;
     }
 
+    // スケルトン空間行列にメッシュのワールド行列を掛けて最終的なボーンワールド行列を算出
     Irufemi::Matrix4x4 modelWorldMatrix = GetMeshWorldMatrix();
     return Irufemi::Math::Multiply(pose->jointPoses[static_cast<size_t>(jointIndex)].skeletonSpaceMatrix,
                                    modelWorldMatrix);
@@ -376,6 +384,7 @@ Irufemi::Matrix4x4 SkinnedMeshRendererComponent::GetMeshWorldMatrix() const {
         return animatedMesh_->GetWorldMatrix();
     }
 
+    // 描画本体が未生成の場合は Transform とローカルオフセットからワールド行列を再構成
     auto transform = GetTransform();
     if (!transform) {
         return Irufemi::Math::MakeIdentity4x4();

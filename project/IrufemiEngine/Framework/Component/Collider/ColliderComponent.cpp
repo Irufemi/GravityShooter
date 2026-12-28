@@ -9,6 +9,7 @@ ColliderComponent::~ColliderComponent() {
 }
 
 void ColliderComponent::RegisterToCollisionManager() {
+    // 二重登録を防ぎつつ物理マネージャへ自身を登録
     if (!isRegistered_ && collisionManager_) {
         collisionManager_->RegisterCollider(this);
         isRegistered_ = true;
@@ -16,6 +17,7 @@ void ColliderComponent::RegisterToCollisionManager() {
 }
 
 void ColliderComponent::UnregisterFromCollisionManager() {
+    // 登録済みの場合のみ物理マネージャから解除
     if (isRegistered_ && collisionManager_) {
         collisionManager_->UnregisterCollider(this);
         isRegistered_ = false;
@@ -45,6 +47,7 @@ void ColliderComponent::OnDisable() {
 }
 
 void ColliderComponent::OnSetScene(BaseScene* scene) {
+    // 所属シーンの変更に合わせて、アクティブ時のみ物理マネージャへの登録状態を同期
     if (gameObject_) {
         if (scene && gameObject_->GetIsActive()) {
             RegisterToCollisionManager();
@@ -55,6 +58,7 @@ void ColliderComponent::OnSetScene(BaseScene* scene) {
 }
 
 void ColliderComponent::OnRegisterProperties() {
+    // トリガー・静的フラグおよび各軸の押し戻しマスクをプロパティ登録
     RegisterProperty("Is Trigger", &isTrigger_);
     RegisterProperty("Is Static", &isStatic_);
     RegisterProperty("Pushback Mask X", &pushbackMask_.x);
@@ -73,6 +77,7 @@ nlohmann::json ColliderComponent::Serialize() {
 }
 
 void ColliderComponent::Deserialize(const nlohmann::json& j) {
+    // JSON に存在する物理フィルタ・挙動パラメータのみを選択的に復元
     if (j.contains("isTrigger")) {
         isTrigger_ = j["isTrigger"];
     }
@@ -94,6 +99,7 @@ void ColliderComponent::Deserialize(const nlohmann::json& j) {
 
 void ColliderComponent::CopyPropertiesFrom(const Component* other) {
     Component::CopyPropertiesFrom(other);
+    // コライダー共通のレイヤー・マスク・デバッグ表示設定を複製
     if (const auto* otherCol = dynamic_cast<const ColliderComponent*>(other)) {
         layer_ = otherCol->layer_;
         mask_ = otherCol->mask_;

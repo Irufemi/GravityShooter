@@ -14,11 +14,13 @@ namespace Irufemi {
 
 const PrimitiveData& PrimitiveManager::GetPrimitiveData(Irufemi::PrimitiveType type) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
+    // CPUキャッシュに存在すれば再生成をスキップして即返却
     auto it = cpuCache_.find(type);
     if (it != cpuCache_.end()) {
         return it->second;
     }
 
+    // 未キャッシュのプリミティブ種別に応じて頂点・インデックスデータを生成しキャッシュ登録
     PrimitiveData data;
     switch (type) {
     case Irufemi::PrimitiveType::Triangle:

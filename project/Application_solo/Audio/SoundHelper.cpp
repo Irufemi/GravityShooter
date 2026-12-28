@@ -45,10 +45,12 @@ bool Initialize(AudioManager* audioManager, const std::string& configPath) {
     }
     std::string loadedPath = resolvedPath;
 
+    // 書き込みロックを取得して既存のサウンド定義マップをクリアし、JSONから再構築する
     std::unique_lock<std::shared_mutex> lock(sSoundMutex);
     sSeMap.clear();
     sBgmMap.clear();
 
+    // SEセクションの定義を読み込み
     if (root.contains("SE") && root["SE"].is_object()) {
         for (auto& [key, val] : root["SE"].items()) {
             SoundActionDescriptor desc;
@@ -62,6 +64,7 @@ bool Initialize(AudioManager* audioManager, const std::string& configPath) {
         }
     }
 
+    // BGMセクションの定義を読み込み
     if (root.contains("BGM") && root["BGM"].is_object()) {
         for (auto& [key, val] : root["BGM"].items()) {
             SoundActionDescriptor desc;
@@ -82,6 +85,7 @@ void PreloadAll() {
     if (!sAudioManager) {
         return;
     }
+    // 再生時の読み込みスパイクを防ぐため、登録済みの全SE・BGMを事前ロード
     std::shared_lock<std::shared_mutex> lock(sSoundMutex);
     for (const auto& [name, desc] : sSeMap) {
         if (!desc.path.empty()) {
@@ -96,6 +100,7 @@ void PreloadAll() {
 }
 
 const SoundActionDescriptor* GetDescriptor(GameSE se) {
+    // Enumからキー文字列に変換し、SE定義マップを検索
     std::shared_lock<std::shared_mutex> lock(sSoundMutex);
     const char* key = GameSEToString(se);
     auto it = sSeMap.find(key);
@@ -106,6 +111,7 @@ const SoundActionDescriptor* GetDescriptor(GameSE se) {
 }
 
 const SoundActionDescriptor* GetDescriptor(GameBGM bgm) {
+    // Enumからキー文字列に変換し、BGM定義マップを検索
     std::shared_lock<std::shared_mutex> lock(sSoundMutex);
     const char* key = GameBGMToString(bgm);
     auto it = sBgmMap.find(key);
@@ -121,9 +127,11 @@ void PlaySoundDescriptor(const SoundActionDescriptor& desc, std::optional<float>
     if (desc.path.empty() || !sAudioManager) {
         return;
     }
+    // 定義値に呼び出し元の倍率を合成して最終的な音量・ピッチを算出
     float finalVol = volumeMultiplier.has_value() ? (desc.volume * (*volumeMultiplier)) : desc.volume;
     float finalPitch = pitchMultiplier.has_value() ? (desc.pitch * (*pitchMultiplier)) : desc.pitch;
 
+    // 再生時間の上限指定がある場合はフェードアウト付きで再生し、なければ通常再生
     if (desc.duration > 0.0f) {
         float fade = desc.fadeOut > 0.0f ? desc.fadeOut : 0.3f;
         sAudioManager->PlayByFileWithFade(desc.path, desc.duration, fade, finalVol, AudioCategory::SE);
@@ -165,6 +173,7 @@ void PlayBGM(GameBGM bgm, std::optional<float> volumeMultiplier) {
         return;
     }
 
+    // BGMの音声データを取得してループ・音量設定付きで再生開始
     float finalVol = volumeMultiplier.has_value() ? (desc->volume * (*volumeMultiplier)) : desc->volume;
     auto soundData = sAudioManager->GetOrLoadSoundByFile(desc->path);
     if (soundData) {

@@ -60,6 +60,7 @@ DebrisPullHintUIComponent* DebrisPullHintUIComponent::GetOrCreate(Irufemi::BaseS
     if (!scene) {
         return nullptr;
     }
+    // 既存のヒントUIがあれば再利用し、未生成なら新規作成して初期化
     if (auto existing = scene->FindGameObject("HUD_DebrisPullHint")) {
         if (auto comp = existing->GetComponent<DebrisPullHintUIComponent>()) {
             return comp;
@@ -94,6 +95,7 @@ void DebrisPullHintUIComponent::EnsureUIElements() {
     auto container = gameObject_->shared_from_this();
     containerObj_ = container;
 
+    // 描画時のフォント生成ヒッチを防ぐため、使用文字を事前キャッシュ
     if (auto engine = GetEngine()) {
         if (auto fm = engine->GetFontManager()) {
             fm->PrecacheText("NotoSansJP-Bold", L"[E] STEAL [E]");
@@ -144,6 +146,7 @@ void DebrisPullHintUIComponent::CacheSceneRefs() {
         return;
     }
 
+    // プレイヤー・ガレキマネージャー・スポットライトUIの参照を失効時のみ再取得してキャッシュ
     if (playerObj_.expired()) {
         gravityPlayer_ = nullptr;
         targetingComp_ = nullptr;
@@ -174,6 +177,7 @@ void DebrisPullHintUIComponent::CacheSceneRefs() {
 }
 
 void DebrisPullHintUIComponent::SetVisualActive(bool active) {
+    // 状態に変化がなければ不要なアクティブ切替をスキップ
     if (isVisualActive_ == active && isElementsCreated_) {
         if (diamondObj_ && diamondObj_->GetIsActive() == active && keyLabelObj_ &&
             keyLabelObj_->GetIsActive() == active) {
@@ -267,6 +271,7 @@ void DebrisPullHintUIComponent::Update() {
         return;
     }
 
+    // 通常引き寄せとシールド強奪のモード切替時のみラベル文言・色を更新
     if (isShowingStealHint_ != isStealMode) {
         isShowingStealHint_ = isStealMode;
         if (keyLabelText_) {

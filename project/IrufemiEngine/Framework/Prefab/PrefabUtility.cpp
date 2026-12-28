@@ -9,6 +9,7 @@ PrefabMetrics PrefabUtility::ExtractMetrics(const std::string& prefabPath) {
         return metrics;
     }
 
+    // プレハブJSONを読み込み、コンポーネント配列からスケール・コライダー・モデル情報を抽出
     nlohmann::json j;
     if (!Irufemi::JsonUtility::LoadFromFile(prefabPath, j)) {
         return metrics;
@@ -22,6 +23,7 @@ PrefabMetrics PrefabUtility::ExtractMetrics(const std::string& prefabPath) {
         std::string type = compJson["type"].get<std::string>();
         const auto& data = compJson["data"];
 
+        // 新旧JSONキー互換を考慮して各コンポーネントのメトリクスを取り出す
         if (type == "TransformComponent") {
             if (data.contains("scale") && data["scale"].is_array() && data["scale"].size() >= 3) {
                 metrics.baseScale.x = data["scale"][0].get<float>();

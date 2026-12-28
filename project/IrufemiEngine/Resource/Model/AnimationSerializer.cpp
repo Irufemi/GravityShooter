@@ -7,6 +7,7 @@
 namespace Irufemi {
 
 namespace {
+// POD 型・文字列・キーフレームカーブのバイナリ読み書き用ヘルパー群
 template <typename T> void WritePOD(std::ofstream& ofs, const T& value) {
     ofs.write(reinterpret_cast<const char*>(&value), sizeof(T));
 }
@@ -69,6 +70,7 @@ template <typename T>
         return false;
     }
 
+    // 破損ファイルによる過大なメモリ確保を防ぐため、キーフレーム数と残りバイト数を検証する
     const uint64_t bytesNeeded = static_cast<uint64_t>(size) * sizeof(Keyframe<T>);
     const std::streampos currentPos = ifs.tellg();
     if (size > 65536 || currentPos < 0 || static_cast<uint64_t>(fileSize - currentPos) < bytesNeeded) {
@@ -110,12 +112,14 @@ bool AnimationSerializer::Serialize(const std::string& filepath, const Animation
         return false;
     }
 
+    // ヘッダ（マジック番号・バージョン・元ファイル更新日時）を書き込む
     Header header;
     header.magic = kMagicNumber;
     header.version = kVersion;
     header.sourceLastWriteTime = sourceLastWriteTime;
     WritePOD(ofs, header);
 
+    // アニメーション尺と各ノードの SRT カーブを順にシリアライズする
     WritePOD(ofs, animation.duration);
 
     uint32_t animCount = static_cast<uint32_t>(animation.nodeAnimations.size());
@@ -136,6 +140,7 @@ bool AnimationSerializer::Deserialize(const std::string& filepath, Animation& ou
         return false;
     }
 
+    // ファイルサイズおよびヘッダのマジック番号・バージョンを検証する
     const std::streampos fileSize = ifs.tellg();
     if (fileSize < static_cast<std::streampos>(sizeof(Header))) {
         return false;
@@ -153,6 +158,7 @@ bool AnimationSerializer::Deserialize(const std::string& filepath, Animation& ou
         return false;
     }
 
+    // ノードアニメーション数の上限を検証してから各ノードのカーブを復元する
     uint32_t animCount = 0;
     if (!ReadPOD(ifs, animCount)) {
         return false;
@@ -190,6 +196,7 @@ bool AnimationSerializer::ReadHeader(const std::string& filepath, Header& outHea
         return false;
     }
 
+    // キャッシュ鮮度チェック用にヘッダのみを読み込み、フォーマットの妥当性を確認する
     if (!ReadPOD(ifs, outHeader)) {
         return false;
     }

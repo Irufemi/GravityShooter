@@ -35,6 +35,7 @@ void ProcessNode(aiNode* node, const aiScene* scene, std::vector<ObjMesh>& meshe
 
 Node ReadNode(aiNode* node) {
     Node result;
+    // Assimp は列優先・エンジンは行優先のため転置し、アニメーション評価用に SRT 分解結果も保持する
     aiMatrix4x4 aiLocalMatrix = node->mTransformation;
     aiLocalMatrix.Transpose();
 
@@ -60,6 +61,7 @@ Node ReadNode(aiNode* node) {
 }
 
 void CalculateBoundingSphere(ObjModel& model) {
+    // 全メッシュの頂点から AABB を算出し、その中心を基準とした外接球半径を求める
     Irufemi::Vector3 minV = {(std::numeric_limits<float>::max)(), (std::numeric_limits<float>::max)(),
                              (std::numeric_limits<float>::max)()};
     Irufemi::Vector3 maxV = {(std::numeric_limits<float>::lowest)(), (std::numeric_limits<float>::lowest)(),
@@ -106,6 +108,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
 
     const std::string filePath = fullPath;
 
+    // DirectX 左手座標系・三角形化・UV 反転を適用して Assimp でモデルを読み込む
     const unsigned int flags =
         aiProcess_Triangulate | aiProcess_FlipWindingOrder | aiProcess_FlipUVs | aiProcess_MakeLeftHanded;
 
@@ -240,6 +243,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
             }
         }
 
+        // 4. マテリアル色・光沢（ラフネス換算）・不透明度などのスカラー属性を抽出する
         aiColor4D baseColor;
         if (m->Get(AI_MATKEY_BASE_COLOR, baseColor) == aiReturn_SUCCESS) {
             out.color.x = baseColor.r;
@@ -280,6 +284,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         convertedMaterials[i] = out;
     }
 
+    // 各サブメッシュの頂点・インデックスおよびスキニング用ボーンウェイトを変換する
     uint32_t vertexOffset = 0;
     for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
         aiMesh* mesh = scene->mMeshes[meshIndex];
@@ -312,6 +317,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
             outMesh.indices.push_back(face.mIndices[2]);
         }
 
+        // ボーンのオフセット行列から逆バインドポーズ行列を構築し、全体頂点オフセット込みでウェイトを登録する
         for (uint32_t boneIndex = 0; boneIndex < mesh->mNumBones; ++boneIndex) {
             aiBone* bone = mesh->mBones[boneIndex];
             std::string jointName = bone->mName.C_Str();
@@ -336,6 +342,7 @@ ObjModel ModelImporter::Import(const std::string& fullPath) {
         vertexOffset += mesh->mNumVertices;
     }
 
+    // シーン階層の構築とメッシュへのノード名紐付け、および境界球の算出を行う
     ProcessNode(scene->mRootNode, scene, objModel.meshes);
 
     objModel.rootNode = ReadNode(scene->mRootNode);

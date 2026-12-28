@@ -10,6 +10,7 @@ namespace Irufemi {
 LineResource::~LineResource() {
     Unmap();
     // vertexResource_ / indexResource_ は DeferredResource のデストラクタで自動遅延解放される
+    // 定数バッファマネージャーから確保したマテリアル・Transform スロットを返却する
     if (auto dxCommon = GetDxCommon()) {
         if (auto engine = dxCommon->GetEngine()) {
             if (materialCbIndex_ != static_cast<uint32_t>(-1)) {
@@ -48,6 +49,7 @@ void LineResource::CreateResource() {
         indexCount_ = 2;
     }
 
+    // マテリアルおよび Transform の定数バッファスロットを確保し、初期値を全フレームへ書き込む
     if (auto engine = dxCommon->GetEngine()) {
         if (materialCbIndex_ == static_cast<uint32_t>(-1)) {
             if (auto* materialMgr = engine->GetMaterialBufferManager()) {
@@ -93,6 +95,7 @@ void LineResource::Unmap() {
 }
 
 void LineResource::UpdateTransform(const Camera& camera) {
+    // ワールド行列とカメラのビュー射影行列から WVP を算出し、次フレーム描画前に同期させる
     transformationMatrix_.world =
         Irufemi::Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
     transformationMatrix_.WVP = Irufemi::Math::Multiply(
@@ -130,6 +133,7 @@ void LineResource::SyncBeforeDraw() {
     if (!dxCommon) {
         return;
     }
+    // 現在フレームに未反映の変更がある場合のみ定数バッファを更新する
     uint32_t frameIndex = dxCommon->GetFrameIndex();
     if (CheckAndClearDirty(frameIndex)) {
         if (auto engine = dxCommon->GetEngine()) {

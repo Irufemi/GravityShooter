@@ -16,6 +16,7 @@ DescriptorPool* Line3DBatch::srvAllocator_ = nullptr;
 IrufemiEngine* Line3DBatch::engine_ = nullptr;
 
 Line3DBatch::~Line3DBatch() {
+    // 各フレーム分のインスタンシング用 SRV を GPU 完了後に遅延解放する
     if (srvAllocator_ && dx_) {
         for (uint32_t& idx : instancingSrvIndex_) {
             if (idx != UINT32_MAX) {
@@ -31,12 +32,12 @@ void Line3DBatch::Initialize() {
     instances_.reserve(256);
     activeCount_ = 0;
 
+    // 共有の単位線分リソースを生成・マップする
     baseLineResource_ = std::make_unique<LineResource>();
     baseLineResource_->CreateResource();
     baseLineResource_->Map();
 
-    // 基準となる線の頂点データ (0,0,0) -> (1,0,0)
-    // VertexData: position, texcoord, normal, color
+    // 基準となる線の頂点データ (0,0,0) -> (1,0,0) を設定し、シェーダー側で各インスタンスの始点・終点へ補間する
     if (auto* vData = baseLineResource_->GetVertexData()) {
         vData[0] = {{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
         vData[1] = {{1.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
@@ -49,6 +50,7 @@ void Line3DBatch::Initialize() {
 }
 
 void Line3DBatch::Update() {
+    // 非アクティブな線分を詰めてアクティブなインスタンス配列をコンパクションする
     activeCount_ = 0;
     for (size_t i = 0; i < instances_.size(); ++i) {
         if (instances_[i].active) {
@@ -93,6 +95,7 @@ void Line3DBatch::BuildInstanceBuffer(bool force) {
         return;
     }
 
+    // 現在フレームのインスタンスバッファへ各線分の始点・終点・色を書き込む
     for (size_t i = 0; i < activeCount_; ++i) {
         const auto& inst = instances_[i];
         instanceData_[frameIndex][i].start = {inst.start.x, inst.start.y, inst.start.z, 1.0f};
@@ -111,6 +114,7 @@ void Line3DBatch::Draw() {
     if (activeCount_ == 0) {
         return;
     }
+    // GPU インスタンスバッファと定数バッファを最新化し、インスタンシング描画を要求する
     BuildInstanceBuffer();
     baseLineResource_->SyncBeforeDraw();
     drawManager_->SubmitLineInstanced(baseLineResource_.get(), GetInstancingSrvHandleGPU(), GetInstanceCountU32(),
@@ -123,6 +127,7 @@ void Line3DBatch::CreateOrResizeInstanceBuffer(uint32_t instanceCount) {
     }
     uint32_t frameIndex = dx_->GetFrameIndex();
 
+    // 容量不足時はアップロードヒープ上の構造化バッファを再確保し、永続マップと SRV を更新する
     if (instanceCount > instanceCapacity_[frameIndex]) {
         if (instanceBuffer_[frameIndex]) {
             instanceBuffer_[frameIndex]->Unmap(0, nullptr);
@@ -172,6 +177,7 @@ void Line3DBatch::EnsureInstancingSRV() {
         return;
     }
 
+    // 未確保なら SRV スロットを確保し、現在のバッファ容量で構造化バッファ SRV を作成する
     if (instancingSrvIndex_[frameIndex] == UINT32_MAX) {
         const uint32_t allocated = srvAllocator_->Allocate();
         if (allocated == DescriptorPool::kInvalid) {

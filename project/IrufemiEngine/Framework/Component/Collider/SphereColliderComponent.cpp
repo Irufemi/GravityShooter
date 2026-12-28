@@ -14,6 +14,7 @@ namespace Irufemi {
 SphereColliderComponent::SphereColliderComponent() {}
 
 void SphereColliderComponent::OnRegisterProperties() {
+    // 基底のコライダー設定に加え、ローカルオフセットと半径をプロパティ登録
     ColliderComponent::OnRegisterProperties();
     RegisterProperty("Local Offset", &localOffset_);
     RegisterProperty("Local Radius", &localRadius_);
@@ -50,6 +51,7 @@ Irufemi::Sphere SphereColliderComponent::GetWorldSphere() const {
 }
 
 Irufemi::AABB SphereColliderComponent::GetBoundingBox() const {
+    // ワールド空間の球を包含する最小 AABB を算出（ブロードフェーズ用）
     Irufemi::Sphere sphere = GetWorldSphere();
     Irufemi::AABB aabb;
     aabb.min = {sphere.center.x - sphere.radius, sphere.center.y - sphere.radius, sphere.center.z - sphere.radius};
@@ -66,6 +68,7 @@ nlohmann::json SphereColliderComponent::Serialize() {
 
 void SphereColliderComponent::Deserialize(const nlohmann::json& j) {
     ColliderComponent::Deserialize(j);
+    // 旧フォーマット（center / radius）との互換性を保ちつつオフセットと半径を復元
     const char* offsetKey = j.contains("localOffset") ? "localOffset" : (j.contains("center") ? "center" : nullptr);
     if (offsetKey && j[offsetKey].is_array() && j[offsetKey].size() >= 3 && j[offsetKey][0].is_number() &&
         j[offsetKey][1].is_number() && j[offsetKey][2].is_number()) {
@@ -94,6 +97,7 @@ bool SphereColliderComponent::TestCollision(const ColliderComponent* other,
         outResult.isHit = false;
         return false;
     }
+    // ダブルディスパッチで相手コライダーの具体的な形状判定へ振り分け
     return other->TestCollisionWithSphere(this, outResult);
 }
 
