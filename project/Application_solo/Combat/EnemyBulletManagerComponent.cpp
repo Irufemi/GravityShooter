@@ -113,8 +113,9 @@ void EnemyBulletManagerComponent::WarmupPool() {
         }
     }
 
+    const int32_t safeMaxBullets = (std::max)(1, maxBullets_);
     // ラムダ式内では scene ポインタをキャプチャせず、gameObject_ から最新の有効なシーンを取得する（ダングリング防止）
-    bulletPool_ = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(maxBullets_, [this]() {
+    bulletPool_ = std::make_unique<Irufemi::ObjectPool<Irufemi::GameObject>>(safeMaxBullets, [this]() {
         auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
         if (!scene) {
             return std::make_shared<Irufemi::GameObject>("EnemyBullet");
@@ -166,7 +167,7 @@ void EnemyBulletManagerComponent::WarmupPool() {
     // ロード画面のフレーム予算内（StepPriming）で初回戦闘分の弾丸を1体ずつ時分割プリウォームし、
     // 戦闘中の初回射撃時 Instantiate をゼロ化
     constexpr size_t kInitialBulletPrewarmCount = 16;
-    const size_t targetCount = (std::min)(static_cast<size_t>(maxBullets_), kInitialBulletPrewarmCount);
+    const size_t targetCount = (std::min)(static_cast<size_t>(safeMaxBullets), kInitialBulletPrewarmCount);
     auto remaining = std::make_shared<size_t>(targetCount);
     std::weak_ptr<Irufemi::GameObject> weakSelf = gameObject_->weak_from_this();
     initialScene->EnqueuePrimingTask([weakSelf, remaining]() -> bool {

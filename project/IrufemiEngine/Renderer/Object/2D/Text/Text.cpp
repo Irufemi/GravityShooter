@@ -292,7 +292,10 @@ void Text::Draw() {
         (std::memcmp(&lastViewMatrix_, &activeCam->GetViewMatrix(), sizeof(Irufemi::Matrix4x4)) != 0 ||
          std::memcmp(&lastProjectionMatrix_, &activeCam->GetOrthographicMatrix(), sizeof(Irufemi::Matrix4x4)) != 0);
 
-    if (isDirty_ || cameraChanged || isTextDirty_) {
+    if (cameraChanged) {
+        isDirty_ = true;
+    }
+    if (isDirty_ || isTextDirty_) {
         Update();
     }
 

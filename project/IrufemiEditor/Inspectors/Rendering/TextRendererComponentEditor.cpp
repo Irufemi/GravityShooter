@@ -29,6 +29,16 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
     }
 
     if (headerOpen) {
+        std::weak_ptr<GameObject> weakOwner =
+            comp->GetGameObject() ? comp->GetGameObject()->weak_from_this() : std::weak_ptr<GameObject>{};
+        auto withComp = [weakOwner](auto&& fn) {
+            if (auto owner = weakOwner.lock(); owner && !owner->IsDestroyed()) {
+                if (auto* target = owner->GetComponent<TextRendererComponent>()) {
+                    fn(target);
+                }
+            }
+        };
+
         if (ComponentUIHelpers::BeginPropertyTable("TextRendererTable")) {
             // Text (UTF-8)
             std::string utf8Text = ConvertString(comp->GetText());
@@ -49,14 +59,15 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                 std::string endText = textBuffer;
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                    startText, endText, [comp](const std::string& v) { comp->SetText(ConvertString(v)); }));
+                    startText, endText,
+                    [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetText(ConvertString(v)); }); }));
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TextReset", !utf8Text.empty(), [&]() {
                 std::string oldT = utf8Text;
                 ComponentUIHelpers::PushInstantUndo(
                     actionManager, oldT, std::string(""),
                     std::function<void(const std::string&)>(
-                        [comp](const std::string& v) { comp->SetText(ConvertString(v)); }));
+                        [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetText(ConvertString(v)); }); }));
             });
 
             // Font ID
@@ -93,7 +104,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                             ComponentUIHelpers::PushInstantUndo(
                                 actionManager, oldFontId, newFontId,
                                 std::function<void(const std::string&)>(
-                                    [comp](const std::string& v) { comp->SetFontId(v); }));
+                                    [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetFontId(v); }); }));
                         }
                         if (isSelected) {
                             ImGui::SetItemDefaultFocus();
@@ -105,9 +116,10 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 ComponentUIHelpers::DrawPropertyResetButton(
                     "##FontReset", !fontId.empty() && fontId != "default", [&]() {
                         std::string oldF = comp->GetFontId();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldF, std::string("default"),
-                                                            std::function<void(const std::string&)>(
-                                                                [comp](const std::string& v) { comp->SetFontId(v); }));
+                        ComponentUIHelpers::PushInstantUndo(
+                            actionManager, oldF, std::string("default"),
+                            std::function<void(const std::string&)>(
+                                [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetFontId(v); }); }));
                     });
             } else {
                 char fontBuffer[128];
@@ -127,14 +139,16 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                     std::string endFont = fontBuffer;
                     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
-                        startFont, endFont, [comp](const std::string& v) { comp->SetFontId(v); }));
+                        startFont, endFont,
+                        [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetFontId(v); }); }));
                 }
                 ComponentUIHelpers::DrawPropertyResetButton(
                     "##FontReset2", !fontId.empty() && fontId != "default", [&]() {
                         std::string oldF = comp->GetFontId();
-                        ComponentUIHelpers::PushInstantUndo(actionManager, oldF, std::string("default"),
-                                                            std::function<void(const std::string&)>(
-                                                                [comp](const std::string& v) { comp->SetFontId(v); }));
+                        ComponentUIHelpers::PushInstantUndo(
+                            actionManager, oldF, std::string("default"),
+                            std::function<void(const std::string&)>(
+                                [withComp](const std::string& v) { withComp([&](TextRendererComponent* c) { c->SetFontId(v); }); }));
                     });
             }
 
@@ -156,7 +170,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                         ComponentUIHelpers::PushInstantUndo(
                             actionManager, oldAlign, newAlign,
                             std::function<void(const TextAlignment&)>(
-                                [comp](const TextAlignment& v) { comp->SetAlignment(v); }));
+                                [withComp](const TextAlignment& v) { withComp([&](TextRendererComponent* c) { c->SetAlignment(v); }); }));
                     }
                     if (isSelected) {
                         ImGui::SetItemDefaultFocus();
@@ -167,9 +181,10 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ImGui::PopItemWidth();
             ComponentUIHelpers::DrawPropertyResetButton("##AlignReset", align != TextAlignment::Left, [&]() {
                 TextAlignment oldA = comp->GetAlignment();
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldA, TextAlignment::Left,
-                                                    std::function<void(const TextAlignment&)>(
-                                                        [comp](const TextAlignment& v) { comp->SetAlignment(v); }));
+                ComponentUIHelpers::PushInstantUndo(
+                    actionManager, oldA, TextAlignment::Left,
+                    std::function<void(const TextAlignment&)>(
+                        [withComp](const TextAlignment& v) { withComp([&](TextRendererComponent* c) { c->SetAlignment(v); }); }));
             });
 
             // Base Scale
@@ -182,11 +197,13 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 comp->SetBaseScale(scale);
             }
             ImGui::PopItemWidth();
-            ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &scale, [comp](float v) { comp->SetBaseScale(v); });
+            ComponentUIHelpers::CheckUndoRedoDrag(
+                actionManager, &scale, [withComp](float v) { withComp([&](TextRendererComponent* c) { c->SetBaseScale(v); }); });
             ComponentUIHelpers::DrawPropertyResetButton("##ScaleReset", scale != 100.0f, [&]() {
                 float oldS = comp->GetBaseScale();
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldS, 100.0f,
-                                                    [comp](float v) { comp->SetBaseScale(v); });
+                ComponentUIHelpers::PushInstantUndo(
+                    actionManager, oldS, 100.0f,
+                    [withComp](float v) { withComp([&](TextRendererComponent* c) { c->SetBaseScale(v); }); });
             });
 
             // Color
@@ -201,13 +218,15 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ImGui::PopItemWidth();
             ComponentUIHelpers::CheckUndoRedoDrag(
                 actionManager, &color,
-                std::function<void(const Irufemi::Vector4&)>([comp](const Irufemi::Vector4& v) { comp->SetColor(v); }));
+                std::function<void(const Irufemi::Vector4&)>(
+                    [withComp](const Irufemi::Vector4& v) { withComp([&](TextRendererComponent* c) { c->SetColor(v); }); }));
             ComponentUIHelpers::DrawPropertyResetButton(
                 "##ColorReset", color.x != 1.0f || color.y != 1.0f || color.z != 1.0f || color.w != 1.0f, [&]() {
                     Irufemi::Vector4 oldC = comp->GetColor();
-                    ComponentUIHelpers::PushInstantUndo(actionManager, oldC, Irufemi::Vector4{1, 1, 1, 1},
-                                                        std::function<void(const Irufemi::Vector4&)>(
-                                                            [comp](const Irufemi::Vector4& v) { comp->SetColor(v); }));
+                    ComponentUIHelpers::PushInstantUndo(
+                        actionManager, oldC, Irufemi::Vector4{1, 1, 1, 1},
+                        std::function<void(const Irufemi::Vector4&)>(
+                            [withComp](const Irufemi::Vector4& v) { withComp([&](TextRendererComponent* c) { c->SetColor(v); }); }));
                 });
 
             // TopMost
@@ -216,13 +235,15 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             ComponentUIHelpers::DrawPropertyLabel("TopMost");
             ImGui::TableSetColumnIndex(1);
             if (ImGui::Checkbox("##TopMost", &isTopMost)) {
-                ComponentUIHelpers::PushInstantUndo(actionManager, comp->IsTopMost(), isTopMost,
-                                                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(
+                    actionManager, comp->IsTopMost(), isTopMost,
+                    [withComp](bool v) { withComp([&](TextRendererComponent* c) { c->SetTopMost(v); }); });
             }
             ComponentUIHelpers::DrawPropertyResetButton("##TopMostReset", isTopMost, [&]() {
                 bool oldTopMost = comp->IsTopMost();
-                ComponentUIHelpers::PushInstantUndo(actionManager, oldTopMost, false,
-                                                    [comp](bool v) { comp->SetTopMost(v); });
+                ComponentUIHelpers::PushInstantUndo(
+                    actionManager, oldTopMost, false,
+                    [withComp](bool v) { withComp([&](TextRendererComponent* c) { c->SetTopMost(v); }); });
             });
 
             ComponentUIHelpers::EndPropertyTable();

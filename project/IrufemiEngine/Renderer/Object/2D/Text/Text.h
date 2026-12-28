@@ -102,7 +102,7 @@ public:
      */
     void SetColor(const Irufemi::Vector4& color) {
         color_ = color;
-        if (resource_) {
+        if (resource_ && resource_->GetMaterialData()) {
             resource_->GetMaterialData()->color = color;
         }
         isDirty_ = true;

@@ -276,7 +276,7 @@ void WaveManagerComponent::Update() {
 
     if (cachedPlayerCart_.expired()) {
         // PlayerCart または Player にアタッチされている SplineFollowerComponent を探す
-        auto scene = gameObject_->GetScene();
+        auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
         if (scene) {
             auto cartObj = scene->FindGameObject("PlayerCart");
             if (cartObj) {
@@ -351,7 +351,7 @@ void WaveManagerComponent::OnDestroy() {
 }
 
 void WaveManagerComponent::CacheSpawnPoints() {
-    auto scene = gameObject_->GetScene();
+    auto scene = gameObject_ ? gameObject_->GetScene() : nullptr;
     if (!scene) {
         return;
     }
@@ -438,6 +438,9 @@ void WaveManagerComponent::SaveLevelData(const std::string& filePath) {
     std::ofstream file(filePath);
     if (file.is_open()) {
         file << j.dump(4);
+    } else {
+        Irufemi::Log::OutPutLog(std::cerr, "[WaveManager] Error: Failed to open level data file for writing: " +
+                                               filePath + "\n");
     }
 }
 

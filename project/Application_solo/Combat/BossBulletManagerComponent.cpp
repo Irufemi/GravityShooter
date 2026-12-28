@@ -61,14 +61,18 @@ void BossBulletManagerComponent::Initialize() {
     auto factory = [this]() -> std::shared_ptr<Irufemi::GameObject> {
         return GetGameObject() ? GetGameObject()->Instantiate(bulletPrefabPath_) : nullptr;
     };
-    vm->Setup(0, maxBullets_, factory);
+    const int32_t safeMaxBullets = (std::max)(1, maxBullets_);
+    vm->Setup(0, safeMaxBullets, factory);
 
-    bulletDataList_.resize(maxBullets_);
+    bulletDataList_.resize(safeMaxBullets);
     activeVirtualIds_.clear();
-    activeVirtualIds_.reserve(maxBullets_);
+    activeVirtualIds_.reserve(safeMaxBullets);
 }
 
 void BossBulletManagerComponent::Start() {
+    if (!gameObject_) {
+        return;
+    }
     // シーン開始時に依存マネージャーを事前解決（Updateループでの検索負荷を完全排除）
     if (auto scene = gameObject_->GetScene()) {
         if (auto go = scene->FindGameObject("EffectManager")) {
