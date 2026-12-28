@@ -452,23 +452,23 @@ public:
                 [&](auto&& ptr) {
                     using T = std::decay_t<decltype(ptr)>;
                     if constexpr (std::is_same_v<T, float*>) {
-                        if (ptr) {
+                        if (ptr && j[prop.name].is_number()) {
                             *ptr = j[prop.name].get<float>();
                         }
                     } else if constexpr (std::is_same_v<T, int32_t*>) {
-                        if (ptr) {
+                        if (ptr && j[prop.name].is_number_integer()) {
                             *ptr = j[prop.name].get<int32_t>();
                         }
                     } else if constexpr (std::is_same_v<T, bool*>) {
-                        if (ptr) {
+                        if (ptr && j[prop.name].is_boolean()) {
                             *ptr = j[prop.name].get<bool>();
                         }
                     } else if constexpr (std::is_same_v<T, std::string*>) {
-                        if (ptr) {
+                        if (ptr && j[prop.name].is_string()) {
                             *ptr = j[prop.name].get<std::string>();
                         }
                     } else if constexpr (std::is_same_v<T, uint64_t*>) {
-                        if (ptr) {
+                        if (ptr && (j[prop.name].is_number_unsigned() || j[prop.name].is_number_integer())) {
                             *ptr = j[prop.name].get<uint64_t>();
                         }
                     } else if constexpr (std::is_same_v<T, Irufemi::Vector2*>) {

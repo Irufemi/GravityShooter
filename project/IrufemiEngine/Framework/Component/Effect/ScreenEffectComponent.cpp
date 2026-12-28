@@ -36,6 +36,9 @@ void ScreenEffectComponent::EnsureDriver() {
 
 void ScreenEffectComponent::SetMode(PostProcessMode mode) {
     if (mode_ != mode || !driver_) {
+        if (isPlaying_) {
+            Stop();
+        }
         mode_ = mode;
         driver_ = ScreenEffectDriverFactory::CreateDriver(mode_);
     }
@@ -48,6 +51,12 @@ void ScreenEffectComponent::Play() {
     }
 
     EnsureDriver();
+    if (isPlaying_) {
+        // 既に再生中の再呼び出し時は、元のベースパラメータとモード状態を保持したままウェイトのみ再点火する
+        currentWeight_ = 1.0f;
+        return;
+    }
+
     auto* ppm = engine->GetPostProcessManager();
 
     if (driver_) {
@@ -92,6 +101,11 @@ void ScreenEffectComponent::Update() {
         return;
     }
 
+    if (duration_ <= 0.0f) {
+        Stop();
+        return;
+    }
+
     float dt = engine->GetGameDeltaTime();
     currentWeight_ -= dt / duration_;
 
@@ -110,7 +124,7 @@ void ScreenEffectComponent::Update() {
 }
 
 nlohmann::json ScreenEffectComponent::Serialize() {
-    nlohmann::json j;
+    nlohmann::json j = Component::Serialize();
     j["mode"] = static_cast<int32_t>(mode_);
     j["duration"] = duration_;
 
@@ -123,11 +137,12 @@ nlohmann::json ScreenEffectComponent::Serialize() {
 }
 
 void ScreenEffectComponent::Deserialize(const nlohmann::json& j) {
-    if (j.contains("mode")) {
-        SetMode(static_cast<PostProcessMode>(j["mode"]));
+    Component::Deserialize(j);
+    if (j.contains("mode") && j["mode"].is_number_integer()) {
+        SetMode(static_cast<PostProcessMode>(j["mode"].get<int32_t>()));
     }
-    if (j.contains("duration")) {
-        duration_ = j["duration"];
+    if (j.contains("duration") && j["duration"].is_number()) {
+        duration_ = j["duration"].get<float>();
     }
 
     EnsureDriver();

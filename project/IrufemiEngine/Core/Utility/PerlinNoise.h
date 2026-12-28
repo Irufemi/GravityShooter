@@ -14,11 +14,11 @@ public:
     // シード値を指定して初期化
     PerlinNoise(unsigned int seed = 0);
 
-    // 1D ノイズ (0.0 ~ 1.0)
+    // 1D ノイズ (-1.0 ~ 1.0)
     float Noise(float x) const;
-    // 2D ノイズ (0.0 ~ 1.0)
+    // 2D ノイズ (-1.0 ~ 1.0)
     float Noise(float x, float y) const;
-    // 3D ノイズ (0.0 ~ 1.0)
+    // 3D ノイズ (-1.0 ~ 1.0)
     float Noise(float x, float y, float z) const;
 
     // -1.0 ~ 1.0 の範囲で返すユーティリティ
@@ -27,7 +27,7 @@ public:
     float Noise3D(float x, float y, float z) const;
 
 private:
-    std::vector<int32_t> p;
+    std::vector<int32_t> p_;
 
     float Fade(float t) const;
     float Lerp(float t, float a, float b) const;
