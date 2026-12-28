@@ -220,12 +220,6 @@ void PlayerDeathStateBlackHole::Update(PlayerDamageVisualizerComponent* visualiz
 
     auto engine = visualizer->GetEngine();
     auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
-    if (!ppm) {
-        return;
-    }
-
-    auto& bh = ppm->EditBlackHoleSupernovaParams();
-    bh.center = visualizer->GetDeathScreenUV();
 
     // 【第2幕】0.35s〜1.15s (0.80秒間): 事象の地平面拡大 ➔ 急速重力収縮（インプロージョン）
     float t = std::clamp(stateTimer_ / kBlackHoleDuration, 0.0f, 1.0f);
@@ -235,8 +229,12 @@ void PlayerDeathStateBlackHole::Update(PlayerDamageVisualizerComponent* visualiz
     // 前半（0.00s〜0.50s / t: 0.0〜0.625）: ブラックホール拡大
     if (t <= kBlackHoleExpandEndRatio) {
         float tExpand = t / kBlackHoleExpandEndRatio;
-        bh.blackHoleRadius = kBlackHoleMaxRadius * std::sin(tExpand * Irufemi::Math::PIDiv2);
-        bh.blackHolePullIntensity = kBlackHoleMaxPullIntensity * tExpand;
+        if (ppm) {
+            auto& bh = ppm->EditBlackHoleSupernovaParams();
+            bh.center = visualizer->GetDeathScreenUV();
+            bh.blackHoleRadius = kBlackHoleMaxRadius * std::sin(tExpand * Irufemi::Math::PIDiv2);
+            bh.blackHolePullIntensity = kBlackHoleMaxPullIntensity * tExpand;
+        }
 
         if (go) {
             if (auto transform = go->GetComponent<Irufemi::TransformComponent>()) {
@@ -249,8 +247,12 @@ void PlayerDeathStateBlackHole::Update(PlayerDamageVisualizerComponent* visualiz
     else {
         float tImplode = (t - kBlackHoleExpandEndRatio) / kBlackHoleImplodeRatio;
         float implodeCurve = std::pow(1.0f - tImplode, kBlackHoleImplodeCurvePower);
-        bh.blackHoleRadius = kSingularityMinRadius + (kBlackHoleMaxRadius - kSingularityMinRadius) * implodeCurve;
-        bh.blackHolePullIntensity = kBlackHoleMaxPullIntensity * implodeCurve;
+        if (ppm) {
+            auto& bh = ppm->EditBlackHoleSupernovaParams();
+            bh.center = visualizer->GetDeathScreenUV();
+            bh.blackHoleRadius = kSingularityMinRadius + (kBlackHoleMaxRadius - kSingularityMinRadius) * implodeCurve;
+            bh.blackHolePullIntensity = kBlackHoleMaxPullIntensity * implodeCurve;
+        }
 
         if (go) {
             if (auto transform = go->GetComponent<Irufemi::TransformComponent>()) {
@@ -325,26 +327,26 @@ void PlayerDeathStateSupernovaBurst::Update(PlayerDamageVisualizerComponent* vis
 
     auto engine = visualizer->GetEngine();
     auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
-    if (!ppm) {
-        return;
-    }
-
-    auto& bh = ppm->EditBlackHoleSupernovaParams();
-    bh.center = visualizer->GetDeathScreenUV();
 
     // [Phase 3] 0.75秒間: 臨界突破・最終爆発演出
-    float t = std::clamp(stateTimer_ / kSupernovaBurstDuration, 0.0f, 1.0f);
+    if (ppm) {
+        auto& bh = ppm->EditBlackHoleSupernovaParams();
+        bh.center = visualizer->GetDeathScreenUV();
 
-    bh.blackHoleRadius = kSupernovaBlackHoleStartRadius * (1.0f - t * kSupernovaBlackHoleRadiusShrink);
-    bh.blackHolePullIntensity = kSupernovaBlackHolePullIntensity;
+        float t = std::clamp(stateTimer_ / kSupernovaBurstDuration, 0.0f, 1.0f);
 
-    // ホワイトフラッシュ
-    bh.supernovaFlashIntensity = (t < kSupernovaFlashRatio) ? (1.0f - t / kSupernovaFlashRatio) : 0.0f;
-    float popInCurve = (t < kSupernovaPopInRatio) ? (t / kSupernovaPopInRatio) : 1.0f;
+        bh.blackHoleRadius = kSupernovaBlackHoleStartRadius * (1.0f - t * kSupernovaBlackHoleRadiusShrink);
+        bh.blackHolePullIntensity = kSupernovaBlackHolePullIntensity;
 
-    bh.supernovaRadius = t * kSupernovaBurstMaxRadius;
-    bh.supernovaIntensity = kSupernovaPeakIntensity * popInCurve * (1.0f - t * kSupernovaIntensityDecay);
-    bh.supernovaChromaticRatio = kSupernovaBurstChromaticMax * popInCurve * (1.0f - t * kSupernovaBurstChromaticDecay);
+        // ホワイトフラッシュ
+        bh.supernovaFlashIntensity = (t < kSupernovaFlashRatio) ? (1.0f - t / kSupernovaFlashRatio) : 0.0f;
+        float popInCurve = (t < kSupernovaPopInRatio) ? (t / kSupernovaPopInRatio) : 1.0f;
+
+        bh.supernovaRadius = t * kSupernovaBurstMaxRadius;
+        bh.supernovaIntensity = kSupernovaPeakIntensity * popInCurve * (1.0f - t * kSupernovaIntensityDecay);
+        bh.supernovaChromaticRatio =
+            kSupernovaBurstChromaticMax * popInCurve * (1.0f - t * kSupernovaBurstChromaticDecay);
+    }
 
     if (stateTimer_ >= kSupernovaBurstDuration) {
         visualizer->ChangeDeathState(std::make_unique<PlayerDeathStatePlasmaAfterglow>());
@@ -355,8 +357,19 @@ void PlayerDeathStateSupernovaBurst::Update(PlayerDamageVisualizerComponent* vis
 // 5. PlayerDeathStatePlasmaAfterglow
 // ============================================================================
 
-void PlayerDeathStatePlasmaAfterglow::Enter(PlayerDamageVisualizerComponent* /*visualizer*/) {
+void PlayerDeathStatePlasmaAfterglow::Enter(PlayerDamageVisualizerComponent* visualizer) {
     stateTimer_ = 0.0f;
+    if (!visualizer) {
+        return;
+    }
+
+    auto engine = visualizer->GetEngine();
+    auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
+    if (ppm) {
+        visualizer->SetDeathFadeHandle(ppm->ActivateScoped(PostProcessMode::Fade, PostProcessManager::Layer::PreUI));
+        ppm->EditFadeParams().color = kWhiteoutColor;
+        ppm->EditFadeParams().intensity = 0.0f;
+    }
 }
 
 void PlayerDeathStatePlasmaAfterglow::Update(PlayerDamageVisualizerComponent* visualizer, float dt) {
@@ -367,25 +380,23 @@ void PlayerDeathStatePlasmaAfterglow::Update(PlayerDamageVisualizerComponent* vi
 
     auto engine = visualizer->GetEngine();
     auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
-    if (!ppm) {
-        return;
-    }
-
-    auto& bh = ppm->EditBlackHoleSupernovaParams();
-    bh.center = visualizer->GetDeathScreenUV();
 
     // 【第4幕】0.80秒間: 白熱流体が画面を飲み込みホワイトアウトへ加速
-    float t = std::clamp(stateTimer_ / kPlasmaAfterglowDuration, 0.0f, 1.0f);
+    if (ppm) {
+        auto& bh = ppm->EditBlackHoleSupernovaParams();
+        bh.center = visualizer->GetDeathScreenUV();
 
-    bh.supernovaRadius = kSupernovaBurstMaxRadius + t * kAfterglowRadiusExpansion;
-    bh.supernovaIntensity = kSupernovaPeakIntensity;
-    bh.supernovaChromaticRatio = kAfterglowChromaticStart * (1.0f - t * kAfterglowChromaticDecay);
-    bh.blackHoleRadius = kAfterglowBlackHoleStartRadius * (1.0f - t);
-    bh.supernovaFlashIntensity = 0.0f;
+        float t = std::clamp(stateTimer_ / kPlasmaAfterglowDuration, 0.0f, 1.0f);
 
-    ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
-    ppm->EditFadeParams().color = kWhiteoutColor;
-    ppm->EditFadeParams().intensity = t;
+        bh.supernovaRadius = kSupernovaBurstMaxRadius + t * kAfterglowRadiusExpansion;
+        bh.supernovaIntensity = kSupernovaPeakIntensity;
+        bh.supernovaChromaticRatio = kAfterglowChromaticStart * (1.0f - t * kAfterglowChromaticDecay);
+        bh.blackHoleRadius = kAfterglowBlackHoleStartRadius * (1.0f - t);
+        bh.supernovaFlashIntensity = 0.0f;
+
+        ppm->EditFadeParams().color = kWhiteoutColor;
+        ppm->EditFadeParams().intensity = t;
+    }
 
     if (stateTimer_ >= kPlasmaAfterglowDuration) {
         visualizer->ChangeDeathState(std::make_unique<PlayerDeathStateWhiteoutFade>());
@@ -419,7 +430,6 @@ void PlayerDeathStateWhiteoutFade::Update(PlayerDamageVisualizerComponent* visua
     auto engine = visualizer->GetEngine();
     auto ppm = engine ? engine->GetPostProcessManager() : nullptr;
     if (ppm) {
-        ppm->AddActiveMode(PostProcessMode::Fade, PostProcessManager::Layer::PreUI);
         ppm->EditFadeParams().color = kWhiteoutColor;
         ppm->EditFadeParams().intensity = 1.0f;
 

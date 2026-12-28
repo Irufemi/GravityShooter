@@ -35,6 +35,7 @@ void GpuDrivenVirtualEntityBenchmarkCase::Setup(Irufemi::IrufemiEngine* /*engine
 
         auto batchComp = obj->AddComponent<Irufemi::ModelBatchRendererComponent>();
         batchComp->LoadModel(variations[v].modelPath);
+        batchComp->SetUseGPUCulling(true); // GPU側カリング・間接描画を明示選択
 
         auto vmComp = obj->AddComponent<Irufemi::VirtualEntityManagerComponent>();
         // 遅延生成 ObjectPool（本計測では昇格せず仮想データ描画を測定）
