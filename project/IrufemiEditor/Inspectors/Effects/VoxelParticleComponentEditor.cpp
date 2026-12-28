@@ -34,7 +34,7 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::IsItemActivated()) {
                 startStr = voxelComponent->GetOverrideModelName();
             }
-            if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                 std::string endStr = buf;
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
                     startStr, endStr,
@@ -63,17 +63,17 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::IsItemActivated()) {
                 startRes = resolution;
             }
-            if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                 Irufemi::Vector3Int endRes = {res[0], res[1], res[2]};
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<Irufemi::Vector3Int>>(
                     startRes, endRes,
                     [voxelComponent](const Irufemi::Vector3Int& v) { voxelComponent->SetResolution(v); }));
             }
             ComponentUIHelpers::DrawPropertyResetButton(
-                "##ResReset", resolution.x != 10 || resolution.y != 10 || resolution.z != 10, [&]() {
+                "##ResReset", resolution.x != 32 || resolution.y != 32 || resolution.z != 32, [&]() {
                     Irufemi::Vector3Int oldR = voxelComponent->GetResolution();
                     ComponentUIHelpers::PushInstantUndo(
-                        actionManager, oldR, Irufemi::Vector3Int{10, 10, 10},
+                        actionManager, oldR, Irufemi::Vector3Int{32, 32, 32},
                         std::function<void(const Irufemi::Vector3Int&)>(
                             [voxelComponent](const Irufemi::Vector3Int& v) { voxelComponent->SetResolution(v); }));
                 });
@@ -91,15 +91,15 @@ void VoxelParticleComponentEditor::Draw(Component* component, EditorActionManage
             if (ImGui::IsItemActivated()) {
                 startPre = voxelComponent->GetPreAllocateCount();
             }
-            if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                 int32_t endPre = preAllocate;
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<int32_t>>(
                     startPre, endPre, [voxelComponent](int32_t v) { voxelComponent->SetPreAllocateCount(v); }));
             }
-            ComponentUIHelpers::DrawPropertyResetButton("##PreAllocReset", preAllocate != 1000, [&]() {
+            ComponentUIHelpers::DrawPropertyResetButton("##PreAllocReset", preAllocate != 1, [&]() {
                 int32_t oldP = voxelComponent->GetPreAllocateCount();
                 ComponentUIHelpers::PushInstantUndo(
-                    actionManager, oldP, 1000, [voxelComponent](int32_t v) { voxelComponent->SetPreAllocateCount(v); });
+                    actionManager, oldP, 1, [voxelComponent](int32_t v) { voxelComponent->SetPreAllocateCount(v); });
             });
 
             ImGui::TableNextRow();

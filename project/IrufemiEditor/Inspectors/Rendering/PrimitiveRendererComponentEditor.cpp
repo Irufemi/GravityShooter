@@ -19,9 +19,17 @@ using namespace Irufemi;
 
 void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* comp = static_cast<PrimitiveRendererComponent*>(component);
+    if (!comp) {
+        return;
+    }
     bool headerOpen = ImGui::TreeNodeEx("PrimitiveRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
-    ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager);
+    if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
+        if (headerOpen) {
+            ImGui::TreePop();
+        }
+        return;
+    }
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("PrimitiveRendererTable")) {
@@ -476,7 +484,7 @@ void PrimitiveRendererComponentEditor::Draw(Component* component, EditorActionMa
                     if (ImGui::IsItemActivated()) {
                         startTex = mat.texturePath;
                     }
-                    if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                         std::string endTex = buffer;
                         actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
                             startTex, endTex, [comp](const std::string& v) { comp->SetTexture(v); }));

@@ -16,9 +16,17 @@ using namespace Irufemi;
 
 void TextRendererComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* comp = static_cast<TextRendererComponent*>(component);
+    if (!comp) {
+        return;
+    }
     bool headerOpen = ImGui::TreeNodeEx("TextRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
-    ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager);
+    if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
+        if (headerOpen) {
+            ImGui::TreePop();
+        }
+        return;
+    }
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("TextRendererTable")) {
@@ -38,7 +46,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             if (ImGui::IsItemActivated()) {
                 startText = utf8Text;
             }
-            if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                 std::string endText = textBuffer;
                 actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
                     startText, endText, [comp](const std::string& v) { comp->SetText(ConvertString(v)); }));
@@ -116,7 +124,7 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
                 if (ImGui::IsItemActivated()) {
                     startFont = fontId;
                 }
-                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                     std::string endFont = fontBuffer;
                     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
                         startFont, endFont, [comp](const std::string& v) { comp->SetFontId(v); }));
@@ -133,11 +141,13 @@ void TextRendererComponentEditor::Draw(Component* component, EditorActionManager
             // Alignment
             TextAlignment align = comp->GetAlignment();
             const char* alignments[] = {"Left", "Center", "Right"};
+            const int32_t alignIndex = static_cast<int32_t>(align);
+            const char* alignPreview = (alignIndex >= 0 && alignIndex < 3) ? alignments[alignIndex] : alignments[0];
             ImGui::TableNextRow();
             ComponentUIHelpers::DrawPropertyLabel("Alignment");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
-            if (ImGui::BeginCombo("##Alignment", alignments[static_cast<int32_t>(align)])) {
+            if (ImGui::BeginCombo("##Alignment", alignPreview)) {
                 for (int32_t i = 0; i < 3; ++i) {
                     bool isSelected = (static_cast<int32_t>(align) == i);
                     if (ImGui::Selectable(alignments[i], isSelected)) {

@@ -19,9 +19,17 @@ using namespace Irufemi;
 
 void Primitive2DRendererComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* comp = static_cast<Primitive2DRendererComponent*>(component);
+    if (!comp) {
+        return;
+    }
     bool headerOpen = ImGui::TreeNodeEx("Primitive2DRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
-    ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager);
+    if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
+        if (headerOpen) {
+            ImGui::TreePop();
+        }
+        return;
+    }
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("Primitive2DTable")) {
@@ -125,9 +133,9 @@ void Primitive2DRendererComponentEditor::Draw(Component* component, EditorAction
                 ImGui::PopItemWidth();
                 ComponentUIHelpers::CheckUndoRedoDrag(actionManager, &thick,
                                                       [comp](float v) { comp->SetThickness(v); });
-                ComponentUIHelpers::DrawPropertyResetButton("##ThicknessReset", thick != 1.0f, [&]() {
+                ComponentUIHelpers::DrawPropertyResetButton("##ThicknessReset", thick != 2.0f, [&]() {
                     float oldT = comp->GetThickness();
-                    ComponentUIHelpers::PushInstantUndo(actionManager, oldT, 1.0f,
+                    ComponentUIHelpers::PushInstantUndo(actionManager, oldT, 2.0f,
                                                         [comp](float v) { comp->SetThickness(v); });
                 });
             } break;

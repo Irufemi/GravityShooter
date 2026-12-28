@@ -18,9 +18,17 @@ using namespace Irufemi;
 
 void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManager* actionManager) {
     auto* comp = static_cast<SpriteRendererComponent*>(component);
+    if (!comp) {
+        return;
+    }
     bool headerOpen = ImGui::TreeNodeEx("SpriteRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
-    ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager);
+    if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
+        if (headerOpen) {
+            ImGui::TreePop();
+        }
+        return;
+    }
 
     if (headerOpen) {
         if (ComponentUIHelpers::BeginPropertyTable("SpriteRendererTable")) {
@@ -73,7 +81,7 @@ void SpriteRendererComponentEditor::Draw(Component* component, EditorActionManag
                 if (ImGui::IsItemActivated()) {
                     startTex = comp->GetTexturePath();
                 }
-                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                if (ImGui::IsItemDeactivatedAfterEdit() && actionManager) {
                     std::string endTex = buffer;
                     actionManager->PushAndExecute(std::make_unique<ChangeValueCommand<std::string>>(
                         startTex, endTex, [comp](const std::string& v) { comp->SetTexture(v); }));

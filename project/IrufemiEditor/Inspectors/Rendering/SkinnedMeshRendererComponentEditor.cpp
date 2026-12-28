@@ -21,6 +21,9 @@ void SkinnedMeshRendererComponentEditor::Draw(Component* component, EditorAction
     bool headerOpen = ImGui::TreeNodeEx("SkinnedMeshRenderer", ImGuiTreeNodeFlags_DefaultOpen);
 
     if (ComponentUIHelpers::DrawComponentContextMenu(comp, actionManager)) {
+        if (headerOpen) {
+            ImGui::TreePop();
+        }
         return;
     }
 
