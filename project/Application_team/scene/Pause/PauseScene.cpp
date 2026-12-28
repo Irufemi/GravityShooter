@@ -14,10 +14,14 @@ void PauseScene::Initialize(Irufemi::IrufemiEngine* engine) {
 void PauseScene::Update() {
     Irufemi::BaseScene::Update();
 
-    // BackSpaceキーで遷移テスト
+#if defined(_DEBUG) || defined(DEVELOPMENT)
+    // F8キーで遷移テスト
     if (IsKeyPressed(VK_F8)) {
-        engine_->GetSceneManager()->TransitionTo("Clear", Irufemi::SceneTransition::Type::Slide, 1.0f);
+        if (engine_ && engine_->GetSceneManager()) {
+            engine_->GetSceneManager()->TransitionTo("Clear", Irufemi::SceneTransition::Type::Slide, 1.0f);
+        }
     }
+#endif
 }
 
 void PauseScene::Draw() {

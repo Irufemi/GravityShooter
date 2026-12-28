@@ -87,6 +87,16 @@ private:
     GravityPlayerComponent* gravityPlayer_ = nullptr;
     PlayerTargetingComponent* targetingComp_ = nullptr;
     PlayerHealthComponent* healthComp_ = nullptr;
+    void ValidateCachedReferences();
+
+    std::weak_ptr<Irufemi::GameObject> playerCartObj_;
+    std::weak_ptr<Irufemi::GameObject> pathMgrObj_;
+    std::weak_ptr<Irufemi::GameObject> debrisMgrObj_;
+    std::weak_ptr<Irufemi::GameObject> enemySpawnerObj_;
+    std::weak_ptr<Irufemi::GameObject> introDirectorObj_;
+    std::weak_ptr<Irufemi::GameObject> tutorialHudObj_;
+    std::weak_ptr<Irufemi::GameObject> spotlightObj_;
+
     RailShooterPlayerComponent* railPlayerComp_ = nullptr;
     SplineFollowerComponent* playerFollower_ = nullptr;
     Irufemi::SplineComponent* splineComp_ = nullptr;

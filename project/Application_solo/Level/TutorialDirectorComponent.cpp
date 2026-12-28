@@ -162,15 +162,19 @@ void TutorialDirectorComponent::CacheReferences() {
         railPlayerComp_ = player->GetComponent<RailShooterPlayerComponent>();
     }
     if (auto pathMgr = scene->FindGameObject("PathManager")) {
+        pathMgrObj_ = pathMgr;
         splineComp_ = pathMgr->GetComponent<Irufemi::SplineComponent>();
     }
     if (auto cart = scene->FindGameObject("PlayerCart")) {
+        playerCartObj_ = cart;
         playerFollower_ = cart->GetComponent<SplineFollowerComponent>();
     }
     if (auto dm = scene->FindGameObject("DebrisManager")) {
+        debrisMgrObj_ = dm;
         debrisMgr_ = dm->GetComponent<DebrisManagerComponent>();
     }
     if (auto spawner = scene->FindGameObject("EnemySpawner")) {
+        enemySpawnerObj_ = spawner;
         enemySpawner_ = spawner->GetComponent<EnemySpawnerComponent>();
     }
     if (auto boss = scene->FindGameObject("Boss")) {
@@ -181,18 +185,64 @@ void TutorialDirectorComponent::CacheReferences() {
 
     // シーン上の StageIntroDirectorComponent を探索
     introDirector_ = nullptr;
+    introDirectorObj_.reset();
     for (const auto& obj : scene->GetGameObjectsSnapshot()) {
         if (!obj) {
             continue;
         }
         if (auto intro = obj->GetComponent<StageIntroDirectorComponent>()) {
+            introDirectorObj_ = obj;
             introDirector_ = intro;
             break;
         }
     }
 
     spotlight_ = SpotlightFocusUIComponent::GetOrCreate(scene);
+    spotlightObj_ = (spotlight_ && spotlight_->GetGameObject()) ? spotlight_->GetGameObject()->weak_from_this()
+                                                                : std::weak_ptr<Irufemi::GameObject>{};
     tutorialHud_ = TutorialHUDComponent::GetOrCreate(scene);
+    tutorialHudObj_ = (tutorialHud_ && tutorialHud_->GetGameObject())
+                          ? tutorialHud_->GetGameObject()->weak_from_this()
+                          : std::weak_ptr<Irufemi::GameObject>{};
+}
+
+void TutorialDirectorComponent::ValidateCachedReferences() {
+    auto isAlive = [](const std::weak_ptr<Irufemi::GameObject>& weakObj) -> bool {
+        auto obj = weakObj.lock();
+        return obj && !obj->IsDestroyed();
+    };
+
+    if (!isAlive(playerObj_)) {
+        gravityPlayer_ = nullptr;
+        targetingComp_ = nullptr;
+        healthComp_ = nullptr;
+        railPlayerComp_ = nullptr;
+    }
+    if (!isAlive(pathMgrObj_)) {
+        splineComp_ = nullptr;
+    }
+    if (!isAlive(playerCartObj_)) {
+        playerFollower_ = nullptr;
+    }
+    if (!isAlive(debrisMgrObj_)) {
+        debrisMgr_ = nullptr;
+    }
+    if (!isAlive(enemySpawnerObj_)) {
+        enemySpawner_ = nullptr;
+    }
+    if (!isAlive(bossObj_)) {
+        bossComp_ = nullptr;
+        bossBeam_ = nullptr;
+    }
+    if (!isAlive(introDirectorObj_)) {
+        introDirector_ = nullptr;
+    }
+    if (!isAlive(spotlightObj_)) {
+        spotlight_ = nullptr;
+    }
+    if (!isAlive(tutorialHudObj_)) {
+        tutorialHud_ = nullptr;
+    }
 }
 
 void TutorialDirectorComponent::Start() {
@@ -257,6 +307,9 @@ void TutorialDirectorComponent::Start() {
 }
 
 void TutorialDirectorComponent::OnDestroy() {
+    // 他オブジェクトが先に破棄されている場合の Use-After-Free を防ぐため、生存確認済み参照のみ操作する
+    ValidateCachedReferences();
+
     // 時間停止が残留しないよう必ず TimeScale を復元（RAII/終了時フェイルセーフ）
     SetTutorialTimePaused(false);
     if (auto engine = GetEngine()) {
@@ -780,6 +833,8 @@ void TutorialDirectorComponent::TransitionToInGame() {
 }
 
 void TutorialDirectorComponent::Update() {
+    ValidateCachedReferences();
+
     auto engine = GetEngine();
     if (!engine || isTransitioning_) {
         return;
@@ -1033,6 +1088,13 @@ void TutorialDirectorComponent::Update() {
                 tutorialHud_->SetPromptBlink(true);
             }
             SoundHelper::Play(GameSE::FcsOnline, kBeamEvadePromptSeVolume, kBeamEvadePromptSePitch);
+            break;
+        }
+
+        // フレームスパイク等でポーズウィンドウを逃しビームが終了してしまった場合は再発射へ安全復帰（進行不能防止）
+        if (!hasPausedForBeamEvade_ && !bossBeam_->IsActive()) {
+            hasFiredTutorialBeam_ = false;
+            stepTimer_ = 0.0f;
             break;
         }
 
