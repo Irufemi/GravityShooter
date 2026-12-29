@@ -42,3 +42,13 @@ jobs:
         if: github.ref_name != 'IBS'
         run: |
           msbuild ${{ env.SOLUTION_FILE_PATH }} /p:Platform=x64,Configuration=${{ env.CONFIGURATION }},PlatformToolset=v143
+
+      - name: Verify Static Runtime (/MT) for IBS Branch
+        if: github.ref_name == 'IBS'
+        run: |
+          python tools/VerifyStaticRuntime.py generated/outputs/Release/Application_team.exe
+
+      - name: Verify Static Runtime (/MT) for Other Branches
+        if: github.ref_name != 'IBS'
+        run: |
+          python tools/VerifyStaticRuntime.py generated/outputs/Release/Application_solo.exe

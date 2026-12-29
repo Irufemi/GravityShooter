@@ -25,7 +25,16 @@ if "%DXC_PATH%"=="" (
     set "DXC_PATH=dxc.exe"
 )
 
-echo [Info] Starting offline shader compilation...
+REM Python が利用可能であれば差分判定＋並列コンパイル版を使用（利用不可時のみ下のバッチへフォールバック）
+where python >nul 2>nul
+if %errorlevel%==0 (
+    if exist "%~dp0..\tools\CompileShaders.py" (
+        python "%~dp0..\tools\CompileShaders.py" "%SHADERS_DIR%" "%OUTPUT_DIR%" "%DXC_PATH%" %4
+        exit /b !errorlevel!
+    )
+)
+
+echo [Info] Starting offline shader compilation (batch fallback)...
 echo [Info] Shaders Directory: %SHADERS_DIR%
 echo [Info] Output Directory: %OUTPUT_DIR%
 echo [Info] DXC Path: %DXC_PATH%

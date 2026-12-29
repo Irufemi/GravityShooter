@@ -388,9 +388,14 @@ void GameApplication::Run() {
         };
 
         if (hasOption(L"cook-assets")) {
+#if IRUFEMI_WITH_ASSET_COOKER
             Irufemi::FileSystem::Initialize();
             const bool forceRecook = hasOption(L"force");
             Irufemi::AssetCooker::CookTextures("resources/", forceRecook);
+#else
+            Irufemi::Log::OutPutLog(std::cerr,
+                                    "[GameApplication] --cook-assets is only available in Editor/Development/Debug builds.\n");
+#endif
             return;
         }
         if (hasOption(L"nosplash")) {

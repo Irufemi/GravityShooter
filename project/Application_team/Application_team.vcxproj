@@ -153,10 +153,10 @@ exit /b 0</Command>
       <AdditionalOptions>/ignore:4099 /ignore:4098 /ignore:4286 /ignore:4217 %(AdditionalOptions)</AdditionalOptions>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy "$(ProjectDir)..\IrufemiEngine\EngineResources" "$(OutDir)EngineResources" /E /I /Y
-xcopy "$(ProjectDir)resources" "$(OutDir)resources" /E /I /Y
-if exist "$(ProjectDir)imgui.ini" copy /Y "$(ProjectDir)imgui.ini" "$(OutDir)imgui.ini"
-exit 0</Command>
+      <Command>robocopy "$(ProjectDir)..\IrufemiEngine\EngineResources" "$(OutDir)EngineResources" /E /XO /MT:8 /NFL /NDL /NJH /NJS /NC /NS /NP
+robocopy "$(ProjectDir)resources" "$(OutDir)resources" /E /XO /MT:8 /NFL /NDL /NJH /NJS /NC /NS /NP
+if exist "$(ProjectDir)imgui.ini" if not exist "$(OutDir)imgui.ini" copy /Y "$(ProjectDir)imgui.ini" "$(OutDir)imgui.ini"
+exit /b 0</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">

@@ -3,6 +3,16 @@
 #include <cstdint>
 #include <string>
 
+/**
+ * @brief アセットクッキング機能の有効化フラグ
+ * @details Shipping (Release) ビルドからオフラインクッカー・圧縮ツール依存（DirectXTex OpenMP 等）を完全分離する。
+ */
+#if defined(_DEBUG) || defined(DEVELOPMENT) || defined(EditorMode)
+#define IRUFEMI_WITH_ASSET_COOKER 1
+#else
+#define IRUFEMI_WITH_ASSET_COOKER 0
+#endif
+
 namespace Irufemi {
 
 /**

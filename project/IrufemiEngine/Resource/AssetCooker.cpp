@@ -1,5 +1,7 @@
 #include "Resource/AssetCooker.h"
 #include "Core/Utility/Log.h"
+
+#if IRUFEMI_WITH_ASSET_COOKER
 #include "Core/Utility/StringUtility.h"
 #include "Resource/Texture/TextureUtility.h"
 #include "../../../externals/DirectXTex/DirectXTex.h"
@@ -200,3 +202,17 @@ AssetCookStats AssetCooker::CookTextures(const std::string& rootFolder, bool for
 }
 
 } // namespace Irufemi
+#else
+#include <iostream>
+
+namespace Irufemi {
+
+AssetCookStats AssetCooker::CookTextures(const std::string& /*rootFolder*/, bool /*forceRecook*/) {
+    Log::OutPutLog(std::cerr,
+                   "[AssetCooker] Asset cooking is disabled in Release (Shipping) builds. "
+                   "Use Editor or Development configuration to cook assets.\n");
+    return AssetCookStats{};
+}
+
+} // namespace Irufemi
+#endif
