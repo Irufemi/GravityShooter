@@ -2,62 +2,9 @@
     "name": "scene",
     "objects": [
         {
-            "type": "MESH",
-            "name": "Cube",
-            "transform": {
-                "translation": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "rotation": [
-                    0.0,
-                    -0.0,
-                    0.0
-                ],
-                "scaling": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "disabled": false,
-            "collider": {
-                "type": "BOX",
-                "center": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "size": [
-                    2.0,
-                    2.0,
-                    2.0
-                ]
-            },
             "children": [
                 {
-                    "type": "MESH",
-                    "name": "ICO球",
-                    "transform": {
-                        "translation": [
-                            0.0,
-                            3.4700000286102295,
-                            0.0
-                        ],
-                        "rotation": [
-                            1.4156527186059975e-06,
-                            26.0000057220459,
-                            20.000001907348633
-                        ],
-                        "scaling": [
-                            0.800000011920929,
-                            0.8100000023841858,
-                            0.75
-                        ]
-                    },
                     "collider": {
-                        "type": "BOX",
                         "center": [
                             0.0,
                             0.0,
@@ -67,94 +14,147 @@
                             2.0,
                             2.0,
                             2.0
+                        ],
+                        "type": "BOX"
+                    },
+                    "name": "ICO球",
+                    "transform": {
+                        "rotation": [
+                            1.4156527e-06,
+                            26.000006,
+                            20.000002
+                        ],
+                        "scaling": [
+                            0.8,
+                            0.81,
+                            0.75
+                        ],
+                        "translation": [
+                            0.0,
+                            3.47,
+                            0.0
                         ]
-                    }
+                    },
+                    "type": "MESH"
                 }
-            ]
-        },
-        {
-            "type": "LIGHT",
-            "name": "Light",
-            "transform": {
-                "translation": [
-                    4.076245307922363,
-                    1.0054539442062378,
-                    5.903861999511719
-                ],
-                "rotation": [
-                    37.261051177978516,
-                    3.1637134552001953,
-                    106.93632507324219
-                ],
-                "scaling": [
-                    1.0,
-                    0.9999998211860657,
-                    1.0
-                ]
-            }
-        },
-        {
-            "type": "CAMERA",
-            "name": "Camera",
-            "transform": {
-                "translation": [
-                    7.358891487121582,
-                    -6.925790786743164,
-                    4.958309173583984
-                ],
-                "rotation": [
-                    63.559295654296875,
-                    2.2983238068263745e-07,
-                    46.69194412231445
-                ],
-                "scaling": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            }
-        },
-        {
-            "type": "PlayerSpawn",
-            "name": "PlayerSpawn",
-            "transform": {
-                "translation": [
-                    4.309999942779541,
+            ],
+            "collider": {
+                "center": [
+                    0.0,
                     0.0,
                     0.0
                 ],
+                "size": [
+                    2.0,
+                    2.0,
+                    2.0
+                ],
+                "type": "BOX"
+            },
+            "disabled": false,
+            "name": "Cube",
+            "transform": {
                 "rotation": [
                     0.0,
-                    -0.0,
-                    -90.00000762939453
+                    0.0,
+                    0.0
+                ],
+                "scaling": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "translation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "type": "MESH"
+        },
+        {
+            "name": "Light",
+            "transform": {
+                "rotation": [
+                    37.26105,
+                    3.1637135,
+                    106.936325
+                ],
+                "scaling": [
+                    1.0,
+                    0.9999998,
+                    1.0
+                ],
+                "translation": [
+                    4.0762453,
+                    1.005454,
+                    5.903862
+                ]
+            },
+            "type": "LIGHT"
+        },
+        {
+            "name": "Camera",
+            "transform": {
+                "rotation": [
+                    63.559296,
+                    2.2983238e-07,
+                    46.691944
+                ],
+                "scaling": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "translation": [
+                    7.3588915,
+                    -6.925791,
+                    4.958309
+                ]
+            },
+            "type": "CAMERA"
+        },
+        {
+            "name": "PlayerSpawn",
+            "transform": {
+                "rotation": [
+                    0.0,
+                    0.0,
+                    -90.00001
                 ],
                 "scaling": [
                     3.0,
                     3.0,
                     3.0
+                ],
+                "translation": [
+                    4.31,
+                    0.0,
+                    0.0
                 ]
-            }
+            },
+            "type": "PlayerSpawn"
         },
         {
-            "type": "EnemySpawn",
             "name": "EnemySpawn",
             "transform": {
-                "translation": [
-                    0.0,
-                    -5.819999694824219,
-                    0.0
-                ],
                 "rotation": [
                     0.0,
-                    -0.0,
+                    0.0,
                     0.0
                 ],
                 "scaling": [
                     1.0,
                     1.0,
                     1.0
+                ],
+                "translation": [
+                    0.0,
+                    -5.8199997,
+                    0.0
                 ]
-            }
+            },
+            "type": "EnemySpawn"
         }
     ]
 }

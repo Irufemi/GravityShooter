@@ -7,12 +7,12 @@
             "inheritScale": true,
             "position": [
               0.0,
-              0.518849790096283,
+              0.5188498,
               -5.0
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -25,10 +25,10 @@
         },
         {
           "data": {
-            "FOV": 0.8500000238418579,
+            "FOV": 0.85,
             "FarZ": 2500.0,
             "MakeActive": true,
-            "NearZ": 0.10000000149011612
+            "NearZ": 0.1
           },
           "type": "CameraComponent"
         },
@@ -55,7 +55,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -104,7 +104,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -118,9 +118,9 @@
         {
           "data": {
             "Color": [
-              0.550000011920929,
-              0.6499999761581421,
-              0.8199999928474426
+              0.55,
+              0.65,
+              0.82
             ],
             "Density": 1.0,
             "Enabled": true,
@@ -129,9 +129,9 @@
             "Type (0:Lin, 1:Exp)": 0,
             "enabled": true,
             "fogColor": [
-              0.550000011920929,
-              0.6499999761581421,
-              0.8199999928474426
+              0.55,
+              0.65,
+              0.82
             ],
             "fogDensity": 1.0,
             "fogEnd": 2200.0,
@@ -186,7 +186,7 @@
             ],
             "localOffsetRotation": [
               0.0,
-              3.1415927410125732,
+              3.1415927,
               0.0
             ],
             "localOffsetScale": [
@@ -229,7 +229,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -245,8 +245,8 @@
             "alignment": 1,
             "baseScale": 95.0,
             "color": [
-              0.20000000298023224,
-              0.9200000166893005,
+              0.2,
+              0.92,
               1.0,
               1.0
             ],
@@ -274,7 +274,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -290,8 +290,8 @@
             "alignment": 1,
             "baseScale": 42.0,
             "color": [
-              0.10000000149011612,
-              0.949999988079071,
+              0.1,
+              0.95,
               1.0,
               1.0
             ],
@@ -319,7 +319,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -335,10 +335,10 @@
             "alignment": 1,
             "baseScale": 38.0,
             "color": [
-              0.699999988079071,
+              0.7,
               0.75,
-              0.800000011920929,
-              0.6499999761581421
+              0.8,
+              0.65
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
@@ -364,7 +364,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -380,10 +380,10 @@
             "alignment": 1,
             "baseScale": 38.0,
             "color": [
-              0.699999988079071,
+              0.7,
               0.75,
-              0.800000011920929,
-              0.6499999761581421
+              0.8,
+              0.65
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
@@ -409,7 +409,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -425,10 +425,10 @@
             "alignment": 1,
             "baseScale": 38.0,
             "color": [
-              0.699999988079071,
+              0.7,
               0.75,
-              0.800000011920929,
-              0.6499999761581421
+              0.8,
+              0.65
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
@@ -454,7 +454,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -470,10 +470,10 @@
             "alignment": 1,
             "baseScale": 38.0,
             "color": [
-              0.699999988079071,
+              0.7,
               0.75,
-              0.800000011920929,
-              0.6499999761581421
+              0.8,
+              0.65
             ],
             "fontId": "NotoSansJP-Bold",
             "isTopMost": true,
@@ -499,7 +499,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -545,7 +545,7 @@
             ],
             "Player Boost SE Path": "resources/audio/SE/se_player_boost.mp3",
             "Thruster Prefab Path": "resources/prefabs/player_gravity_aura_effect.json",
-            "Transition Duration": 0.2199999988079071
+            "Transition Duration": 0.22
           },
           "type": "TitleSceneDirectorComponent"
         }
@@ -566,7 +566,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -580,8 +580,8 @@
         {
           "data": {
             "color": [
-              0.10000000149011612,
-              0.949999988079071,
+              0.1,
+              0.95,
               1.0,
               1.0
             ],
@@ -618,7 +618,7 @@
             ],
             "rotation": [
               0.0,
-              -0.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -635,7 +635,7 @@
             "Audio Type (0:BGM, 1:SE)": 0,
             "Loop": true,
             "Play On Awake": true,
-            "Volume": 0.699999988079071
+            "Volume": 0.7
           },
           "type": "AudioSourceComponent"
         }
@@ -649,16 +649,16 @@
     "directionalLight": {
       "color": [
         1.0,
-        0.9800000190734863,
-        0.949999988079071,
+        0.98,
+        0.95,
         1.0
       ],
       "direction": [
         0.5,
-        -0.699999988079071,
+        -0.7,
         1.0
       ],
-      "intensity": 1.2000000476837158
+      "intensity": 1.2
     }
   },
   "version": 1

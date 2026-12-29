@@ -10,13 +10,13 @@
         ],
         "rotation": [
           0.0,
-          -0.0,
+          0.0,
           0.0
         ],
         "scale": [
-          2.200000047683716,
-          2.200000047683716,
-          2.200000047683716
+          2.2,
+          2.2,
+          2.2
         ]
       },
       "type": "TransformComponent"
@@ -36,20 +36,20 @@
         "BaseFormationOffsetY": 0.0,
         "BehaviorType": 0,
         "BodyDamage": 20,
-        "BulletScale": 0.30000001192092896,
+        "BulletScale": 0.3,
         "BulletSpeed": 32.0,
         "CombatDuration": 7.5,
         "CurrentDistanceOffset": 85.0,
         "HP": 100,
-        "ShootInterval": 1.7999999523162842,
+        "ShootInterval": 1.8,
         "SniperLaserColor": [
           1.0,
-          0.15000000596046448,
-          0.15000000596046448,
-          0.8500000238418579
+          0.15,
+          0.15,
+          0.85
         ],
         "SniperLaserLength": 200.0,
-        "SniperLaserRadius": 0.11999999731779099,
+        "SniperLaserRadius": 0.12,
         "SniperLockLeadTime": 0.25,
         "SniperTelegraphDuration": 1.0,
         "SpawnProgress": 0.5,
@@ -63,8 +63,8 @@
         "customEffectType": 31,
         "customParams": {
           "color1": [
-            0.8500000238418579,
-            0.10000000149011612,
+            0.85,
+            0.1,
             1.0,
             1.0
           ],
