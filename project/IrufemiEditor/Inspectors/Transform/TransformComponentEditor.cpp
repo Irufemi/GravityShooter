@@ -50,7 +50,7 @@ void TransformComponentEditor::Draw(Component* component, EditorActionManager* a
             ComponentUIHelpers::DrawPropertyLabel("Position");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
-            if (ImGui::DragFloat3("##Position", &pos.x, 0.1f)) {
+            if (ComponentUIHelpers::DragFloat3Snapped("##Position", &pos.x, 0.1f, 0.0f, 0.0f, 0.001f)) {
                 comp->SetPosition(pos);
             }
             ImGui::PopItemWidth();
@@ -72,7 +72,7 @@ void TransformComponentEditor::Draw(Component* component, EditorActionManager* a
             ComponentUIHelpers::DrawPropertyLabel("Rotation");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
-            if (ImGui::DragFloat3("##Rotation", &rotDegrees.x, 1.0f)) {
+            if (ComponentUIHelpers::DragFloat3Snapped("##Rotation", &rotDegrees.x, 1.0f, 0.0f, 0.0f, 0.01f)) {
                 rot.x = Irufemi::Math::ToRadian(rotDegrees.x);
                 rot.y = Irufemi::Math::ToRadian(rotDegrees.y);
                 rot.z = Irufemi::Math::ToRadian(rotDegrees.z);
@@ -95,7 +95,7 @@ void TransformComponentEditor::Draw(Component* component, EditorActionManager* a
             ComponentUIHelpers::DrawPropertyLabel("Scale");
             ImGui::TableSetColumnIndex(1);
             ImGui::PushItemWidth(-1);
-            if (ImGui::DragFloat3("##Scale", &scale.x, 0.1f)) {
+            if (ComponentUIHelpers::DragFloat3Snapped("##Scale", &scale.x, 0.1f, 0.0f, 0.0f, 0.001f)) {
                 comp->SetScale(scale);
             }
             ImGui::PopItemWidth();

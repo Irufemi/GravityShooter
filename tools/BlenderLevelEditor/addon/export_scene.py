@@ -3,6 +3,14 @@ import bpy_extras
 import math
 import json
 
+
+def _clean_float(value, ndigits=5):
+    """Blender(32bit float)由来の微小誤差や -0.0 を除去して綺麗な浮動小数点へ正規化する"""
+    rounded = round(float(value), ndigits)
+    if abs(rounded) < 1e-5:
+        return 0.0
+    return rounded
+
 #オペレータ シーン出力
 class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "myaddon.myaddon_ot_export_scene"
@@ -83,9 +91,9 @@ class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelp
         rot.z = math.degrees(rot.z)
 
         transform = dict()
-        transform["translation"] = (trans.x, trans.y, trans.z)
-        transform["rotation"] = (rot.x, rot.y, rot.z)
-        transform["scaling"] = (scale.x, scale.y, scale.z)
+        transform["translation"] = [_clean_float(trans.x), _clean_float(trans.y), _clean_float(trans.z)]
+        transform["rotation"] = [_clean_float(rot.x), _clean_float(rot.y), _clean_float(rot.z)]
+        transform["scaling"] = [_clean_float(scale.x), _clean_float(scale.y), _clean_float(scale.z)]
         json_object["transform"] = transform
 
         if "disabled" in object:
@@ -97,8 +105,8 @@ class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelp
         if "collider" in object:
             collider = dict()
             collider["type"] = object["collider"]
-            collider["center"] = object["collider_center"].to_list()
-            collider["size"] = object["collider_size"].to_list()
+            collider["center"] = [_clean_float(v) for v in object["collider_center"].to_list()]
+            collider["size"] = [_clean_float(v) for v in object["collider_size"].to_list()]
             json_object["collider"] = collider
 
         data_parent.append(json_object)
@@ -122,8 +130,9 @@ class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelp
         json_text = json.dumps(json_object_root, ensure_ascii=False, cls=json.JSONEncoder, indent=4)
         print(json_text)
 
-        with open(self.filepath, "wt", encoding="utf-8") as file:
+        with open(self.filepath, "wt", encoding="utf-8", newline="\n") as file:
             file.write(json_text)
+            file.write("\n")
 
     def execute(self, context):
         print("シーン情報をExportします")

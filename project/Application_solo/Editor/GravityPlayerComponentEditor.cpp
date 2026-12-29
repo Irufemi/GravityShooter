@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "Player/GravityPlayerComponent.h"
 #include "Core/Utility/JsonUtility.h"
+#include "UI/ComponentUIHelpers.h"
 #include <imgui/imgui.h>
 #include <cstddef>
 #include <string>
@@ -101,7 +102,8 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
                 }
 
                 float pullRadius = cachedJson_.value("pullRadius", kDefaultPullRadius);
-                if (ImGui::DragFloat("Pull Radius", &pullRadius, 1.0f, kMinPullRadius, kMaxPullRadius)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Pull Radius", &pullRadius, 1.0f, kMinPullRadius,
+                                                         kMaxPullRadius, 0.1f)) {
                     cachedJson_["pullRadius"] = pullRadius;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -109,8 +111,8 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
                 }
 
                 float throwInterval = cachedJson_.value("throwInterval", kDefaultThrowInterval);
-                if (ImGui::DragFloat("Throw Interval", &throwInterval, kThrowIntervalDragSpeed, kMinThrowInterval,
-                                     kMaxThrowInterval)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Throw Interval", &throwInterval, kThrowIntervalDragSpeed,
+                                                         kMinThrowInterval, kMaxThrowInterval, 0.01f)) {
                     cachedJson_["throwInterval"] = throwInterval;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -118,8 +120,8 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
                 }
 
                 float orbitRadiusMin = cachedJson_.value("orbitRadiusMin", kDefaultOrbitRadiusMin);
-                if (ImGui::DragFloat("Orbit Radius Min", &orbitRadiusMin, kOrbitRadiusDragSpeed, kMinOrbitRadius,
-                                     kMaxOrbitRadius)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Orbit Radius Min", &orbitRadiusMin, kOrbitRadiusDragSpeed,
+                                                         kMinOrbitRadius, kMaxOrbitRadius, 0.01f)) {
                     cachedJson_["orbitRadiusMin"] = orbitRadiusMin;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -127,8 +129,8 @@ void GravityPlayerComponentEditor::Draw(Irufemi::Component* component, EditorAct
                 }
 
                 float orbitRadiusMax = cachedJson_.value("orbitRadiusMax", kDefaultOrbitRadiusMax);
-                if (ImGui::DragFloat("Orbit Radius Max", &orbitRadiusMax, kOrbitRadiusDragSpeed, kMinOrbitRadius,
-                                     kMaxOrbitRadius)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Orbit Radius Max", &orbitRadiusMax, kOrbitRadiusDragSpeed,
+                                                         kMinOrbitRadius, kMaxOrbitRadius, 0.01f)) {
                     cachedJson_["orbitRadiusMax"] = orbitRadiusMax;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include "Combat/Boss/BossComponent.h"
 #include "Core/Utility/JsonUtility.h"
+#include "UI/ComponentUIHelpers.h"
 #include <imgui/imgui.h>
 #include <string>
 
@@ -88,7 +89,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
             if (ImGui::TreeNodeEx("Gameplay Data (Saved in JSON)", ImGuiTreeNodeFlags_DefaultOpen)) {
 
                 float maxHp = cachedJson_.value("maxHp", kDefaultMaxHp);
-                if (ImGui::DragFloat("Max HP", &maxHp, kMaxHpDragSpeed, kMinMaxHp, kMaxMaxHp)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Max HP", &maxHp, kMaxHpDragSpeed, kMinMaxHp, kMaxMaxHp,
+                                                         1.0f)) {
                     cachedJson_["maxHp"] = maxHp;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -105,8 +107,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 float shieldRadius = cachedJson_.value("shieldRadius", kDefaultShieldRadius);
-                if (ImGui::DragFloat("Shield Radius", &shieldRadius, kShieldRadiusDragSpeed, kMinShieldRadius,
-                                     kMaxShieldRadius)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Shield Radius", &shieldRadius, kShieldRadiusDragSpeed,
+                                                         kMinShieldRadius, kMaxShieldRadius, 0.01f)) {
                     cachedJson_["shieldRadius"] = shieldRadius;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -114,8 +116,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 float beamInterval = cachedJson_.value("beamInterval", kDefaultBeamInterval);
-                if (ImGui::DragFloat("Beam Interval", &beamInterval, kBeamIntervalDragSpeed, kMinBeamInterval,
-                                     kMaxBeamInterval)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Beam Interval", &beamInterval, kBeamIntervalDragSpeed,
+                                                         kMinBeamInterval, kMaxBeamInterval, 0.01f)) {
                     cachedJson_["beamInterval"] = beamInterval;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -123,7 +125,8 @@ void BossComponentEditor::Draw(Irufemi::Component* component, EditorActionManage
                 }
 
                 float beamRange = cachedJson_.value("beamRange", kDefaultBeamRange);
-                if (ImGui::DragFloat("Beam Range", &beamRange, kBeamRangeDragSpeed, kMinBeamRange, kMaxBeamRange)) {
+                if (ComponentUIHelpers::DragFloatSnapped("Beam Range", &beamRange, kBeamRangeDragSpeed, kMinBeamRange,
+                                                         kMaxBeamRange, 0.1f)) {
                     cachedJson_["beamRange"] = beamRange;
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) {
