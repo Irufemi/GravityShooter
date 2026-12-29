@@ -419,7 +419,8 @@ function Get-CookedAssetMap {
         '\.blend1$',
         '\.xcf$',
         '\.aseprite$',
-        '\\\.cache\\'
+        '\\\.cache\\',
+        'settings_local\.json$'
     )
 
     $validRelPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -586,6 +587,7 @@ function Create-SourcePackage {
         "Logs",
         "Dumps",
         "asset_src",
+        "packages",                         # NuGet自動復元キャッシュを除外
         "screenshots"                       # 開発用スクショを除外
     )
 
@@ -609,13 +611,18 @@ function Create-SourcePackage {
         "*.tmp",
         "*.bak",
         "*.ipch",
+        "*.vsix",
         "*.blend",                          # Blender元データを除外
         "*.blend1",
         "*.xcf",
         "*.aseprite",
+        "imgui.ini",                        # 個人ローカルUI配置設定を除外
+        "imgui_editor.ini",
+        "settings_local.json",              # 個人ローカル設定を除外
         "credentials.json",                 # Google Drive等のOAuth機密情報を除外
         "token.json",                       # 認証トークンを除外
         "build_error.log",
+        "build_errors.log",
         "shader_error.txt",
         "files.txt",
         "planned_moves.txt",
@@ -644,7 +651,16 @@ function Create-SourcePackage {
 
             Invoke-RobocopySafe -Arguments $rcParams -ContextName "SourceCode/$($item.Name)"
         } else {
-            Copy-Item -Path $srcPath -Destination $destPath -Force
+            $skipRootFile = $false
+            foreach ($pat in $ExcludeExtensions) {
+                if ($item.Name -like $pat) {
+                    $skipRootFile = $true
+                    break
+                }
+            }
+            if (-not $skipRootFile) {
+                Copy-Item -Path $srcPath -Destination $destPath -Force
+            }
         }
     }
 
@@ -844,7 +860,7 @@ function Create-EditorPackage {
             $resDest,
             "/E",
             "/NJH", "/NJS", "/NDL", "/NC", "/NS", "/NP",
-            "/XF", "*.blend", "*.blend1", "*.xcf", "*.aseprite", "*.pso",
+            "/XF", "*.blend", "*.blend1", "*.xcf", "*.aseprite", "*.pso", "settings_local.json",
             "/XD", ".cache", "cache", "screenshots", "temp"
         )
         Invoke-RobocopySafe -Arguments $rcArgs -ContextName "EditorBuild/resources"
