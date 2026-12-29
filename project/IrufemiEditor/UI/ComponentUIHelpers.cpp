@@ -23,6 +23,7 @@
 #include "Core/Utility/JsonUtility.h"
 #include "Commands/EditorCommands.h"
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <filesystem>
 #include <unordered_map>
@@ -864,6 +865,59 @@ std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const ch
         ImGui::EndDragDropTarget();
     }
     return result;
+}
+
+float SnapFloat(float value, float step) {
+    if (!std::isfinite(value)) {
+        return value;
+    }
+    if (step > 0.0f && std::isfinite(step)) {
+        value = std::round(value / step) * step;
+    }
+    if (value == 0.0f) {
+        return 0.0f; // -0.0f を 0.0f に正規化
+    }
+    return value;
+}
+
+bool DragFloatSnapped(const char* label, float* value, float speed, float minVal, float maxVal, float snapStep,
+                      const char* format, ImGuiSliderFlags flags) {
+    if (!value) {
+        return false;
+    }
+    bool changed = ImGui::DragFloat(label, value, speed, minVal, maxVal, format, flags);
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        float snapped = SnapFloat(*value, snapStep);
+        if (minVal < maxVal) {
+            snapped = std::clamp(snapped, minVal, maxVal);
+        }
+        if (snapped != *value) {
+            *value = snapped;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+bool DragFloat3Snapped(const char* label, float values[3], float speed, float minVal, float maxVal, float snapStep,
+                       const char* format, ImGuiSliderFlags flags) {
+    if (!values) {
+        return false;
+    }
+    bool changed = ImGui::DragFloat3(label, values, speed, minVal, maxVal, format, flags);
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        for (int i = 0; i < 3; ++i) {
+            float snapped = SnapFloat(values[i], snapStep);
+            if (minVal < maxVal) {
+                snapped = std::clamp(snapped, minVal, maxVal);
+            }
+            if (snapped != values[i]) {
+                values[i] = snapped;
+                changed = true;
+            }
+        }
+    }
+    return changed;
 }
 
 } // namespace Irufemi::Editor::UI

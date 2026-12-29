@@ -672,6 +672,9 @@ std::string formatted = Irufemi::JsonUtility::Dump(rootJson, 2);
 
 // 7. 既存 JSON オブジェクトに対して直接正規化のみを行いたい場合
 Irufemi::JsonUtility::NormalizeFloatPrecision(rootJson);
+
+// 8. 浮動小数点誤差を吸収した JSON 同士の再帰比較 (Prefab 差分判定等)
+bool isSame = Irufemi::JsonUtility::NearlyEqual(baseJson, currentJson, 1e-5);
 ```
 
 #### 3. 画面解像度・アスペクト比のマジックナンバー禁止

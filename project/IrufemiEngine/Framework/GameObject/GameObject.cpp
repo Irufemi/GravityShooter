@@ -13,6 +13,7 @@
 #include "Framework/Component/Collider/OBBColliderComponent.h"
 #include "Core/System/IrufemiEngine.h"
 #include "Core/Utility/Log.h"
+#include "Core/Utility/JsonUtility.h"
 #include "Framework/Scene/SceneSerializer.h"
 #include <iostream>
 #include <atomic>
@@ -609,8 +610,8 @@ nlohmann::json GameObject::Serialize() const {
             // プレハブ内の同一コンポーネントを検索
             for (const auto& baseCompJ : baseComps) {
                 if (baseCompJ.value("type", "") == cName) {
-                    if (baseCompJ.contains("data") && baseCompJ["data"] == cdata) {
-                        isOverridden = false; // プレハブと全く同じデータ
+                    if (baseCompJ.contains("data") && JsonUtility::NearlyEqual(baseCompJ["data"], cdata)) {
+                        isOverridden = false; // プレハブと実質同一データ（微小な浮動小数点誤差を吸収）
                     }
                     break;
                 }

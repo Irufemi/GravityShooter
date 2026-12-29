@@ -389,6 +389,45 @@ bool DrawComponentContextMenu(Component* comp, EditorActionManager* actionManage
 std::optional<std::string> AcceptDroppedAssetPath(std::initializer_list<const char*> allowedExtensions,
                                                   std::initializer_list<const char*> stripPrefixes = {});
 
+/**
+ * @brief 浮動小数点値を指定ステップ単位に丸め、-0.0f を 0.0f に正規化する
+ * @param value 丸め対象の値
+ * @param step スナップ幅（0 以下の場合は丸めを行わず -0.0f のみ正規化）
+ * @return スナップ後の値
+ */
+float SnapFloat(float value, float step);
+
+/**
+ * @brief 編集確定時に指定ステップへ自動スナップする ImGui::DragFloat ラッパー
+ * @details 連続ドラッグ操作による float 加算誤差の蓄積を防ぎ、編集確定時（IsItemDeactivatedAfterEdit）に値を丸める。
+ * @param label ImGui ラベル
+ * @param[in,out] value 編集対象の float ポインタ
+ * @param speed ドラッグ感度
+ * @param minVal 最小値
+ * @param maxVal 最大値
+ * @param snapStep 編集確定時のスナップ幅（0 以下で無効）
+ * @param format 表示フォーマット
+ * @param flags ImGuiSliderFlags
+ * @return 値が変更された（ドラッグ中または確定時のスナップ適用）場合は true
+ */
+bool DragFloatSnapped(const char* label, float* value, float speed = 0.1f, float minVal = 0.0f, float maxVal = 0.0f,
+                      float snapStep = 0.01f, const char* format = "%.3f", ImGuiSliderFlags flags = 0);
+
+/**
+ * @brief 編集確定時に指定ステップへ自動スナップする ImGui::DragFloat3 ラッパー
+ * @param label ImGui ラベル
+ * @param[in,out] values 編集対象の float[3] 配列
+ * @param speed ドラッグ感度
+ * @param minVal 最小値
+ * @param maxVal 最大値
+ * @param snapStep 編集確定時のスナップ幅（0 以下で無効）
+ * @param format 表示フォーマット
+ * @param flags ImGuiSliderFlags
+ * @return 値が変更された場合は true
+ */
+bool DragFloat3Snapped(const char* label, float values[3], float speed = 0.1f, float minVal = 0.0f, float maxVal = 0.0f,
+                       float snapStep = 0.01f, const char* format = "%.3f", ImGuiSliderFlags flags = 0);
+
 } // namespace Irufemi::Editor::UI
 
 // 後方互換性エイリアス（既存の ComponentUIHelpers:: 呼び出しを 100% 維持）

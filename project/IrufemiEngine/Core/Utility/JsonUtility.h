@@ -121,6 +121,8 @@ inline void NormalizeFloatPrecision(nlohmann::json& j) {
     if (j.is_number_float()) {
         const double d = j.get<double>();
         if (!std::isfinite(d)) {
+            Log::OutPutLog(std::cerr,
+                           "[JsonUtility] Warning: Non-finite floating-point value (NaN/Inf) detected during serialization.\n");
             return;
         }
         if (d == 0.0) {
@@ -151,6 +153,54 @@ inline void NormalizeFloatPrecision(nlohmann::json& j) {
             NormalizeFloatPrecision(val);
         }
     }
+}
+
+/**
+ * @brief 2 つの JSON 値を浮動小数点の許容誤差を考慮して再帰的に比較する
+ * @details
+ * Prefab 差分判定などで、`float` 昇格誤差や三角関数往復誤差による誤った不一致検知を防ぐ。
+ * 数値型同士（整数・浮動小数点の混在を含む）は `double` として差の絶対値が `epsilon` 以下であれば一致とみなす。
+ * @param a 比較対象 A
+ * @param b 比較対象 B
+ * @param epsilon 数値比較時の許容誤差（デフォルト: 1e-5）
+ * @return 実質的に等しい場合は true
+ */
+inline bool NearlyEqual(const nlohmann::json& a, const nlohmann::json& b, double epsilon = 1e-5) {
+    if (a.is_number() && b.is_number()) {
+        const double da = a.get<double>();
+        const double db = b.get<double>();
+        if (!std::isfinite(da) || !std::isfinite(db)) {
+            return false;
+        }
+        return std::abs(da - db) <= epsilon;
+    }
+    if (a.type() != b.type()) {
+        return false;
+    }
+    if (a.is_array()) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (!NearlyEqual(a[i], b[i], epsilon)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (a.is_object()) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (const auto& [key, val] : a.items()) {
+            auto it = b.find(key);
+            if (it == b.end() || !NearlyEqual(val, it.value(), epsilon)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return a == b;
 }
 
 /**
@@ -196,7 +246,7 @@ inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, 
                 return false;
             }
 
-            file << Dump(json, indent, normalizeFloats);
+            file << Dump(json, indent, normalizeFloats) << '\n';
             file.flush();
             if (!file.good()) {
                 file.close();

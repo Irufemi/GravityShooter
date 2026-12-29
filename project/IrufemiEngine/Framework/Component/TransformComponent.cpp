@@ -320,11 +320,15 @@ void TransformComponent::UpdateAll() {
 }
 
 nlohmann::json TransformComponent::Serialize() {
+    auto snapNearZero = [](float v) { return (std::abs(v) < 1e-6f) ? 0.0f : v; };
+
     nlohmann::json j;
-    j["position"] = {position_.x, position_.y, position_.z};
+    j["position"] = {snapNearZero(position_.x), snapNearZero(position_.y), snapNearZero(position_.z)};
     Irufemi::Vector3 euler = Irufemi::Math::ToEuler(rotation_);
-    j["rotation"] = {euler.x, euler.y, euler.z};
-    j["scale"] = {scale_.x, scale_.y, scale_.z};
+    j["rotation"] = {snapNearZero(euler.x), snapNearZero(euler.y), snapNearZero(euler.z)};
+    j["rotationQuat"] = {snapNearZero(rotation_.x), snapNearZero(rotation_.y), snapNearZero(rotation_.z),
+                         snapNearZero(rotation_.w)};
+    j["scale"] = {snapNearZero(scale_.x), snapNearZero(scale_.y), snapNearZero(scale_.z)};
     j["inheritScale"] = inheritScale_;
     return j;
 }
@@ -335,7 +339,14 @@ void TransformComponent::Deserialize(const nlohmann::json& j) {
         position_.y = j["position"][1];
         position_.z = j["position"][2];
     }
-    if (j.contains("rotation") && j["rotation"].is_array() && j["rotation"].size() == 3) {
+    if (j.contains("rotationQuat") && j["rotationQuat"].is_array() && j["rotationQuat"].size() == 4) {
+        Irufemi::Quaternion q;
+        q.x = j["rotationQuat"][0];
+        q.y = j["rotationQuat"][1];
+        q.z = j["rotationQuat"][2];
+        q.w = j["rotationQuat"][3];
+        rotation_ = Irufemi::Math::Normalize(q);
+    } else if (j.contains("rotation") && j["rotation"].is_array() && j["rotation"].size() == 3) {
         Irufemi::Vector3 euler;
         euler.x = j["rotation"][0];
         euler.y = j["rotation"][1];
