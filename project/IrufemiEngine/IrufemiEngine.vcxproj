@@ -44,14 +44,14 @@
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Editor|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
@@ -88,12 +88,6 @@
     <OutDir>$(SolutionDir)..\generated\outputs\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)..\generated\obj\$(ProjectName)$(Configuration)\</IntDir>
   </PropertyGroup>
-  <ItemDefinitionGroup>
-    <PreBuildEvent>
-      <Command>python "$(SolutionDir)..\tools\GeneratePostProcessHlsl.py"</Command>
-      <Message>Generating HLSL post-process modes from C++ definitions...</Message>
-    </PreBuildEvent>
-  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -106,6 +100,9 @@
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir);$(SolutionDir)externals;$(SolutionDir)externals\assimp\include;$(SolutionDir)externals\curl\include;$(SolutionDir)externals\imgui;$(SolutionDir)externals\nlohmann\include;$(SolutionDir)packages\freetype2.2.6.0.1\build\native\include</AdditionalIncludeDirectories>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Core/pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Core/pch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -131,6 +128,9 @@
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir);$(SolutionDir)externals;$(SolutionDir)externals\assimp\include;$(SolutionDir)externals\curl\include;$(SolutionDir)externals\nlohmann\include;$(SolutionDir)packages\freetype2.2.6.0.1\build\native\include</AdditionalIncludeDirectories>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Core/pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Core/pch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -158,6 +158,9 @@
       <WholeProgramOptimization>false</WholeProgramOptimization>
       <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir);$(SolutionDir)externals;$(SolutionDir)externals\assimp\include;$(SolutionDir)externals\curl\include;$(SolutionDir)externals\imgui;$(SolutionDir)externals\nlohmann\include;$(SolutionDir)packages\freetype2.2.6.0.1\build\native\include</AdditionalIncludeDirectories>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Core/pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Core/pch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -186,6 +189,9 @@
       <WholeProgramOptimization>false</WholeProgramOptimization>
       <TreatWarningAsError>true</TreatWarningAsError>
       <AdditionalIncludeDirectories>$(ProjectDir);$(SolutionDir);$(SolutionDir)externals;$(SolutionDir)externals\assimp\include;$(SolutionDir)externals\curl\include;$(SolutionDir)externals\imgui;$(SolutionDir)externals\nlohmann\include;$(SolutionDir)packages\freetype2.2.6.0.1\build\native\include</AdditionalIncludeDirectories>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Core/pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Core/pch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -198,17 +204,17 @@
       <AdditionalLibraryDirectories>$(SolutionDir)externals\assimp\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <PostBuildEvent>
-      <Command>copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
-copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Core\pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Framework\Component\Effect\EffectMaskComponent.cpp" />
     <ClCompile Include="Framework\Component\Component.cpp" />
     <ClCompile Include="Framework\Component\Effect\ParticleFieldComponent.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Core\pch.h" />
     <ClInclude Include="Framework\Component\Effect\EffectMaskComponent.h" />
     <ClInclude Include="Framework\Component\Effect\ParticleFieldComponent.h" />
   </ItemGroup>
@@ -221,34 +227,34 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
   <ItemGroup>
-    <ClCompile Include="..\externals\msdfgen\core\Contour.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\DistanceMapping.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\EdgeHolder.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\MSDFErrorCorrection.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\Projection.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\Scanline.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\Shape.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\contour-combiners.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\convergent-curve-ordering.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\edge-coloring.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\edge-segments.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\edge-selectors.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\equation-solver.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\export-svg.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\msdf-error-correction.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\msdfgen.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\rasterization.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\render-sdf.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\save-bmp.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\save-fl32.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\save-rgba.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\save-tiff.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\sdf-error-estimation.cpp" />
-    <ClCompile Include="..\externals\msdfgen\core\shape-description.cpp" />
-    <ClCompile Include="..\externals\msdfgen\ext\import-font.cpp" />
-    <ClCompile Include="..\externals\msdfgen\ext\import-svg.cpp" />
-    <ClCompile Include="..\externals\msdfgen\ext\resolve-shape-geometry.cpp" />
-    <ClCompile Include="..\externals\msdfgen\ext\save-png.cpp" />
+    <ClCompile Include="..\externals\msdfgen\core\Contour.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\DistanceMapping.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\EdgeHolder.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\MSDFErrorCorrection.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\Projection.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\Scanline.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\Shape.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\contour-combiners.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\convergent-curve-ordering.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\edge-coloring.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\edge-segments.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\edge-selectors.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\equation-solver.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\export-svg.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\msdf-error-correction.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\msdfgen.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\rasterization.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\render-sdf.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\save-bmp.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\save-fl32.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\save-rgba.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\save-tiff.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\sdf-error-estimation.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\core\shape-description.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\ext\import-font.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\ext\import-svg.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\ext\resolve-shape-geometry.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
+    <ClCompile Include="..\externals\msdfgen\ext\save-png.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><ForcedIncludeFiles /></ClCompile>
     <ClCompile Include="Physics\Collision\Collision.cpp" />
     <ClCompile Include="Physics\Collision\DynamicBVH.cpp" />
     <ClCompile Include="Core\Math\MathFunction.cpp" />
@@ -723,4 +729,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Resource\Model\AssimpIOSystem.h" />
     <ClInclude Include="Resource\Model\AssimpMutex.h" />
   </ItemGroup>
+  <Target Name="GeneratePostProcessHlsl" BeforeTargets="ClCompile" Inputs="$(ProjectDir)Renderer\PostProcess\PostProcessDefinitions.h;$(SolutionDir)..\tools\GeneratePostProcessHlsl.py" Outputs="$(ProjectDir)EngineResources\shaders\PostProcessModes.generated.hlsli">
+    <Message Text="Generating HLSL post-process modes from C++ definitions..." Importance="high" />
+    <Exec Command="python &quot;$(SolutionDir)..\tools\GeneratePostProcessHlsl.py&quot;" />
+  </Target>
 </Project>

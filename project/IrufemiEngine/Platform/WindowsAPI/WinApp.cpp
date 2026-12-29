@@ -13,6 +13,7 @@
 #include "Core/Utility/StringUtility.h"
 
 #include <Windows.h>
+#include <timeapi.h>
 #include <dwmapi.h>
 #include <DbgHelp.h>
 #include <strsafe.h>

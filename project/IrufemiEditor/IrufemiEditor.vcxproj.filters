@@ -212,5 +212,11 @@
     <ClInclude Include="Inspectors\Camera\CameraComponentEditor.h">
       <Filter>Inspectors\Camera</Filter>
     </ClInclude>
+    <ClInclude Include="Core\pch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClCompile Include="Core\pch.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
