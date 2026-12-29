@@ -1,6 +1,8 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <fstream>
@@ -106,13 +108,77 @@ inline bool LoadFromFile(const std::string& filepath, nlohmann::json& outJson) {
 }
 
 /**
+ * @brief JSON ツリー内の浮動小数点値を再帰的に正規化する
+ * @details
+ * - `-0.0` を `0.0` に正規化する。
+ * - `float` から `double` へ暗黙昇格された値（`static_cast<double>(static_cast<float>(d)) == d`）のみを対象に、
+ *   C++17 `std::to_chars`（MSVC STL では Ryū アルゴリズム）で `float` としての最短ラウンドトリップ 10 進表記へ変換し、
+ *   `double` へ戻すことで `1.8f -> 1.7999999523162842` のような昇格ノイズを除去する。
+ * - `double` 固有の高精度値は変更せず、変換後も `static_cast<float>(clean) == f` を検証してビット一致を保証する。
+ * @param[in,out] j 正規化対象の JSON ノード
+ */
+inline void NormalizeFloatPrecision(nlohmann::json& j) {
+    if (j.is_number_float()) {
+        const double d = j.get<double>();
+        if (!std::isfinite(d)) {
+            return;
+        }
+        if (d == 0.0) {
+            j = 0.0;
+            return;
+        }
+
+        const float f = static_cast<float>(d);
+        if (static_cast<double>(f) != d) {
+            return;
+        }
+
+        char buffer[32];
+        const auto [ptr, ec] = std::to_chars(buffer, buffer + sizeof(buffer), f);
+        if (ec == std::errc()) {
+            double clean = 0.0;
+            const auto [fPtr, fEc] = std::from_chars(buffer, ptr, clean);
+            if (fEc == std::errc() && fPtr == ptr && static_cast<float>(clean) == f) {
+                j = clean;
+            }
+        }
+    } else if (j.is_array()) {
+        for (auto& elem : j) {
+            NormalizeFloatPrecision(elem);
+        }
+    } else if (j.is_object()) {
+        for (auto& [key, val] : j.items()) {
+            NormalizeFloatPrecision(val);
+        }
+    }
+}
+
+/**
+ * @brief JSON を文字列へ整形出力する（浮動小数点の昇格ノイズ正規化オプション付き）
+ * @param json 出力対象の JSON オブジェクト
+ * @param indent インデント幅（-1 で最小化、デフォルトは 2）
+ * @param normalizeFloats true の場合、出力前に float 昇格ノイズと -0.0 を正規化する
+ * @return シリアライズされた JSON 文字列
+ */
+inline std::string Dump(const nlohmann::json& json, int32_t indent = 2, bool normalizeFloats = true) {
+    if (normalizeFloats) {
+        nlohmann::json normalized = json;
+        NormalizeFloatPrecision(normalized);
+        return (indent >= 0) ? normalized.dump(indent) : normalized.dump();
+    }
+    return (indent >= 0) ? json.dump(indent) : json.dump();
+}
+
+/**
  * @brief JSONをファイルに安全に保存する（必要に応じて親ディレクトリを自動生成）
  * @param filepath 保存先のファイルパス
  * @param json 保存するJSONオブジェクト
  * @param indent インデント幅（-1 で最小化、デフォルトは 2）
+ * @param normalizeFloats true の場合、保存前に float 昇格ノイズと -0.0 を正規化する
  * @return 保存に成功した場合は true
  */
-inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, int32_t indent = 2) {
+inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, int32_t indent = 2,
+                       bool normalizeFloats = true) {
     std::filesystem::path path(filepath);
     std::filesystem::path tempPath = path;
     tempPath += ".tmp";
@@ -130,11 +196,7 @@ inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, 
                 return false;
             }
 
-            if (indent >= 0) {
-                file << json.dump(indent);
-            } else {
-                file << json.dump();
-            }
+            file << Dump(json, indent, normalizeFloats);
             file.flush();
             if (!file.good()) {
                 file.close();
@@ -144,7 +206,21 @@ inline bool SaveToFile(const std::string& filepath, const nlohmann::json& json, 
             }
         }
 
-        std::filesystem::rename(tempPath, path);
+        std::error_code ec;
+        std::filesystem::rename(tempPath, path, ec);
+        if (ec) {
+            std::error_code removeEc;
+            std::filesystem::remove(path, removeEc);
+            ec.clear();
+            std::filesystem::rename(tempPath, path, ec);
+        }
+        if (ec) {
+            std::error_code removeEc;
+            std::filesystem::remove(tempPath, removeEc);
+            Log::OutPutLog(std::cerr,
+                           "[JsonUtility] SaveToFile rename failed (" + filepath + "): " + ec.message() + "\n");
+            return false;
+        }
         return true;
     } catch (const std::exception& e) {
         std::error_code ec;

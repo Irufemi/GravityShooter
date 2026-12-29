@@ -662,8 +662,16 @@ if (!Irufemi::JsonUtility::LoadFromFile(fullPath, rootJson)) {
     return;
 }
 
-// 5. JSON 書き出し (インデント付き整形保存・親ディレクトリ自動生成)
+// 5. JSON 書き出し (インデント付き整形保存・親ディレクトリ自動生成・Safe Write・float昇格ノイズ自動正規化)
 Irufemi::JsonUtility::SaveToFile(fullPath, rootJson, 4);
+
+// 6. 文字列への整形出力 (Inspector表示やログ出力等、直接 .dump() ではなく JsonUtility::Dump を推奨)
+//    デフォルトで float -> double 昇格時の端数ノイズ (例: 1.8f -> 1.7999999523162842) と -0.0 を自動正規化します。
+//    double 固有の高精度値はそのまま維持されます。正規化を無効にする場合は第3引数に false を指定してください。
+std::string formatted = Irufemi::JsonUtility::Dump(rootJson, 2);
+
+// 7. 既存 JSON オブジェクトに対して直接正規化のみを行いたい場合
+Irufemi::JsonUtility::NormalizeFloatPrecision(rootJson);
 ```
 
 #### 3. 画面解像度・アスペクト比のマジックナンバー禁止

@@ -613,40 +613,8 @@ void PSOManager::SaveManifest(const std::string& manifestPath) const {
     j["compute"] = std::vector<std::string>(mergedCompute.begin(), mergedCompute.end());
 
     for (const auto& path : targetPaths) {
-        std::error_code ec;
-        std::filesystem::path p(path);
-        if (p.has_parent_path()) {
-            std::filesystem::create_directories(p.parent_path(), ec);
-        }
-
-        // アトミック保存（.tmp に書き込んでから置換）
-        std::string tempPath = path + ".tmp";
-        std::ofstream file(tempPath);
-        if (!file.is_open()) {
-            Log::OutPutLog(std::cerr, "[PSOManager] Failed to open manifest file for writing: " + tempPath + "\n");
-            continue;
-        }
-
-        file << j.dump(4);
-        file.flush();
-        if (!file) {
-            file.close();
-            std::filesystem::remove(tempPath, ec);
-            Log::OutPutLog(std::cerr, "[PSOManager] Failed to write manifest data to: " + tempPath + "\n");
-            continue;
-        }
-        file.close();
-
-        std::filesystem::rename(tempPath, path, ec);
-        if (ec) {
-            std::error_code removeEc;
-            std::filesystem::remove(path, removeEc);
-            ec.clear();
-            std::filesystem::rename(tempPath, path, ec);
-        }
-        if (ec) {
-            Log::OutPutLog(std::cerr,
-                           "[PSOManager] Failed to replace manifest file '" + path + "': " + ec.message() + "\n");
+        if (!Irufemi::JsonUtility::SaveToFile(path, j, 4)) {
+            Log::OutPutLog(std::cerr, "[PSOManager] Failed to save manifest file: " + path + "\n");
             continue;
         }
         Log::OutPutLog(std::cout, std::format("[PSOManager] Saved PSO manifest (Graphics: {}, Compute: {}) to {}\n",

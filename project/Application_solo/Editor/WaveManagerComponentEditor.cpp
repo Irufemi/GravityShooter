@@ -6,6 +6,7 @@
 #include "Commands/EditorCommands.h"
 #include "Commands/EditorActionManager.h"
 #include "UI/ComponentUIHelpers.h"
+#include "Core/Utility/JsonUtility.h"
 #include <imgui/imgui.h>
 #include <string>
 #include <algorithm>
@@ -412,7 +413,7 @@ void WaveManagerComponentEditor::Draw(Irufemi::Component* component, EditorActio
         // 任意のパラメータを直接編集するための生JSONテキスト欄（パース失敗時は無視）
         ImGui::Spacing();
         ImGui::Text("Raw JSON:");
-        std::string rawJson = ev.parameters.dump(kJsonIndentSpaces);
+        std::string rawJson = Irufemi::JsonUtility::Dump(ev.parameters, kJsonIndentSpaces);
         char jsonBuf[kRawJsonBufferSize];
         strncpy_s(jsonBuf, sizeof(jsonBuf), rawJson.c_str(), _TRUNCATE);
         if (ImGui::InputTextMultiline("##RawJson", jsonBuf, sizeof(jsonBuf), ImVec2(-1, kRawJsonInputHeight))) {

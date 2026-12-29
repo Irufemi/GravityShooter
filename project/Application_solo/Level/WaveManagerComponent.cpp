@@ -435,12 +435,9 @@ void WaveManagerComponent::SaveLevelData(const std::string& filePath) {
         eventsJson.push_back(eventJson);
     }
 
-    std::ofstream file(filePath);
-    if (file.is_open()) {
-        file << j.dump(4);
-    } else {
+    if (!Irufemi::JsonUtility::SaveToFile(filePath, j, 4)) {
         Irufemi::Log::OutPutLog(std::cerr,
-                                "[WaveManager] Error: Failed to open level data file for writing: " + filePath + "\n");
+                                "[WaveManager] Error: Failed to save level data file: " + filePath + "\n");
     }
 }
 
