@@ -393,8 +393,8 @@ void GameApplication::Run() {
             const bool forceRecook = hasOption(L"force");
             Irufemi::AssetCooker::CookTextures("resources/", forceRecook);
 #else
-            Irufemi::Log::OutPutLog(std::cerr,
-                                    "[GameApplication] --cook-assets is only available in Editor/Development/Debug builds.\n");
+            Irufemi::Log::OutPutLog(
+                std::cerr, "[GameApplication] --cook-assets is only available in Editor/Development/Debug builds.\n");
 #endif
             return;
         }

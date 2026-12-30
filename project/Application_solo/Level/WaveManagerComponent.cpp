@@ -436,8 +436,7 @@ void WaveManagerComponent::SaveLevelData(const std::string& filePath) {
     }
 
     if (!Irufemi::JsonUtility::SaveToFile(filePath, j, 4)) {
-        Irufemi::Log::OutPutLog(std::cerr,
-                                "[WaveManager] Error: Failed to save level data file: " + filePath + "\n");
+        Irufemi::Log::OutPutLog(std::cerr, "[WaveManager] Error: Failed to save level data file: " + filePath + "\n");
     }
 }
 

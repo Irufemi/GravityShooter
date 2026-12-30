@@ -208,9 +208,8 @@ AssetCookStats AssetCooker::CookTextures(const std::string& rootFolder, bool for
 namespace Irufemi {
 
 AssetCookStats AssetCooker::CookTextures(const std::string& /*rootFolder*/, bool /*forceRecook*/) {
-    Log::OutPutLog(std::cerr,
-                   "[AssetCooker] Asset cooking is disabled in Release (Shipping) builds. "
-                   "Use Editor or Development configuration to cook assets.\n");
+    Log::OutPutLog(std::cerr, "[AssetCooker] Asset cooking is disabled in Release (Shipping) builds. "
+                              "Use Editor or Development configuration to cook assets.\n");
     return AssetCookStats{};
 }
 

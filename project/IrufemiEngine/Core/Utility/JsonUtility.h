@@ -121,8 +121,9 @@ inline void NormalizeFloatPrecision(nlohmann::json& j) {
     if (j.is_number_float()) {
         const double d = j.get<double>();
         if (!std::isfinite(d)) {
-            Log::OutPutLog(std::cerr,
-                           "[JsonUtility] Warning: Non-finite floating-point value (NaN/Inf) detected during serialization.\n");
+            Log::OutPutLog(
+                std::cerr,
+                "[JsonUtility] Warning: Non-finite floating-point value (NaN/Inf) detected during serialization.\n");
             return;
         }
         if (d == 0.0) {
