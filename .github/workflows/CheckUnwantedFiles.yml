@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # 特定のファイル名(拡張子など)のパターン
-      UNWANTED_NAME_PATTERNS: "*.pdb *.lik *.user *.ncb *.suo *.log *.dmp *.zip imgui.ini desktop.ini dxCompiler.dll dxil.dll"
+      UNWANTED_NAME_PATTERNS: "*.pdb *.ilk *.pch *.user *.ncb *.suo *.log *.dmp *.zip imgui.ini desktop.ini dxCompiler.dll dxil.dll"
       # ディレクトリ名のパターン(ビルド出力フォルダなど)
       UNWANTED_DIR_PATTERNS: "generated x64 win32 arm64 .vs bin ipch logs Dump"
 
@@ -57,6 +57,10 @@ jobs:
             echo "$UNWANTED_LIST"
             exit 1
           fi
+
+      - name: JSONアセット参照整合性を検証
+        if: github.ref_name != 'IBS'
+        run: python3 tools/ValidateAssetReferences.py
 
           echo "リポジトリはクリーンです。"
                                     

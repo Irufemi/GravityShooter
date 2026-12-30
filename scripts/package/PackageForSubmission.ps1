@@ -196,14 +196,17 @@ function Test-PackageIntegrity {
             "resources\scenes\OptionsScene.json",
             "resources\config\input_actions.json",
             "resources\config\sound_actions.json",
-            "resources\GameData\PlayerStatus.json",
-            "resources\fonts\toro_glitch.otf"
+            "resources\GameData\PlayerStatus.json"
         )
         foreach ($asset in $coreAssets) {
             $assetPath = Join-Path $PackageDir $asset
             if (-not (Test-Path $assetPath) -or (Get-Item $assetPath).Length -eq 0) {
                 throw "整合性チェック失敗: 起動必須アセットが欠落しています: $asset"
             }
+        }
+        $fontFiles = Get-ChildItem -Path (Join-Path $PackageDir "resources\fonts") -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.otf', '.ttf') }
+        if (-not $fontFiles -or $fontFiles.Count -eq 0) {
+            throw "整合性チェック失敗: resources\fonts にフォントファイル (.otf/.ttf) が存在しません"
         }
 
         # glTF 二次参照アセット（buffers[].uri / images[].uri）の欠落チェック
@@ -440,7 +443,7 @@ function Get-CookedAssetMap {
         if ($isBlacklisted) { continue }
 
         # コアシステムアセット（常に含めるもの）
-        if ($relPath -match '^(config|GameData)/' -or $relPath -eq 'fonts/toro_glitch.otf' -or $relPath -match '^scenes/.*\.json$' -or $relPath -match '^prefabs/.*\.json$') {
+        if ($relPath -match '^(config|GameData)/' -or $relPath -match '^fonts/.*\.(otf|ttf)$' -or $relPath -match '^scenes/.*\.json$' -or $relPath -match '^prefabs/.*\.json$') {
             [void]$validRelPaths.Add($relPath)
             continue
         }

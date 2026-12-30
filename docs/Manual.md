@@ -121,6 +121,11 @@
 
 ※ `assimp` などの他のライブラリについても同様に、CMake でビルドするか、メンバー間でビルド済みの `.lib` を直接共有（Google Drive等）して各々の `externals/` に配置してください。
 
+#### 1.2.1 ビルド高速化設計（PCH・リンク設定・Shipping 分離）
+- **開発構成 (`Debug` / `Development` / `Editor`)**: `/GL`・`/LTCG`・`/OPT:REF`・`/OPT:ICF` を無効化し、インクリメンタルリンク (`/INCREMENTAL`) を有効化しています。`Release` のみフル最適化・LTCG・`/MT` 静的リンクを維持します。
+- **Forced-Include PCH (`Core/pch.h`)**: `IrufemiEngine` / `IrufemiEditor` / `Application_solo` に `Core/pch.h`・`Core/pch.cpp` を配置し、`.vcxproj` の `ForcedIncludeFiles` で自動適用しています。**自作ヘッダーは絶対に `pch.h` へ追加せず**、変更頻度の低い標準・OS/DirectX・外部ヘッダーのみを記載してください。
+- **Shipping 分離 (`IRUFEMI_WITH_ASSET_COOKER`)**: `AssetCooker`（DirectXTex BC7 圧縮 / OpenMP 利用）は開発・エディタ構成のみ有効とし、`Release` ビルドからは除外して VC++ 動的ランタイム (`VCOMP140.DLL`) への依存をゼロに保っています。
+
 ---
 
 ---
@@ -154,7 +159,10 @@
 - **`tools/BlenderLevelEditor/`**: Blenderアドオンによるステージ作成・コライダー配置・敵スポーン配置ツール。
 - **`tools/ShaderGenerator/`**: シェーダー自動生成支援ツール。
 - **`tools/TelemetryMonitor/`**: C#/WPFによるリアルタイム外部パフォーマンス監視ツール（ルートの `Launch_Telemetry.bat` よりワンクリック起動可能）。
-- **`tools/GeneratePostProcessHlsl.py`**: C++ SSOT (`PostProcessDefinitions.h`) から HLSL用定数ヘッダー (`PostProcessModes.generated.hlsli`) を自動同期生成する CodeGen スクリプト（Visual Studio の Pre-Build Event に統合）。
+- **`tools/GeneratePostProcessHlsl.py`**: C++ SSOT (`PostProcessDefinitions.h`) から HLSL用定数ヘッダー (`PostProcessModes.generated.hlsli`) を自動同期生成する CodeGen スクリプト（`IrufemiEngine.vcxproj` の `Inputs`/`Outputs` 付き MSBuild `Target` に統合）。
+- **`tools/CompileShaders.py`**: `project/CompileShaders.bat` から呼び出されるオフライン DXC シェーダーコンパイラ。`.hlsl` / `.hlsli` のタイムスタンプ比較による差分コンパイルとマルチスレッド並列ビルドを実行（Python 未導入環境ではバッチへ自動フォールバック）。
+- **`tools/ValidateAssetReferences.py`**: `resources/` 配下の全 JSON を走査し、参照している Prefab・モデル・テクスチャ・サウンドの実在性を一括検証するデータバリデータ（`.github/workflows/CheckUnwantedFiles.yml` にて自動実行）。
+- **`tools/VerifyStaticRuntime.py`**: `dumpbin /dependents` で `Release` 実行ファイルに VC++ 再頒布可能パッケージ依存 DLL（`VCRUNTIME140.dll` / `MSVCP140.dll` / `VCOMP140.DLL` 等）が混入していないかを自動検証するスクリプト（`.github/workflows/ReleaseBuild.yml` にて自動実行）。
 
 ---
 

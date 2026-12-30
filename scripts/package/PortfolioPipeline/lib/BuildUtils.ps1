@@ -2,7 +2,7 @@ function Find-MSBuildPath {
     $msbuildPath = $null
     $vswherePath = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path $vswherePath) {
-        $vsInstallPath = & $vswherePath -latest -requires Microsoft.Component.MSBuild -property installationPath
+        $vsInstallPath = & $vswherePath -latest -prerelease -requires Microsoft.Component.MSBuild -property installationPath
         if (-not [string]::IsNullOrEmpty($vsInstallPath)) {
             $msbuildPath = Join-Path $vsInstallPath "MSBuild\Current\Bin\MSBuild.exe"
         }

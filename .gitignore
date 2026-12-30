@@ -62,7 +62,8 @@ resources/.cache/
 *.aseprite
 
 # 3. Asset editing source folder (original folder) exclusion
-#    Exclude the editing source folder under project/Application/ entirely
+#    Exclude the editing source folders entirely (kept locally, excluded from GitHub)
+/asset_src/
 /project/Application/asset_src/
 
 # ====================================================================

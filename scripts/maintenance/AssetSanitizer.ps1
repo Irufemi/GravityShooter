@@ -68,19 +68,21 @@ function Analyze-Assets {
 
     # 2. 全ランタイムアセットの収集
     $allAssets = Get-ChildItem -Path $AppResDir -Recurse -File -Force | Where-Object {
+        $_.Name -ne '.gitkeep' -and
         $_.FullName -notmatch '\\\.cache\\' -and 
         $_.FullName -notmatch '\\shaders\\compiled\\'
     }
 
-    # 3. OBJ -> MTL -> テクスチャの一次・二次依存関係解析
+    # 3. OBJ -> MTL / glTF -> bin・テクスチャの一次・二次依存関係解析
     $activeAssets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $referencedObjFiles = @()
+    $referencedGltfFiles = @()
 
     foreach ($asset in $allAssets) {
         $relPath = $asset.FullName.Substring($AppResDir.Length + 1).Replace('\', '/')
 
         # コアシステムアセットは常に保護
-        if ($relPath -match '^(config|GameData)/' -or $relPath -eq 'fonts/toro_glitch.otf' -or $relPath -match '^scenes/.*\.json$' -or $relPath -match '^prefabs/.*\.json$') {
+        if ($relPath -match '^(config|GameData)/' -or $relPath -match '^fonts/.*\.(otf|ttf)$' -or $relPath -match '^scenes/.*\.json$' -or $relPath -match '^prefabs/.*\.json$') {
             [void]$activeAssets.Add($relPath)
             continue
         }
@@ -107,8 +109,11 @@ function Analyze-Assets {
 
         if ($isReferenced) {
             [void]$activeAssets.Add($relPath)
-            if ($asset.Extension.ToLower() -eq ".obj") {
+            $extLower = $asset.Extension.ToLower()
+            if ($extLower -eq ".obj") {
                 $referencedObjFiles += $asset
+            } elseif ($extLower -eq ".gltf") {
+                $referencedGltfFiles += $asset
             }
         }
     }
@@ -137,6 +142,39 @@ function Analyze-Assets {
                     }
                 }
             }
+        }
+    }
+
+    # 二次参照の解決 (.gltf -> .bin / 外部テクスチャ)
+    foreach ($gltfFile in $referencedGltfFiles) {
+        $gltfDir = $gltfFile.DirectoryName
+        try {
+            $gltfJson = [System.IO.File]::ReadAllText($gltfFile.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            $uris = @()
+            if ($gltfJson.PSObject.Properties['buffers']) {
+                foreach ($buf in $gltfJson.buffers) {
+                    if ($buf.PSObject.Properties['uri'] -and $buf.uri) { $uris += [string]$buf.uri }
+                }
+            }
+            if ($gltfJson.PSObject.Properties['images']) {
+                foreach ($img in $gltfJson.images) {
+                    if ($img.PSObject.Properties['uri'] -and $img.uri) { $uris += [string]$img.uri }
+                }
+            }
+            foreach ($u in $uris) {
+                if ($u -match '^data:') { continue }
+                $decoded = [System.Uri]::UnescapeDataString($u).Replace('/', '\')
+                $depPath = Join-Path $gltfDir $decoded
+                if (Test-Path $depPath) {
+                    $fullDep = (Resolve-Path $depPath).Path
+                    if ($fullDep.StartsWith($AppResDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        $relDep = $fullDep.Substring($AppResDir.Length + 1).Replace('\', '/')
+                        [void]$activeAssets.Add($relDep)
+                    }
+                }
+            }
+        } catch {
+            Write-Warn "glTF 二次参照の解析をスキップしました: $($gltfFile.Name) ($($_.Exception.Message))"
         }
     }
 
