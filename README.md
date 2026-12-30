@@ -317,9 +317,11 @@ graph LR
 | **`TelemetryMonitor`** | C# / WPF (.NET 10)<br>**UDP (8888) / TCP (8889) 分離** | メトリクスは専用スレッドから UDP 非同期送信し**メインループ負荷ゼロ**。リモート操作コマンド（`spawn_debris 10000` 等）は TCP で到達保証・実行ログを双方向返信。 |
 | **`IrufemiEditor`** | C++20 / DirectX 12 / ImGui | Undo/Redo、D&D階層操作、カスタムインスペクタ、Prefab分離編集モード、Prefab-Linking を完備。 |
 | **`BlenderLevelEditor`** | Python / Blender Add-on (`tools/BlenderLevelEditor/`) | レールスプライン軌道編集・敵配置オーサリング・JSON エクスポートに対応。自動検出ランチャーと説明書を完備。 |
-| **`project/CompileShaders.bat`** | DXC (`SM 6.0` / `/O3`) | 全77種以上の HLSL シェーダーを `/O3` 最適化で先行オフラインコンパイルし、審査員環境での DLL 依存クラッシュを防止。 |
+| **`project/CompileShaders.bat`**<br>(`tools/CompileShaders.py`) | Python / DXC (`SM 6.0` / `/O3`) | `.hlsl`/`.hlsli` のタイムスタンプ差分判定＋マルチスレッド並列で全91本のシェーダーを高速オフラインコンパイル（Python未導入時はバッチへ自動フォールバック）。 |
+| **`tools/ValidateAssetReferences.py`** | Python / CI (`CheckUnwantedFiles.yml`) | 全JSON（シーン・Prefab・GameData）の Prefab / Model / Texture / Audio 参照（394件）を走査し、リンク切れの混入をプッシュごとにCIで自動ブロック。 |
+| **`tools/VerifyStaticRuntime.py`** | Python / `dumpbin` / CI (`ReleaseBuild.yml`) | `Release` 実行ファイルの依存 DLL を自動検査し、VC++ 動的ランタイム（`VCRUNTIME140` / `MSVCP140` / `VCOMP140` 等）非依存の `/MT` 完全独立を継続保証。 |
 | **`scripts/package/PackageForSubmission.ps1`** | PowerShell 自動パッケージング | 製品版・Editor版・クリーンソースコード・提出資料を1つの提出用ZIPへ全自動集約。 |
-| **`scripts/maintenance/CleanAssets.bat`** | ワークスペース健全化 | `.gitignore` 準拠で `generated/cache/` や `logs/` 等の一時生成物を安全に一括消去。 |
+| **`scripts/maintenance/CleanAssets.bat`** | PowerShell (`AssetSanitizer.ps1`) | OBJ/MTL および glTF 二次依存（`.bin`/テクスチャ）を解析し、未参照の制作元データを `asset_src/`（Git管理外）へ安全隔離・一時キャッシュを一括浄化。 |
 
 ---
 
@@ -332,6 +334,7 @@ graph LR
 - [x] **衝突最適化 & データ駆動**: インデックス配列プール版 Dynamic BVH ($O(N \log N)$)、JSON/CSV 外部定義
 - [x] **DirectX 12 エラー耐性 & 品質基盤**: `[[nodiscard]]` 付き `IRUFEMI_CHECK_HR` / `IRUFEMI_ASSERT_HR`、PSOキャッシュ & 並列 PreWarm、Enhanced Input、キオスクモード（Windowsキー無効化・3重脱出導線）
 - [x] **開発・計測エコシステム**: `IrufemiEditor`（リフレクションUI・Prefab分離編集・Prefab-Linking）、`CpuProfiler`（Perfetto JSON）、`BenchmarkRunner`、`TelemetryMonitor`
+- [x] **ビルド高速化 & データ・配布品質の自動保証**: Forced-Include PCH（`Core/pch.h`）＋開発構成インクリメンタルリンクで編集ビルド **25.66秒 → 4.32秒（約5.9倍高速化）**、Ryū（`std::to_chars`）によるJSON浮動小数点正規化＆Prefab許容誤差比較、`IRUFEMI_WITH_ASSET_COOKER` Shipping分離による `/MT` 完全独立（OS標準15 DLLのみ・CI自動検証）
 
 ---
 
